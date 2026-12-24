@@ -2,7 +2,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use kanisub_core::{Selection, tags, time};
+use kanisub_core::{Selection, Span, tags, time};
 use nsh_core::{
     AccessibilityValue, TouchEvent, TouchPhase,
     keymap::{Keystroke, Modifiers},
@@ -114,8 +114,10 @@ fn without_tags(text: &str) -> String {
     shown
 }
 
+/// `whitespace_nowrap` says more than `truncate` here: nsh measures a text that
+/// may wrap a second time, to see how many of its lines fit.
 fn cell(content: impl IntoReactive<SharedString>, width: impl IntoReactive<Length>, height: Memo<Points>) -> Text {
-    text(content).w(width).flex_none().h(move || height.get()).px(px(5.0)).truncate()
+    text(content).w(width).flex_none().h(move || height.get()).px(px(5.0)).truncate().whitespace_nowrap()
 }
 
 fn row(
@@ -123,14 +125,21 @@ fn row(
     settings: Settings,
     columns: Memo<Columns>,
     height: Memo<Points>,
+    active_span: Memo<Span>,
     at: Position,
 ) -> impl IntoElement {
-    let data = computed(move || {
+    // An edit asks every row whether it is the one: comparing the line is
+    // cheaper than making what the row shows.
+    let own = computed(move || {
         let index = at.index();
-        editor.with_document(|d| {
-            let Some((span, line)) = d.span(index).zip(d.line(index)) else { return Row::default() };
+        editor.with_document(|d| d.span(index).zip(d.line(index).cloned()))
+    });
+    let data = computed(move || {
+        own.with(|own| {
+            let Some((span, line)) = own else { return Row::default() };
+            let span = *span;
             Row {
-                number: (index + 1).to_string(),
+                number: (at.index() + 1).to_string(),
                 layer: line.layer.to_string(),
                 start: time::format(span.start),
                 end: time::format(span.end),
@@ -146,10 +155,9 @@ fn row(
     let state = computed(move || {
         let index = at.index();
         let (selected, active) = editor.selection.with(|s| (s.contains(index), s.active()));
-        let now = editor.time.get();
-        editor.with_document(|d| {
-            let Some((span, line)) = d.span(index).zip(d.line(index)) else { return State::default() };
-            let other = d.span(active).unwrap_or_default();
+        let (now, other) = (editor.time.get(), active_span.get());
+        own.with(|own| {
+            let Some((span, line)) = own else { return State::default() };
             State {
                 selected,
                 active: index == active,
@@ -225,7 +233,8 @@ fn row(
                 .min_w(px(0.0))
                 .h(move || height.get())
                 .px(px(5.0))
-                .truncate(),
+                .truncate()
+                .whitespace_nowrap(),
         )
         .child(when(
             move || state.with(|s| s.active),
@@ -282,6 +291,10 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
         untracked(|| Columns::of(editor, size))
     });
     let height = computed(move || px((settings.grid_text.get() as f32 * 1.7).round()));
+    let active_span = computed(move || {
+        let row = editor.active();
+        editor.with_document(|d| d.span(row)).unwrap_or_default()
+    });
     let list_ref = editor.rows_view;
 
     // Keeps the active line in view.
@@ -336,7 +349,7 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
                     _ => drag.set(None),
                 }
             })
-            .child(row(editor, settings, columns, height, at))
+            .child(row(editor, settings, columns, height, active_span, at))
     })
     .element_ref(&list_ref)
     .estimated_item_size(height.get_untracked())
@@ -375,10 +388,9 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
         // One control that says the active line. As views of their own the
         // cells would each tell every listening program that they changed, which
         // took longer than drawing them: 7 of 12 ms for a page.
-        .accessibility_value(move || {
-            let mut value = AccessibilityValue::default();
-            value.text = Some(spoken(editor).into());
-            value
+        .accessibility_value(move || AccessibilityValue {
+            text: Some(spoken(editor).into()),
+            ..AccessibilityValue::default()
         })
         .flex_1()
         .min_h(px(60.0))

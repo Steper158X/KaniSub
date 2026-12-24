@@ -29,6 +29,8 @@ import subprocess
 import sys
 import time
 
+# The numbers for Aegisub began at 6 to 12 % too.
+BUSY = 12
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "target" / "measure"
 sys.path.insert(0, str(ROOT / "tools" / "bench"))
@@ -54,6 +56,28 @@ def evict(path):
         kernel.CloseHandle(ctypes.c_void_p(handle))
 
 
+def load(seconds=0.5):
+    """How busy the processor is with everything, in %."""
+    def times():
+        idle, kernel, user = (ctypes.c_uint64() for _ in range(3))
+        ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user))
+        return idle.value, kernel.value + user.value
+
+    idle, both = times()
+    time.sleep(seconds)
+    idle, both = times()[0] - idle, times()[1] - both
+    return 100 * (1 - idle / both)
+
+
+def quiet():
+    """Waits for a moment without much else going on, half a minute at most."""
+    for _ in range(60):
+        busy = load()
+        if busy <= BUSY:
+            break
+    return busy
+
+
 def stat(line, name):
     """`name mean/p50/p95/max` in a line of nsh's performance monitor."""
     found = re.search(rf"\b{name} ([\d.]+)/([\d.]+)/([\d.]+)/([\d.]+)", line)
@@ -77,9 +101,11 @@ def run(exe, bench, rows, extra):
     # The monitor makes every frame a little dearer; starting is timed without.
     if bench != "start":
         env["NSH_FPS"] = "hidden"
+    busy = quiet()
     began = time.time()
     done = subprocess.run([str(exe), str(sample(rows))], env=env, stderr=subprocess.PIPE, timeout=120)
     result = json.loads(out.read_text("utf-8"))
+    result["load_before"] = round(busy, 1)
     result["start"] = result["ready_at"] - began * 1000
     log = done.stderr.decode("utf-8", "replace")
     during = re.search(r"bench \w+ begins(.*)bench \w+ ends", log, re.S)
@@ -112,6 +138,8 @@ def summarise(bench, runs):
     if bench in ("start", "cold"):
         times = [r["start"] for r in runs]
         parts.append(f"{statistics.median(times):.0f} ({min(times):.0f}-{max(times):.0f}) n {len(times)}")
+    if (busy := max(r["load_before"] for r in runs)) > BUSY:
+        parts.append(f"BUSY MACHINE {busy:.0f}%")
     return "  ".join(parts)
 
 
