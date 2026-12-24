@@ -4,12 +4,27 @@
 
 use std::sync::{Arc, Mutex, OnceLock};
 
+use kanisub_core::timecodes::{Framerate, Rounding};
+
 pub const WIDTH: usize = 1920;
 pub const HEIGHT: usize = 1080;
 /// Samples of [`sound`] per second.
 pub const RATE: usize = 8000;
 /// How long the made-up video and sound last, in milliseconds.
 pub const LENGTH: i32 = 10 * 60 * 1000;
+
+/// Pictures of the made-up video in a second.
+pub const FPS: i32 = 60;
+
+/// The times of the video's frames.
+pub fn framerate() -> Framerate {
+    Framerate::constant(f64::from(FPS)).expect("a rate in range")
+}
+
+/// The frame shown at `ms`.
+pub fn frame_at(ms: i32) -> i32 {
+    framerate().frame_at(ms, Rounding::Exact)
+}
 
 /// One picture: straight RGBA, rows from the top without padding.
 #[derive(Clone)]

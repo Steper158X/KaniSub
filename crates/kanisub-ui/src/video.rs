@@ -11,15 +11,12 @@ use crate::{
     icons::Icon,
     platform::{
         fonts,
-        media::{self, Frame, HEIGHT, LENGTH, Screen, WIDTH},
+        media::{self, FPS, Frame, HEIGHT, LENGTH, Screen, WIDTH},
         work,
     },
     theme::*,
     widgets::{field, hint, icon_button, text_field},
 };
-
-/// Pictures in a second.
-const RATE: i32 = 60;
 
 /// The pixels of a frame, lent to nsh.
 struct Pixels(Frame);
@@ -35,7 +32,7 @@ impl AsRef<[u8]> for Pixels {
 fn picture(editor: Editor) -> impl IntoElement {
     let image_shown = signal_with(None::<ImageSrc>, nsh_core::element::SignalEquals::Never);
     let busy = Rc::new(Cell::new(false));
-    let wanted = computed(move || editor.time.get() * RATE / 1000);
+    let wanted = computed(move || editor.time.get() * FPS / 1000);
     let made = signal(-1);
     effect(move || {
         // One picture at a time: a machine that cannot keep up skips some
@@ -47,7 +44,7 @@ fn picture(editor: Editor) -> impl IntoElement {
         busy.set(true);
         let busy = busy.clone();
         spawn(async move {
-            let frame = work::run(move || media::picture(wanted * 1000 / RATE)).await;
+            let frame = work::run(move || media::picture(wanted * 1000 / FPS)).await;
             busy.set(false);
             if let Some(frame) = frame {
                 match Screen::provided() {

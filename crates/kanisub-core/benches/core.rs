@@ -4,7 +4,13 @@
 use std::{hint::black_box, time::Duration};
 
 use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
-use kanisub_core::{Document, Edit, History, Line, Span, ass, peaks::Peaks, spelling::Speller, tags};
+use kanisub_core::{
+    Document, Edit, History, Line, Selection, Span, ass, edit,
+    edit::{Join, SortBy},
+    peaks::Peaks,
+    spelling::Speller,
+    tags,
+};
 
 const SIZES: [usize; 2] = [10_000, 100_000];
 const TEXTS: [&str; 4] =
@@ -18,6 +24,38 @@ fn document(lines: usize) -> Document {
             (Span { start, end: start + 2000 }, line)
         })
         .collect()
+}
+
+/// The commands on many lines at once, each on a script a history holds too.
+fn line_commands(c: &mut Criterion) {
+    type Command = fn(&mut Document, &mut Selection);
+    let mut group = c.benchmark_group("lines");
+    let lines = 100_000;
+    let base = document(lines);
+    let mut sung = document(lines);
+    for row in 0..lines {
+        sung.update(row, |line| line.text = "{\\k20}one {\\k30}two {\\k25}three".into());
+    }
+    let all = || Selection::of([0..lines], 0);
+    let every_other = || Selection::of((0..lines).step_by(2).map(|row| row..row + 1), 0);
+    let commands: [(&str, &Document, Selection, Command); 7] = [
+        ("split_karaoke_all", &sung, all(), edit::split_karaoke),
+        ("duplicate_all", &base, all(), edit::duplicate),
+        ("duplicate_every_other", &base, every_other(), edit::duplicate),
+        ("delete_every_other", &base, every_other(), edit::delete),
+        ("join_every_other", &base, every_other(), |d, s| edit::join(d, s, Join::Texts)),
+        ("recombine_every_other", &base, every_other(), edit::recombine),
+        ("sort_all", &base, all(), |d, s| edit::sort(d, s, SortBy::Style, false)),
+    ];
+    for (name, document, selection, command) in commands {
+        group.bench_function(name, |b| {
+            b.iter_batched_ref(
+                || (document.clone(), selection.clone()),
+                |(document, selection)| command(document, selection),
+                BatchSize::LargeInput,
+            );
+        });
+    }
 }
 
 fn source(lines: usize) -> String {
@@ -131,6 +169,6 @@ fn drawing(c: &mut Criterion) {
 criterion_group! {
     name = benches;
     config = Criterion::default().warm_up_time(Duration::from_millis(500)).measurement_time(Duration::from_secs(2));
-    targets = editing, files, typing, drawing
+    targets = line_commands, editing, files, typing, drawing
 }
 criterion_main!(benches);

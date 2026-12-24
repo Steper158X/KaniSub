@@ -4,7 +4,8 @@
 //! has no dark version, nsh's GPUI target has none to give, and a browser
 //! tab has none either. One bar serves all three.
 
-use nsh_base::{menu, menu_item, menu_separator, submenu};
+use kanisub_core::edit::{Join, SortBy};
+use nsh_base::{context_menu, menu, menu_item, menu_separator, submenu};
 use nsh_core::prelude::*;
 
 use crate::{
@@ -16,16 +17,100 @@ use crate::{
     widgets::{divider, icon_button, popup},
 };
 
-/// The menus, a `None` for a line between groups.
-const FILE: &[Option<Command>] = &[Some(New), Some(Open), Some(Save), Some(SaveAs), None, Some(Quit)];
-const EDIT: &[Option<Command>] =
-    &[Some(Undo), Some(Redo), None, Some(Cut), Some(Copy), Some(Paste), Some(SelectAll), None, Some(Find)];
-const SUBTITLE: &[Option<Command>] =
-    &[Some(Insert), Some(Duplicate), Some(Delete), None, Some(PreviousLine), Some(NextLine)];
-const TIMING: &[Option<Command>] = &[Some(Shift)];
-const VIDEO_MENU: &[Option<Command>] = &[Some(PlayPause), Some(PlayLine), None, Some(ToStart), Some(ToEnd)];
-const TOOLS: &[Option<Command>] = &[Some(Preferences)];
-const HELP: &[Option<Command>] = &[Some(About)];
+/// What a menu is made of.
+enum Entry {
+    Do(Command),
+    /// A line between groups.
+    Line,
+    More(fn() -> String, &'static [Entry]),
+}
+
+use Entry::{Do, Line, More};
+
+const FILE: &[Entry] = &[Do(New), Do(Open), Do(Save), Do(SaveAs), Line, Do(Quit)];
+const EDIT: &[Entry] = &[
+    Do(Undo),
+    Do(Redo),
+    Line,
+    Do(Cut),
+    Do(Copy),
+    Do(Paste),
+    Do(PasteOver),
+    Do(SelectAll),
+    Line,
+    Do(Find),
+    Do(FindNext),
+];
+const SUBTITLE: &[Entry] = &[
+    More(|| t!("menu.insert"), INSERT),
+    Do(Duplicate),
+    Do(Delete),
+    Line,
+    More(|| t!("menu.split"), SPLIT),
+    More(|| t!("menu.join"), JOIN),
+    Do(Recombine),
+    Line,
+    More(|| t!("menu.sort_all"), &sorting(false)),
+    More(|| t!("menu.sort_selected"), &sorting(true)),
+    Do(Swap),
+    Do(MoveUp),
+    Do(MoveDown),
+    Line,
+    Do(PreviousLine),
+    Do(NextLine),
+];
+const INSERT: &[Entry] = &[Do(InsertBefore), Do(Insert), Do(InsertBeforeAtTime), Do(InsertAtTime)];
+const SPLIT: &[Entry] = &[
+    Do(SplitKeep),
+    Do(SplitEstimate),
+    Do(SplitAtFrame),
+    Line,
+    Do(SplitBefore),
+    Do(SplitAfter),
+    Line,
+    Do(SplitKaraoke),
+];
+const JOIN: &[Entry] =
+    &[Do(Command::Join(Join::Texts)), Do(Command::Join(Join::First)), Do(Command::Join(Join::Karaoke))];
+const TIMING: &[Entry] = &[Do(Shift)];
+const VIDEO_MENU: &[Entry] = &[Do(PlayPause), Do(PlayLine), Line, Do(ToStart), Do(ToEnd)];
+const TOOLS: &[Entry] = &[Do(Preferences)];
+const HELP: &[Entry] = &[Do(About)];
+/// About the selected lines, in the order of Aegisub's.
+const LINES: &[Entry] = &[
+    Do(InsertBefore),
+    Do(Insert),
+    Do(InsertBeforeAtTime),
+    Do(InsertAtTime),
+    Line,
+    Do(Duplicate),
+    Do(SplitBefore),
+    Do(SplitAfter),
+    Do(SplitKaraoke),
+    Line,
+    Do(Swap),
+    More(|| t!("menu.join"), JOIN),
+    Do(Recombine),
+    More(|| t!("menu.sort_selected"), &sorting(true)),
+    Line,
+    Do(Cut),
+    Do(Copy),
+    Do(Paste),
+    Do(PasteOver),
+    Line,
+    Do(Delete),
+];
+
+const fn sorting(only_selected: bool) -> [Entry; 6] {
+    [
+        Do(Sort(SortBy::Start, only_selected)),
+        Do(Sort(SortBy::End, only_selected)),
+        Do(Sort(SortBy::Style, only_selected)),
+        Do(Sort(SortBy::Actor, only_selected)),
+        Do(Sort(SortBy::Effect, only_selected)),
+        Do(Sort(SortBy::Layer, only_selected)),
+    ]
+}
 
 const TOOLBAR: &[Option<Command>] = &[
     Some(New),
@@ -46,7 +131,7 @@ const TOOLBAR: &[Option<Command>] = &[
 ];
 
 /// The inside of an item: what is before the label, the label, the keys.
-fn line(before: AnyElement, label: impl IntoReactive<SharedString>, after: AnyElement, enabled: Memo<bool>) -> View {
+fn row(before: AnyElement, label: impl IntoReactive<SharedString>, after: AnyElement, enabled: Memo<bool>) -> View {
     view()
         .h(px(24.0))
         .px(px(8.0))
@@ -67,7 +152,7 @@ fn item(editor: Editor, command: Command) -> impl IntoElement {
         .disabled(move || !enabled.get())
         .on_select(move || command.run(editor))
         .focus(|s| s.bg(HOVER))
-        .child(line(before, move || command.label(), keys, enabled))
+        .child(row(before, move || command.label(), keys, enabled))
 }
 
 /// An item of a group only one of which is chosen.
@@ -78,7 +163,7 @@ fn option(
 ) -> impl IntoElement {
     let always = computed(|| true);
     let mark = when(chosen.clone(), || icon(Icon::Check)).into_element();
-    menu_item().checked(move || Some(chosen())).on_select(choose).focus(|s| s.bg(HOVER)).child(line(
+    menu_item().checked(move || Some(chosen())).on_select(choose).focus(|s| s.bg(HOVER)).child(row(
         mark,
         label,
         view().into_element(),
@@ -101,24 +186,40 @@ fn title(label: impl IntoReactive<SharedString>) -> View {
         .child(text(label).text_size(px(12.0)).text_color(TEXT))
 }
 
-fn commands(
-    editor: Editor,
-    label: impl IntoReactive<SharedString>,
-    items: &'static [Option<Command>],
-) -> impl IntoElement {
+fn entry(editor: Editor, what: &'static Entry) -> AnyElement {
+    match what {
+        Do(command) => item(editor, *command).into_element(),
+        Line => separator().into_element(),
+        More(label, entries) => {
+            let mut more = submenu().trigger(nested(*label));
+            for inside in *entries {
+                more = more.child(entry(editor, inside));
+            }
+            more.into_element()
+        }
+    }
+}
+
+fn commands(editor: Editor, label: impl IntoReactive<SharedString>, entries: &'static [Entry]) -> impl IntoElement {
     let mut menu = menu().popup_style(|s| popup(s).min_w(px(230.0))).trigger(title(label));
-    for command in items {
-        menu = match command {
-            Some(command) => menu.child(item(editor, *command)),
-            None => menu.child(separator()),
-        };
+    for inside in entries {
+        menu = menu.child(entry(editor, inside));
+    }
+    menu
+}
+
+/// `about` with the menu of its lines at the right mouse button.
+pub fn with_line_menu(editor: Editor, about: impl IntoElement) -> impl IntoElement {
+    let mut menu = context_menu().popup_style(|s| popup(s).min_w(px(230.0))).trigger(about);
+    for inside in LINES {
+        menu = menu.child(entry(editor, inside));
     }
     menu
 }
 
 fn nested(label: impl IntoReactive<SharedString>) -> View {
     let next = view().text_color(FAINT).child(text("›").text_size(px(14.0))).into_element();
-    line(view().into_element(), label, next, computed(|| true)).hover(|s| s.bg(HOVER))
+    row(view().into_element(), label, next, computed(|| true)).hover(|s| s.bg(HOVER))
 }
 
 fn view_menu(settings: Settings) -> impl IntoElement {

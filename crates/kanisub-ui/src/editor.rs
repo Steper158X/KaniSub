@@ -6,7 +6,7 @@ use kanisub_core::{
     Document, Edit, History, Line, Selection, Span,
     ass::{self, Loaded},
     charset,
-    edit::{self, Side},
+    edit::{self, Field, Side},
     peaks::Peaks,
     search,
 };
@@ -14,6 +14,10 @@ use nsh_base::{Editor as TextEditor, editor::EditorApi};
 use nsh_core::{element::SignalEquals, prelude::*};
 
 use crate::platform::{clipboard, files, media, work};
+
+/// A command on more lines than this runs away from the interface, which
+/// would stand still for longer than a few frames of the display.
+const MANY: usize = 10_000;
 
 /// The line under the panels: a key and its argument, so that it changes
 /// language with everything else.
@@ -34,6 +38,7 @@ pub enum Status {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Modal {
     Shift,
+    PasteOver,
     Preferences,
     About,
     /// Unsaved changes would be lost by this.
@@ -45,6 +50,14 @@ pub enum Losing {
     New,
     Open,
     Quit,
+}
+
+/// What is looked for, kept while the panel is moved or closed.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Needle {
+    pub find: Signal<String>,
+    pub with: Signal<String>,
+    pub match_case: Signal<bool>,
 }
 
 /// Where the find panel sits while it is open.
@@ -78,6 +91,7 @@ pub struct Editor {
     pub status: Signal<Status>,
     pub modal: Signal<Option<Modal>>,
     pub find: Signal<Option<Dock>>,
+    pub needle: Needle,
     /// The time of the shown picture, in milliseconds.
     pub time: Signal<i32>,
     pub playing: Signal<bool>,
@@ -114,6 +128,7 @@ impl Editor {
             status: signal(Status::Ready),
             modal: signal(None),
             find: signal(None),
+            needle: Needle { find: signal(String::new()), with: signal(String::new()), match_case: signal(false) },
             time: signal(0),
             playing: signal(false),
             peaks: signal_with(None, never()),
@@ -179,13 +194,45 @@ impl Editor {
     }
 
     /// Does one of [`edit`]'s commands to the selected lines.
-    fn run(&self, command: impl FnOnce(&mut Document, &mut Selection)) {
-        batch(|| {
-            self.seal();
-            let mut selection = self.selection.with_untracked(Clone::clone);
-            self.edit(Edit::Lines, |document| command(document, &mut selection));
-            self.selection.set(selection);
+    pub fn run(self, command: impl Fn(&mut Document, &mut Selection) + Send + 'static) {
+        let now = move |command: &dyn Fn(&mut Document, &mut Selection)| {
+            batch(|| {
+                self.seal();
+                let mut selection = self.chosen();
+                self.edit(Edit::Lines, |document| command(document, &mut selection));
+                self.selection.set(selection);
+            });
+        };
+        if self.chosen().len() <= MANY {
+            return now(&command);
+        }
+        work::start(async move {
+            let before = (self.revision(), self.chosen());
+            let (mut document, mut selection) = (self.document(), before.1.clone());
+            let done = work::run(move || {
+                command(&mut document, &mut selection);
+                (command, document, selection)
+            });
+            match done.await {
+                Some((_, document, selection)) if before == (self.revision(), self.chosen()) => {
+                    now(&move |old, chosen| {
+                        *old = document.clone();
+                        *chosen = selection.clone();
+                    });
+                }
+                // The user went on meanwhile: it is done to what is there now.
+                Some((command, ..)) => now(&command),
+                None => self.status.set(Status::Failed("the command failed".to_owned())),
+            }
         });
+    }
+
+    fn revision(&self) -> u64 {
+        self.history.with_untracked(History::revision)
+    }
+
+    fn chosen(&self) -> Selection {
+        self.selection.with_untracked(Clone::clone)
     }
 
     fn changed(&self) {
@@ -250,10 +297,6 @@ impl Editor {
         });
     }
 
-    pub fn insert_after(&self) {
-        self.run(|document, selection| edit::insert(document, selection, Side::After, edit::DURATION));
-    }
-
     pub fn copy(&self) {
         let lines = self.selection.with_untracked(|s| edit::selected(&self.document(), s));
         clipboard::write(ass::lines_to_text(lines.iter().map(|(span, line)| (*span, line))));
@@ -262,17 +305,20 @@ impl Editor {
     pub fn paste(self) {
         work::start(async move {
             let lines = ass::lines_from_text(&clipboard::read().await);
-            self.run(|document, selection| edit::paste(document, selection, lines));
+            self.run(move |document, selection| edit::paste(document, selection, lines.clone()));
         });
     }
 
-    pub fn duplicate(&self) {
-        self.run(edit::duplicate);
-    }
-
-    /// Removes the selected lines. A script always has one to type in.
-    pub fn delete(&self) {
-        self.run(edit::delete);
+    /// Changes only `fields` of the lines there to those of the copied ones.
+    pub fn paste_over(self, fields: Vec<Field>) {
+        work::start(async move {
+            let lines = ass::lines_from_text(&clipboard::read().await);
+            let mut changed = 0;
+            self.seal();
+            let selection = self.chosen();
+            self.edit(Edit::Lines, |document| changed = edit::paste_over(document, &selection, &lines, &fields));
+            self.status.set(Status::Replaced(changed));
+        });
     }
 
     // --- Moving ---
@@ -297,7 +343,7 @@ impl Editor {
             } else {
                 // However long the lines before it last.
                 let start = self.active_line().map_or(0, |(span, _)| span.end);
-                self.run(|document, selection| {
+                self.run(move |document, selection| {
                     edit::insert_at(document, selection, Side::After, start, edit::DURATION);
                 });
             }
@@ -306,6 +352,20 @@ impl Editor {
 
     pub fn text_api(&self) -> Option<Rc<EditorApi>> {
         self.text_box.api::<EditorApi>()
+    }
+
+    /// Where the caret is in the active line's text, in bytes.
+    pub fn caret(&self) -> usize {
+        let text = untracked(|| self.active_line()).map_or_else(|| "".into(), |(_, line)| line.text);
+        let units = self.text_api().and_then(|field| Some(field.position_to_offset(field.selections().last()?.head)));
+        let Some(units) = units else { return text.len() };
+        let mut left = units as usize;
+        let before = text.chars().take_while(|c| {
+            let fits = left >= c.len_utf16();
+            left = left.saturating_sub(c.len_utf16());
+            fits
+        });
+        before.map(char::len_utf8).sum()
     }
 
     pub fn focus(&self, place: Place) {
@@ -333,9 +393,9 @@ impl Editor {
 
     // --- Finding ---
 
-    pub fn find_next(&self, needle: &str, match_case: bool) {
-        let document = self.document();
-        match search::next(&document, self.active(), needle, match_case) {
+    pub fn find_next(&self) {
+        let (find, match_case) = (self.needle.find.get_untracked(), self.needle.match_case.get_untracked());
+        match search::next(&self.document(), self.selection.with_untracked(Selection::active), &find, match_case) {
             Some(row) => {
                 self.go_to(row);
                 self.status.set(Status::Ready);
@@ -344,14 +404,16 @@ impl Editor {
         }
     }
 
-    pub fn replace_all(&self, needle: &str, with: &str, match_case: bool) {
-        let rows = search::rows(&self.document(), needle, match_case);
+    pub fn replace_all(&self) {
+        let (find, with) = (self.needle.find.get_untracked(), self.needle.with.get_untracked());
+        let match_case = self.needle.match_case.get_untracked();
+        let rows = search::rows(&self.document(), &find, match_case);
         self.status.set(if rows.is_empty() { Status::NotFound } else { Status::Replaced(rows.len()) });
         if !rows.is_empty() {
             self.edit(Edit::Lines, |d| {
                 for row in rows {
                     d.update(row, |l| {
-                        if let Some(text) = search::replaced(&l.text, needle, with, match_case) {
+                        if let Some(text) = search::replaced(&l.text, &find, &with, match_case) {
                             l.text = text.into();
                         }
                     });
