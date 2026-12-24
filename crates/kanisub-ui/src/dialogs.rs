@@ -1,7 +1,7 @@
 //! Dialogs. They are drawn in the window over everything else, never as a
 //! window of their own, so they work the same in a browser tab.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use kanisub_core::{
     charset::{self, Candidate, Charset, Detection},
@@ -11,16 +11,16 @@ use kanisub_core::{
     time,
 };
 use nsh_base::{dialog, radio};
-use nsh_core::prelude::*;
+use nsh_core::{keymap::When, prelude::*};
 
 use crate::{
     ask::Answer,
     editor::{Editor, Modal},
-    recovery::Copy,
+    recovery,
     scripts::{Discard, Lossy},
     settings::{LANGUAGES, Settings, choose_language, language},
     theme::{self, *},
-    widgets::{choice, field, one_of, text_button, text_field, tick},
+    widgets::{self, choice, field, one_of, text_field, tick},
 };
 
 /// What pasting over can change, in the order it is offered. The place says
@@ -56,15 +56,23 @@ fn frame(
     let close = move || editor.modal.set(None);
     let (ok_label, ok) = ok;
     let enter = ok.clone();
-    // Enter on a button presses that button; anywhere else it is `ok`.
-    on_key_with("enter", KeyOptions { when: nsh_core::keymap::When::Always, ..KeyOptions::default() }, move |_| {
+    // Enter on a button presses that button; anywhere else, on a choice
+    // too, it is `ok`. The first focus of a window may not be told.
+    let on_button = editor.on_button;
+    on_button.set(false);
+    let done = move || {
         let ok = enter.clone();
         // A field takes what was typed when it loses the keyboard.
         dismiss_keyboard();
         spawn(async move {
-            next_frame().await;
+            a_moment().await;
             ok();
         });
+    };
+    effect(move || {
+        let done = done.clone();
+        let options = KeyOptions { when: When::Always, for_focus: !on_button.get(), ..KeyOptions::default() };
+        on_key_with("enter", options, move |_| done());
     });
     let mut buttons = view()
         .flex_none()
@@ -74,9 +82,9 @@ fn frame(
         .p(px(12.0))
         .border_t_1()
         .border_color(LINE)
-        .child(text_button(ok_label, true, ok));
+        .child(text_button(editor, ok_label, true, ok));
     for (label, run) in others {
-        buttons = buttons.child(text_button(label, false, run));
+        buttons = buttons.child(text_button(editor, label, false, run));
     }
     dialog()
         .animation(ModalAnimation::None)
@@ -111,6 +119,25 @@ fn frame(
                 .child(scroll().flex_shrink(1.0).flex_grow(0.0).child(view().p(px(14.0)).gap(px(12.0)).child(contents)))
                 .child(buttons),
         )
+}
+
+/// Until what was just changed is on the screen. Not the next frame: a
+/// display that sleeps has none.
+async fn a_moment() {
+    timer(Duration::from_millis(20)).await;
+}
+
+/// A button that keeps Enter while it has the keyboard.
+fn text_button(
+    editor: Editor,
+    label: impl IntoReactive<SharedString>,
+    main: bool,
+    run: impl Fn() + 'static,
+) -> impl IntoElement {
+    let place = element_ref();
+    place.on_focus_in(move || editor.on_button.set(true));
+    place.on_focus_out(move || editor.on_button.set(false));
+    view().element_ref(&place).child(widgets::text_button(label, main, run))
 }
 
 fn cancel(editor: Editor) -> Choice {
@@ -182,7 +209,7 @@ fn paste_over(editor: Editor, settings: Settings) -> impl IntoElement {
         let on = move || chosen.get() & 1 << n != 0;
         ticks = ticks.child(tick(*name, on, move |_| chosen.update(|c| *c ^= 1 << n)));
     }
-    let quick = move |name: fn() -> String, bits: u32| text_button(name, false, move || chosen.set(bits));
+    let quick = move |name: fn() -> String, bits: u32| text_button(editor, name, false, move || chosen.set(bits));
     let contents = view().gap(px(12.0)).child(label(|| t!("paste_over.what"))).child(ticks).child(
         view()
             .flex_row()
@@ -450,7 +477,12 @@ fn losses(editor: Editor, name: String, losses: Vec<Loss>, answer: Answer<Lossy>
     frame(editor, || t!("loss.title"), 480.0, contents, (|| t!("loss.keep"), give(Lossy::KeepAss)), others)
 }
 
-fn copies(editor: Editor, crashed: bool, copies: Vec<Copy>, answer: Answer<Copy>) -> impl IntoElement {
+fn copies(
+    editor: Editor,
+    crashed: bool,
+    copies: Vec<recovery::Copy>,
+    answer: Answer<recovery::Copy>,
+) -> impl IntoElement {
     let chosen = signal(0_usize);
     let part = |content: Text, width: f32| content.w(px(width)).flex_none().truncate();
     let mut list = view().border_1().border_color(FIELD_LINE).rounded(px(2.0)).bg(PAPER);
@@ -498,11 +530,7 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
     effect(move || {
         let open = open.get();
         if was_open.replace(open) && !open {
-            let place = editor.last_place.get_untracked();
-            spawn(async move {
-                next_frame().await;
-                editor.focus(place);
-            });
+            editor.back_to_work(editor.find.get_untracked());
         }
     });
     dynamic(move || {

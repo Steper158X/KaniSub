@@ -222,7 +222,9 @@ impl Keeper {
         let Some(folder) = self.0.with(|state| state.folder.clone()) else { return Vec::new() };
         let Some((crashed, copies)) = work::run(move || {
             let crashed = folder.crashed();
-            let copies = crashed.iter().filter_map(|crashed| folder.last_copy(crashed)).collect::<Vec<_>>();
+            let mut copies = crashed.iter().filter_map(|crashed| folder.last_copy(crashed)).collect::<Vec<_>>();
+            // The newest first.
+            copies.sort_by(|a, b| b.time.cmp(&a.time));
             (crashed, copies)
         })
         .await

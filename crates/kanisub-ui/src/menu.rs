@@ -5,7 +5,7 @@
 //! tab has none either. One bar serves all three.
 
 use kanisub_core::edit::{Join, SortBy};
-use nsh_base::{context_menu, menu, menu_item, menu_separator, submenu};
+use nsh_base::{ContextMenuEvents, MenuEvent, context_menu, menu, menu_item, menu_separator, submenu};
 use nsh_core::prelude::*;
 
 use crate::{
@@ -243,7 +243,15 @@ fn short(path: &str) -> String {
 }
 
 fn commands(editor: Editor, label: impl IntoReactive<SharedString>, entries: &'static [Entry]) -> impl IntoElement {
-    let mut menu = menu().popup_style(|s| popup(s).min_w(px(230.0))).trigger(title(label));
+    let follow = follow_menu(editor);
+    let mut menu = menu()
+        .popup_style(|s| popup(s).min_w(px(230.0)))
+        .on_open_change(move |event: &MenuEvent| {
+            if let MenuEvent::OpenChange(open, _) = event {
+                follow(*open);
+            }
+        })
+        .trigger(title(label));
     for inside in entries {
         menu = menu.child(entry(editor, inside));
     }
@@ -252,7 +260,15 @@ fn commands(editor: Editor, label: impl IntoReactive<SharedString>, entries: &'s
 
 /// `about` with the menu of its lines at the right mouse button.
 pub fn with_line_menu(editor: Editor, about: impl IntoElement) -> impl IntoElement {
-    let mut menu = context_menu().popup_style(|s| popup(s).min_w(px(230.0))).trigger(about);
+    let follow = follow_menu(editor);
+    let mut menu = context_menu()
+        .popup_style(|s| popup(s).min_w(px(230.0)))
+        .on_open_change(move |event: &ContextMenuEvents| {
+            if let ContextMenuEvents::OpenChange(open, _) = event {
+                follow(*open);
+            }
+        })
+        .trigger(about);
     for inside in LINES {
         menu = menu.child(entry(editor, inside));
     }
@@ -265,7 +281,21 @@ fn nested(before: Option<Icon>, label: impl IntoReactive<SharedString>) -> View 
     row(before, label, next, computed(|| true)).hover(|s| s.bg(HOVER))
 }
 
-fn view_menu(settings: Settings) -> impl IntoElement {
+/// For a menu to tell whether it opened or closed. The keyboard goes back to
+/// the work once none is open, unless what was chosen took it.
+fn follow_menu(editor: Editor) -> impl Fn(bool) + std::marker::Copy {
+    let find = signal(None);
+    move |open| {
+        editor.menus.update(|n| *n = if open { *n + 1 } else { n.saturating_sub(1) });
+        if open {
+            find.set(editor.find.get_untracked());
+        } else {
+            editor.back_to_work(find.get_untracked());
+        }
+    }
+}
+
+fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
     let mut themes = submenu().trigger(nested(None, move || t!("menu.theme")));
     for (theme, _) in Theme::ALL {
         let label = move || match theme {
@@ -280,8 +310,14 @@ fn view_menu(settings: Settings) -> impl IntoElement {
     for (tag, name) in LANGUAGES {
         languages = languages.child(option(name.to_owned(), move || language() == tag, move || choose_language(tag)));
     }
+    let follow = follow_menu(editor);
     menu()
         .popup_style(|s| popup(s).min_w(px(200.0)))
+        .on_open_change(move |event: &MenuEvent| {
+            if let MenuEvent::OpenChange(open, _) = event {
+                follow(*open);
+            }
+        })
         .trigger(title(move || t!("menu.view")))
         .child(themes)
         .child(languages)
@@ -300,7 +336,7 @@ pub fn menu_bar(editor: Editor, settings: Settings) -> impl IntoElement {
         .child(commands(editor, move || t!("menu.subtitle"), SUBTITLE))
         .child(commands(editor, move || t!("menu.timing"), TIMING))
         .child(commands(editor, move || t!("menu.video"), VIDEO_MENU))
-        .child(view_menu(settings))
+        .child(view_menu(editor, settings))
         .child(commands(editor, move || t!("menu.tools"), TOOLS))
         .child(commands(editor, move || t!("menu.help"), HELP))
 }
@@ -328,7 +364,11 @@ pub fn toolbar(editor: Editor) -> impl IntoElement {
                     move || command.icon().unwrap_or(Icon::Settings),
                     label,
                     move || command.enabled(editor),
-                    move || command.run(editor),
+                    move || {
+                        let find = editor.find.get_untracked();
+                        command.run(editor);
+                        editor.back_to_work(find);
+                    },
                 ))
             }
             None => bar.child(divider()),

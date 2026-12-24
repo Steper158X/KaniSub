@@ -39,7 +39,8 @@ fn a_file_in_another_charset_opens_and_reopens() {
     open(&mut app, &file);
     // Two rows so short leave some doubt.
     app.wait_for("Which charset?").unwrap();
-    app.press("Open").unwrap();
+    app.settle();
+    app.press_key("enter").unwrap();
     app.wait_for("Opened thai.srt (windows-874), lines: 2").unwrap();
 
     // Read as something else, all of it is wrong, and can be put right.
@@ -168,6 +169,25 @@ fn nothing_replaces_unsaved_changes_without_asking() {
     app.press_key("mod+z").unwrap();
     app.press_key("mod+n").unwrap();
     app.wait_for("New subtitles, lines: 1").unwrap();
+}
+
+#[test]
+fn enter_on_a_button_presses_that_button() {
+    let folder = Folder::new("enter");
+    let file = folder.file("first.srt", THAI);
+    let mut app = english();
+    open(&mut app, &file);
+    app.wait_for("Opened first.srt, lines: 2").unwrap();
+    change(&mut app);
+    app.press_key("mod+n").unwrap();
+    app.wait_for("Unsaved changes").unwrap();
+    // From "Save subtitles", which has the keyboard at first.
+    app.press_key("tab").unwrap();
+    app.press_key("tab").unwrap();
+    app.press_key("enter").unwrap();
+    app.settle();
+    assert!(!app.shows("Unsaved changes") && app.shows("ไม่เคยหมดไป"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), THAI);
 }
 
 #[test]

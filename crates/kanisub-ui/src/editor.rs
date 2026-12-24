@@ -1,6 +1,6 @@
 //! The state all panels share, and what can be done to it.
 
-use std::{ops::Range, rc::Rc, sync::Arc};
+use std::{ops::Range, rc::Rc, sync::Arc, time::Duration};
 
 use kanisub_core::{
     Document, Edit, History, Line, Selection, Span, ass,
@@ -115,6 +115,8 @@ pub struct Editor {
     pub selection: Signal<Selection>,
     pub styles: Signal<Vec<Arc<str>>>,
     pub status: Signal<Status>,
+    /// A button of the open dialog has the keyboard.
+    pub on_button: Signal<bool>,
     pub modal: Signal<Option<Modal>>,
     pub find: Signal<Option<Dock>>,
     pub needle: Needle,
@@ -126,6 +128,8 @@ pub struct Editor {
     until: Signal<Option<i32>>,
     /// What had the keyboard last, to give it back after a dialog.
     pub last_place: Signal<Place>,
+    /// How many menus are open.
+    pub menus: Signal<u32>,
     pub text_box: ComponentRef<TextEditor>,
     pub grid: ElementRef,
     /// The rows inside the grid, which scroll.
@@ -154,6 +158,7 @@ impl Editor {
             selection: signal(Selection::at(0)),
             styles: signal(Vec::new()),
             status: signal(Status::Ready),
+            on_button: signal(false),
             modal: signal(None),
             find: signal(None),
             needle: Needle { find: signal(String::new()), with: signal(String::new()), match_case: signal(false) },
@@ -162,6 +167,7 @@ impl Editor {
             peaks: signal_with(None, never()),
             until: signal(None),
             last_place: signal(Place::Text),
+            menus: signal(0),
             text_box: component_ref::<TextEditor>(),
             grid: element_ref(),
             rows_view: element_ref(),
@@ -395,6 +401,20 @@ impl Editor {
             fits
         });
         before.map(char::len_utf8).sum()
+    }
+
+    /// Gives the keyboard back to where the work was, unless a command that
+    /// was chosen opened a dialog or the find panel, which was as `find`
+    /// before: they take the keyboard themselves.
+    pub fn back_to_work(self, find: Option<Dock>) {
+        spawn(async move {
+            // Not the next frame: a display that sleeps has none.
+            timer(Duration::from_millis(20)).await;
+            let is_taken = self.modal.with_untracked(Option::is_some) || self.find.get_untracked() != find;
+            if !is_taken && self.menus.get_untracked() == 0 {
+                self.focus(self.last_place.get_untracked());
+            }
+        });
     }
 
     pub fn focus(&self, place: Place) {

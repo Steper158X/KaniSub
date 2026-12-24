@@ -194,7 +194,8 @@ fn of_two_crashes_the_other_is_offered_later() {
     let mut app = start_at(&data.0);
     see(&mut app, "Restore unsaved work?");
     assert!(app.shows("a.ass") && app.shows("b.ass"));
-    app.press("Restore").unwrap();
+    app.press_key("enter").unwrap();
+    app.run_for(Duration::from_millis(50)).unwrap();
     // Its own session and that of the other are left.
     soon(&mut app, "two sessions", |_| files(&data.0, ".session").len() == 2);
     assert!(app.screen().texts().iter().any(|text| text.contains("It is not saved yet.")));

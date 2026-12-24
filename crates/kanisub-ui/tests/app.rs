@@ -182,3 +182,26 @@ fn closing_the_window_never_loses_changes_silently() {
     assert_eq!(saved.matches("Dialogue: ").count(), 2);
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn the_keyboard_goes_back_to_the_work() {
+    let mut app = english();
+    app.press("Comment").unwrap();
+    app.settle();
+    let mut typed = String::new();
+    let mut types = |app: &mut Headless, letter: &str, after: &str| {
+        app.fast_forward(std::time::Duration::from_millis(50)).ok();
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        app.settle();
+        app.press_char(letter).unwrap();
+        app.settle();
+        typed.push_str(letter);
+        assert!(app.shows(&typed), "{after}: {:?}", app.screen().texts());
+    };
+    app.press("File").unwrap();
+    app.press_key("escape").unwrap();
+    types(&mut app, "a", "a menu");
+    choose(&mut app, &["Help", "About KaniSub"]);
+    app.press_key("escape").unwrap();
+    types(&mut app, "b", "a dialog");
+}
