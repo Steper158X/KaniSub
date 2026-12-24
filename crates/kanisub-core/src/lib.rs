@@ -3,12 +3,15 @@
 pub mod ass;
 pub mod charset;
 pub mod document;
+pub mod format;
 pub mod history;
 pub mod peaks;
+pub mod plain;
 pub mod script;
 pub mod search;
 pub mod selection;
 pub mod spelling;
+pub mod srt;
 pub mod style;
 pub mod tags;
 mod thai;
@@ -16,6 +19,7 @@ pub mod time;
 pub mod timecodes;
 
 pub use document::{ChangeSet, Document, Line, Span};
+pub use format::Format;
 pub use history::{Edit, History};
 pub use selection::Selection;
 pub use style::{Colour, Style};
