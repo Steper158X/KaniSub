@@ -24,6 +24,11 @@ powershell -ExecutionPolicy Bypass -File tools\check.ps1
 
 Runs formatting, lints, tests, the licence rules (needs `cargo install cargo-deny --locked`) and builds the core for the web.
 
+## Measure
+
+`python tools/measure.py --rows 100000 --bench page,type` measures the release build with large scripts; `docs/nsh-findings.md` has the
+results and what they mean.
+
 ## Layout
 
 | Path | |

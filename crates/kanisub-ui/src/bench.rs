@@ -1,4 +1,4 @@
-//! Measurements of the running app, for `tools/measure.ps1`.
+//! Measurements of the running app, for `tools/measure.py`.
 //!
 //! `KANISUB_BENCH` names what to do once a script is open; one line of JSON
 //! with the results goes to the file `KANISUB_BENCH_OUT` and the app quits.
@@ -29,6 +29,7 @@ type Instant = nsh_core::time::Instant;
 /// Frames drawn: when, and the revision they showed.
 static DRAWN: Mutex<Vec<(Instant, u32)>> = Mutex::new(Vec::new());
 static PICTURES: AtomicU32 = AtomicU32::new(0);
+static LAST_PICTURE: Mutex<Option<Instant>> = Mutex::new(None);
 static REV: AtomicU32 = AtomicU32::new(0);
 static ON: OnceLock<bool> = OnceLock::new();
 
@@ -64,7 +65,10 @@ pub fn drew(rev: u32) {
 
 /// A host drew a picture of the video it had not drawn before.
 pub fn drew_picture() {
-    PICTURES.fetch_add(1, Ordering::Relaxed);
+    if on() {
+        *LAST_PICTURE.lock().unwrap_or_else(|e| e.into_inner()) = Some(nsh_core::time::now());
+        PICTURES.fetch_add(1, Ordering::Relaxed);
+    }
 }
 
 thread_local! {
@@ -294,7 +298,10 @@ async fn pictures(editor: Editor, times: u32) -> Value {
         while PICTURES.load(Ordering::Relaxed) == before && nsh_core::time::now() - start < Duration::from_secs(1) {
             nsh_core::element::timer(Duration::from_micros(200)).await;
         }
-        taken.push(ms(nsh_core::time::now() - start));
+        // Not when this looked: a timer may sleep for 15 ms.
+        if let Some(at) = *LAST_PICTURE.lock().unwrap_or_else(|e| e.into_inner()) {
+            taken.push(ms(at.saturating_duration_since(start)));
+        }
     }
     spread(taken)
 }

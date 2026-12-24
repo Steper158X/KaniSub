@@ -28,7 +28,7 @@ impl NativeComponent for Picture {
         if self.shown.as_ref().is_none_or(|(_, ms)| *ms != frame.ms) {
             // GPUI takes blue first.
             let mut pixels = frame.pixels.to_vec();
-            for pixel in pixels.chunks_exact_mut(4) {
+            for pixel in pixels.as_chunks_mut::<4>().0 {
                 pixel.swap(0, 2);
             }
             let buffer = image::RgbaImage::from_raw(WIDTH as u32, HEIGHT as u32, pixels)?;
