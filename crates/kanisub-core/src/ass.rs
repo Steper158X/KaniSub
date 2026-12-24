@@ -13,7 +13,8 @@ use std::{
 use crate::{
     document::{Document, Kept, Line, Span},
     script::{EVENT_FORMAT, Frame, Section},
-    style, time,
+    style::{self, Style},
+    time,
 };
 
 /// The file has no `[section]` at all.
@@ -48,12 +49,32 @@ pub enum WarningKind {
     OddStyle,
     /// The file has no `[Events]`, so no lines.
     NoEvents,
+    /// Text that belongs to no line and cannot be kept.
+    TextDropped,
 }
 
 #[derive(Debug, Clone)]
 pub struct Loaded {
     pub document: Document,
     pub warnings: Vec<Warning>,
+}
+
+/// A new script: 1080p, one style and no lines.
+pub fn template() -> Document {
+    let mut document = Document::default();
+    let style = Style { font: "Tahoma".into(), size: 72.0, outline: 3.0, margins: [20, 20, 40], ..Style::default() };
+    document.set_style(0, &style);
+    let info = [
+        ("ScriptType", "v4.00+"),
+        ("WrapStyle", "0"),
+        ("ScaledBorderAndShadow", "yes"),
+        ("PlayResX", "1920"),
+        ("PlayResY", "1080"),
+    ];
+    for (key, value) in info {
+        document.set_value("Script Info", key, Some(value));
+    }
+    document
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

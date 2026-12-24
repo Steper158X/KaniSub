@@ -8,6 +8,7 @@
 use std::ops::Range;
 
 use crate::{
+    ass,
     document::Document,
     style::{self, Style},
 };
@@ -201,6 +202,51 @@ impl Document {
             }
             left -= rows.len();
         }
+    }
+
+    /// Whether all but the lines is the same.
+    pub fn same_script(&self, other: &Document) -> bool {
+        self.frame.sections().eq(other.frame.sections())
+    }
+
+    /// Whether the file is SSA, the format before ASS.
+    pub fn is_ssa(&self) -> bool {
+        let old = |version: &str| version.trim().eq_ignore_ascii_case("v4.00");
+        ass::is_marked(&self.frame.format)
+            || self.value("Script Info", "ScriptType").is_some_and(old)
+            || self.frame.sections().any(|section| section.is("V4 Styles"))
+    }
+
+    /// The same script as ASS.
+    pub fn to_ass(&self) -> Document {
+        let mut document = self.clone();
+        document.set_value("Script Info", "ScriptType", Some("v4.00+"));
+        let marked = ass::is_marked(&document.frame.format);
+        let frame = document.frame_mut();
+        EVENT_FORMAT.clone_into(&mut frame.format);
+        for section in frame.before.iter_mut().chain(&mut frame.after).filter(|section| section.is("V4 Styles")) {
+            let mut text = String::new();
+            let mut rows = style_rows(section).peekable();
+            for row in section.rows() {
+                if let Some((_, style)) = rows.next_if(|(at, _)| *at == row) {
+                    text.push_str(&style::Layout::new(None, false).write(&style, ""));
+                } else if section.text[row.clone()].starts_with("Format:") {
+                    text.push_str(style::FORMAT);
+                } else {
+                    text.push_str(&section.text[row]);
+                }
+                text.push('\n');
+            }
+            drop(rows);
+            *section = Section { heading: "[V4+ Styles]".into(), text };
+        }
+        if marked {
+            // The mark is no layer.
+            let rows: Vec<_> =
+                document.iter().enumerate().filter(|(_, (_, line))| line.layer != 0).map(|(row, _)| row).collect();
+            rows.into_iter().for_each(|row| document.update(row, |line| line.layer = 0));
+        }
+        document
     }
 
     pub(crate) fn frame_mut(&mut self) -> &mut Frame {

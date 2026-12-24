@@ -60,8 +60,6 @@ struct Around {
     place: Option<files::Place>,
 }
 
-const EMPTY: &str = "[Script Info]\nScriptType: v4.00+\nWrapStyle: 0\nPlayResX: 1920\nPlayResY: 1080\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Tahoma,72,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3,2,2,20,20,40,1\n\n[Events]\nDialogue: 0,0:00:00.00,0:00:02.00,Default,,0,0,0,,\n";
-
 #[derive(Clone, Copy, PartialEq)]
 pub struct Editor {
     history: Signal<History>,
@@ -388,10 +386,8 @@ impl Editor {
     // --- Files ---
 
     pub fn start_empty(&self) {
-        if let Ok(script) = ass::read(EMPTY) {
-            self.show(script.document, String::new(), None);
-            self.status.set(Status::Ready);
-        }
+        self.show(ass::template(), String::new(), None);
+        self.status.set(Status::Ready);
     }
 
     pub fn show(&self, mut script: Document, name: String, place: Option<files::Place>) {

@@ -19,12 +19,14 @@
 //! The text of a line, taken apart: override tags, comments, drawings and
 //! words, each with its place in the text.
 
+mod blocks;
 mod count;
 mod problems;
 pub mod words;
 
 use crate::thai::UserWords;
 
+pub(crate) use blocks::{Block, Tag, blocks};
 pub use count::{Ignore, characters, cps, longest_row, nth_character};
 pub use problems::{Problem, ProblemKind, problems};
 
