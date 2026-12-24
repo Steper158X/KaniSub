@@ -316,7 +316,7 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
     // the pointer went says which one it is over.
     let drag = Rc::new(Cell::new(None::<(usize, Points)>));
     let last_press = Rc::new(Cell::new(None::<(usize, std::time::Duration)>));
-    let page = seen.clone();
+    let (page, laid_out) = (seen.clone(), seen.clone());
     let count = computed(move || editor.count());
 
     let rows = list(count, move |at| {
@@ -353,6 +353,8 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
     })
     .element_ref(&list_ref)
     .estimated_item_size(height.get_untracked())
+    // A browser tells of no scrolling before the first.
+    .on_layout(move |bounds: &Bounds<Points>| laid_out.set((laid_out.get().0, bounds.size.height)))
     .on_scroll(move |event: &ScrollEvent| seen.set((event.offset.y, event.size.height)))
     .flex_1();
 

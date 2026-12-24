@@ -2,8 +2,7 @@
 //!
 //! `KANISUB_BENCH` names what to do once a script is open; one line of JSON
 //! with the results goes to the file `KANISUB_BENCH_OUT` and the app quits.
-//! In a browser the name is read from the local storage and the result goes
-//! back there.
+//! In a browser the page's host module gives the name and takes the result.
 //!
 //! What was drawn when comes from the host: a native component a point wide
 //! notes each frame the window draws and the newest `rev` it was given.
@@ -19,8 +18,6 @@ use std::{
 use nsh_core::{element::desktop, element::native, prelude::*};
 use serde_json::{Value, json};
 
-#[cfg(target_arch = "wasm32")]
-use crate::platform::settings;
 use crate::{editor::Editor, platform::files};
 
 /// The component hosts register to say what they drew.
@@ -35,10 +32,22 @@ static REV: AtomicU32 = AtomicU32::new(0);
 static ON: OnceLock<bool> = OnceLock::new();
 
 fn setting(name: &str) -> Option<String> {
+    std::env::var(name).ok()
+}
+
+/// What to measure, if anything.
+async fn wanted() -> Option<String> {
     #[cfg(not(target_arch = "wasm32"))]
-    return std::env::var(name).ok();
+    return setting("KANISUB_BENCH");
     #[cfg(target_arch = "wasm32")]
-    return settings::read(name);
+    {
+        let name = host_call("bench.name", Value::Null).await.ok()?.as_str()?.to_owned();
+        let _ = ON.set(true);
+        if let Some(measuring) = MEASURING.get() {
+            measuring.set(true);
+        }
+        Some(name)
+    }
 }
 
 fn on() -> bool {
@@ -59,15 +68,32 @@ pub fn drew_picture() {
 
 thread_local! {
     static SHOWN_REV: std::cell::Cell<Option<Signal<u32>>> = const { std::cell::Cell::new(None) };
+    static MEASURING: std::cell::Cell<Option<Signal<bool>>> = const { std::cell::Cell::new(None) };
 }
 
 /// In the window while measuring: the component that notes frames.
 pub(crate) fn probe() -> impl IntoElement {
     let rev = signal(0_u32);
     SHOWN_REV.set(Some(rev));
-    when(on(), move || {
-        native(PROBE).prop("rev", move || json!(rev.get())).absolute().right_0().bottom_0().size(px(1.0))
-    })
+    let measuring = signal(!cfg!(target_arch = "wasm32") && on());
+    MEASURING.set(Some(measuring));
+    when(
+        move || measuring.get(),
+        move || {
+            native(PROBE)
+                // A page's component cannot call `drew`.
+                .on_native_event(|event: &NativeEvent| {
+                    if let Some(rev) = event.data["rev"].as_u64() {
+                        drew(rev as u32);
+                    }
+                })
+                .prop("rev", move || json!(rev.get()))
+                .absolute()
+                .right_0()
+                .bottom_0()
+                .size(px(1.0))
+        },
+    )
 }
 
 /// Notes a change of the interface about to be committed; the next frame
@@ -210,19 +236,12 @@ async fn pictures(editor: Editor, times: u32) -> Value {
 }
 
 pub(crate) async fn start(editor: Editor) {
-    let Some(what) = setting("KANISUB_BENCH") else { return };
+    let Some(what) = wanted().await else { return };
     mark();
     // The first frame that shows the opened script.
-    let mut ready = Value::Null;
-    if let Some(first) = until_shown(1).await {
-        // The time of day of that frame; the script knows when it began.
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
-            ready = json!(ms(since.saturating_sub(nsh_core::time::now() - first)));
-        }
-        let _ = first;
-    }
+    // The time of day of that frame; the script knows when it began.
+    let first = until_shown(1).await;
+    let ready = first.map(|at| nsh_core::time::unix_ms() - ms(nsh_core::time::now() - at));
     let rows = editor.document().len();
     if what != "start" {
         nsh_core::element::timer(Duration::from_millis(1500)).await;
@@ -288,6 +307,6 @@ pub(crate) async fn start(editor: Editor) {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = desktop::quit;
-        settings::write("KANISUB_BENCH_RESULT", line);
+        let _ = host_call("bench.done", json!(line)).await;
     }
 }
