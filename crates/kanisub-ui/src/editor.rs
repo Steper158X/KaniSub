@@ -4,7 +4,8 @@ use std::{ops::Range, rc::Rc, sync::Arc};
 
 use kanisub_core::{
     Document, Edit, History, Line, Selection, Span,
-    ass::{self, Script},
+    ass::{self, Loaded},
+    charset,
     peaks::Peaks,
     search,
 };
@@ -20,6 +21,8 @@ pub enum Status {
     Ready,
     Loading(String),
     Opened(String, usize),
+    /// Opened, but so many places in it are not as they should be.
+    Damaged(String, usize),
     Saved(String),
     Failed(String),
     Replaced(usize),
@@ -50,14 +53,11 @@ pub enum Dock {
     Bottom,
 }
 
-/// The parts of the open script that are not its lines.
+/// The file the open script is in.
 #[derive(Clone, Default)]
 struct Around {
     name: String,
     place: Option<files::Place>,
-    before: String,
-    after: String,
-    other_events: Vec<String>,
 }
 
 const EMPTY: &str = "[Script Info]\nScriptType: v4.00+\nWrapStyle: 0\nPlayResX: 1920\nPlayResY: 1080\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Tahoma,72,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3,2,2,20,20,40,1\n\n[Events]\nDialogue: 0,0:00:00.00,0:00:02.00,Default,,0,0,0,,\n";
@@ -388,28 +388,21 @@ impl Editor {
     // --- Files ---
 
     pub fn start_empty(&self) {
-        if let Ok(script) = Script::parse(EMPTY) {
-            self.show(script, String::new(), None);
+        if let Ok(script) = ass::read(EMPTY) {
+            self.show(script.document, String::new(), None);
             self.status.set(Status::Ready);
         }
     }
 
-    pub fn show(&self, script: Script, name: String, place: Option<files::Place>) {
+    pub fn show(&self, mut script: Document, name: String, place: Option<files::Place>) {
         batch(|| {
-            self.styles.set(script.styles());
-            let mut lines = script.events;
-            if lines.is_empty() {
-                lines.insert(0, [(Span { start: 0, end: 2000 }, Line::default())]);
+            self.styles.set(script.styles().into_iter().map(|style| style.name.into()).collect());
+            if script.is_empty() {
+                script.insert(0, [(Span { start: 0, end: 2000 }, Line::default())]);
             }
-            self.status.set(Status::Opened(name.clone(), lines.len()));
-            self.around.set(Around {
-                name,
-                place,
-                before: script.before,
-                after: script.after,
-                other_events: script.other_events,
-            });
-            self.history.set(History::new(lines));
+            self.status.set(Status::Opened(name.clone(), script.len()));
+            self.around.set(Around { name, place });
+            self.history.set(History::new(script));
             self.selection.set(Selection::at(0));
             self.dirty.set(false);
             self.opened.update(|n| *n += 1);
@@ -422,9 +415,13 @@ impl Editor {
             Ok(file) => {
                 self.status.set(Status::Loading(file.name.clone()));
                 let bytes = file.bytes;
-                let parsed = work::run(move || Script::parse(&kanisub_core::ass::decode(&bytes)?)).await;
-                match parsed {
-                    Some(Ok(script)) => Ok((script, file.name, file.place)),
+                let parsed = work::run(move || {
+                    let found = charset::detect(&bytes).ok_or(ass::NotAss)?;
+                    let text = charset::decode(&bytes, found.charset);
+                    ass::read(&text.text).map(|script| (script, text.damaged))
+                });
+                match parsed.await {
+                    Some(Ok((script, damaged))) => Ok((script, damaged, file.name, file.place)),
                     Some(Err(error)) => Err(error.to_string()),
                     None => Err("the parser failed".to_owned()),
                 }
@@ -432,7 +429,12 @@ impl Editor {
             Err(error) => Err(error),
         };
         match read {
-            Ok((script, name, place)) => self.show(script, name, place),
+            Ok((Loaded { document, warnings }, damaged, name, place)) => {
+                self.show(document, name.clone(), place);
+                if damaged + warnings.len() > 0 {
+                    self.status.set(Status::Damaged(name, damaged + warnings.len()));
+                }
+            }
             Err(error) => self.status.set(Status::Failed(error)),
         }
     }
@@ -466,10 +468,9 @@ impl Editor {
         let filter = t!("file.filter");
         let name = if around.name.is_empty() { t!("file.untitled") + ".ass" } else { around.name.clone() };
         let place = around.place.clone().filter(|_| !ask);
-        let events = self.document();
+        let script = self.document();
         let (opened, edits) = (self.opened.get_untracked(), self.edits.get_untracked());
-        let script = Script { before: around.before, events, other_events: around.other_events, after: around.after };
-        let saved = match work::run(move || script.write()).await {
+        let saved = match work::run(move || ass::write(&script)).await {
             Some(text) => files::save(place, name, filter, text).await,
             None => Err("the script could not be written".to_owned()),
         };

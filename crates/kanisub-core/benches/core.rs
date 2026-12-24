@@ -4,7 +4,7 @@
 use std::{hint::black_box, time::Duration};
 
 use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
-use kanisub_core::{Document, Edit, History, Line, Span, ass::Script, peaks::Peaks, spelling::Speller, tags};
+use kanisub_core::{Document, Edit, History, Line, Span, ass, peaks::Peaks, spelling::Speller, tags};
 
 const SIZES: [usize; 2] = [10_000, 100_000];
 const TEXTS: [&str; 4] =
@@ -21,13 +21,9 @@ fn document(lines: usize) -> Document {
 }
 
 fn source(lines: usize) -> String {
-    Script {
-        before: "[Script Info]\nTitle: bench\n\n".into(),
-        events: document(lines),
-        other_events: Vec::new(),
-        after: String::new(),
-    }
-    .write()
+    let mut document = document(lines);
+    document.set_value("Script Info", "Title", Some("bench"));
+    ass::write(&document)
 }
 
 fn editing(c: &mut Criterion) {
@@ -77,10 +73,10 @@ fn files(c: &mut Criterion) {
     group.sample_size(20);
     for lines in SIZES {
         let text = source(lines);
-        let script = Script::parse(&text).unwrap();
+        let document = ass::read(&text).unwrap().document;
         group.throughput(Throughput::Bytes(text.len() as u64));
-        group.bench_function(BenchmarkId::new("parse", lines), |b| b.iter(|| Script::parse(black_box(&text))));
-        group.bench_function(BenchmarkId::new("write", lines), |b| b.iter(|| black_box(&script).write()));
+        group.bench_function(BenchmarkId::new("parse", lines), |b| b.iter(|| ass::read(black_box(&text))));
+        group.bench_function(BenchmarkId::new("write", lines), |b| b.iter(|| ass::write(black_box(&document))));
     }
 }
 

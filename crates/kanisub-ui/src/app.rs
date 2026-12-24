@@ -27,6 +27,7 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::Loading(name) => t!("status.loading", name = name),
         Status::Opened(name, lines) if name.is_empty() => t!("status.new", lines = lines),
         Status::Opened(name, lines) => t!("status.opened", name = name, lines = lines),
+        Status::Damaged(name, places) => t!("status.damaged", name = name, places = places),
         Status::Saved(name) => t!("status.saved", name = name),
         Status::Failed(error) => t!("status.failed", error = error),
         Status::Replaced(lines) => t!("status.replaced", lines = lines),

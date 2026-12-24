@@ -32,6 +32,7 @@
   "find.find": "Find", "find.with": "Replace with", "find.match_case": "Match case", "find.next": "Find next", "find.replace_all": "Replace all",
   "find.right": "Dock on the right", "find.bottom": "Dock at the bottom",
   "status.loading": "Opening %{name}...", "status.new": "New subtitles, lines: %{lines}", "status.opened": "Opened %{name}, lines: %{lines}",
+  "status.damaged": "Opened %{name}. Damaged places: %{places}. Keep a copy of the file before saving over it.",
   "status.saved": "Saved %{name}", "status.failed": "That did not work: %{error}", "status.replaced": "Lines changed: %{lines}",
   "status.not_found": "Nothing found", "status.key_taken": "Another program already uses Ctrl+Alt+P",
   "status.selection": "Line %{line} of %{lines}, selected: %{selected}"

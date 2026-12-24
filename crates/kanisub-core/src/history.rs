@@ -1,7 +1,14 @@
 //! Undo and redo. A step is a copy of the document, which shares all the
 //! chunks the edit left alone.
 
+use std::collections::VecDeque;
+
 use crate::document::Document;
+
+/// Steps go when all of them together hold more than this, the oldest first.
+/// Moving every line of 100,000 is 0.8 MB, so this is some 300 of those and
+/// thousands of anything smaller.
+const MOST_BYTES: usize = 256 << 20;
 
 /// What an edit was, for the menu's "Undo ..." and for joining keystrokes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,13 +19,28 @@ pub enum Edit {
     Dragging(usize),
     Times,
     Lines,
+    /// Script info, styles or other sections.
+    Script,
+}
+
+#[derive(Debug, Clone)]
+struct Step {
+    edit: Edit,
+    /// The document before an undo step, or after a redo step.
+    document: Document,
+    revision: u64,
+    /// Bytes that only this step holds.
+    weight: usize,
 }
 
 #[derive(Debug, Default, Clone)]
 pub struct History {
     now: Document,
-    undo: Vec<(Edit, Document)>,
-    redo: Vec<(Edit, Document)>,
+    /// Tells this state of the document from every other in the history.
+    revision: u64,
+    newest: u64,
+    undo: VecDeque<Step>,
+    redo: Vec<Step>,
     /// The next edit starts a step of its own even if it could join.
     sealed: bool,
 }
@@ -32,16 +54,31 @@ impl History {
         &self.now
     }
 
-    pub fn edit(&mut self, kind: Edit, change: impl FnOnce(&mut Document)) {
+    /// Which state of the document this is. Undoing back to a saved state
+    /// gives the number it was saved with.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub fn edit(&mut self, edit: Edit, change: impl FnOnce(&mut Document)) {
         let joins = !self.sealed
-            && matches!(kind, Edit::Typing(_) | Edit::Dragging(_))
-            && self.undo.last().is_some_and(|(last, _)| *last == kind);
+            && matches!(edit, Edit::Typing(_) | Edit::Dragging(_))
+            && self.undo.back().is_some_and(|last| last.edit == edit);
         if !joins {
-            self.undo.push((kind, self.now.clone()));
+            self.undo.push_back(Step { edit, document: self.now.clone(), revision: self.revision, weight: 0 });
         }
         self.sealed = false;
         self.redo.clear();
+        self.newest += 1;
+        self.revision = self.newest;
         change(&mut self.now);
+        if let Some(step) = self.undo.back_mut() {
+            step.weight = step.document.weight(&self.now);
+        }
+        let mut weight: usize = self.undo.iter().map(|step| step.weight).sum();
+        while weight > MOST_BYTES && self.undo.len() > 1 {
+            weight -= self.undo.pop_front().map_or(0, |step| step.weight);
+        }
     }
 
     /// Ends the step being typed (the caret left the line, the mouse let go).
@@ -58,17 +95,27 @@ impl History {
     }
 
     pub fn undo(&mut self) -> Option<Edit> {
-        let (kind, before) = self.undo.pop()?;
-        self.redo.push((kind, std::mem::replace(&mut self.now, before)));
-        self.sealed = true;
-        Some(kind)
+        let step = self.undo.pop_back()?;
+        let edit = step.edit;
+        let undone = self.go(step);
+        self.redo.push(undone);
+        Some(edit)
     }
 
     pub fn redo(&mut self) -> Option<Edit> {
-        let (kind, after) = self.redo.pop()?;
-        self.undo.push((kind, std::mem::replace(&mut self.now, after)));
+        let step = self.redo.pop()?;
+        let edit = step.edit;
+        let redone = self.go(step);
+        self.undo.push_back(redone);
+        Some(edit)
+    }
+
+    /// Makes the step's document the present one; the step back is returned.
+    fn go(&mut self, step: Step) -> Step {
         self.sealed = true;
-        Some(kind)
+        let document = std::mem::replace(&mut self.now, step.document);
+        let revision = std::mem::replace(&mut self.revision, step.revision);
+        Step { document, revision, ..step }
     }
 }
 
@@ -114,10 +161,25 @@ mod tests {
         type_in(&mut history, 0, "ab");
         history.undo();
         assert_eq!(text(&history, 0), "a");
+        let saved = history.revision();
+        history.undo();
+        assert_ne!(history.revision(), saved);
+        history.redo();
+        assert_eq!(history.revision(), saved);
         type_in(&mut history, 0, "ac");
+        assert_ne!(history.revision(), saved);
         assert!(!history.can_redo());
         history.undo();
         assert_eq!(text(&history, 0), "a");
+    }
+
+    #[test]
+    fn the_oldest_steps_go_first() {
+        let mut history = History::new((0..100_000).map(|_| (Span::default(), Line::default())).collect());
+        for step in 1..=400 {
+            history.edit(Edit::Times, |d| d.shift(&[0..100_000], step));
+        }
+        assert!((250..400).contains(&history.undo.len()), "{}", history.undo.len());
     }
 
     #[test]

@@ -5,14 +5,17 @@ pub mod charset;
 pub mod document;
 pub mod history;
 pub mod peaks;
+pub mod script;
 pub mod search;
 pub mod selection;
 pub mod spelling;
+pub mod style;
 pub mod tags;
 mod thai;
 pub mod time;
 pub mod timecodes;
 
-pub use document::{Document, Line, Span};
+pub use document::{ChangeSet, Document, Line, Span};
 pub use history::{Edit, History};
 pub use selection::Selection;
+pub use style::{Colour, Style};

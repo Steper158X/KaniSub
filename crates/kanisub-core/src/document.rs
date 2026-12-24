@@ -1,15 +1,20 @@
-//! The lines of a script.
+//! A script: its lines, and everything of the file around them
+//! ([`script`](crate::script)).
 //!
 //! Lines sit in chunks behind `Arc`s, so a copy of the whole document is a
 //! copy of a few hundred pointers and an edit rewrites one chunk. Each chunk
 //! keeps its times apart from the rest: shifting every line of a file
 //! rewrites eight bytes a line and never touches a text.
 
-use std::{ops::Range, sync::Arc};
+use std::{iter, ops::Range, sync::Arc};
+
+use crate::script::Frame;
 
 /// Lines in a full chunk. Small enough that rewriting one for a keystroke
-/// costs microseconds, large enough that 100,000 lines are 200 pointers.
-const CHUNK: usize = 512;
+/// costs microseconds, large enough that 100,000 lines are 400 pointers. An
+/// undo step costs one chunk and all the pointers: this size makes the sum
+/// about the least.
+const CHUNK: usize = 256;
 
 /// When a line shows, in milliseconds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -40,6 +45,20 @@ pub struct Line {
     pub actor: Arc<str>,
     pub effect: Arc<str>,
     pub text: Arc<str>,
+    pub kept: Option<Arc<Kept>>,
+}
+
+/// What a file has about a line that KaniSub does not edit.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Kept {
+    /// The line's data from Aegisub scripts, as `=1=2`.
+    pub extradata: String,
+    /// The values of columns KaniSub does not know, in the order of
+    /// [`Frame::columns`](crate::script::Frame).
+    pub fields: Vec<String>,
+    /// Rows before the line that are neither dialogue nor comments. Each ends
+    /// in `\n`.
+    pub before: String,
 }
 
 impl Default for Line {
@@ -52,7 +71,17 @@ impl Default for Line {
             actor: "".into(),
             effect: "".into(),
             text: "".into(),
+            kept: None,
         }
+    }
+}
+
+impl Line {
+    /// Changes what is kept about the line.
+    pub(crate) fn keep(&mut self, change: impl FnOnce(&mut Kept)) {
+        let mut kept = self.kept.as_deref().cloned().unwrap_or_default();
+        change(&mut kept);
+        self.kept = (kept != Kept::default()).then(|| Arc::new(kept));
     }
 }
 
@@ -64,11 +93,29 @@ struct Chunk {
     lines: Arc<Vec<Line>>,
 }
 
-/// A script's lines. Cloning one shares everything with the original.
+impl Chunk {
+    fn same(&self, other: &Chunk) -> bool {
+        Arc::ptr_eq(&self.lines, &other.lines) && Arc::ptr_eq(&self.spans, &other.spans)
+    }
+}
+
+/// A script. Cloning one shares everything with the original.
 #[derive(Debug, Clone, Default)]
 pub struct Document {
     chunks: Vec<Chunk>,
     len: usize,
+    pub(crate) frame: Arc<Frame>,
+}
+
+/// What differs between two versions of a document: `removed` lines from
+/// `row` on became `added` ones. Lines outside are the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChangeSet {
+    pub row: usize,
+    pub removed: usize,
+    pub added: usize,
+    /// Script info, styles or other sections changed.
+    pub script: bool,
 }
 
 impl FromIterator<(Span, Line)> for Document {
@@ -145,9 +192,15 @@ impl Document {
         }
     }
 
-    /// Puts lines before `index` (at the end when it is past it).
+    /// Puts lines before `index` (at the end when it is past it). Rows kept
+    /// before them in the file they are from stay there.
     pub fn insert(&mut self, index: usize, new: impl IntoIterator<Item = (Span, Line)>) {
-        let (new_spans, new_lines): (Vec<_>, Vec<_>) = new.into_iter().unzip();
+        let (new_spans, mut new_lines): (Vec<_>, Vec<_>) = new.into_iter().unzip();
+        for line in &mut new_lines {
+            if line.kept.as_ref().is_some_and(|kept| !kept.before.is_empty()) {
+                line.keep(|kept| kept.before.clear());
+            }
+        }
         if new_spans.is_empty() {
             return;
         }
@@ -169,11 +222,20 @@ impl Document {
         self.fill(at, spans, lines);
     }
 
-    /// Takes `rows` out.
+    /// Takes `rows` out. Rows kept before them go before the next line.
     pub fn remove(&mut self, rows: Range<usize>) {
         let rows = rows.start.min(self.len)..rows.end.min(self.len);
         if rows.is_empty() {
             return;
+        }
+        let kept: String =
+            self.rows(rows.clone()).filter_map(|(_, l)| Some(l.kept.as_ref()?.before.as_str())).collect();
+        if !kept.is_empty() {
+            if rows.end < self.len {
+                self.update(rows.end, |line| line.keep(|k| k.before.insert_str(0, &kept)));
+            } else {
+                Arc::make_mut(&mut self.frame).tail.insert_str(0, &kept);
+            }
         }
         self.chunks.retain_mut(|chunk| {
             let from = rows.start.max(chunk.first);
@@ -191,14 +253,78 @@ impl Document {
         self.renumber();
     }
 
-    /// How many chunks two documents do not share: what an undo step keeps.
-    pub fn unshared_chunks(&self, other: &Document) -> usize {
-        self.chunks
-            .iter()
-            .filter(|c| {
-                !other.chunks.iter().any(|o| Arc::ptr_eq(&c.lines, &o.lines) && Arc::ptr_eq(&c.spans, &o.spans))
-            })
-            .count()
+    /// Puts the lines from `first` on in another order: line `first + i`
+    /// becomes what line `first + order[i]` was.
+    pub fn rearrange(&mut self, first: usize, order: &[usize]) {
+        let old = self.clone();
+        for chunk in &mut self.chunks {
+            let from = first.max(chunk.first);
+            let to = (first + order.len()).min(chunk.first + chunk.spans.len());
+            if (from..to).all(|row| order[row - first] == row - first) {
+                continue;
+            }
+            let (spans, lines) = (Arc::make_mut(&mut chunk.spans), Arc::make_mut(&mut chunk.lines));
+            for row in from..to {
+                let was = first + order[row - first];
+                if let Some((span, line)) = old.span(was).zip(old.line(was)) {
+                    spans[row - chunk.first] = span;
+                    lines[row - chunk.first] = line.clone();
+                }
+            }
+        }
+    }
+
+    /// The lines in `rows`.
+    pub fn rows(&self, rows: Range<usize>) -> impl Iterator<Item = (Span, &Line)> {
+        let from = self.chunks.partition_point(|c| c.first + c.spans.len() <= rows.start);
+        self.chunks[from..].iter().take_while(move |c| c.first < rows.end).flat_map(move |c| {
+            let part = rows.start.saturating_sub(c.first)..(rows.end - c.first).min(c.spans.len());
+            c.spans[part.clone()].iter().copied().zip(&c.lines[part])
+        })
+    }
+
+    /// How many chunks two documents have at the same end in common.
+    fn common(&self, other: &Document) -> (usize, usize) {
+        let front = iter::zip(&self.chunks, &other.chunks).take_while(|(a, b)| a.same(b)).count();
+        let (mine, theirs) = (&self.chunks[front..], &other.chunks[front..]);
+        (front, iter::zip(mine.iter().rev(), theirs.iter().rev()).take_while(|(a, b)| a.same(b)).count())
+    }
+
+    /// What changed since `before`. Its cost grows with the change, not with
+    /// the file.
+    pub fn changes(&self, before: &Document) -> ChangeSet {
+        let (front, back) = self.common(before);
+        let first = |document: &Document, chunk: usize| document.chunks.get(chunk).map_or(document.len, |c| c.first);
+        let mut row = first(self, front);
+        let mut end = first(self, self.chunks.len() - back);
+        let mut old_end = first(before, before.chunks.len() - back);
+        let same = |new: usize, old: usize| self.span(new) == before.span(old) && self.line(new) == before.line(old);
+        while row < end && row < old_end && same(row, row) {
+            row += 1;
+        }
+        while row < end && row < old_end && same(end - 1, old_end - 1) {
+            end -= 1;
+            old_end -= 1;
+        }
+        let script = !Arc::ptr_eq(&self.frame, &before.frame) && self.frame != before.frame;
+        ChangeSet { row, removed: old_end - row, added: end - row, script }
+    }
+
+    /// About how many bytes this document holds that `other` does not.
+    pub(crate) fn weight(&self, other: &Document) -> usize {
+        let (front, back) = self.common(other);
+        let mine = &self.chunks[front..self.chunks.len() - back];
+        let theirs = other.chunks[front..other.chunks.len() - back].iter().map(Some).chain(iter::repeat(None));
+        let own = |(chunk, other): (&Chunk, Option<&Chunk>)| {
+            let spans = !other.is_some_and(|o| Arc::ptr_eq(&chunk.spans, &o.spans));
+            let lines = !other.is_some_and(|o| Arc::ptr_eq(&chunk.lines, &o.lines));
+            // A text is some 100 bytes, but only those that changed are new.
+            let text = if mine.len() > 4 { 100 } else { 0 };
+            let line = usize::from(spans) * size_of::<Span>() + usize::from(lines) * (size_of::<Line>() + text);
+            chunk.spans.len() * line
+        };
+        let frame = if Arc::ptr_eq(&self.frame, &other.frame) { 0 } else { self.frame.weight(&other.frame) };
+        self.chunks.len() * size_of::<Chunk>() + iter::zip(mine, theirs).map(own).sum::<usize>() + frame
     }
 
     fn find(&self, index: usize) -> Option<(usize, usize)> {
@@ -299,7 +425,35 @@ mod tests {
         document.update(50_000, |l| l.text = "changed".into());
         assert_eq!(&*before.line(50_000).unwrap().text, "50000");
         assert_eq!(&*document.line(50_000).unwrap().text, "changed");
-        assert_eq!(document.unshared_chunks(&before), 1);
+        let changes = document.changes(&before);
+        assert_eq!(changes, ChangeSet { row: 50_000, removed: 1, added: 1, script: false });
+        assert!(document.weight(&before) < 40_000);
+    }
+
+    #[test]
+    fn changes_are_told_to_the_line() {
+        let before = numbered(3000);
+        let mut document = before.clone();
+        assert_eq!(document.changes(&before), ChangeSet { row: 3000, removed: 0, added: 0, script: false });
+        document.insert(700, (0..600).map(|i| numbered_line(-i - 1)));
+        assert_eq!(document.changes(&before), ChangeSet { row: 700, removed: 0, added: 600, script: false });
+        document.remove(1299..1302);
+        assert_eq!(document.changes(&before), ChangeSet { row: 700, removed: 2, added: 599, script: false });
+        document.set_value("Script Info", "Title", Some("x"));
+        assert!(document.changes(&before).script);
+        assert_eq!(Document::default().changes(&before).removed, 3000);
+    }
+
+    #[test]
+    fn lines_change_places() {
+        let before = numbered(1000);
+        let mut document = before.clone();
+        document.rearrange(200, &(0..400).rev().collect::<Vec<_>>());
+        assert_eq!(&*document.line(200).unwrap().text, "599");
+        assert_eq!(&*document.line(599).unwrap().text, "200");
+        assert_eq!(document.changes(&before), ChangeSet { row: 200, removed: 400, added: 400, script: false });
+        assert_eq!(document.rows(598..601).map(|(_, l)| &*l.text).collect::<Vec<_>>(), ["201", "200", "600"]);
+        assert_eq!(document.rows(990..5000).count(), 10);
     }
 
     #[test]
