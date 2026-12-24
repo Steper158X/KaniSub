@@ -21,6 +21,8 @@ fn main() -> impl std::process::Termination {
             components: screen::components(),
             data_dir: set("KANISUB_DATA").map(Into::into),
             background: set("KANISUB_BACKGROUND").is_some(),
+            // Logs what each change cost, with RUST_LOG=info.
+            trace: set("KANISUB_TRACE").is_some(),
             ..AppOptions::default()
         },
     )

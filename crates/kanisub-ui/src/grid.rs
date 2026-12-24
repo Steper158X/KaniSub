@@ -4,7 +4,7 @@ use std::{cell::Cell, rc::Rc};
 
 use kanisub_core::{Selection, stats, time};
 use nsh_core::{
-    TouchEvent, TouchPhase,
+    AccessibilityValue, TouchEvent, TouchPhase,
     keymap::{Keystroke, Modifiers},
     prelude::*,
 };
@@ -91,7 +91,7 @@ impl Columns {
                 number: width(&"0".repeat(d.len().to_string().len().max(2))) + px(10.0),
                 layer: if layers { width("00") } else { px(0.0) },
                 time: width("0:00:00.00"),
-                cps: width("CPS"),
+                cps: width("CPS").max(width("0000")),
                 style: named(widest[0], t!("grid.style")),
                 actor: named(widest[1], t!("grid.actor")),
                 effect: named(widest[2], t!("grid.effect")),
@@ -267,6 +267,13 @@ fn press(selection: &mut Selection, row: usize, keys: Modifiers) {
     }
 }
 
+/// The active line as a screen reader says it.
+fn spoken(editor: Editor) -> String {
+    let Some((span, line)) = editor.active_line() else { return String::new() };
+    let row = editor.active() + 1;
+    format!("{row}, {} – {}, {}", time::format(span.start), time::format(span.end), without_tags(&line.text))
+}
+
 pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
     let columns = computed(move || {
         editor.opened.get();
@@ -365,12 +372,20 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
             editor.select(|s| if event.modifiers.shift { s.extend_to(to) } else { *s = Selection::at(to) });
         })
         .label(|| t!("grid.name"))
+        // One control that says the active line. As views of their own the
+        // cells would each tell every listening program that they changed, which
+        // took longer than drawing them: 7 of 12 ms for a page.
+        .accessibility_value(move || {
+            let mut value = AccessibilityValue::default();
+            value.text = Some(spoken(editor).into());
+            value
+        })
         .flex_1()
         .min_h(px(60.0))
         .bg(PAPER)
         .font_family(fonts::interface())
         .child(header(columns, height, settings))
-        .child(rows)
+        .child(rows.accessibility_elements_hidden(true))
 }
 
 #[cfg(test)]

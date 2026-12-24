@@ -16,13 +16,12 @@ use std::{
     time::Duration,
 };
 
-use kanisub_core::Selection;
 use nsh_core::{element::desktop, element::native, prelude::*};
 use serde_json::{Value, json};
 
-use crate::editor::Editor;
 #[cfg(target_arch = "wasm32")]
 use crate::platform::settings;
+use crate::{editor::Editor, platform::files};
 
 /// The component hosts register to say what they drew.
 pub const PROBE: &str = "kanisub.probe";
@@ -124,27 +123,88 @@ async fn every_frame(time: Duration, mut step: impl FnMut(u32)) -> Value {
         "pictures_per_second": f64::from(PICTURES.load(Ordering::Relaxed)) / seconds })
 }
 
-/// Does `change` `times` times and measures until the window has drawn it.
-async fn until_drawn(times: u32, change: impl Fn(u32)) -> Value {
+/// Between two changes, in ms: a processor that rests in between is slower to
+/// answer, as it is for a user.
+fn rest() -> u64 {
+    setting("KANISUB_BENCH_REST").and_then(|v| v.parse().ok()).unwrap_or(37)
+}
+
+/// Does `change` `times` times, each after `before`, and measures until the
+/// window has drawn it.
+async fn until_drawn(times: u32, before: impl Fn(u32), change: impl Fn(u32)) -> Value {
     let mut taken = Vec::new();
     for n in 0..times {
-        nsh_core::element::timer(Duration::from_millis(37)).await;
+        before(n);
+        DRAWN.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        nsh_core::element::timer(Duration::from_millis(rest())).await;
         let start = nsh_core::time::now();
         let rev = batch(|| {
             change(n);
             mark()
         });
-        loop {
-            next_frame().await;
+        if let Some(at) = until_shown(rev).await {
+            taken.push(ms(at - start));
+        }
+    }
+    spread(taken)
+}
+
+/// Opens the script of the command line again and again, from the disk to the
+/// window.
+async fn open(editor: Editor, times: u32) -> Value {
+    let mut taken = Vec::new();
+    for _ in 0..times {
+        nsh_core::element::timer(Duration::from_millis(100)).await;
+        let start = nsh_core::time::now();
+        let Some(opened) = files::at_start().await else { break };
+        editor.load(opened).await;
+        if let Some(at) = until_shown(mark()).await {
+            taken.push(ms(at - start));
+        }
+    }
+    spread(taken)
+}
+
+/// Waits until the window shows all of revision `rev`: when the last of its
+/// frames was drawn. Rows that scroll in come a frame after the scrolling, so
+/// the first frame is not enough; it is over once nothing was drawn for a while.
+///
+/// It looks by the clock and not by the display's frames, of which there are
+/// none while the display sleeps; the window draws what changed all the same.
+async fn until_shown(rev: u32) -> Option<Instant> {
+    const QUIET: Duration = Duration::from_millis(12);
+    let start = nsh_core::time::now();
+    while nsh_core::time::now() - start < Duration::from_secs(5) {
+        {
             let drawn = DRAWN.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some((at, _)) = drawn.iter().rev().take_while(|(_, r)| *r >= rev).last() {
-                taken.push(ms(*at - start));
-                break;
-            }
-            if nsh_core::time::now() - start > Duration::from_secs(5) {
-                break;
+            let mut frames = drawn.iter().filter(|(_, r)| *r >= rev).map(|(at, _)| *at);
+            if let Some(mut last) = frames.next() {
+                let more = frames.any(|at| {
+                    let over = at - last > QUIET;
+                    last = if over { last } else { at };
+                    over
+                });
+                if more || nsh_core::time::now() - last > QUIET {
+                    return Some(last);
+                }
             }
         }
+        nsh_core::element::timer(Duration::from_millis(1)).await;
+    }
+    None
+}
+
+/// Shows `times` pictures of the video, each once the last one is on screen.
+async fn pictures(editor: Editor, times: u32) -> Value {
+    let mut taken = Vec::new();
+    for n in 0..times {
+        let before = PICTURES.load(Ordering::Relaxed);
+        let start = nsh_core::time::now();
+        editor.seek(1000 + n as i32 * 42);
+        while PICTURES.load(Ordering::Relaxed) == before && nsh_core::time::now() - start < Duration::from_secs(1) {
+            nsh_core::element::timer(Duration::from_micros(200)).await;
+        }
+        taken.push(ms(nsh_core::time::now() - start));
     }
     spread(taken)
 }
@@ -154,50 +214,67 @@ pub(crate) async fn start(editor: Editor) {
     mark();
     // The first frame that shows the opened script.
     let mut ready = Value::Null;
-    for _ in 0..600 {
-        next_frame().await;
-        let first = DRAWN.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|d| d.1 > 0).map(|d| d.0);
-        if let Some(first) = first {
-            // The time of day of that frame; the script knows when it began.
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
-                ready = json!(ms(since.saturating_sub(nsh_core::time::now() - first)));
-            }
-            let _ = first;
-            break;
+    if let Some(first) = until_shown(1).await {
+        // The time of day of that frame; the script knows when it began.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+            ready = json!(ms(since.saturating_sub(nsh_core::time::now() - first)));
         }
+        let _ = first;
     }
     let rows = editor.document().len();
     if what != "start" {
         nsh_core::element::timer(Duration::from_millis(1500)).await;
     }
-    let time = Duration::from_secs(6);
-    let result = match what.as_str() {
-        "scroll" => every_frame(time, |_| editor.scroll_grid(px(57.0))).await,
-        "jump" => every_frame(time, |n| editor.scroll_grid(px(((n * 7919) % 5000) as f32 - 2500.0))).await,
-        "type" => until_drawn(120, |_| editor.insert_text("ที่")).await,
-        "select" => until_drawn(120, |n| editor.go_to(n as usize * 3 % rows)).await,
-        "undo" => until_drawn(60, |n| if n % 2 == 0 { editor.shift(1000, true) } else { editor.undo() }).await,
-        "drag" => {
-            every_frame(time, |n| {
-                if let Some((span, _)) = untracked(|| editor.active_line()) {
-                    let end = span.start + 1000 + (n as i32 * 8 % 1500);
-                    editor.drag_span(kanisub_core::Span { end, ..span });
-                }
-            })
-            .await
+    let time = Duration::from_secs(4);
+    let nothing = |_| {};
+    let type_one = |_| editor.insert_text("ที่");
+    // One page of the grid at a time, or a turn of the wheel. Not to the top,
+    // which it may be at already.
+    let page = |n: u32| editor.scroll_grid(px((n + 1) as f32 * 380.0));
+    let scroll = |n: u32| editor.scroll_grid(px((n + 1) as f32 * 57.0));
+    let drag = |n: u32| {
+        if let Some((span, _)) = untracked(|| editor.active_line()) {
+            let end = span.start + 1000 + (n as i32 * 8 % 1500);
+            editor.drag_span(kanisub_core::Span { end, ..span });
         }
-        "video" => {
+    };
+    log::info!("bench {what} begins");
+    let result = match what.as_str() {
+        "idle" => {
+            nsh_core::element::timer(time).await;
+            Value::Null
+        }
+        "page" => until_drawn(150, nothing, page).await,
+        "scroll" => until_drawn(150, nothing, scroll).await,
+        // These follow the display, so they need one that is on.
+        "paced_page" => every_frame(time, page).await,
+        "paced_scroll" => every_frame(time, scroll).await,
+        "paced_drag" => every_frame(time, drag).await,
+        "paced_video" => {
             editor.play_pause();
             every_frame(time, |_| {}).await
         }
-        "all" => {
-            editor.select(|s| *s = Selection::at(0));
-            until_drawn(30, |_| editor.select(|s| s.select_all(rows))).await
+        "open" => open(editor, 7).await,
+        "type" => until_drawn(100, nothing, type_one).await,
+        "undo_type" => {
+            let before = |n| {
+                editor.seal();
+                type_one(n);
+            };
+            until_drawn(40, before, |_| editor.undo()).await
         }
+        "select" => until_drawn(100, nothing, |n| editor.go_to(n as usize * 3 % rows)).await,
+        "next" => until_drawn(100, nothing, |n| editor.go_to(n as usize % rows)).await,
+        "shift" => until_drawn(40, nothing, |_| editor.shift(10, true)).await,
+        "undo_shift" => until_drawn(40, |_| editor.shift(1000, true), |_| editor.undo()).await,
+        "drag" => until_drawn(100, nothing, drag).await,
+        "picture" => pictures(editor, 200).await,
+        "all" => until_drawn(30, |_| editor.go_to(0), |_| editor.select(|s| s.select_all(rows))).await,
         _ => Value::Null,
     };
+    log::info!("bench {what} ends");
     let line = json!({ "bench": what, "rows": rows, "ready_at": ready, "result": result }).to_string();
     log::info!("{line}");
     #[cfg(not(target_arch = "wasm32"))]

@@ -69,10 +69,30 @@ fn wave(painter: Painter, peaks: &[(i16, i16)], from: usize, to: usize, middle: 
     path.close_path().fill_color(now(colour)).fill()
 }
 
-fn draw_wave(editor: Editor, shown: Shown) -> Painter {
+/// The lines the display shows. The wave is drawn again when these change, not
+/// with every edit of the script.
+#[derive(Debug, Clone, PartialEq, Default)]
+struct Lines {
+    active: Option<Span>,
+    /// Where the lines around it start and end.
+    ends: Vec<i32>,
+}
+
+impl Lines {
+    fn of(editor: Editor) -> Self {
+        let row = editor.active();
+        editor.with_document(|d| {
+            let near = row.saturating_sub(30)..(row + 30).min(d.len());
+            let ends = near.filter(|r| *r != row).filter_map(|r| d.span(r)).flat_map(|s| [s.start, s.end]);
+            Lines { active: d.span(row), ends: ends.collect() }
+        })
+    }
+}
+
+fn draw_wave(editor: Editor, lines: &Lines, shown: Shown) -> Painter {
     let (width, height) = (shown.size.width, shown.size.height);
     let mut p = Painter::new().fill_color(now(AUDIO)).fill_rect(px(0.0), px(0.0), width, height);
-    let Some((active, _)) = editor.active_line() else { return p };
+    let Some(active) = lines.active else { return p };
     let (left, right) = (shown.x(active.start).max(px(0.0)), shown.x(active.end).min(width));
     if right > left {
         p = p.fill_color(now(AUDIO_LINE)).fill_rect(left, px(0.0), right - left, height);
@@ -88,19 +108,10 @@ fn draw_wave(editor: Editor, shown: Shown) -> Painter {
         let p = wave(p, &columns, left, right, middle, WAVE_LINE);
         wave(p, &columns, right.max(left), columns.len(), middle, WAVE)
     });
-    // The ends of the lines around it.
-    let row = editor.active();
     p = p.fill_color(now(AUDIO_OTHER));
-    editor.with_document(|d| {
-        let near = row.saturating_sub(30)..(row + 30).min(d.len());
-        for span in near.filter(|r| *r != row).filter_map(|r| d.span(r)) {
-            for ms in [span.start, span.end] {
-                if (px(0.0)..width).contains(&shown.x(ms)) {
-                    p = std::mem::take(&mut p).fill_rect(shown.x(ms), px(0.0), px(1.0), height);
-                }
-            }
-        }
-    });
+    for x in lines.ends.iter().map(|ms| shown.x(*ms)).filter(|x| (px(0.0)..width).contains(x)) {
+        p = p.fill_rect(x, px(0.0), px(1.0), height);
+    }
     p
 }
 
@@ -155,7 +166,10 @@ impl End {
 
 /// A marker: a line with feet that point into the line it belongs to.
 fn marker(editor: Editor, shown: Signal<Shown>, end: End) -> impl IntoElement {
-    let at = computed(move || editor.active_line().map(|(span, _)| end.of(span)));
+    let at = computed(move || {
+        let row = editor.active();
+        editor.with_document(|d| d.span(row)).map(|span| end.of(span))
+    });
     let place = move || at.get().map_or(px(-100.0), |ms| shown.get().x(ms));
     let colour = if end == End::Start { START } else { END };
     let foot = move || {
@@ -221,6 +235,7 @@ pub fn audio(editor: Editor) -> impl IntoElement {
         }
     });
 
+    let lines = computed(move || Lines::of(editor));
     let zoom = move |by: isize| {
         shown.update(|s| {
             let middle = s.from + s.length() / 2;
@@ -266,7 +281,7 @@ pub fn audio(editor: Editor) -> impl IntoElement {
                 })
                 .child(
                     // The left button sets the start, the right one the end.
-                    canvas(move || draw_wave(editor, shown.get()))
+                    canvas(move || lines.with(|l| draw_wave(editor, l, shown.get())))
                         .absolute()
                         .inset_0()
                         .label(|| t!("audio.wave"))
