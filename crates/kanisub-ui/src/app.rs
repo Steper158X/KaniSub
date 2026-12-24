@@ -1,0 +1,137 @@
+//! The main window.
+
+use nsh_core::{
+    desktop::WindowAttributes,
+    element::desktop::{self, window as app_window},
+    prelude::*,
+};
+
+use crate::{
+    audio::audio,
+    bench, command,
+    dialogs::dialogs,
+    edit_box::edit_box,
+    editor::{Dock, Editor, Losing, Status},
+    find::{Needle, find_panel},
+    grid::grid,
+    menu::{menu_bar, toolbar},
+    platform::files,
+    settings::Settings,
+    theme::*,
+    video::video,
+};
+
+fn status_line(editor: Editor) -> impl IntoElement {
+    let message = move || match editor.status.get() {
+        Status::Ready => String::new(),
+        Status::Loading(name) => t!("status.loading", name = name),
+        Status::Opened(name, lines) if name.is_empty() => t!("status.new", lines = lines),
+        Status::Opened(name, lines) => t!("status.opened", name = name, lines = lines),
+        Status::Saved(name) => t!("status.saved", name = name),
+        Status::Failed(error) => t!("status.failed", error = error),
+        Status::Replaced(lines) => t!("status.replaced", lines = lines),
+        Status::NotFound => t!("status.not_found"),
+        Status::KeyTaken => t!("status.key_taken"),
+    };
+    let selected = move || {
+        let (selected, active) = editor.selection.with(|s| (s.len(), s.active() + 1));
+        t!("status.selection", line = active, lines = editor.count(), selected = selected)
+    };
+    let part = |content: Text| content.text_size(SMALL).text_color(TEXT);
+    view()
+        .h(px(23.0))
+        .flex_none()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .px(px(6.0))
+        .bg(WINDOW)
+        .border_t_1()
+        .border_color(LINE)
+        .child(part(text(message)).flex_1().truncate())
+        .child(part(text(selected)))
+}
+
+fn title(editor: Editor) -> String {
+    let name = editor.file_name();
+    let name = if name.is_empty() { t!("file.untitled") } else { name };
+    format!("{}{name} – {}", if editor.dirty.get() { "* " } else { "" }, crate::NAME)
+}
+
+fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
+    command::bind(editor);
+    let docked = move |dock: Dock| when(move || editor.find.get() == Some(dock), move || find_panel(editor, dock));
+    view()
+        .flex_1()
+        .bg(WINDOW)
+        .child(menu_bar(editor, settings))
+        .child(toolbar(editor))
+        .child(
+            view()
+                .flex_1()
+                .min_h(px(0.0))
+                .flex_row()
+                .child(
+                    view()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .child(
+                            // Half of a usual window's height, as wide as the
+                            // picture needs on the left.
+                            view()
+                                .h(relative(0.5))
+                                .min_h(px(340.0))
+                                .flex_none()
+                                .flex_row()
+                                .child(
+                                    view()
+                                        .w(relative(0.42))
+                                        .flex_none()
+                                        .border_r_1()
+                                        .border_color(LINE)
+                                        .child(video(editor)),
+                                )
+                                .child(
+                                    view()
+                                        .flex_1()
+                                        .min_w(px(0.0))
+                                        .child(audio(editor))
+                                        .child(edit_box(editor, settings)),
+                                ),
+                        )
+                        .child(grid(editor, settings)),
+                )
+                .child(docked(Dock::Right)),
+        )
+        .child(docked(Dock::Bottom))
+        .child(status_line(editor))
+        .child(dialogs(editor, settings))
+        .child(bench::probe())
+}
+
+#[component]
+pub fn App() -> impl IntoElement {
+    set_tokens(crate::theme::tokens());
+    let settings = Settings::load();
+    let editor = Editor::new();
+    provide_context(Needle::new());
+    editor.run_clock();
+    command::bind_everywhere(editor, settings);
+    desktop::on_quit_request(move || editor.leave(Losing::Quit));
+    spawn(async move {
+        if let Some(opened) = files::at_start().await {
+            editor.load(opened).await;
+        }
+        editor.focus(crate::editor::Place::Text);
+        bench::start(editor).await;
+    });
+    // Only `leave` closes the window: there may be changes to save.
+    let mut attributes = WindowAttributes::default();
+    attributes.close_on_press = Some(false);
+    app_window()
+        .id("main")
+        .title(move || title(editor))
+        .attributes(attributes)
+        .content(move || main_view(editor, settings))
+        .on_close_press(move |_| editor.leave(Losing::Quit))
+}

@@ -1,0 +1,109 @@
+//! `cargo bench -p kanisub-core`: the operations whose cost a user feels in a
+//! very large file, at 10,000 and 100,000 lines.
+
+use std::{hint::black_box, time::Duration};
+
+use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
+use kanisub_core::{Document, Edit, History, Line, Span, ass::Script, peaks::Peaks, stats};
+
+const SIZES: [usize; 2] = [10_000, 100_000];
+const TEXTS: [&str; 4] =
+    ["น้ำใจที่ให้กันไม่เคยหมดไป", "{\\i1}Where are we going?{\\i0}", "ปฏิบัติการครั้งนี้\\Nต้องสำเร็จ", "I told you already."];
+
+fn document(lines: usize) -> Document {
+    (0..lines)
+        .map(|i| {
+            let start = i as i32 * 2500;
+            let line = Line { text: TEXTS[i % TEXTS.len()].into(), ..Line::default() };
+            (Span { start, end: start + 2000 }, line)
+        })
+        .collect()
+}
+
+fn source(lines: usize) -> String {
+    Script {
+        before: "[Script Info]\nTitle: bench\n\n".into(),
+        events: document(lines),
+        other_events: Vec::new(),
+        after: String::new(),
+    }
+    .write()
+}
+
+fn editing(c: &mut Criterion) {
+    let mut group = c.benchmark_group("edit");
+    for lines in SIZES {
+        // Every iteration edits a document whose chunks a history also holds,
+        // as in the program: nothing can be changed in place.
+        let base = document(lines);
+        let history = || {
+            let mut history = History::new(base.clone());
+            history.edit(Edit::Lines, |_| {});
+            history
+        };
+        group.bench_function(BenchmarkId::new("keystroke", lines), |b| {
+            b.iter_batched_ref(
+                history,
+                |h| h.edit(Edit::Typing(lines / 2), |d| d.update(lines / 2, |l| l.text = "ก".into())),
+                BatchSize::SmallInput,
+            );
+        });
+        group.bench_function(BenchmarkId::new("shift_all", lines), |b| {
+            b.iter_batched_ref(history, |h| h.edit(Edit::Times, |d| d.shift(&[0..lines], 40)), BatchSize::SmallInput);
+        });
+        group.bench_function(BenchmarkId::new("undo_shift_all", lines), |b| {
+            b.iter_batched_ref(
+                || {
+                    let mut h = history();
+                    h.edit(Edit::Times, |d| d.shift(&[0..lines], 40));
+                    h
+                },
+                History::undo,
+                BatchSize::SmallInput,
+            );
+        });
+        group.bench_function(BenchmarkId::new("insert_line", lines), |b| {
+            b.iter_batched_ref(
+                history,
+                |h| h.edit(Edit::Lines, |d| d.insert(lines / 2, [(Span::default(), Line::default())])),
+                BatchSize::SmallInput,
+            );
+        });
+    }
+}
+
+fn files(c: &mut Criterion) {
+    let mut group = c.benchmark_group("file");
+    group.sample_size(20);
+    for lines in SIZES {
+        let text = source(lines);
+        let script = Script::parse(&text).unwrap();
+        group.throughput(Throughput::Bytes(text.len() as u64));
+        group.bench_function(BenchmarkId::new("parse", lines), |b| b.iter(|| Script::parse(black_box(&text))));
+        group.bench_function(BenchmarkId::new("write", lines), |b| b.iter(|| black_box(&script).write()));
+    }
+}
+
+fn drawing(c: &mut Criterion) {
+    let line = document(1).line(0).unwrap().clone();
+    c.bench_function("cps", |b| b.iter(|| stats::cps(Span { start: 0, end: 2000 }, black_box(&line))));
+    // Ten minutes of 48 kHz sound.
+    let samples: Vec<i16> = (0..28_800_000_i32).map(|i| (i.wrapping_mul(7919) >> 8) as i16).collect();
+    let mut group = c.benchmark_group("waveform");
+    group.sample_size(10);
+    group.bench_function("build_10min", |b| b.iter(|| Peaks::build(black_box(&samples))));
+    let peaks = Peaks::build(&samples);
+    group.sample_size(100);
+    for per_pixel in [480.0, 14_400.0] {
+        group.bench_function(BenchmarkId::new("columns_1900px", per_pixel), |b| {
+            b.iter(|| peaks.columns(black_box(1000.0), per_pixel, 1900));
+        });
+    }
+}
+
+criterion_group! {
+    name = benches;
+    config = Criterion::default().warm_up_time(Duration::from_millis(500)).measurement_time(Duration::from_secs(2));
+    targets = editing, files, drawing
+}
+criterion_main!(benches);

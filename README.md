@@ -1,0 +1,40 @@
+# KaniSub
+
+A subtitle editor for Windows, written in Rust on [Native Shell](https://nsh.dev) (nsh). Early work: scripts open, edit and
+save; the picture and the sound are test signals until the decoders are in.
+
+## Run
+
+Needs Windows 10 or 11, [rustup](https://rustup.rs) and the Visual Studio C++ build tools with a Windows SDK. The right Rust version
+installs itself. From this folder:
+
+```
+cargo run --release
+```
+
+The first build takes a few minutes. A script can be given on the command line: `cargo run --release -- subtitles.ass`.
+
+Theme and language are in the View menu.
+
+## Check
+
+```
+powershell -ExecutionPolicy Bypass -File tools\check.ps1
+```
+
+Runs formatting, lints, tests, the licence rules (needs `cargo install cargo-deny --locked`) and builds the core for the web.
+
+## Layout
+
+| Path | |
+|---|---|
+| `crates/kanisub-core` | Scripts, editing, undo, search, times, waveform peaks. No interface, no operating system. |
+| `crates/kanisub-ui` | The interface. `src/platform` holds everything that differs between machines. |
+| `crates/kanisub` | The Windows program, on nsh's own Direct2D backend. |
+| `crates/kanisub-gpui` | The same interface on nsh's GPUI backend, for comparison. |
+| `tools` | Checks and measurements. |
+| `docs` | Studies, decisions and plans, in Thai. |
+
+## Licence
+
+Apache-2.0, see [LICENSE](LICENSE). Icons are from [Lucide](https://lucide.dev) (ISC), see `crates/kanisub-ui/assets/icons/LICENSE`.

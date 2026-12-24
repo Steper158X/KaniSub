@@ -1,0 +1,27 @@
+//! KaniSub on Windows, drawn by nsh's own Direct2D backend.
+
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+mod screen;
+
+use nsh_core::element::Root;
+use nsh_platform_windows::{AppOptions, AppSource, run_app, set_ui_sets};
+
+fn main() -> impl std::process::Termination {
+    env_logger::init();
+    set_ui_sets(vec![nsh_base::registry()]);
+    // Test runs keep their settings apart and leave the user's window alone.
+    let set = |name| std::env::var_os(name);
+    run_app(
+        AppSource::Rust(Root::of::<kanisub_ui::App>().translations(kanisub_ui::translations())),
+        AppOptions {
+            title: kanisub_ui::NAME.to_owned(),
+            app_id: kanisub_ui::APP_ID.to_owned(),
+            size: (1586, 862),
+            components: screen::components(),
+            data_dir: set("KANISUB_DATA").map(Into::into),
+            background: set("KANISUB_BACKGROUND").is_some(),
+            ..AppOptions::default()
+        },
+    )
+}
