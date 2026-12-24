@@ -64,7 +64,7 @@ fn undo_restores_and_is_small() {
                 let count = history.document().len();
                 let at = random(count.max(1));
                 history.seal();
-                history.edit(Edit::Lines, |d| match random(9) {
+                let changed = history.edit(Edit::Lines, |d| match random(9) {
                     0 => d.insert(at, (0..random(40)).map(line)),
                     1 => d.remove(at..at + random(40)),
                     2 => d.shift(&[0..at], -(random(5000) as i32)),
@@ -77,9 +77,12 @@ fn undo_restores_and_is_small() {
                     6 => d.set_span(at, Span { start: step, end: step + 10 }),
                     _ => d.update(at, |l| l.text = step.to_string().into()),
                 });
-                now += 1;
-                files.truncate(now);
-                files.push(ass::write(history.document()));
+                // An edit that changes nothing is no step.
+                if changed {
+                    now += 1;
+                    files.truncate(now);
+                    files.push(ass::write(history.document()));
+                }
             }
         }
         assert!(ass::write(history.document()) == files[now], "step {step}");

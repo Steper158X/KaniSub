@@ -1,0 +1,267 @@
+# before
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# delete
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+# down
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# duplicate
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# frame-after
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:00.94,Default,ann,0,0,0,sel act,three words here
+Dialogue: 2,0:00:00.90,0:00:00.94,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.94,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 0,0:00:00.90,0:00:00.94,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+Dialogue: -1,0:00:00.90,0:00:00.94,Default,Ann,0,0,0,sel,eight
+# frame-before
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:00.90,Default,ann,0,0,0,sel act,three words here
+Dialogue: 2,0:00:00.90,0:00:00.94,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 0,0:00:00.90,0:00:00.94,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+Dialogue: -1,0:00:00.90,0:00:00.94,Default,Ann,0,0,0,sel,eight
+# insert-after
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 0,0:00:04.00,0:00:04.10,Default,,0,0,0,,
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# insert-before
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Dialogue: 0,0:00:00.00,0:00:00.90,Default,,0,0,0,,
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# join-first
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:06.60,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+# join-karaoke
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:06.60,Alt,Bob,5,0,0,sel,{\k100}  {\i1}two two{\i0} rest{\k310}three words here{\k180}ห้า{\k20}หก{\k10}eight
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+# join
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:06.60,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest three words here ห้า{\k20}หก eight
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+# sort-actor
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+# sort-effect
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+# sort-end
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+# sort-layer
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+# sort-start
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+# sort-style
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+# sortsel-actor
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# sortsel-effect
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# sortsel-end
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# sortsel-layer
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# sortsel-start
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# sortsel-style
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# split-estimate
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:01.93,Default,ann,0,0,0,sel act,three
+Comment: 1,0:00:01.93,0:00:04.00,Default,ann,0,0,0,sel act,words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# split-frame
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:00.94,Default,ann,0,0,0,sel act,three
+Comment: 1,0:00:00.94,0:00:04.00,Default,ann,0,0,0,sel act,words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# split-keep
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# up
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+# video-after
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 0,0:00:00.90,0:00:03.90,Default,,0,0,0,,
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight
+# video-before
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one
+Dialogue: 2,0:00:01.50,0:00:02.50,Alt,Bob,5,0,0,sel,  {\i1}two two{\i0} rest
+Dialogue: 0,0:00:00.90,0:00:03.90,Default,,0,0,0,,
+Comment: 1,0:00:00.90,0:00:04.00,Default,ann,0,0,0,sel act,three words here
+Dialogue: 1,0:00:01.50,0:00:01.50,Default,,0,0,0,,four
+Dialogue: 0,0:00:04.20,0:00:06.00,Alt,Bob,0,0,0,sel,ห้า{\k20}หก
+Dialogue: 3,0:00:04.10,0:00:06.00,Default,Zed,0,0,0,,six
+Dialogue: 0,0:00:07.00,0:00:09.00,beta,Bob,0,0,0,,seven
+Dialogue: -1,0:00:06.50,0:00:06.60,Default,Ann,0,0,0,sel,eight

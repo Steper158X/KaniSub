@@ -310,6 +310,11 @@ impl Document {
         ChangeSet { row, removed: old_end - row, added: end - row, script }
     }
 
+    pub(crate) fn same(&self, other: &Document) -> bool {
+        let changes = self.changes(other);
+        changes.removed + changes.added == 0 && !changes.script
+    }
+
     /// About how many bytes this document holds that `other` does not.
     pub(crate) fn weight(&self, other: &Document) -> usize {
         let (front, back) = self.common(other);

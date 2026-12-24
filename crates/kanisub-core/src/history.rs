@@ -60,18 +60,23 @@ impl History {
         self.revision
     }
 
-    pub fn edit(&mut self, edit: Edit, change: impl FnOnce(&mut Document)) {
+    /// Whether that changed anything: if not, there is no step to undo.
+    pub fn edit(&mut self, edit: Edit, change: impl FnOnce(&mut Document)) -> bool {
         let joins = !self.sealed
             && matches!(edit, Edit::Typing(_) | Edit::Dragging(_))
             && self.undo.back().is_some_and(|last| last.edit == edit);
         if !joins {
             self.undo.push_back(Step { edit, document: self.now.clone(), revision: self.revision, weight: 0 });
         }
+        change(&mut self.now);
+        if !joins && self.undo.back().is_some_and(|step| self.now.same(&step.document)) {
+            self.undo.pop_back();
+            return false;
+        }
         self.sealed = false;
         self.redo.clear();
         self.newest += 1;
         self.revision = self.newest;
-        change(&mut self.now);
         if let Some(step) = self.undo.back_mut() {
             step.weight = step.document.weight(&self.now);
         }
@@ -79,6 +84,7 @@ impl History {
         while weight > MOST_BYTES && self.undo.len() > 1 {
             weight -= self.undo.pop_front().map_or(0, |step| step.weight);
         }
+        true
     }
 
     /// Ends the step being typed (the caret left the line, the mouse let go).

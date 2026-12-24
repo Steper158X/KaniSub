@@ -477,22 +477,25 @@ pub(crate) fn is_marked(format: &str) -> bool {
     first.is_some_and(|name| name.trim().eq_ignore_ascii_case("marked"))
 }
 
-/// Lines as text for the clipboard, the way they stand in a file.
+/// Lines as text for the clipboard, the way they stand in a file. No row ends
+/// after the last one, so that a line can be pasted into a text.
 pub fn lines_to_text<'a>(lines: impl IntoIterator<Item = (Span, &'a Line)>) -> String {
     let mut out = String::new();
     let frame = Frame::default();
     for (span, line) in lines {
+        if !out.is_empty() {
+            out.push_str("\r\n");
+        }
         write_line(&mut out, span, line, &frame, false);
-        out.push_str("\r\n");
     }
     out
 }
 
 /// Lines out of the clipboard: a file's `Dialogue` and `Comment` rows, and
-/// any other row as the text of a line two seconds long.
+/// any other row as the text of a line with no time yet, as in Aegisub.
 pub fn lines_from_text(text: &str) -> Vec<(Span, Line)> {
     let mut reader = Reader::new();
-    let rows = text.lines().filter(|row| !row.trim().is_empty());
+    let rows = text.split(['\r', '\n']).map(str::trim_start).filter(|row| !row.is_empty());
     rows.map(|row| {
         let line = match row.split_once(':') {
             Some(("Dialogue", rest)) => reader.line(false, rest),
@@ -500,7 +503,7 @@ pub fn lines_from_text(text: &str) -> Vec<(Span, Line)> {
             _ => None,
         };
         line.map_or_else(
-            || (Span { start: 0, end: 2000 }, Line { text: row.into(), ..Line::default() }),
+            || (Span::default(), Line { text: row.trim_end().into(), ..Line::default() }),
             |(span, line, _)| (span, line),
         )
     })

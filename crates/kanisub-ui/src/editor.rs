@@ -6,6 +6,7 @@ use kanisub_core::{
     Document, Edit, History, Line, Selection, Span,
     ass::{self, Loaded},
     charset,
+    edit::{self, Side},
     peaks::Peaks,
     search,
 };
@@ -169,8 +170,21 @@ impl Editor {
 
     fn edit(&self, kind: Edit, change: impl FnOnce(&mut Document)) {
         batch(|| {
-            self.history.update(|h| h.edit(kind, change));
-            self.changed();
+            let mut changed = false;
+            self.history.update(|h| changed = h.edit(kind, change));
+            if changed {
+                self.changed();
+            }
+        });
+    }
+
+    /// Does one of [`edit`]'s commands to the selected lines.
+    fn run(&self, command: impl FnOnce(&mut Document, &mut Selection)) {
+        batch(|| {
+            self.seal();
+            let mut selection = self.selection.with_untracked(Clone::clone);
+            self.edit(Edit::Lines, |document| command(document, &mut selection));
+            self.selection.set(selection);
         });
     }
 
@@ -237,70 +251,28 @@ impl Editor {
     }
 
     pub fn insert_after(&self) {
-        let row = self.active();
-        let (span, line) = self.active_line().unwrap_or_default();
-        let new = Line { style: line.style, ..Line::default() };
-        let span = Span { start: span.end, end: span.end.saturating_add(2000) };
-        batch(|| {
-            self.edit(Edit::Lines, |d| d.insert(row + 1, [(span, new)]));
-            self.go_to((row + 1).min(self.document().len() - 1));
-        });
-    }
-
-    fn selected_lines(&self) -> Vec<(Span, Line)> {
-        let document = self.document();
-        let rows = self.rows().into_iter().flatten();
-        rows.filter_map(|r| Some((document.span(r)?, document.line(r)?.clone()))).collect()
+        self.run(|document, selection| edit::insert(document, selection, Side::After, edit::DURATION));
     }
 
     pub fn copy(&self) {
-        let lines = self.selected_lines();
+        let lines = self.selection.with_untracked(|s| edit::selected(&self.document(), s));
         clipboard::write(ass::lines_to_text(lines.iter().map(|(span, line)| (*span, line))));
     }
 
     pub fn paste(self) {
         work::start(async move {
             let lines = ass::lines_from_text(&clipboard::read().await);
-            self.insert_lines(lines);
+            self.run(|document, selection| edit::paste(document, selection, lines));
         });
     }
 
     pub fn duplicate(&self) {
-        self.insert_lines(self.selected_lines());
-    }
-
-    /// Puts lines after the selected ones and selects them.
-    fn insert_lines(&self, copies: Vec<(Span, Line)>) {
-        let Some(end) = self.rows().last().map(|r| r.end) else { return };
-        let count = copies.len();
-        if count == 0 {
-            return;
-        }
-        batch(|| {
-            self.edit(Edit::Lines, |d| d.insert(end, copies));
-            self.selection.update(|s| {
-                *s = Selection::at(end);
-                s.extend_to(end + count - 1);
-            });
-        });
+        self.run(edit::duplicate);
     }
 
     /// Removes the selected lines. A script always has one to type in.
     pub fn delete(&self) {
-        let rows = self.rows();
-        let Some(first) = rows.first().map(|r| r.start) else { return };
-        batch(|| {
-            self.edit(Edit::Lines, |d| {
-                for rows in rows.into_iter().rev() {
-                    d.remove(rows);
-                }
-                if d.is_empty() {
-                    d.insert(0, [(Span { start: 0, end: 2000 }, Line::default())]);
-                }
-            });
-            let last = self.document().len() - 1;
-            self.go_to(first.min(last));
-        });
+        self.run(edit::delete);
     }
 
     // --- Moving ---
@@ -323,7 +295,11 @@ impl Editor {
             if self.active() + 1 < self.document().len() {
                 self.go_to(self.active() + 1);
             } else {
-                self.insert_after();
+                // However long the lines before it last.
+                let start = self.active_line().map_or(0, |(span, _)| span.end);
+                self.run(|document, selection| {
+                    edit::insert_at(document, selection, Side::After, start, edit::DURATION);
+                });
             }
         }
     }
@@ -394,7 +370,7 @@ impl Editor {
         batch(|| {
             self.styles.set(script.styles().into_iter().map(|style| style.name.into()).collect());
             if script.is_empty() {
-                script.insert(0, [(Span { start: 0, end: 2000 }, Line::default())]);
+                script.insert(0, [edit::first_line()]);
             }
             self.status.set(Status::Opened(name.clone(), script.len()));
             self.around.set(Around { name, place });
