@@ -1,0 +1,11 @@
+{
+  "name": "KaniSub",
+  "id": "app.kanisub.editor",
+  "version": "0.1.0",
+  "build": 1,
+  "rust": ".",
+  "root": "App",
+  "locales": ["th"],
+  "capabilities": { "host": ["file.*"] },
+  "web": { "host": "./web/host.js" }
+}

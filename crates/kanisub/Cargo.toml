@@ -1,0 +1,18 @@
+[package]
+name = "kanisub"
+description = "KaniSub subtitle editor for the desktop."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kanisub-ui.workspace = true
+nsh-core.workspace = true
+nsh-base.workspace = true
+nsh-platform-windows.workspace = true
+env_logger.workspace = true
+log.workspace = true
+
+[lints]
+workspace = true

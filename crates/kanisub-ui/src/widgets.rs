@@ -1,0 +1,215 @@
+//! The few controls every panel is made of.
+
+use nsh_base::{SelectEntry, SelectItem, button, checkbox, radio, select};
+use nsh_core::{element::input, prelude::*};
+
+use crate::{
+    icons::{Icon, icon},
+    theme::*,
+};
+
+/// A button showing an icon, named by `label` for tooltips and screen readers.
+pub fn icon_button(
+    shown: impl Fn() -> Icon + 'static,
+    label: impl Fn() -> String + Clone + 'static,
+    enabled: impl Fn() -> bool + 'static,
+    on_press: impl Fn() + 'static,
+) -> impl IntoElement {
+    let enabled = computed(enabled);
+    button()
+        .on_press(on_press)
+        .disabled(move || !enabled.get())
+        .accessibility_label({
+            let label = label.clone();
+            move || Some(SharedString::from(label()))
+        })
+        .tooltip(hint(label))
+        .size(FIELD)
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .rounded(px(3.0))
+        .text_color(move || if enabled.get() { TEXT } else { DISABLED })
+        .hover(|s| s.bg(HOVER))
+        .active(|s| s.bg(PRESSED))
+        .focus_visible(|s| s.border_1().border_color(ACCENT))
+        .child(dynamic(move || icon(shown())))
+}
+
+pub fn text_button(
+    label: impl IntoReactive<SharedString>,
+    main: bool,
+    on_press: impl Fn() + 'static,
+) -> impl IntoElement {
+    let button = button()
+        .on_press(on_press)
+        .h(px(27.0))
+        .min_w(px(76.0))
+        .px(px(12.0))
+        .items_center()
+        .justify_center()
+        .rounded(px(3.0))
+        .border_1()
+        .border_color(if main { ACCENT } else { FIELD_LINE })
+        .bg(if main { ACCENT } else { WINDOW })
+        .hover(|s| s.opacity(0.88))
+        .active(|s| s.opacity(0.75))
+        .focus_visible(|s| s.border_color(TEXT));
+    button.child(text(label).text_size(px(12.0)).text_color(if main { ON_ACCENT } else { TEXT }))
+}
+
+/// A box holding a field, in the look all fields share.
+pub fn field() -> View {
+    view().h(FIELD).flex_none().flex_row().items_center().border_1().border_color(FIELD_LINE).bg(PAPER).rounded(px(2.0))
+}
+
+/// A line of text that is taken when the user leaves the field or presses
+/// Enter, and put back when `take` refuses it.
+pub fn text_field(
+    value: impl Fn() -> String + Copy + 'static,
+    label: impl Fn() -> String + 'static,
+    take: impl Fn(&str) + Copy + 'static,
+) -> Input {
+    let draft = signal(None::<String>);
+    let done = move || {
+        if let Some(text) = draft.get_untracked() {
+            draft.set(None);
+            if text != untracked(value) {
+                take(&text);
+            }
+        }
+    };
+    input()
+        .value(move || draft.get().unwrap_or_else(value))
+        .on_change(move |text: &str| draft.set(Some(text.to_owned())))
+        .on_submit(move |_: &str| done())
+        .on_blur(done)
+        .select_text_on_focus(true)
+        .label(label)
+        .h_full()
+        .flex_1()
+        .min_w(px(0.0))
+        .px(px(4.0))
+        .text_size(SMALL)
+        .text_color(move || now(TEXT))
+        .selection_color(move || now(TEXT_SELECTED))
+        .caret_color(move || now(TEXT))
+}
+
+pub fn tick(
+    label: impl Fn() -> String + Clone + 'static,
+    on: impl Fn() -> bool + Copy + 'static,
+    set: impl Fn(bool) + 'static,
+) -> impl IntoElement {
+    checkbox()
+        .checked(on)
+        .on_change(move |next: &bool| set(*next))
+        .accessibility_label({
+            let label = label.clone();
+            move || Some(SharedString::from(label()))
+        })
+        .flex_row()
+        .items_center()
+        .gap(px(5.0))
+        .indicator_style(move |s| {
+            s.size(px(14.0))
+                .items_center()
+                .justify_center()
+                .rounded(px(2.0))
+                .border_1()
+                .border_color(FIELD_LINE)
+                .bg(PAPER)
+                .checked(|s| s.bg(ACCENT).border_color(ACCENT))
+        })
+        .indicator(
+            view()
+                .text_color(ON_ACCENT)
+                .child(when(on, || svg(nsh_core::element::ImageSrc::svg_markup(Icon::Check.markup())).size(px(12.0)))),
+        )
+        .child(text(label).text_size(SMALL).text_color(TEXT))
+}
+
+/// One of a few choices that are all in view.
+pub fn one_of(
+    label: impl Fn() -> String + Clone + 'static,
+    on: impl Fn() -> bool + Copy + 'static,
+    choose: impl Fn() + 'static,
+) -> impl IntoElement {
+    let dot = view().size(px(6.0)).rounded_full().bg(ACCENT);
+    radio()
+        .checked(on)
+        .on_change(move |_: &bool| choose())
+        .accessibility_label({
+            let label = label.clone();
+            move || Some(SharedString::from(label()))
+        })
+        .flex_row()
+        .items_center()
+        .gap(px(5.0))
+        .child(
+            view()
+                .size(px(14.0))
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .border_1()
+                .border_color(move || if on() { ACCENT } else { FIELD_LINE })
+                .bg(PAPER)
+                .child(dot.opacity(move || if on() { 1.0_f32 } else { 0.0 })),
+        )
+        .child(text(label).text_size(SMALL).text_color(TEXT))
+}
+
+/// A choice out of a list.
+pub fn choice(
+    items: impl Fn() -> Vec<(String, String)> + Clone + 'static,
+    value: impl Fn() -> String + Clone + 'static,
+    label: impl Fn() -> String + 'static,
+    width: Points,
+    choose: impl Fn(&str) + 'static,
+) -> impl IntoElement {
+    let (shown, names) = (value.clone(), items.clone());
+    let title = move || {
+        let value = value();
+        names().into_iter().find(|(v, _)| *v == value).map_or(value, |(_, title)| title)
+    };
+    select()
+        .items(move || items().into_iter().map(|(v, t)| SelectItem::new(v, t)).collect::<Vec<_>>())
+        .value(move || Some(SharedString::from(shown())))
+        .on_change(move |next: &Option<SharedString>| {
+            if let Some(next) = next {
+                choose(next);
+            }
+        })
+        .accessibility_label(move || Some(SharedString::from(label())))
+        .popup_style(popup)
+        .trigger(
+            field()
+                .w(width)
+                .px(px(5.0))
+                .justify_between()
+                .text_color(TEXT)
+                .hover(|s| s.border_color(ACCENT))
+                .child(text(title).text_size(SMALL).truncate().flex_1())
+                .child(svg(nsh_core::element::ImageSrc::svg_markup(Icon::Down.markup())).size(px(12.0))),
+        )
+        .item_class("focus:bg-accent selected:font-bold")
+        .render_item(|item: &SelectEntry| {
+            text(item.title.clone()).text_size(SMALL).text_color(TEXT).px(px(8.0)).py(px(4.0))
+        })
+}
+
+/// The look of menus and lists over the window.
+pub fn popup<S: Styled>(style: S) -> S {
+    style.bg(RAISED).border_1().border_color(FIELD_LINE).rounded(px(3.0)).py(px(3.0)).shadow_md()
+}
+
+/// What a control says when the pointer rests on it.
+pub fn hint(label: impl Fn() -> String + 'static) -> View {
+    popup(view()).px(px(7.0)).child(text(label).text_size(SMALL).text_color(TEXT))
+}
+
+/// A thin upright line between groups of buttons.
+pub fn divider() -> impl IntoElement {
+    view().w(px(1.0)).h(px(16.0)).mx(px(3.0)).bg(LINE)
+}

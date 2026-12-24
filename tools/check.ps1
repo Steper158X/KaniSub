@@ -1,0 +1,31 @@
+# Everything that has to pass before a change lands. From the repository root:
+#   powershell -ExecutionPolicy Bypass -File tools\check.ps1 [-Gpui]
+# -Gpui also checks the GPUI host, which takes several minutes the first time.
+param([switch]$Gpui)
+$failed = @()
+function Invoke-Check([string]$Name, [string[]]$Cargo) {
+    Write-Host "== $Name"
+    & cargo @Cargo
+    if ($LASTEXITCODE -ne 0) { $script:failed += $Name }
+}
+Push-Location (Split-Path $PSScriptRoot)
+try {
+    Invoke-Check 'format' @('fmt', '--all', '--check')
+    Invoke-Check 'lints' @('clippy', '--all-targets', '--', '-D', 'warnings')
+    Invoke-Check 'tests' @('test')
+    if (Get-Command cargo-deny -ErrorAction SilentlyContinue) {
+        Invoke-Check 'licences' @('deny', 'check', 'licenses', 'bans', 'sources')
+        # The same rules have to refuse a GPL dependency.
+        Write-Host '== licences refuse GPL'
+        # Through cmd: PowerShell 5 makes errors of what a program prints there.
+        $said = cmd /c 'cargo deny --config deny.toml --manifest-path tools/gpl-sample/Cargo.toml check licenses 2>&1' | Out-String
+        if ($LASTEXITCODE -eq 0 -or $said -notmatch 'GPL-3\.0-only') { $failed += 'licences refuse GPL' }
+    } else {
+        $failed += 'licences (run: cargo install cargo-deny --locked)'
+    }
+    # The core has to run in a browser too. rust-toolchain.toml installs the target.
+    Invoke-Check 'core for the web' @('build', '-p', 'kanisub-core', '--target', 'wasm32-unknown-unknown')
+    if ($Gpui) { Invoke-Check 'GPUI host' @('clippy', '-p', 'kanisub-gpui', '--', '-D', 'warnings') }
+} finally { Pop-Location }
+if ($failed) { Write-Host "Failed: $($failed -join ', ')"; exit 1 }
+Write-Host 'All checks passed.'

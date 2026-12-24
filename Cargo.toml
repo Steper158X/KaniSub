@@ -1,0 +1,56 @@
+[workspace]
+resolver = "3"
+members = ["crates/kanisub-core", "crates/kanisub-ui", "crates/kanisub", "crates/kanisub-gpui"]
+# The GPUI host is built only when named (`-p kanisub-gpui`): GPUI and its
+# native dependencies stay out of everyday builds.
+default-members = ["crates/kanisub-core", "crates/kanisub-ui", "crates/kanisub"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace.lints.clippy]
+# Selections are lists of ranges, often of one.
+single_range_in_vec_init = "allow"
+
+[workspace.dependencies]
+kanisub-core = { path = "crates/kanisub-core" }
+kanisub-ui = { path = "crates/kanisub-ui" }
+
+# Native Shell, pinned exactly: upgrade every line together.
+nsh-core = "=0.11.0"
+# Only the text editor of nsh's components: no highlighter, terminal, charts.
+nsh-base = { version = "=0.11.0", default-features = false, features = ["editor"] }
+
+# Runs the interface without a window, for tests.
+nsh-testing = { version = "=0.11.0", default-features = false }
+nsh-engine = { version = "=0.11.0", default-features = false }
+
+nsh-platform-windows = { version = "=0.11.0", default-features = false, features = ["svg"] }
+nsh-platform-gpui = { version = "=0.11.0", default-features = false, features = ["svg"] }
+gpui = { package = "gpui-fast", version = "=0.1.23", default-features = false }
+gpui_platform = { package = "gpui-fast-platform", version = "=0.1.23", default-features = false }
+
+env_logger = "0.11"
+# The version GPUI takes pictures in.
+image = { version = "0.25", default-features = false }
+log = "0.4"
+serde_json = "1"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+# Release code that builds quickly again, for trying things out.
+[profile.quick]
+inherits = "release"
+lto = false
+incremental = true
+
+# Debug builds stay debuggable, but layout and drawing are too slow without
+# optimisation to judge anything by.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
