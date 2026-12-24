@@ -22,7 +22,13 @@ icons! {
     Previous = "skip-back", Next = "skip-forward", Bold = "bold", Italic = "italic",
     Underline = "underline", Strike = "strikethrough", Check = "check", ZoomIn = "zoom-in",
     ZoomOut = "zoom-out", Close = "x", Right = "panel-right", Bottom = "panel-bottom",
-    Down = "chevron-down", Duplicate = "copy-plus", Delete = "trash-2", Add = "plus",
+    Down = "chevron-down", Duplicate = "copy-plus", Delete = "trash-2",
+    MoveUp = "move-up", MoveDown = "move-down", Split = "split", SplitTime = "square-split-horizontal",
+    Join = "merge", Karaoke = "music", Recombine = "combine", PasteOver = "clipboard-list",
+    Paste = "clipboard-paste", Copy = "copy", Cut = "scissors", Swap = "arrow-down-up",
+    SortStart = "arrow-down-narrow-wide", SortEnd = "arrow-down-wide-narrow", SortName = "arrow-down-a-z",
+    Layers = "layers", InsertAfter = "between-horizontal-end", InsertBefore = "between-horizontal-start",
+    SaveAs = "save-all", FindNext = "text-search", SelectAll = "list-checks",
 }
 
 pub fn icon(icon: Icon) -> impl IntoElement {

@@ -178,8 +178,9 @@ pub fn split_at_frame(document: &mut Document, selection: &mut Selection, side: 
 fn copy_blocks(document: &mut Document, selection: &mut Selection, times: impl Fn(&mut Span, Span) -> Span) {
     let mut added = 0;
     let mut blocks = Vec::new();
-    for rows in selection.ranges().to_vec() {
-        let rows = rows.start + added..rows.end + added;
+    let mut new = Vec::new();
+    for rows in selection.ranges() {
+        let rows = rows.start..rows.end.min(document.len());
         let mut copies = Vec::with_capacity(rows.len());
         for row in rows.clone() {
             let Some((old, line)) = document.span(row).zip(document.line(row)) else { continue };
@@ -189,10 +190,12 @@ fn copy_blocks(document: &mut Document, selection: &mut Selection, times: impl F
                 document.set_span(row, span);
             }
         }
+        let start = rows.end + added;
         added += copies.len();
-        blocks.push(rows.end..rows.end + copies.len());
-        document.insert(rows.end, copies);
+        blocks.push(start..rows.end + added);
+        new.push((rows.end, copies));
     }
+    document.insert_each(new);
     if let Some(first) = blocks.first().map(|rows| rows.start) {
         *selection = Selection::of(blocks, first);
     }
@@ -251,9 +254,7 @@ pub fn delete(document: &mut Document, selection: &mut Selection) {
 }
 
 fn remove(document: &mut Document, rows: &[Range<usize>]) {
-    for rows in rows.iter().rev() {
-        document.remove(rows.clone());
-    }
+    document.remove_each(rows);
     if document.is_empty() {
         document.insert(0, [first_line()]);
     }
@@ -422,8 +423,8 @@ pub fn split(document: &mut Document, selection: &mut Selection, at: usize, time
 pub fn split_karaoke(document: &mut Document, selection: &mut Selection) {
     let mut added = 0;
     let mut made = Vec::new();
-    for row in selection.ranges().iter().cloned().flatten().collect::<Vec<_>>() {
-        let row = row + added;
+    let mut parts = Vec::new();
+    for row in selection.ranges().iter().cloned().flatten() {
         let Some((span, line)) = document.span(row).zip(document.line(row).cloned()) else { break };
         let syllables = syllables(span, &line.text);
         if syllables.len() < 2 {
@@ -435,10 +436,12 @@ pub fn split_karaoke(document: &mut Document, selection: &mut Selection) {
             document.update(row, |old| *old = line);
         }
         let new: Vec<_> = new.collect();
-        made.push(row..row + 1 + new.len());
+        let first = row + added;
         added += new.len();
-        document.insert(row + 1, new);
+        made.push(first..row + 1 + added);
+        parts.push((row + 1, new));
     }
+    document.insert_each(parts);
     if let Some(first) = made.first().map(|rows| rows.start) {
         *selection = Selection::of(made, first);
     }

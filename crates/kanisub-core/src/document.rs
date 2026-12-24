@@ -129,7 +129,9 @@ impl FromIterator<(Span, Line)> for Document {
                 document.push_chunk(std::mem::take(&mut spans), std::mem::take(&mut texts));
             }
         }
-        document.push_chunk(spans, texts);
+        if !spans.is_empty() {
+            document.push_chunk(spans, texts);
+        }
         document
     }
 }
@@ -195,60 +197,91 @@ impl Document {
     /// Puts lines before `index` (at the end when it is past it). Rows kept
     /// before them in the file they are from stay there.
     pub fn insert(&mut self, index: usize, new: impl IntoIterator<Item = (Span, Line)>) {
-        let (new_spans, mut new_lines): (Vec<_>, Vec<_>) = new.into_iter().unzip();
-        for line in &mut new_lines {
+        self.insert_each(vec![(index, new.into_iter().collect())]);
+    }
+
+    /// Like [`insert`](Self::insert) at several rows, counted as they are now
+    /// and in order. Many at once cost no more than one for each chunk.
+    pub(crate) fn insert_each(&mut self, mut new: Vec<(usize, Vec<(Span, Line)>)>) {
+        new.retain(|(_, lines)| !lines.is_empty());
+        for (_, line) in new.iter_mut().flat_map(|(_, lines)| lines) {
             if line.kept.as_ref().is_some_and(|kept| !kept.before.is_empty()) {
                 line.keep(|kept| kept.before.clear());
             }
         }
-        if new_spans.is_empty() {
+        if new.is_empty() {
             return;
         }
-        let index = index.min(self.len);
-        // The end belongs to the last chunk.
-        let (at, offset) = match self.find(index) {
-            Some(found) => found,
-            None if self.chunks.is_empty() => {
-                self.fill(0, new_spans, new_lines);
-                return;
+        if self.chunks.is_empty() {
+            self.push_chunk(Vec::new(), Vec::new());
+        }
+        let mut new = new.into_iter().peekable();
+        let old = std::mem::take(&mut self.chunks);
+        let last = old.len() - 1;
+        for (at, chunk) in old.into_iter().enumerate() {
+            // The end belongs to the last chunk.
+            let end = if at == last { usize::MAX } else { chunk.first + chunk.spans.len() };
+            if new.peek().is_none_or(|(row, _)| *row >= end) {
+                self.chunks.push(chunk);
+                continue;
             }
-            None => (self.chunks.len() - 1, index - self.chunks[self.chunks.len() - 1].first),
-        };
-        let old = self.chunks.remove(at);
-        let mut spans = old.spans.to_vec();
-        let mut lines = old.lines.to_vec();
-        spans.splice(offset..offset, new_spans);
-        lines.splice(offset..offset, new_lines);
-        self.fill(at, spans, lines);
+            let (mut spans, mut lines) = (Vec::new(), Vec::new());
+            let mut done = 0;
+            while let Some((row, more)) = new.next_if(|(row, _)| *row < end) {
+                let to = (row - chunk.first).min(chunk.spans.len());
+                spans.extend_from_slice(&chunk.spans[done..to]);
+                lines.extend_from_slice(&chunk.lines[done..to]);
+                done = to;
+                let (more_spans, more_lines): (Vec<_>, Vec<_>) = more.into_iter().unzip();
+                spans.extend(more_spans);
+                lines.extend(more_lines);
+            }
+            spans.extend_from_slice(&chunk.spans[done..]);
+            lines.extend_from_slice(&chunk.lines[done..]);
+            self.fill(spans, lines);
+        }
+        self.renumber();
     }
 
     /// Takes `rows` out. Rows kept before them go before the next line.
     pub fn remove(&mut self, rows: Range<usize>) {
-        let rows = rows.start.min(self.len)..rows.end.min(self.len);
-        if rows.is_empty() {
-            return;
-        }
-        let kept: String =
-            self.rows(rows.clone()).filter_map(|(_, l)| Some(l.kept.as_ref()?.before.as_str())).collect();
-        if !kept.is_empty() {
+        self.remove_each(&[rows]);
+    }
+
+    /// Like [`remove`](Self::remove) for several ranges, in order and with
+    /// lines between them.
+    pub(crate) fn remove_each(&mut self, ranges: &[Range<usize>]) {
+        let len = self.len;
+        let ranges = ranges.iter().map(|rows| rows.start.min(len)..rows.end.min(len));
+        let ranges: Vec<Range<usize>> = ranges.filter(|rows| !rows.is_empty()).collect();
+        for rows in ranges.iter().rev() {
+            let kept: String =
+                self.rows(rows.clone()).filter_map(|(_, l)| Some(l.kept.as_ref()?.before.as_str())).collect();
+            if kept.is_empty() {
+                continue;
+            }
             if rows.end < self.len {
                 self.update(rows.end, |line| line.keep(|k| k.before.insert_str(0, &kept)));
             } else {
                 Arc::make_mut(&mut self.frame).tail.insert_str(0, &kept);
             }
         }
+        let mut left = &ranges[..];
         self.chunks.retain_mut(|chunk| {
-            let from = rows.start.max(chunk.first);
-            let to = rows.end.min(chunk.first + chunk.spans.len());
-            if from >= to {
+            let end = chunk.first + chunk.spans.len();
+            left = &left[left.partition_point(|rows| rows.end <= chunk.first)..];
+            let here = &left[..left.partition_point(|rows| rows.start < end)];
+            if here.is_empty() {
                 return true;
             }
-            if to - from == chunk.spans.len() {
-                return false;
-            }
-            Arc::make_mut(&mut chunk.spans).drain(from - chunk.first..to - chunk.first);
-            Arc::make_mut(&mut chunk.lines).drain(from - chunk.first..to - chunk.first);
-            true
+            // The rows that stay lie between the ranges.
+            let starts = iter::once(chunk.first).chain(here.iter().map(|rows| rows.end));
+            let ends = here.iter().map(|rows| rows.start).chain([end]);
+            let stay = iter::zip(starts, ends).filter(|(from, to)| from < to);
+            let stay: Vec<_> = stay.map(|(from, to)| from - chunk.first..to - chunk.first).collect();
+            chunk.spans = Arc::new(stay.iter().flat_map(|part| &chunk.spans[part.clone()]).copied().collect());
+            chunk.lines = Arc::new(stay.iter().flat_map(|part| &chunk.lines[part.clone()]).cloned().collect());
+            !stay.is_empty()
         });
         self.renumber();
     }
@@ -340,32 +373,28 @@ impl Document {
         Some((chunk, index - self.chunks[chunk].first))
     }
 
+    /// Adds a chunk at the end.
     fn push_chunk(&mut self, spans: Vec<Span>, lines: Vec<Line>) {
-        if spans.is_empty() {
-            return;
-        }
         let first = self.len;
         self.len += spans.len();
         self.chunks.push(Chunk { first, spans: Arc::new(spans), lines: Arc::new(lines) });
     }
 
-    /// Puts lines at chunk `at`, in as many chunks as they need.
-    fn fill(&mut self, at: usize, spans: Vec<Span>, lines: Vec<Line>) {
-        let mut spans = spans.into_iter();
-        let mut lines = lines.into_iter();
+    /// Adds lines at the end, in as many chunks as they need. The chunks are
+    /// not numbered then.
+    fn fill(&mut self, spans: Vec<Span>, lines: Vec<Line>) {
+        if spans.len() <= CHUNK {
+            self.push_chunk(spans, lines);
+            return;
+        }
         // A chunk that just grew past its size splits in two halves, not in a
         // full one and a scrap that the next line would split again.
-        let size = if spans.len() <= CHUNK { CHUNK } else { spans.len().div_ceil(spans.len().div_ceil(CHUNK)) };
-        let mut made = Vec::new();
+        let size = spans.len().div_ceil(spans.len().div_ceil(CHUNK));
+        let mut spans = spans.into_iter();
+        let mut lines = lines.into_iter();
         while spans.len() > 0 {
-            made.push(Chunk {
-                first: 0,
-                spans: Arc::new(spans.by_ref().take(size).collect()),
-                lines: Arc::new(lines.by_ref().take(size).collect()),
-            });
+            self.push_chunk(spans.by_ref().take(size).collect(), lines.by_ref().take(size).collect());
         }
-        self.chunks.splice(at..at, made);
-        self.renumber();
     }
 
     fn renumber(&mut self) {
@@ -393,6 +422,46 @@ mod tests {
 
     fn texts(document: &Document) -> Vec<String> {
         document.iter().map(|(_, l)| l.text.to_string()).collect()
+    }
+
+    /// Many places at once must give what one after another does.
+    #[test]
+    fn edits_at_many_places_match_single_ones() {
+        let mut seed = 11_usize;
+        let mut next = |most: usize| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345) % (1 << 31);
+            seed / 7 % most
+        };
+        for count in [0, 1, CHUNK, 3 * CHUNK + 5] {
+            for every in [1, 2, 40, 700] {
+                let mut together = numbered(count);
+                let mut single = numbered(count);
+                let mut rows: Vec<usize> =
+                    (0..=count).step_by(every).map(|row| (row + next(every)).min(count)).collect();
+                rows.dedup();
+                let new: Vec<_> = rows
+                    .iter()
+                    .map(|&row| (row, (0..next(4)).map(|i| numbered_line(i as i32)).collect::<Vec<_>>()))
+                    .collect();
+                for (row, lines) in new.iter().rev() {
+                    single.insert(*row, lines.clone());
+                }
+                together.insert_each(new);
+                assert_eq!(texts(&together), texts(&single));
+                let mut gone: Vec<Range<usize>> = Vec::new();
+                while let from = gone.last().map_or(0, |rows| rows.end + 1) + next(every)
+                    && from < single.len()
+                {
+                    gone.push(from..(from + 1 + next(every)).min(single.len()));
+                }
+                for rows in gone.iter().rev() {
+                    single.remove(rows.clone());
+                }
+                together.remove_each(&gone);
+                assert_eq!(texts(&together), texts(&single));
+                assert!((0..together.len()).all(|row| together.line(row) == single.line(row)));
+            }
+        }
     }
 
     /// The same edits on a plain `Vec` must give the same lines, and every

@@ -349,6 +349,13 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
                     _ => drag.set(None),
                 }
             })
+            // The menu that opens is about the row under the pointer.
+            .on_mouse_up(move |mouse: &MouseEvent| {
+                let index = at.index();
+                if mouse.button == Some(MouseButton::Right) && !editor.selection.with_untracked(|s| s.contains(index)) {
+                    editor.select(|s| *s = Selection::at(index));
+                }
+            })
             .child(row(editor, settings, columns, height, active_span, at))
     })
     .element_ref(&list_ref)

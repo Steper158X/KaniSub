@@ -19,7 +19,7 @@ fn start(storage: &Arc<MemoryStorage>) -> Headless {
 }
 
 fn choose(app: &mut Headless, path: [&str; 3]) {
-    for item in path {
+    for item in path.into_iter().filter(|item| !item.is_empty()) {
         app.press(item).unwrap();
     }
 }
@@ -69,6 +69,115 @@ fn the_theme_is_remembered() {
     app.press("Theme").unwrap();
     app.press("Light").unwrap();
     assert_eq!(storage.entries()["theme"], "light");
+}
+
+/// A copy of `rows` (`start|text`) as the clipboard has lines.
+fn lines(rows: &[&str]) -> String {
+    let line = |row: &&str| {
+        let (start, text) = row.split_once('|').unwrap();
+        format!("Dialogue: 0,0:00:0{start}.00,0:00:0{start}.50,Default,,0,0,0,,{text}\n")
+    };
+    rows.iter().map(line).collect()
+}
+
+fn english() -> Headless {
+    let storage = MemoryStorage::new([("language".to_owned(), "en".to_owned())]);
+    let mut app = start(&storage);
+    app.wait_for("File").unwrap();
+    app
+}
+
+/// The row that says `text`: the last of those, the edit box is above.
+fn selector(app: &Headless, text: &str) -> String {
+    let count = app.screen().texts().iter().filter(|shown| **shown == text).count();
+    format!("text:{text} >> nth={}", count.saturating_sub(1))
+}
+
+/// The left button on a row. Rows listen to touches and are no buttons.
+fn click(app: &mut Headless, row: &str) {
+    app.drag(&selector(app, row), Default::default(), nsh_testing::DragOptions::default()).unwrap();
+}
+
+/// Those of the texts `of` that rows of the grid have, from the top.
+fn grid(app: &Headless, of: &[&str]) -> Vec<String> {
+    let texts = app.screen().texts();
+    let header = texts.iter().rposition(|text| *text == "CPS").expect("the grid has a header");
+    texts[header..].iter().filter(|text| of.contains(text)).map(ToString::to_string).collect()
+}
+
+#[test]
+fn line_commands_work_from_menus_keys_and_the_right_button() {
+    let mut app = english();
+    let all = ["one", "two", "three", "one two", "{\\k50}one{\\k50}two", "◦one◦two"];
+    let now = |app: &mut Headless, rows: &[&str]| {
+        app.settle();
+        assert_eq!(grid(app, &all), rows);
+    };
+    app.set_clipboard(Some(lines(&["3|three", "1|one", "2|two"])));
+    choose(&mut app, ["Edit", "Paste lines", ""]);
+    app.wait_for("three").unwrap();
+    now(&mut app, &["three", "one", "two"]);
+    choose(&mut app, ["Subtitle", "Sort all lines", "Start time"]);
+    now(&mut app, &["one", "two", "three"]);
+
+    // Two lines can be swapped, but these are three.
+    app.press("Subtitle").unwrap();
+    assert!(app.press("Swap lines").is_err());
+    app.press_key("escape").unwrap();
+
+    // The right button takes the row under it when it is not selected.
+    click(&mut app, "one");
+    app.right_click(&selector(&app, "three")).unwrap();
+    app.press("Duplicate lines").unwrap();
+    now(&mut app, &["one", "two", "three", "three"]);
+    app.press_key("mod+delete").unwrap();
+    now(&mut app, &["one", "two", "three"]);
+
+    click(&mut app, "two");
+    app.press_key("alt+up").unwrap();
+    now(&mut app, &["two", "one", "three"]);
+    app.press_key("alt+down").unwrap();
+    now(&mut app, &["one", "two", "three"]);
+
+    // Joined, and apart again.
+    click(&mut app, "one");
+    app.hold_keys("shift", true).unwrap();
+    click(&mut app, "two");
+    app.hold_keys("shift", false).unwrap();
+    app.right_click(&selector(&app, "one")).unwrap();
+    app.press("Join lines").unwrap();
+    app.press("As karaoke").unwrap();
+    now(&mut app, &["◦one◦two", "three"]);
+    choose(&mut app, ["Subtitle", "Split lines", "Split by karaoke"]);
+    now(&mut app, &["one", "two", "three"]);
+    app.press_key("mod+z").unwrap();
+    app.press_key("mod+z").unwrap();
+    now(&mut app, &["one", "two", "three"]);
+
+    // Only the text is pasted over unless more is chosen.
+    app.set_clipboard(Some(lines(&["9|three"])));
+    click(&mut app, "one");
+    app.press_key("mod+shift+v").unwrap();
+    app.press("Paste").unwrap();
+    app.wait_for("Lines changed: 1").unwrap();
+    now(&mut app, &["three", "two", "three"]);
+    assert!(!app.shows("0:00:09.00"));
+}
+
+#[test]
+fn a_line_splits_at_the_caret() {
+    let mut app = english();
+    app.set_clipboard(Some(lines(&["1|น้ำใจ two"])));
+    choose(&mut app, ["Edit", "Paste lines", ""]);
+    app.wait_for("text:น้ำใจ two").unwrap();
+    app.settle();
+    app.press_key("end").unwrap();
+    for _ in 0..3 {
+        app.press_key("left").unwrap();
+    }
+    choose(&mut app, ["Subtitle", "Split lines", "At the cursor, both keep the times"]);
+    app.settle();
+    assert_eq!(grid(&app, &["น้ำใจ", "two", "น้ำใจ two"]), ["น้ำใจ", "two"], "{:?}", app.screen().texts());
 }
 
 #[test]

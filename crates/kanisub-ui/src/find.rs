@@ -4,7 +4,7 @@
 use nsh_core::{element::input, prelude::*};
 
 use crate::{
-    editor::{Dock, Editor},
+    editor::{Dock, Editor, Needle},
     icons::Icon,
     platform::fonts,
     theme::*,
@@ -29,9 +29,8 @@ fn live(value: Signal<String>, name: fn() -> String) -> Input {
 
 /// The panel, in the shape its side of the window gives it.
 pub fn find_panel(editor: Editor, dock: Dock) -> impl IntoElement {
-    let needle = use_context::<Needle>().expect("the app provides the search");
-    let (find, with, case) = (needle.find, needle.with, needle.match_case);
-    let next = move || editor.find_next(&find.get_untracked(), case.get_untracked());
+    let Needle { find, with, match_case: case } = editor.needle;
+    let next = move || editor.find_next();
     let other = if dock == Dock::Right { Dock::Bottom } else { Dock::Right };
     let head = view()
         .flex_row()
@@ -59,13 +58,7 @@ pub fn find_panel(editor: Editor, dock: Dock) -> impl IntoElement {
         .gap(px(6.0))
         .child(tick(|| t!("find.match_case"), move || case.get(), move |on| case.set(on)))
         .child(text_button(|| t!("find.next"), true, next))
-        .child(text_button(
-            || t!("find.replace_all"),
-            false,
-            move || {
-                editor.replace_all(&find.get_untracked(), &with.get_untracked(), case.get_untracked());
-            },
-        ));
+        .child(text_button(|| t!("find.replace_all"), false, move || editor.replace_all()));
     let panel =
         view().bg(WINDOW).border_color(LINE).p(px(8.0)).gap(px(8.0)).flex_none().font_family(fonts::interface());
     match dock {
@@ -74,19 +67,5 @@ pub fn find_panel(editor: Editor, dock: Dock) -> impl IntoElement {
             .border_t_1()
             .child(head)
             .child(view().flex_row().gap(px(10.0)).child(fields.flex_1()).child(actions.flex_row().items_center())),
-    }
-}
-
-/// What is looked for, kept while the panel is moved or closed.
-#[derive(Clone, Copy, PartialEq)]
-pub struct Needle {
-    find: Signal<String>,
-    with: Signal<String>,
-    match_case: Signal<bool>,
-}
-
-impl Needle {
-    pub fn new() -> Self {
-        Needle { find: signal(String::new()), with: signal(String::new()), match_case: signal(false) }
     }
 }

@@ -1,7 +1,7 @@
 //! Dialogs. They are drawn in the window over everything else, never as a
 //! window of their own, so they work the same in a browser tab.
 
-use kanisub_core::time;
+use kanisub_core::{edit::Field, time};
 use nsh_base::dialog;
 use nsh_core::prelude::*;
 
@@ -11,6 +11,22 @@ use crate::{
     theme::{self, *},
     widgets::{choice, field, one_of, text_button, text_field, tick},
 };
+
+/// What pasting over can change, in the order it is offered. The place says
+/// which bit of the setting it is.
+const FIELDS: [(Field, fn() -> String); 11] = [
+    (Field::Comment, || t!("edit.comment")),
+    (Field::Layer, || t!("sort.layer")),
+    (Field::Start, || t!("sort.start")),
+    (Field::End, || t!("sort.end")),
+    (Field::Style, || t!("grid.style")),
+    (Field::Actor, || t!("grid.actor")),
+    (Field::MarginLeft, || t!("edit.margin_left")),
+    (Field::MarginRight, || t!("edit.margin_right")),
+    (Field::MarginVertical, || t!("edit.margin_vertical")),
+    (Field::Effect, || t!("grid.effect")),
+    (Field::Text, || t!("grid.text")),
+];
 
 /// A button beside a dialog's main one, and what it does.
 type Choice = (fn() -> String, Box<dyn Fn()>);
@@ -144,6 +160,36 @@ fn shift(editor: Editor) -> impl IntoElement {
     frame(editor, || t!("command.shift"), 380.0, contents, (|| t!("shift.ok"), ok), vec![cancel(editor)])
 }
 
+fn paste_over(editor: Editor, settings: Settings) -> impl IntoElement {
+    let chosen = settings.paste_over;
+    let bits = |fields: &[Field]| {
+        FIELDS.iter().enumerate().filter(|(_, (f, _))| fields.contains(f)).map(|(n, _)| 1 << n).sum::<u32>()
+    };
+    let all = (1 << FIELDS.len()) - 1;
+    let mut ticks = view().gap(px(8.0));
+    for (n, (_, name)) in FIELDS.iter().enumerate() {
+        let on = move || chosen.get() & 1 << n != 0;
+        ticks = ticks.child(tick(*name, on, move |_| chosen.update(|c| *c ^= 1 << n)));
+    }
+    let quick = move |name: fn() -> String, bits: u32| text_button(name, false, move || chosen.set(bits));
+    let contents = view().gap(px(12.0)).child(label(|| t!("paste_over.what"))).child(ticks).child(
+        view()
+            .flex_row()
+            .gap(px(6.0))
+            .child(quick(|| t!("paste_over.all"), all))
+            .child(quick(|| t!("paste_over.none"), 0))
+            .child(quick(|| t!("paste_over.times"), bits(&[Field::Start, Field::End])))
+            .child(quick(|| t!("grid.text"), bits(&[Field::Text]))),
+    );
+    let ok = move || {
+        let chosen = chosen.get_untracked();
+        let fields = FIELDS.iter().enumerate().filter(|(n, _)| chosen & 1 << n != 0);
+        editor.modal.set(None);
+        editor.paste_over(fields.map(|(_, (field, _))| *field).collect());
+    };
+    frame(editor, || t!("command.paste_over"), 400.0, contents, (|| t!("paste_over.ok"), ok), vec![cancel(editor)])
+}
+
 fn whole(value: Signal<u32>, name: fn() -> String, least: u32, most: u32) -> impl IntoElement {
     setting(
         name,
@@ -204,7 +250,7 @@ fn preferences(editor: Editor, settings: Settings) -> impl IntoElement {
         contents = contents.child(flag(|| t!("preferences.global_play_key"), settings.global_play_key));
     }
     contents = contents.child(section(|| t!("preferences.keys")));
-    for command in crate::command::Command::ALL {
+    for command in crate::command::Command::WITH_KEYS.iter().copied() {
         if let Some(keys) = command.keys() {
             contents = contents.child(
                 view()
@@ -261,6 +307,7 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
     dynamic(move || {
         editor.modal.get().map(|modal| match modal {
             Modal::Shift => shift(editor).into_element(),
+            Modal::PasteOver => paste_over(editor, settings).into_element(),
             Modal::Preferences => preferences(editor, settings).into_element(),
             Modal::About => about(editor).into_element(),
             Modal::Discard(losing) => discard(editor, losing).into_element(),

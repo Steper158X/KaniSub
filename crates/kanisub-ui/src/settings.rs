@@ -16,6 +16,8 @@ pub struct Settings {
     pub cps_warning: Signal<u32>,
     pub cps_error: Signal<u32>,
     pub grid_text: Signal<u32>,
+    /// The fields pasting over changes, a bit for each.
+    pub paste_over: Signal<u32>,
 }
 
 fn kept<T: PartialEq + ToString + std::str::FromStr + 'static>(key: &'static str, default: T) -> Signal<T> {
@@ -48,6 +50,8 @@ impl Settings {
             cps_warning: kept("cps_warning", 15),
             cps_error: kept("cps_error", 30),
             grid_text: kept("grid_text", 11),
+            // The text.
+            paste_over: kept("paste_over", 1 << 10),
         }
     }
 

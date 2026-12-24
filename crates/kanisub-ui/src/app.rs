@@ -12,9 +12,9 @@ use crate::{
     dialogs::dialogs,
     edit_box::edit_box,
     editor::{Dock, Editor, Losing, Status},
-    find::{Needle, find_panel},
+    find::find_panel,
     grid::grid,
-    menu::{menu_bar, toolbar},
+    menu::{menu_bar, toolbar, with_line_menu},
     platform::files,
     settings::Settings,
     theme::*,
@@ -100,7 +100,7 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
                                         .child(edit_box(editor, settings)),
                                 ),
                         )
-                        .child(grid(editor, settings)),
+                        .child(with_line_menu(editor, grid(editor, settings))),
                 )
                 .child(docked(Dock::Right)),
         )
@@ -115,7 +115,6 @@ pub fn App() -> impl IntoElement {
     set_tokens(crate::theme::tokens());
     let settings = Settings::load();
     let editor = Editor::new();
-    provide_context(Needle::new());
     editor.run_clock();
     command::bind_everywhere(editor, settings);
     desktop::on_quit_request(move || editor.leave(Losing::Quit));

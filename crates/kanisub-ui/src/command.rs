@@ -1,11 +1,16 @@
 //! What the user can ask for, once: menus, the toolbar and the keyboard all
 //! read this table.
 
-use nsh_core::{keymap::When, prelude::*};
+use kanisub_core::edit::{self, Join, Side, SortBy, Times};
+use nsh_core::{
+    keymap::When::{self, Always, NotEditing},
+    prelude::*,
+};
 
 use crate::{
     editor::{Dock, Editor, Losing, Modal},
     icons::Icon,
+    platform::media,
     settings::Settings,
 };
 
@@ -19,13 +24,33 @@ pub enum Command {
     Undo,
     Redo,
     Insert,
+    InsertBefore,
+    InsertAtTime,
+    InsertBeforeAtTime,
     Duplicate,
     Delete,
     Cut,
     Copy,
     Paste,
+    PasteOver,
     SelectAll,
+    MoveUp,
+    MoveDown,
+    Swap,
+    /// At the caret: both parts keep the times, or share them.
+    SplitKeep,
+    SplitEstimate,
+    SplitAtFrame,
+    /// Copies the lines and cuts them at the shown picture.
+    SplitBefore,
+    SplitAfter,
+    SplitKaraoke,
+    Join(Join),
+    Recombine,
+    /// All lines, or only the selected ones.
+    Sort(SortBy, bool),
     Find,
+    FindNext,
     Shift,
     PlayPause,
     PlayLine,
@@ -37,115 +62,171 @@ pub enum Command {
     About,
 }
 
+use Command::*;
+
 impl Command {
-    pub const ALL: [Command; 24] = [
-        Command::New,
-        Command::Open,
-        Command::Save,
-        Command::SaveAs,
-        Command::Quit,
-        Command::Undo,
-        Command::Redo,
-        Command::Insert,
-        Command::Duplicate,
-        Command::Delete,
-        Command::Cut,
-        Command::Copy,
-        Command::Paste,
-        Command::SelectAll,
-        Command::Find,
-        Command::Shift,
-        Command::PlayPause,
-        Command::PlayLine,
-        Command::PreviousLine,
-        Command::NextLine,
-        Command::ToStart,
-        Command::ToEnd,
-        Command::Preferences,
-        Command::About,
+    /// Those with a keystroke, in the order the preferences list them.
+    pub const WITH_KEYS: &[Command] = &[
+        New,
+        Open,
+        Save,
+        SaveAs,
+        Quit,
+        Undo,
+        Redo,
+        Cut,
+        Copy,
+        Paste,
+        PasteOver,
+        SelectAll,
+        Find,
+        FindNext,
+        Insert,
+        Delete,
+        MoveUp,
+        MoveDown,
+        SplitBefore,
+        SplitAfter,
+        PreviousLine,
+        NextLine,
+        Shift,
+        PlayPause,
+        PlayLine,
+        ToStart,
+        ToEnd,
     ];
 
     pub fn label(self) -> String {
         match self {
-            Command::New => t!("command.new"),
-            Command::Open => t!("command.open"),
-            Command::Save => t!("command.save"),
-            Command::SaveAs => t!("command.save_as"),
-            Command::Quit => t!("command.quit"),
-            Command::Undo => t!("command.undo"),
-            Command::Redo => t!("command.redo"),
-            Command::Insert => t!("command.insert"),
-            Command::Duplicate => t!("command.duplicate"),
-            Command::Delete => t!("command.delete"),
-            Command::Cut => t!("command.cut"),
-            Command::Copy => t!("command.copy"),
-            Command::Paste => t!("command.paste"),
-            Command::SelectAll => t!("command.select_all"),
-            Command::Find => t!("command.find"),
-            Command::Shift => t!("command.shift"),
-            Command::PlayPause => t!("command.play_pause"),
-            Command::PlayLine => t!("command.play_line"),
-            Command::PreviousLine => t!("command.previous_line"),
-            Command::NextLine => t!("command.next_line"),
-            Command::ToStart => t!("command.to_start"),
-            Command::ToEnd => t!("command.to_end"),
-            Command::Preferences => t!("command.preferences"),
-            Command::About => t!("command.about"),
+            New => t!("command.new"),
+            Open => t!("command.open"),
+            Save => t!("command.save"),
+            SaveAs => t!("command.save_as"),
+            Quit => t!("command.quit"),
+            Undo => t!("command.undo"),
+            Redo => t!("command.redo"),
+            Insert => t!("command.insert"),
+            InsertBefore => t!("command.insert_before"),
+            InsertAtTime => t!("command.insert_at_time"),
+            InsertBeforeAtTime => t!("command.insert_before_at_time"),
+            Duplicate => t!("command.duplicate"),
+            Delete => t!("command.delete"),
+            Cut => t!("command.cut"),
+            Copy => t!("command.copy"),
+            Paste => t!("command.paste"),
+            PasteOver => t!("command.paste_over"),
+            SelectAll => t!("command.select_all"),
+            MoveUp => t!("command.move_up"),
+            MoveDown => t!("command.move_down"),
+            Swap => t!("command.swap"),
+            SplitKeep => t!("command.split_keep"),
+            SplitEstimate => t!("command.split_estimate"),
+            SplitAtFrame => t!("command.split_at_frame"),
+            SplitBefore => t!("command.split_before"),
+            SplitAfter => t!("command.split_after"),
+            SplitKaraoke => t!("command.split_karaoke"),
+            Join(Join::Texts) => t!("command.join_texts"),
+            Join(Join::First) => t!("command.join_first"),
+            Join(Join::Karaoke) => t!("command.join_karaoke"),
+            Recombine => t!("command.recombine"),
+            Sort(SortBy::Start, _) => t!("sort.start"),
+            Sort(SortBy::End, _) => t!("sort.end"),
+            Sort(SortBy::Style, _) => t!("sort.style"),
+            Sort(SortBy::Actor, _) => t!("sort.actor"),
+            Sort(SortBy::Effect, _) => t!("sort.effect"),
+            Sort(SortBy::Layer, _) => t!("sort.layer"),
+            Find => t!("command.find"),
+            FindNext => t!("find.next"),
+            Shift => t!("command.shift"),
+            PlayPause => t!("command.play_pause"),
+            PlayLine => t!("command.play_line"),
+            PreviousLine => t!("command.previous_line"),
+            NextLine => t!("command.next_line"),
+            ToStart => t!("command.to_start"),
+            ToEnd => t!("command.to_end"),
+            Preferences => t!("command.preferences"),
+            About => t!("command.about"),
         }
     }
 
     pub fn icon(self) -> Option<Icon> {
         Some(match self {
-            Command::New => Icon::New,
-            Command::Open => Icon::Open,
-            Command::Save => Icon::Save,
-            Command::Undo => Icon::Undo,
-            Command::Redo => Icon::Redo,
-            Command::Insert => Icon::Add,
-            Command::Duplicate => Icon::Duplicate,
-            Command::Delete => Icon::Delete,
-            Command::Find => Icon::Search,
-            Command::Shift => Icon::Clock,
-            Command::PlayPause => Icon::Play,
-            Command::Preferences => Icon::Settings,
-            Command::PreviousLine => Icon::Previous,
-            Command::NextLine => Icon::Next,
+            New => Icon::New,
+            Open => Icon::Open,
+            Save => Icon::Save,
+            SaveAs => Icon::SaveAs,
+            Undo => Icon::Undo,
+            Redo => Icon::Redo,
+            Insert | InsertAtTime => Icon::InsertAfter,
+            InsertBefore | InsertBeforeAtTime => Icon::InsertBefore,
+            Duplicate => Icon::Duplicate,
+            Delete => Icon::Delete,
+            Cut => Icon::Cut,
+            Copy => Icon::Copy,
+            Paste => Icon::Paste,
+            PasteOver => Icon::PasteOver,
+            SelectAll => Icon::SelectAll,
+            MoveUp => Icon::MoveUp,
+            MoveDown => Icon::MoveDown,
+            Swap => Icon::Swap,
+            SplitKeep | SplitEstimate | SplitAtFrame | SplitKaraoke => Icon::Split,
+            SplitBefore | SplitAfter => Icon::SplitTime,
+            Join(Join::Karaoke) => Icon::Karaoke,
+            Join(_) => Icon::Join,
+            Recombine => Icon::Recombine,
+            Sort(SortBy::Start, _) => Icon::SortStart,
+            Sort(SortBy::End, _) => Icon::SortEnd,
+            Sort(SortBy::Layer, _) => Icon::Layers,
+            Sort(..) => Icon::SortName,
+            Find => Icon::Search,
+            FindNext => Icon::FindNext,
+            Shift => Icon::Clock,
+            PlayPause => Icon::Play,
+            Preferences => Icon::Settings,
+            PreviousLine => Icon::Previous,
+            NextLine => Icon::Next,
             _ => return None,
         })
     }
 
-    /// The keystroke, and whether it works while a text is being typed.
-    pub fn shortcut(self) -> Option<(&'static str, When)> {
-        Some(match self {
-            Command::New => ("mod+n", When::Always),
-            Command::Open => ("mod+o", When::Always),
-            Command::Save => ("mod+s", When::Always),
-            Command::SaveAs => ("mod+shift+s", When::Always),
-            Command::Quit => ("mod+q", When::Always),
-            Command::Undo => ("mod+z", When::Always),
-            Command::Redo => ("mod+y", When::Always),
-            Command::Insert => ("insert", When::NotEditing),
-            Command::Duplicate => ("mod+d", When::Always),
-            Command::Delete => ("delete", When::NotEditing),
-            Command::Cut => ("mod+x", When::NotEditing),
-            Command::Copy => ("mod+c", When::NotEditing),
-            Command::Paste => ("mod+v", When::NotEditing),
-            Command::SelectAll => ("mod+a", When::NotEditing),
-            Command::Find => ("mod+f", When::Always),
-            Command::Shift => ("mod+i", When::Always),
-            Command::PlayPause => ("mod+p", When::Always),
-            Command::PlayLine => ("mod+r", When::Always),
-            Command::PreviousLine => ("mod+up", When::Always),
-            Command::NextLine => ("mod+down", When::Always),
-            Command::ToStart => ("mod+1", When::Always),
-            Command::ToEnd => ("mod+2", When::Always),
-            _ => return None,
-        })
+    /// Its keystrokes, Aegisub's where it has one, and whether each works
+    /// while a text is being typed. Menus show the first.
+    pub fn shortcuts(self) -> &'static [(&'static str, When)] {
+        match self {
+            New => &[("mod+n", Always)],
+            Open => &[("mod+o", Always)],
+            Save => &[("mod+s", Always), ("f2", Always)],
+            SaveAs => &[("mod+shift+s", Always)],
+            Quit => &[("mod+q", Always)],
+            Undo => &[("mod+z", Always)],
+            Redo => &[("mod+y", Always)],
+            Insert => &[("insert", NotEditing)],
+            Delete => &[("mod+delete", Always), ("delete", NotEditing)],
+            Cut => &[("mod+x", NotEditing)],
+            Copy => &[("mod+c", NotEditing)],
+            Paste => &[("mod+v", NotEditing)],
+            PasteOver => &[("mod+shift+v", Always)],
+            SelectAll => &[("mod+a", NotEditing)],
+            MoveUp => &[("alt+up", Always)],
+            MoveDown => &[("alt+down", Always)],
+            SplitBefore => &[("mod+d", Always)],
+            SplitAfter => &[("mod+shift+d", Always)],
+            Find => &[("mod+f", Always), ("mod+h", Always)],
+            FindNext => &[("f3", Always)],
+            Shift => &[("mod+i", Always)],
+            PlayPause => &[("mod+p", Always)],
+            PlayLine => &[("mod+r", Always)],
+            PreviousLine => &[("mod+up", Always)],
+            NextLine => &[("mod+down", Always)],
+            ToStart => &[("mod+1", Always)],
+            ToEnd => &[("mod+2", Always)],
+            _ => &[],
+        }
     }
 
     /// The keystroke as it is printed in a menu.
     pub fn keys(self) -> Option<String> {
-        let (keys, _) = self.shortcut()?;
+        let (keys, _) = self.shortcuts().first()?;
         let names = keys.split('+').map(|key| match key {
             "mod" => "Ctrl".to_owned(),
             key => key[..1].to_uppercase() + &key[1..],
@@ -153,12 +234,31 @@ impl Command {
         Some(names.collect::<Vec<_>>().join("+"))
     }
 
+    /// Whether there is anything for it to do now.
     pub fn enabled(self, editor: Editor) -> bool {
+        let selected = || editor.selection.with(kanisub_core::Selection::len);
         match self {
-            Command::Undo => editor.can_undo(),
-            Command::Redo => editor.can_redo(),
-            Command::PreviousLine => editor.active() > 0,
-            Command::NextLine => editor.active() + 1 < editor.count(),
+            Undo => editor.can_undo(),
+            Redo => editor.can_redo(),
+            PreviousLine => editor.active() > 0,
+            NextLine => editor.active() + 1 < editor.count(),
+            Join(_) | Recombine | Sort(_, true) => selected() > 1,
+            Swap => selected() == 2,
+            Sort(_, false) => editor.count() > 1,
+            // Not when they are at that end already.
+            MoveUp => editor.selection.with(|s| s.ranges().last().is_some_and(|rows| rows.end > s.len())),
+            MoveDown => {
+                let count = editor.count();
+                editor.selection.with(|s| s.ranges().first().is_some_and(|rows| rows.start + s.len() < count))
+            }
+            SplitKaraoke => {
+                let is_sung =
+                    |(_, line): (_, &kanisub_core::Line)| line.text.contains("\\k") || line.text.contains("\\K");
+                editor
+                    .selection
+                    .with(|s| editor.with_document(|d| s.ranges().iter().any(|rows| d.rows(rows.clone()).any(is_sung))))
+            }
+            FindNext => editor.needle.find.with(|text| !text.is_empty()),
             _ => true,
         }
     }
@@ -167,61 +267,91 @@ impl Command {
         if !untracked(|| self.enabled(editor)) {
             return;
         }
+        let time = editor.time.get_untracked();
         match self {
-            Command::New => editor.leave(Losing::New),
-            Command::Open => editor.leave(Losing::Open),
-            Command::Save => editor.save(false),
-            Command::SaveAs => editor.save(true),
-            Command::Quit => editor.leave(Losing::Quit),
-            Command::Undo => editor.undo(),
-            Command::Redo => editor.redo(),
-            Command::Insert => editor.insert_after(),
-            Command::Duplicate => editor.duplicate(),
-            Command::Delete => editor.delete(),
-            Command::Cut => {
+            New => editor.leave(Losing::New),
+            Open => editor.leave(Losing::Open),
+            Save => editor.save(false),
+            SaveAs => editor.save(true),
+            Quit => editor.leave(Losing::Quit),
+            Undo => editor.undo(),
+            Redo => editor.redo(),
+            Insert => editor.run(|d, s| edit::insert(d, s, Side::After, edit::DURATION)),
+            InsertBefore => editor.run(|d, s| edit::insert(d, s, Side::Before, edit::DURATION)),
+            InsertAtTime => editor.run(move |d, s| edit::insert_at(d, s, Side::After, time, edit::DURATION)),
+            InsertBeforeAtTime => editor.run(move |d, s| edit::insert_at(d, s, Side::Before, time, edit::DURATION)),
+            Duplicate => editor.run(edit::duplicate),
+            Delete => editor.run(edit::delete),
+            Cut => {
                 editor.copy();
-                editor.delete();
+                editor.run(edit::delete);
             }
-            Command::Copy => editor.copy(),
-            Command::Paste => editor.paste(),
-            Command::SelectAll => {
+            Copy => editor.copy(),
+            Paste => editor.paste(),
+            PasteOver => editor.modal.set(Some(Modal::PasteOver)),
+            SelectAll => {
                 let count = editor.document().len();
                 editor.select(|s| s.select_all(count));
             }
-            Command::Find => editor.find.update(|f| *f = Some(f.unwrap_or(Dock::Right))),
-            Command::Shift => editor.modal.set(Some(Modal::Shift)),
-            Command::PlayPause => editor.play_pause(),
-            Command::PlayLine => editor.play_line(),
-            Command::PreviousLine => editor.go_to(editor.selection.with_untracked(|s| s.active()) - 1),
-            Command::NextLine => editor.go_to(editor.selection.with_untracked(|s| s.active()) + 1),
-            Command::ToStart | Command::ToEnd => {
+            MoveUp => editor.run(|d, s| edit::shift_rows(d, s, Side::Before)),
+            MoveDown => editor.run(|d, s| edit::shift_rows(d, s, Side::After)),
+            Swap => editor.run(edit::swap),
+            SplitKeep | SplitEstimate | SplitAtFrame => {
+                let at = editor.caret();
+                editor.run(move |d, s| {
+                    let rate = media::framerate();
+                    let times = match self {
+                        SplitKeep => Times::Keep,
+                        SplitEstimate => Times::Estimate,
+                        _ => Times::Frame(&rate, media::frame_at(time)),
+                    };
+                    edit::split(d, s, at, times);
+                });
+            }
+            SplitBefore | SplitAfter => {
+                let side = if self == SplitBefore { Side::Before } else { Side::After };
+                editor.run(move |d, s| edit::split_at_frame(d, s, side, &media::framerate(), media::frame_at(time)));
+            }
+            SplitKaraoke => editor.run(edit::split_karaoke),
+            Join(how) => editor.run(move |d, s| edit::join(d, s, how)),
+            Recombine => editor.run(edit::recombine),
+            Sort(by, only_selected) => editor.run(move |d, s| edit::sort(d, s, by, only_selected)),
+            Find => editor.find.update(|f| *f = Some(f.unwrap_or(Dock::Right))),
+            FindNext => editor.find_next(),
+            Shift => editor.modal.set(Some(Modal::Shift)),
+            PlayPause => editor.play_pause(),
+            PlayLine => editor.play_line(),
+            PreviousLine => editor.go_to(editor.selection.with_untracked(|s| s.active()) - 1),
+            NextLine => editor.go_to(editor.selection.with_untracked(|s| s.active()) + 1),
+            ToStart | ToEnd => {
                 if let Some((span, _)) = untracked(|| editor.active_line()) {
-                    editor.seek(if self == Command::ToStart { span.start } else { span.end });
+                    editor.seek(if self == ToStart { span.start } else { span.end });
                 }
             }
-            Command::Preferences => editor.modal.set(Some(Modal::Preferences)),
-            Command::About => editor.modal.set(Some(Modal::About)),
+            Preferences => editor.modal.set(Some(Modal::Preferences)),
+            About => editor.modal.set(Some(Modal::About)),
         }
     }
 }
 
 /// Binds the keyboard. Keys do nothing behind an open dialog.
 pub fn bind(editor: Editor) {
-    for command in Command::ALL {
-        // nsh keeps Ctrl+Q for itself; it asks `on_quit_request` first.
-        let Some((keys, when)) = command.shortcut().filter(|_| command != Command::Quit) else { continue };
-        let options = KeyOptions {
-            when,
-            repeat: matches!(command, Command::Undo | Command::Redo | Command::PreviousLine | Command::NextLine),
-            // The text field has an undo of its own; the script's includes it.
-            over_focused: true.into(),
-            ..KeyOptions::default()
-        };
-        on_key_with(keys, options, move |_| {
-            if editor.modal.with_untracked(Option::is_none) {
-                command.run(editor);
-            }
-        });
+    // nsh keeps Ctrl+Q for itself; it asks `on_quit_request` first.
+    for &command in Command::WITH_KEYS.iter().filter(|command| **command != Quit) {
+        for &(keys, when) in command.shortcuts() {
+            let options = KeyOptions {
+                when,
+                repeat: matches!(command, Undo | Redo | PreviousLine | NextLine | MoveUp | MoveDown | FindNext),
+                // The text field has an undo of its own; the script's includes it.
+                over_focused: true.into(),
+                ..KeyOptions::default()
+            };
+            on_key_with(keys, options, move |_| {
+                if editor.modal.with_untracked(Option::is_none) {
+                    command.run(editor);
+                }
+            });
+        }
     }
 }
 
@@ -239,4 +369,19 @@ pub fn bind_everywhere(editor: Editor, settings: Settings) {
             });
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_keystroke_does_two_things() {
+        let mut keys: Vec<_> = Command::WITH_KEYS.iter().flat_map(|c| c.shortcuts()).map(|(keys, _)| keys).collect();
+        let count = keys.len();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), count);
+        assert!(Command::WITH_KEYS.iter().all(|command| command.keys().is_some()));
+    }
 }
