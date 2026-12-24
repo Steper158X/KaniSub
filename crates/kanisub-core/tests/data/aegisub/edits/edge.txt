@@ -1,0 +1,84 @@
+# before
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,sel act,first line
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:00.30,0:00:00.40,Default,,0,0,0,,z
+Dialogue: 0,0:00:00.50,0:00:04.00,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.30,0:00:00.60,Default,,0,0,0,sel,last
+# delete
+Dialogue: 0,0:00:00.30,0:00:00.40,Default,,0,0,0,,z
+# down
+Dialogue: 0,0:00:00.30,0:00:00.40,Default,,0,0,0,,z
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,sel act,first line
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:00.50,0:00:04.00,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.30,0:00:00.60,Default,,0,0,0,sel,last
+# duplicate
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,sel act,first line
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,sel act,first line
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:00.30,0:00:00.40,Default,,0,0,0,,z
+Dialogue: 0,0:00:00.50,0:00:04.00,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.30,0:00:00.60,Default,,0,0,0,sel,last
+Dialogue: 0,0:00:00.50,0:00:04.00,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.30,0:00:00.60,Default,,0,0,0,sel,last
+# frame-after
+Dialogue: 0,0:00:01.00,0:00:01.02,Default,,0,0,0,sel act,first line
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:01.02,0:00:03.00,Default,,0,0,0,sel act,first line
+Dialogue: 0,0:00:00.98,0:00:01.02,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:00.30,0:00:00.40,Default,,0,0,0,,z
+Dialogue: 0,0:00:00.50,0:00:01.02,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.30,0:00:00.60,Default,,0,0,0,sel,last
+Dialogue: 0,0:00:01.02,0:00:04.00,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.98,0:00:01.02,Default,,0,0,0,sel,last
+# frame-before
+Dialogue: 0,0:00:01.00,0:00:00.98,Default,,0,0,0,sel act,first line
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:00.98,0:00:03.00,Default,,0,0,0,sel act,first line
+Dialogue: 0,0:00:00.98,0:00:01.02,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:00.30,0:00:00.40,Default,,0,0,0,,z
+Dialogue: 0,0:00:00.50,0:00:00.98,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.30,0:00:00.60,Default,,0,0,0,sel,last
+Dialogue: 0,0:00:00.98,0:00:04.00,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.98,0:00:01.02,Default,,0,0,0,sel,last
+# insert-before
+Dialogue: 0,0:00:00.60,0:00:01.00,Default,,0,0,0,,
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,sel act,first line
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:00.30,0:00:00.40,Default,,0,0,0,,z
+Dialogue: 0,0:00:00.50,0:00:04.00,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.30,0:00:00.60,Default,,0,0,0,sel,last
+# recombine
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,sel act,first line
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:00.30,0:00:00.40,Default,,0,0,0,,z
+Dialogue: 0,0:00:00.50,0:00:04.00,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.30,0:00:00.60,Default,,0,0,0,sel,last
+# split-estimate
+Dialogue: 0,0:00:01.00,0:00:02.11,Default,,0,0,0,sel act,first
+Dialogue: 0,0:00:02.11,0:00:03.00,Default,,0,0,0,sel act,line
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:00.30,0:00:00.40,Default,,0,0,0,,z
+Dialogue: 0,0:00:00.50,0:00:04.00,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.30,0:00:00.60,Default,,0,0,0,sel,last
+# split-frame
+Dialogue: 0,0:00:01.00,0:00:01.02,Default,,0,0,0,sel act,first
+Dialogue: 0,0:00:01.02,0:00:03.00,Default,,0,0,0,sel act,line
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:00.30,0:00:00.40,Default,,0,0,0,,z
+Dialogue: 0,0:00:00.50,0:00:04.00,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.30,0:00:00.60,Default,,0,0,0,sel,last
+# split-keep
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,sel act,first
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,sel act,line
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:00.30,0:00:00.40,Default,,0,0,0,,z
+Dialogue: 0,0:00:00.50,0:00:04.00,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.30,0:00:00.60,Default,,0,0,0,sel,last
+# up
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,sel act,first line
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,sel,second
+Dialogue: 0,0:00:00.50,0:00:04.00,Default,,0,0,0,sel,long one here
+Dialogue: 0,0:00:00.30,0:00:00.60,Default,,0,0,0,sel,last
+Dialogue: 0,0:00:00.30,0:00:00.40,Default,,0,0,0,,z

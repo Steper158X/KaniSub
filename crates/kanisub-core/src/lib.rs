@@ -3,10 +3,12 @@
 pub mod ass;
 pub mod charset;
 pub mod document;
+pub mod edit;
 pub mod format;
 pub mod history;
 pub mod peaks;
 pub mod plain;
+pub mod recovery;
 pub mod script;
 pub mod search;
 pub mod selection;

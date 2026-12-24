@@ -455,3 +455,17 @@ proptest! {
         }
     }
 }
+
+/// The first rows of logs ffmpeg 9.0.1 wrote with each encoder, for a video of
+/// seven scenes. The frames are those `ffprobe` found to be I-frames in the
+/// video from the same run.
+#[test]
+fn logs_of_encoders_name_the_frames_of_the_video() {
+    for (name, log, frames) in [
+        ("x264", include_str!("data/keyframes/x264.log"), &[0, 32, 92, 119][..]),
+        ("x265", include_str!("data/keyframes/x265.log"), &[0, 32, 92, 97]),
+        ("xvid", include_str!("data/keyframes/xvid.log"), &[0, 32, 92, 97, 119]),
+    ] {
+        assert_eq!(parse_keyframes(log).unwrap(), frames, "{name}");
+    }
+}

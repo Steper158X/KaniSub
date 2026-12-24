@@ -19,6 +19,13 @@ impl Selection {
         Selection { ranges: vec![row..row + 1], active: row, anchor: row }
     }
 
+    /// These rows, in any order.
+    pub fn of(rows: impl IntoIterator<Item = Range<usize>>, active: usize) -> Self {
+        let mut selection = Selection { ranges: rows.into_iter().collect(), active, anchor: active };
+        selection.tidy();
+        selection
+    }
+
     pub fn active(&self) -> usize {
         self.active
     }
@@ -79,6 +86,11 @@ impl Selection {
 
     fn add(&mut self, new: Range<usize>) {
         self.ranges.push(new);
+        self.tidy();
+    }
+
+    fn tidy(&mut self) {
+        self.ranges.retain(|r| !r.is_empty());
         self.ranges.sort_by_key(|r| r.start);
         self.ranges.dedup_by(|next, kept| {
             let joins = next.start <= kept.end;
