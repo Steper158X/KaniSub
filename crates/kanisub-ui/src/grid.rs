@@ -2,7 +2,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use kanisub_core::{Selection, stats, time};
+use kanisub_core::{Selection, tags, time};
 use nsh_core::{
     TouchEvent, TouchPhase,
     keymap::{Keystroke, Modifiers},
@@ -134,7 +134,7 @@ fn row(
                 layer: line.layer.to_string(),
                 start: time::format(span.start),
                 end: time::format(span.end),
-                cps: stats::cps(span, line),
+                cps: tags::cps(&line.text, span.duration(), tags::Ignore::ALL),
                 style: line.style.to_string().into(),
                 actor: line.actor.to_string().into(),
                 effect: line.effect.to_string().into(),

@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Read byte for byte.
+crates/kanisub-core/data/* -text
+crates/kanisub-core/tests/data/** -text

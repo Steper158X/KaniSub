@@ -1,6 +1,6 @@
 //! The edit box: everything about the active line.
 
-use kanisub_core::{Line, Span, stats, time};
+use kanisub_core::{Line, Span, tags, time};
 use nsh_base::editor::{
     EditorApi, EditorCommand, EditorDecoration, EditorEdit, EditorPosition, EditorRange, EditorScrollBeyond,
     EditorStyles,
@@ -246,7 +246,7 @@ pub fn edit_box(editor: Editor, settings: Settings) -> impl IntoElement {
     let bar = || view().h(px(26.0)).flex_none().flex_row().items_center().gap(px(3.0)).px(px(3.0));
     let comment = active(editor, |_, line| line.comment);
     let style = active(editor, |_, line| line.style.to_string());
-    let longest = active(editor, |_, line| stats::longest_row(&line.text));
+    let longest = active(editor, |_, line| tags::longest_row(&line.text, tags::Ignore::ALL));
     let format = |icon: Icon, label: fn() -> String, tag: &'static str| {
         icon_button(move || icon, label, || true, move || wrap(editor, tag))
     };
