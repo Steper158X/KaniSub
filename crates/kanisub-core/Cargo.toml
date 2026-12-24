@@ -7,11 +7,16 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-
-unicode-segmentation = "1.12"
+chardetng = "1.0"
+encoding_rs = { version = "0.8.44", default-features = false, features = ["alloc"] }
+fst = "0.4"
+icu_properties = { version = "2.4", default-features = false, features = ["compiled_data"] }
+icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data"] }
+spellbook = "0.4"
 
 [dev-dependencies]
 criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
+proptest = { version = "1.12", default-features = false, features = ["std"] }
 
 [[bench]]
 name = "core"

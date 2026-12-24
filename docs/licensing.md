@@ -106,7 +106,7 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 | FFT | `realfft` 3.5.1 | MIT | build ผ่าน | ใช่ |
 | วาดซับ | libass 0.17.5 | ISC | มี JASSUB ซึ่งเป็น libass ที่ build เป็น WASM | ใช่ ผ่านคนละ build |
 | ตรวจสะกด | `spellbook` 0.4.2 | MPL-2.0 | build ผ่าน | ใช่ |
-| ตัดคำไทย | `icu_segmenter` 2.4.0 | Unicode-3.0 | build ผ่าน | ใช่ |
+| ตัดคำ | `icu_segmenter` 2.4.0; ไทยใช้ `fst` 0.4.7 กับรายการคำของเรา | Unicode-3.0; MIT | build ผ่าน | ใช่ |
 | ตรวจ charset | `chardetng` 1.0.0, `encoding_rs` 0.8.44 | Apache-2.0/MIT; มี BSD-3 | build ผ่าน | ใช่; มี test ภาษาไทยกับ Windows-874 ในแพ็กเกจ |
 | อ่านฟอนต์ | `skrifa` 0.50.0, `fontdb` 0.24.0 | MIT/Apache-2.0, MIT | build ผ่าน | อ่านไฟล์ได้; รายชื่อฟอนต์ในเครื่องต้องผ่าน Local Font Access API (Chromium) |
 | regex | `fancy-regex` 0.22.0 | MIT | build ผ่าน | ใช่ |
@@ -147,11 +147,11 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 |---|---|---|
 | en_US ของ LibreOffice (SCOWL) | แบบ BSD และ public domain | แจกพร้อมโปรแกรม |
 | th_TH ของ LibreOffice | **LGPL** | ไม่แจก ให้ผู้ใช้ติดตั้งเองได้ |
-| `words_th.txt` ของ PyThaiNLP | CC0-1.0 | แจกพร้อมโปรแกรมเป็นรายการคำไทย |
+| `words_th.txt` และ `tnc_freq.txt` ของ PyThaiNLP | CC0-1.0 | แจกพร้อมโปรแกรมเป็นรายการคำไทย |
 | คำพ้องไทยของ LibreOffice | CC0-1.0 | ใช้เมื่อทำคำพ้อง |
 | คำพ้องอังกฤษจาก WordNet | อนุญาตกว้าง ต้องคงประกาศ | ใช้เมื่อทำคำพ้อง |
 
-คุณภาพของรายการคำไทยต่อซับจริงยังไม่ได้ทดสอบ
+คุณภาพของรายการคำไทยอยู่ใน [thai-spelling-and-words.md](decisions/thai-spelling-and-words.md)
 
 ## สิทธิบัตร codec
 

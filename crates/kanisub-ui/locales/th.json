@@ -32,6 +32,7 @@
   "find.find": "ค้นหา", "find.with": "แทนที่ด้วย", "find.match_case": "ตรงตามตัวพิมพ์", "find.next": "ค้นหาถัดไป", "find.replace_all": "แทนที่ทั้งหมด",
   "find.right": "ย้ายไปด้านขวา", "find.bottom": "ย้ายไปด้านล่าง",
   "status.loading": "กำลังเปิด %{name}...", "status.new": "ซับไตเติลใหม่ %{lines} บรรทัด", "status.opened": "เปิด %{name} แล้ว %{lines} บรรทัด",
+  "status.damaged": "เปิด %{name} แล้ว พบจุดที่ไฟล์เสีย %{places} จุด ควรเก็บสำเนาไว้ก่อนบันทึกทับ",
   "status.saved": "บันทึก %{name} แล้ว", "status.failed": "ทำไม่สำเร็จ: %{error}", "status.replaced": "แก้ไขแล้ว %{lines} บรรทัด",
   "status.not_found": "ไม่พบ", "status.key_taken": "มีโปรแกรมอื่นใช้ Ctrl+Alt+P อยู่แล้ว",
   "status.selection": "บรรทัด %{line} จาก %{lines} เลือกอยู่ %{selected}"

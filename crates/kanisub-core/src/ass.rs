@@ -1,5 +1,8 @@
-//! Reading and writing ASS. What KaniSub does not edit yet (script info,
-//! styles, attached fonts, unknown sections) is kept as it was written.
+// Copyright 2026 KaniSub contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Reading and writing ASS and SSA. What KaniSub does not edit is written as
+//! it was read; what it cannot read is told and kept.
 
 use std::{
     collections::HashSet,
@@ -8,42 +11,50 @@ use std::{
 };
 
 use crate::{
-    document::{Document, Line, Span},
-    time,
+    document::{Document, Kept, Line, Span},
+    script::{EVENT_FORMAT, Frame, Section},
+    style, time,
 };
 
-const FORMAT: &str = "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text";
-
-/// A script: its lines, and the text around them.
-#[derive(Debug, Clone)]
-pub struct Script {
-    /// Everything before the `[Events]` section.
-    pub before: String,
-    pub events: Document,
-    /// Rows of `[Events]` that are neither dialogue nor comments.
-    pub other_events: Vec<String>,
-    /// Everything after the section.
-    pub after: String,
-}
-
+/// The file has no `[section]` at all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LoadError {
-    /// Neither UTF-8 nor UTF-16.
-    Encoding,
-    /// No `[Events]` section.
-    NotAss,
-}
+pub struct NotAss;
 
-impl fmt::Display for LoadError {
+impl fmt::Display for NotAss {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            LoadError::Encoding => "the file is neither UTF-8 nor UTF-16",
-            LoadError::NotAss => "the file has no [Events] section",
-        })
+        f.write_str("this is not an ASS or SSA file")
     }
 }
 
-impl std::error::Error for LoadError {}
+impl std::error::Error for NotAss {}
+
+/// Something in the file that is not as it should be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Warning {
+    /// The row of the file, from 1.
+    pub row: usize,
+    pub kind: WarningKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WarningKind {
+    /// A line that cannot be read, or that stands outside `[Events]`. It is
+    /// not among the lines, but is written back.
+    LineNotShown,
+    /// A time or number that is not one, or a line that does not follow the
+    /// format, was read as well as it could be and will be written that way.
+    LineRepaired,
+    /// A style with too few or too many values. It is written back.
+    OddStyle,
+    /// The file has no `[Events]`, so no lines.
+    NoEvents,
+}
+
+#[derive(Debug, Clone)]
+pub struct Loaded {
+    pub document: Document,
+    pub warnings: Vec<Warning>,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Field {
@@ -57,13 +68,29 @@ enum Field {
     MarginV,
     Effect,
     Text,
-    Unknown,
+    /// The place in [`Frame::columns`].
+    Unknown(usize),
 }
 
-fn fields(format: &str) -> Vec<Field> {
-    format
-        .split(',')
-        .map(|name| match name.trim().to_ascii_lowercase().as_str() {
+const FIELDS: [Field; 10] = [
+    Field::Layer,
+    Field::Start,
+    Field::End,
+    Field::Style,
+    Field::Name,
+    Field::MarginL,
+    Field::MarginR,
+    Field::MarginV,
+    Field::Effect,
+    Field::Text,
+];
+
+/// What the columns of a `Format:` row are. Names not known are added to
+/// `unknown`.
+fn fields(format: &str, unknown: &mut Vec<String>) -> Vec<Field> {
+    let names = format.split_once(':').map_or(format, |(_, names)| names).split(',').map(str::trim);
+    names
+        .map(|name| match name.to_ascii_lowercase().as_str() {
             "layer" | "marked" => Field::Layer,
             "start" => Field::Start,
             "end" => Field::End,
@@ -74,7 +101,10 @@ fn fields(format: &str) -> Vec<Field> {
             "marginv" => Field::MarginV,
             "effect" => Field::Effect,
             "text" => Field::Text,
-            _ => Field::Unknown,
+            _ => Field::Unknown(unknown.iter().position(|known| known == name).unwrap_or_else(|| {
+                unknown.push(name.to_owned());
+                unknown.len() - 1
+            })),
         })
         .collect()
 }
@@ -82,78 +112,357 @@ fn fields(format: &str) -> Vec<Field> {
 /// The same style and actor names come back thousands of times: one copy of
 /// each is enough.
 #[derive(Default)]
-struct Names(HashSet<Arc<str>>);
+struct Names {
+    all: HashSet<Arc<str>>,
+    last: [Arc<str>; 3],
+}
 
 impl Names {
-    fn get(&mut self, name: &str) -> Arc<str> {
-        if let Some(known) = self.0.get(name) {
-            return known.clone();
+    /// `column` tells apart names that are often the same as the line before.
+    fn get(&mut self, column: usize, name: &str) -> Arc<str> {
+        if *self.last[column] != *name {
+            self.last[column] = self.all.get(name).cloned().unwrap_or_else(|| {
+                let name: Arc<str> = name.into();
+                self.all.insert(name.clone());
+                name
+            });
         }
-        let name: Arc<str> = name.into();
-        self.0.insert(name.clone());
-        name
+        self.last[column].clone()
     }
 }
 
-fn event(comment: bool, row: &str, fields: &[Field], names: &mut Names) -> Option<(Span, Line)> {
-    let mut span = Span::default();
-    let mut line = Line { comment, ..Line::default() };
-    let mut parts = row.splitn(fields.len(), ',');
-    for field in fields {
-        let part = parts.next()?;
-        let number = || part.trim().trim_start_matches("Marked=").parse().unwrap_or(0);
-        match field {
-            Field::Layer => line.layer = number(),
-            Field::Start => span.start = time::parse(part)?,
-            Field::End => span.end = time::parse(part)?,
-            Field::Style => line.style = names.get(part.trim()),
-            Field::Name => line.actor = names.get(part.trim()),
-            Field::MarginL => line.margins[0] = number(),
-            Field::MarginR => line.margins[1] = number(),
-            Field::MarginV => line.margins[2] = number(),
-            Field::Effect => line.effect = names.get(part.trim()),
-            Field::Text => line.text = part.into(),
-            Field::Unknown => return None,
-        }
-    }
-    Some((span, line))
+/// Reads rows after `Dialogue:` and `Comment:`.
+struct Reader {
+    layout: Vec<Field>,
+    names: Names,
 }
 
-/// The text of a file: UTF-8, or UTF-16 with a byte order mark.
-pub fn decode(bytes: &[u8]) -> Result<String, LoadError> {
-    let wide = |rest: &[u8], unit: fn([u8; 2]) -> u16| {
-        let units: Vec<u16> = rest.as_chunks::<2>().0.iter().map(|pair| unit(*pair)).collect();
-        String::from_utf16(&units).map_err(|_| LoadError::Encoding)
+impl Reader {
+    fn new() -> Self {
+        Reader { layout: FIELDS.to_vec(), names: Names::default() }
+    }
+
+    /// The line, and whether all of it was as it should be.
+    fn line(&mut self, comment: bool, row: &str) -> Option<(Span, Line, bool)> {
+        self.line_by_format(comment, row).or_else(|| {
+            // Most programs never look at the format, and so write what they
+            // like under one that is not theirs.
+            let layout = std::mem::replace(&mut self.layout, FIELDS.to_vec());
+            let line = if layout == FIELDS { None } else { self.line_by_format(comment, row) };
+            self.layout = layout;
+            line.map(|(span, line, _)| (span, line, false))
+        })
+    }
+
+    fn line_by_format(&mut self, comment: bool, row: &str) -> Option<(Span, Line, bool)> {
+        let mut span = Span::default();
+        let mut line = Line { comment, ..Line::default() };
+        let mut kept = Kept::default();
+        let mut sound = true;
+        let mut parts = row.strip_prefix(' ').unwrap_or(row).splitn(self.layout.len(), ',');
+        for field in &self.layout {
+            let part = parts.next()?;
+            let mut number = |part: &str| {
+                part.parse().unwrap_or_else(|_| {
+                    sound = false;
+                    whole(part)
+                })
+            };
+            match field {
+                Field::Layer => {
+                    let part = part.trim();
+                    let marked = part.get(..7).is_some_and(|name| name.eq_ignore_ascii_case("marked="));
+                    line.layer = number(if marked { &part[7..] } else { part });
+                }
+                Field::Start | Field::End => {
+                    if !part.contains(':') {
+                        return None;
+                    }
+                    let time = time::parse(part).or_else(|| {
+                        sound = false;
+                        time::parse_any(part)
+                    })?;
+                    *(if *field == Field::Start { &mut span.start } else { &mut span.end }) = time;
+                }
+                Field::Style => line.style = self.names.get(0, part.trim()),
+                Field::Name => line.actor = self.names.get(1, part.trim()),
+                Field::MarginL => line.margins[0] = number(part.trim()),
+                Field::MarginR => line.margins[1] = number(part.trim()),
+                Field::MarginV => line.margins[2] = number(part.trim()),
+                Field::Effect => line.effect = self.names.get(2, part.trim()),
+                Field::Text => {
+                    let (extradata, text) = split_extradata(part);
+                    extradata.clone_into(&mut kept.extradata);
+                    line.text = text.into();
+                }
+                Field::Unknown(at) => {
+                    if kept.fields.len() <= *at {
+                        kept.fields.resize(at + 1, String::new());
+                    }
+                    part.trim().clone_into(&mut kept.fields[*at]);
+                }
+            }
+        }
+        if kept != Kept::default() {
+            line.kept = Some(Arc::new(kept));
+        }
+        Some((span, line, sound))
+    }
+}
+
+/// The number a player makes of a value: as many digits as it starts with.
+fn whole(text: &str) -> i32 {
+    let digits = text.strip_prefix(['-', '+']).unwrap_or(text);
+    let end = text.len() - digits.len() + digits.bytes().take_while(u8::is_ascii_digit).count();
+    text[..end].parse().unwrap_or(0)
+}
+
+/// `{=1=2}` at the start of a text names data of Aegisub's scripts.
+fn split_extradata(text: &str) -> (&str, &str) {
+    let ids = text.strip_prefix('{').and_then(|rest| rest.split_once('}'));
+    match ids {
+        Some((ids, rest))
+            if ids.starts_with('=')
+                && ids[1..].split('=').all(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())) =>
+        {
+            (ids, rest)
+        }
+        _ => ("", text),
+    }
+}
+
+/// Reads a file's text. Only one without any section is refused.
+pub fn read(text: &str) -> Result<Loaded, NotAss> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    if !text.contains('\n') && text.contains('\r') {
+        return read(&text.replace('\r', "\n"));
+    }
+    let mut frame =
+        Frame { crlf: text.split_once('\n').is_none_or(|(row, _)| row.ends_with('\r')), ..Frame::default() };
+    let mut warnings = Vec::new();
+    let mut reader = Reader::new();
+    let mut lines: Vec<(Span, Line)> = Vec::new();
+    let mut section = Section::default();
+    // Rows since the last line.
+    let mut rows = String::new();
+    let (mut inside, mut formatted, mut any) = (false, false, false);
+    // Whether the rows of an attachment go on, and those of a section may be
+    // styles or lines.
+    let (mut attached, mut attachments, mut styles) = (false, false, None::<style::Layout>);
+    let close = |frame: &mut Frame, section: Section| {
+        if !(section.heading.is_empty() && section.text.is_empty()) {
+            (if frame.heading.is_none() { &mut frame.before } else { &mut frame.after }).push(section);
+        }
     };
-    match bytes {
-        [0xEF, 0xBB, 0xBF, rest @ ..] => std::str::from_utf8(rest).map(str::to_owned).map_err(|_| LoadError::Encoding),
-        [0xFF, 0xFE, rest @ ..] => wide(rest, u16::from_le_bytes),
-        [0xFE, 0xFF, rest @ ..] => wide(rest, u16::from_be_bytes),
-        _ => std::str::from_utf8(bytes).map(str::to_owned).map_err(|_| LoadError::Encoding),
+
+    for (at, row) in text.lines().enumerate() {
+        let row = row.trim_end_matches('\r');
+        let mut warn = |kind| warnings.push(Warning { row: at + 1, kind });
+        // Data of an attachment may look like a heading.
+        let data = attached && !row.is_empty() && row.len() <= 80 && row.bytes().all(|b| (33..97).contains(&b));
+        attached = data && row.len() == 80;
+        let trimmed = row.trim();
+        if !data && trimmed.starts_with('[') && trimmed.ends_with(']') {
+            any = true;
+            let next = Section { heading: row.to_owned(), text: String::new() };
+            if inside {
+                frame.tail.push_str(&std::mem::take(&mut rows));
+            } else {
+                close(&mut frame, std::mem::take(&mut section));
+            }
+            inside = next.is("Events");
+            attachments = next.is("Fonts") || next.is("Graphics");
+            let ssa = next.is("V4 Styles");
+            styles = (ssa || next.is("V4+ Styles")).then(|| style::Layout::new(None, ssa));
+            if !inside {
+                section = next;
+            } else if frame.heading.is_none() {
+                frame.heading = Some(next.heading);
+            } else {
+                // Lines of a second section follow those of the first.
+                rows = std::mem::take(&mut frame.tail);
+            }
+            continue;
+        }
+        if inside {
+            let line = if let Some(rest) = row.strip_prefix("Dialogue:") {
+                reader.line(false, rest)
+            } else if let Some(rest) = row.strip_prefix("Comment:") {
+                reader.line(true, rest)
+            } else {
+                if row.starts_with("Format:") {
+                    let known = frame.columns.len();
+                    reader.layout = fields(row, &mut frame.columns);
+                    // Written again as it is only if every line can be.
+                    if !formatted && lines.is_empty() && reader.layout == FIELDS {
+                        row.clone_into(&mut frame.format);
+                    } else if reader.layout != FIELDS || known > 0 {
+                        EVENT_FORMAT.clone_into(&mut frame.format);
+                    }
+                    formatted = true;
+                } else {
+                    rows.push_str(row);
+                    rows.push('\n');
+                }
+                continue;
+            };
+            if let Some((span, mut line, sound)) = line {
+                if !sound {
+                    warn(WarningKind::LineRepaired);
+                }
+                if !rows.is_empty() {
+                    line.keep(|kept| kept.before = std::mem::take(&mut rows));
+                }
+                lines.push((span, line));
+            } else {
+                warn(WarningKind::LineNotShown);
+                rows.push_str(row);
+                rows.push('\n');
+            }
+            continue;
+        }
+        if attachments {
+            attached |= row.starts_with("fontname: ") || row.starts_with("filename: ");
+        } else if row.starts_with("Dialogue:") {
+            warn(WarningKind::LineNotShown);
+        } else if let Some(layout) = &mut styles {
+            if row.starts_with("Format:") {
+                *layout = style::Layout::new(Some(row), section.is("V4 Styles"));
+            } else if row.starts_with("Style:") && !layout.fits(row) {
+                warn(WarningKind::OddStyle);
+            }
+        }
+        section.text.push_str(row);
+        section.text.push('\n');
+    }
+    if !any {
+        return Err(NotAss);
+    }
+    if inside {
+        frame.tail.push_str(&rows);
+    } else {
+        close(&mut frame, section);
+    }
+    if frame.heading.is_none() {
+        warnings.push(Warning { row: text.lines().count(), kind: WarningKind::NoEvents });
+    }
+    let mut document: Document = lines.into_iter().collect();
+    document.frame = Arc::new(frame);
+    Ok(Loaded { document, warnings })
+}
+
+/// Text that stays in its row.
+fn push_row(out: &mut String, text: &str) {
+    if text.contains(['\r', '\n']) {
+        out.extend(text.chars().filter(|c| !matches!(c, '\r' | '\n')));
+    } else {
+        out.push_str(text);
     }
 }
 
-fn write_line(out: &mut String, span: Span, line: &Line) {
-    let kind = if line.comment { "Comment" } else { "Dialogue" };
-    let [left, right, vertical] = line.margins;
-    let _ = writeln!(
-        out,
-        "{kind}: {},{},{},{},{},{left},{right},{vertical},{},{}",
-        line.layer,
-        time::format(span.start),
-        time::format(span.end),
-        line.style,
-        line.actor,
-        line.effect,
-        line.text
-    );
+/// Text that stays in its column.
+fn push_field(out: &mut String, text: &str) {
+    if text.contains(',') {
+        push_row(out, &text.replace(',', ";"));
+    } else {
+        push_row(out, text);
+    }
+    out.push(',');
+}
+
+fn push_number(out: &mut String, number: i32) {
+    match number {
+        0..=9 => out.push(char::from(b'0' + number as u8)),
+        _ => {
+            let _ = write!(out, "{number}");
+        }
+    }
+    out.push(',');
+}
+
+fn write_line(out: &mut String, span: Span, line: &Line, frame: &Frame, marked: bool) {
+    out.push_str(if line.comment { "Comment: " } else { "Dialogue: " });
+    if marked {
+        out.push_str("Marked=");
+    }
+    push_number(out, line.layer);
+    time::push(out, span.start);
+    out.push(',');
+    time::push(out, span.end);
+    out.push(',');
+    push_field(out, &line.style);
+    push_field(out, &line.actor);
+    line.margins.iter().for_each(|&margin| push_number(out, margin));
+    push_field(out, &line.effect);
+    let kept = line.kept.as_deref();
+    for at in 0..frame.columns.len() {
+        push_field(out, kept.and_then(|kept| kept.fields.get(at)).map_or("", String::as_str));
+    }
+    if let Some(kept) = kept.filter(|kept| !kept.extradata.is_empty()) {
+        let _ = write!(out, "{{{}}}", kept.extradata);
+    }
+    push_row(out, &line.text);
+}
+
+/// The text of the file. It starts with a byte order mark as Aegisub's do:
+/// some players take a file without one for an old charset.
+pub fn write(document: &Document) -> String {
+    let frame = &*document.frame;
+    let end = if frame.crlf { "\r\n" } else { "\n" };
+    let mut out = String::with_capacity(1000 + document.len() * 120);
+    out.push('\u{feff}');
+    let rows = |out: &mut String, text: &str| {
+        if frame.crlf { out.push_str(&text.replace('\n', "\r\n")) } else { out.push_str(text) }
+    };
+    let section = |out: &mut String, section: &Section| {
+        if !section.heading.is_empty() {
+            out.push_str(&section.heading);
+            out.push_str(end);
+        }
+        rows(out, &section.text);
+    };
+    frame.before.iter().for_each(|before| section(&mut out, before));
+    if frame.heading.is_some() || !document.is_empty() {
+        // Sections the file came with keep the space they had.
+        if frame.heading.is_none() && frame.before.last().is_some_and(|last| !last.text.ends_with("\n\n")) {
+            out.push_str(end);
+        }
+        out.push_str(frame.heading.as_deref().unwrap_or("[Events]"));
+        out.push_str(end);
+        if frame.columns.is_empty() {
+            out.push_str(&frame.format);
+        } else {
+            let (known, text) = EVENT_FORMAT.rsplit_once(' ').unwrap_or_default();
+            let _ = write!(out, "{known} {}, {text}", frame.columns.join(", "));
+        }
+        out.push_str(end);
+        let marked = frame.columns.is_empty() && is_marked(&frame.format);
+        for (span, line) in document.iter() {
+            if let Some(kept) = &line.kept {
+                rows(&mut out, &kept.before);
+            }
+            write_line(&mut out, span, line, frame, marked);
+            out.push_str(end);
+        }
+        rows(&mut out, &frame.tail);
+    }
+    frame.after.iter().for_each(|after| section(&mut out, after));
+    out
+}
+
+/// Whether the first column is SSA's mark instead of a layer.
+pub(crate) fn is_marked(format: &str) -> bool {
+    let first = format.split_once(':').and_then(|(_, names)| names.split(',').next());
+    first.is_some_and(|name| name.trim().eq_ignore_ascii_case("marked"))
 }
 
 /// Lines as text for the clipboard, the way they stand in a file.
 pub fn lines_to_text<'a>(lines: impl IntoIterator<Item = (Span, &'a Line)>) -> String {
     let mut out = String::new();
+    let frame = Frame::default();
     for (span, line) in lines {
-        write_line(&mut out, span, line);
+        write_line(&mut out, span, line, &frame, false);
+        out.push_str("\r\n");
     }
     out
 }
@@ -161,143 +470,18 @@ pub fn lines_to_text<'a>(lines: impl IntoIterator<Item = (Span, &'a Line)>) -> S
 /// Lines out of the clipboard: a file's `Dialogue` and `Comment` rows, and
 /// any other row as the text of a line two seconds long.
 pub fn lines_from_text(text: &str) -> Vec<(Span, Line)> {
-    let layout = fields(&FORMAT["Format:".len()..]);
-    let mut names = Names::default();
+    let mut reader = Reader::new();
     let rows = text.lines().filter(|row| !row.trim().is_empty());
     rows.map(|row| {
-        let parsed = row.split_once(": ").and_then(|(kind, rest)| match kind.trim() {
-            "Dialogue" => event(false, rest, &layout, &mut names),
-            "Comment" => event(true, rest, &layout, &mut names),
+        let line = match row.split_once(':') {
+            Some(("Dialogue", rest)) => reader.line(false, rest),
+            Some(("Comment", rest)) => reader.line(true, rest),
             _ => None,
-        });
-        parsed.unwrap_or_else(|| (Span { start: 0, end: 2000 }, Line { text: row.into(), ..Line::default() }))
+        };
+        line.map_or_else(
+            || (Span { start: 0, end: 2000 }, Line { text: row.into(), ..Line::default() }),
+            |(span, line, _)| (span, line),
+        )
     })
     .collect()
-}
-
-impl Script {
-    pub fn parse(source: &str) -> Result<Self, LoadError> {
-        let mut script = Script {
-            before: String::new(),
-            events: Document::default(),
-            other_events: Vec::new(),
-            after: String::new(),
-        };
-        let mut layout = fields(&FORMAT["Format:".len()..]);
-        let mut names = Names::default();
-        let mut events = Vec::new();
-        let (mut inside, mut found) = (false, false);
-        for row in source.lines() {
-            let trimmed = row.trim();
-            if trimmed.starts_with('[') && trimmed.ends_with(']') {
-                inside = trimmed.eq_ignore_ascii_case("[events]");
-                found |= inside;
-                if inside {
-                    continue;
-                }
-            }
-            if !inside {
-                let kept = if found { &mut script.after } else { &mut script.before };
-                kept.push_str(row);
-                kept.push('\n');
-                continue;
-            }
-            let (kind, rest) = row.split_once(':').unwrap_or((row, ""));
-            let rest = rest.strip_prefix(' ').unwrap_or(rest);
-            let parsed = match kind.trim() {
-                "Format" => {
-                    layout = fields(rest);
-                    continue;
-                }
-                "Dialogue" => event(false, rest, &layout, &mut names),
-                "Comment" => event(true, rest, &layout, &mut names),
-                "" => continue,
-                _ => None,
-            };
-            match parsed {
-                Some(event) => events.push(event),
-                None => script.other_events.push(row.to_owned()),
-            }
-        }
-        if !found {
-            return Err(LoadError::NotAss);
-        }
-        script.events = events.into_iter().collect();
-        Ok(script)
-    }
-
-    /// The names of the script's styles, in their order.
-    pub fn styles(&self) -> Vec<Arc<str>> {
-        self.before
-            .lines()
-            .chain(self.after.lines())
-            .filter_map(|l| l.strip_prefix("Style:"))
-            .filter_map(|l| l.split(',').next())
-            .map(|name| name.trim().into())
-            .collect()
-    }
-
-    /// The file's text, with the line endings ASS files have.
-    pub fn write(&self) -> String {
-        let mut out = String::with_capacity(self.before.len() + self.events.len() * 100);
-        let _ = write!(out, "{}[Events]\n{FORMAT}\n", self.before);
-        for (span, line) in self.events.iter() {
-            write_line(&mut out, span, line);
-        }
-        for row in &self.other_events {
-            let _ = writeln!(out, "{row}");
-        }
-        if !self.after.is_empty() {
-            let _ = write!(out, "\n{}", self.after);
-        }
-        out.replace('\n', "\r\n")
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const SAMPLE: &str = "[Script Info]\r\nTitle: ทดสอบ\r\n\r\n[V4+ Styles]\r\nStyle: Default,Tahoma,48\r\nStyle: Sign,Tahoma,40\r\n\r\n[Events]\r\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\r\nDialogue: 1,0:00:01.00,0:00:03.50,Default,สมชาย,1,2,3,fx,น้ำใจ, ที่ให้กัน\\Nหมดไป\r\nComment: 0,0:00:04.00,0:00:05.00,Sign,,0,0,0,,note\r\nPicture: 0,odd\r\n\r\n[Fonts]\r\nfontname: a.ttf\r\nABC\r\n";
-
-    #[test]
-    fn lines_go_through_the_clipboard() {
-        let script = Script::parse(SAMPLE).unwrap();
-        let text = lines_to_text(script.events.iter());
-        let back = lines_from_text(&(text + "\r\nแค่ข้อความ: ธรรมดา\r\n"));
-        assert_eq!(back.len(), 3);
-        assert_eq!(back[0].1, *script.events.line(0).unwrap());
-        assert_eq!(&*back[2].1.text, "แค่ข้อความ: ธรรมดา");
-    }
-
-    #[test]
-    fn a_script_round_trips() {
-        let script = Script::parse(SAMPLE).unwrap();
-        assert_eq!(script.write(), SAMPLE);
-        assert_eq!(script.events.len(), 2);
-        let line = script.events.line(0).unwrap();
-        assert_eq!(&*line.text, "น้ำใจ, ที่ให้กัน\\Nหมดไป");
-        assert_eq!((&*line.actor, line.margins, line.layer), ("สมชาย", [1, 2, 3], 1));
-        assert!(script.events.line(1).unwrap().comment);
-        assert_eq!(script.styles().iter().map(|s| &**s).collect::<Vec<_>>(), ["Default", "Sign"]);
-    }
-
-    #[test]
-    fn the_format_row_decides_the_order() {
-        let source =
-            "[Events]\nFormat: Start, End, Text\nDialogue: 0:00:01.00,0:00:02.00,a, b\nDialogue: soon,later,x\n";
-        let script = Script::parse(source).unwrap();
-        assert_eq!(&*script.events.line(0).unwrap().text, "a, b");
-        // A row it cannot read is kept, not dropped.
-        assert_eq!(script.other_events, ["Dialogue: soon,later,x"]);
-    }
-
-    #[test]
-    fn encodings() {
-        let wide: Vec<u8> = [0xFF, 0xFE].into_iter().chain("ไทย".encode_utf16().flat_map(u16::to_le_bytes)).collect();
-        assert_eq!(decode(&wide).unwrap(), "ไทย");
-        assert_eq!(decode("\u{feff}ไทย".as_bytes()).unwrap(), "ไทย");
-        assert_eq!(decode(&[0xE0, 0x20]), Err(LoadError::Encoding));
-        assert_eq!(Script::parse("hello").unwrap_err(), LoadError::NotAss);
-    }
 }

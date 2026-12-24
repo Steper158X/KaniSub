@@ -3,8 +3,26 @@
 /// `H:MM:SS.cc`, rounded to the centisecond as ASS stores it. Negative
 /// times show as zero, which is what a player does with them.
 pub fn format(ms: i32) -> String {
-    let cs = (i64::from(ms.max(0)) + 5) / 10;
-    format!("{}:{:02}:{:02}.{:02}", cs / 360_000, cs / 6_000 % 60, cs / 100 % 60, cs % 100)
+    let mut out = String::new();
+    push(&mut out, ms);
+    out
+}
+
+/// Writes [`format()`] at the end of `out`.
+pub fn push(out: &mut String, ms: i32) {
+    // Not rounded past what can be read again.
+    let cs = ((ms.max(0).unsigned_abs() + 5) / 10).min(i32::MAX.unsigned_abs() / 10);
+    let two = |n: u32| [b'0' + (n / 10) as u8, b'0' + (n % 10) as u8].map(char::from);
+    let hours = cs / 360_000;
+    if hours < 10 {
+        out.push(char::from(b'0' + hours as u8));
+    } else {
+        out.push_str(&hours.to_string());
+    }
+    for (mark, n) in [(':', cs / 6_000 % 60), (':', cs / 100 % 60), ('.', cs % 100)] {
+        out.push(mark);
+        out.extend(two(n));
+    }
 }
 
 /// Reads `H:MM:SS.cc`, `M:SS.cc`, `S.cc`, with `.` or `,` and one to three
@@ -35,6 +53,24 @@ pub fn parse(text: &str) -> Option<i32> {
     i32::try_from(seconds.checked_mul(1000)?.checked_add(ms)?).ok()
 }
 
+/// Reads anything with a digit in it, as Aegisub does: what is not a digit
+/// or a mark between numbers is passed over.
+pub fn parse_any(text: &str) -> Option<i32> {
+    let clean: String = text.chars().filter(|c| matches!(c, '0'..='9' | ':' | '.' | ',')).collect();
+    if !clean.contains(|c: char| c.is_ascii_digit()) {
+        return None;
+    }
+    let (whole, fraction) = clean.split_once(['.', ',']).unwrap_or((&clean, ""));
+    let mut seconds = 0_i64;
+    for part in whole.split(':') {
+        let part = if part.is_empty() { 0 } else { part.parse().ok()? };
+        seconds = seconds.checked_mul(60)?.checked_add(part)?;
+    }
+    let mut digits = fraction.bytes().filter(u8::is_ascii_digit).map(|b| i64::from(b - b'0'));
+    let ms = (0..3).fold(0, |ms, _| ms * 10 + digits.next().unwrap_or(0));
+    i32::try_from(seconds.checked_mul(1000)?.checked_add(ms)?).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -54,5 +90,8 @@ mod tests {
         for text in ["", ":", "1:", "a", "1:2:3:4", "0:00:00.1234", "-1", "99999999999"] {
             assert_eq!(parse(text), None, "{text}");
         }
+        assert_eq!(parse_any("-0:00:1a.5x"), Some(1500));
+        assert_eq!(parse_any("0:00:01.2345"), Some(1234));
+        assert_eq!((parse_any("soon"), parse_any("9999999999999999999:0")), (None, None));
     }
 }

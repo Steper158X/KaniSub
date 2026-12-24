@@ -4,7 +4,7 @@
 use std::{hint::black_box, time::Duration};
 
 use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
-use kanisub_core::{Document, Edit, History, Line, Span, ass::Script, peaks::Peaks, stats};
+use kanisub_core::{Document, Edit, History, Line, Span, ass, peaks::Peaks, spelling::Speller, tags};
 
 const SIZES: [usize; 2] = [10_000, 100_000];
 const TEXTS: [&str; 4] =
@@ -21,13 +21,9 @@ fn document(lines: usize) -> Document {
 }
 
 fn source(lines: usize) -> String {
-    Script {
-        before: "[Script Info]\nTitle: bench\n\n".into(),
-        events: document(lines),
-        other_events: Vec::new(),
-        after: String::new(),
-    }
-    .write()
+    let mut document = document(lines);
+    document.set_value("Script Info", "Title", Some("bench"));
+    ass::write(&document)
 }
 
 fn editing(c: &mut Criterion) {
@@ -77,16 +73,47 @@ fn files(c: &mut Criterion) {
     group.sample_size(20);
     for lines in SIZES {
         let text = source(lines);
-        let script = Script::parse(&text).unwrap();
+        let document = ass::read(&text).unwrap().document;
         group.throughput(Throughput::Bytes(text.len() as u64));
-        group.bench_function(BenchmarkId::new("parse", lines), |b| b.iter(|| Script::parse(black_box(&text))));
-        group.bench_function(BenchmarkId::new("write", lines), |b| b.iter(|| black_box(&script).write()));
+        group.bench_function(BenchmarkId::new("parse", lines), |b| b.iter(|| ass::read(black_box(&text))));
+        group.bench_function(BenchmarkId::new("write", lines), |b| b.iter(|| ass::write(black_box(&document))));
     }
 }
 
+/// What the edit box does to a line at every keystroke, on 1,000 characters.
+fn typing(c: &mut Criterion) {
+    let speller = Speller::with_english();
+    let mut group = c.benchmark_group("line_1000");
+    for (name, text) in [
+        ("tags", r"{\pos(12.5,40)\fnTH Sarabun\1c&HFF00FF&\t(0,100,\clip(1,m 0 0 l 10 10))}น้ำใจที่ให้กัน\N"),
+        ("thai", "น้ำใจที่ให้กันไม่เคยหมดไป เราจะไปที่ไหนกัน "),
+        ("unknown_words", "ก๊วยเตี๋ยวซาสึเกะ "),
+        ("english", "Where are we going? I told you already. "),
+    ] {
+        let line: String = text.chars().cycle().take(1000).collect();
+        let marked = |line: &str| {
+            let mut tokens = tags::tokenize(line, false);
+            tags::mark_drawings(line, &mut tokens);
+            tokens
+        };
+        group.bench_function(BenchmarkId::new("tokenize", name), |b| b.iter(|| marked(black_box(&line))));
+        group.bench_function(BenchmarkId::new("problems", name), |b| b.iter(|| tags::problems(black_box(&line))));
+        group.bench_function(BenchmarkId::new("misspellings", name), |b| {
+            b.iter(|| speller.misspellings(black_box(&line)));
+        });
+    }
+    group.finish();
+    let slip = |line: &str| speller.misspellings(line).remove(0);
+    for (name, line) in [("suggest_thai", "นักเรียรไปโรงเรียน"), ("suggest_english", "I recieved it")]
+    {
+        let at = slip(line);
+        c.bench_function(name, |b| b.iter(|| speller.suggest(black_box(line), at.clone())));
+    }
+    c.bench_function("load_english", |b| b.iter(Speller::with_english));
+}
+
 fn drawing(c: &mut Criterion) {
-    let line = document(1).line(0).unwrap().clone();
-    c.bench_function("cps", |b| b.iter(|| stats::cps(Span { start: 0, end: 2000 }, black_box(&line))));
+    c.bench_function("cps", |b| b.iter(|| tags::cps(black_box(TEXTS[0]), 2000, tags::Ignore::ALL)));
     // Ten minutes of 48 kHz sound.
     let samples: Vec<i16> = (0..28_800_000_i32).map(|i| (i.wrapping_mul(7919) >> 8) as i16).collect();
     let mut group = c.benchmark_group("waveform");
@@ -104,6 +131,6 @@ fn drawing(c: &mut Criterion) {
 criterion_group! {
     name = benches;
     config = Criterion::default().warm_up_time(Duration::from_millis(500)).measurement_time(Duration::from_secs(2));
-    targets = editing, files, drawing
+    targets = editing, files, typing, drawing
 }
 criterion_main!(benches);

@@ -26,6 +26,8 @@ allow = [
 # Mozilla's list of certificate authorities as data, under a permissive data
 # licence. Only the headless tests bring it; the app does not link it.
 exceptions = [
+    # Spelling. Its files stay under its licence, ours do not take it on.
+    { crate = "spellbook", allow = ["MPL-2.0"] },
     { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
     { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
 ]
