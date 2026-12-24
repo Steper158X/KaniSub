@@ -46,7 +46,6 @@ pub fn find_panel(editor: Editor, dock: Dock) -> impl IntoElement {
         .child(icon_button(|| Icon::Close, || t!("dialog.close"), || true, move || editor.find.set(None)));
     let fields = view()
         .gap(px(6.0))
-        .flex_1()
         .child(
             field().h(px(26.0)).child(
                 live(find, || t!("find.find"))
@@ -70,11 +69,11 @@ pub fn find_panel(editor: Editor, dock: Dock) -> impl IntoElement {
     let panel =
         view().bg(WINDOW).border_color(LINE).p(px(8.0)).gap(px(8.0)).flex_none().font_family(fonts::interface());
     match dock {
-        Dock::Right => panel.w(px(240.0)).border_l_1().child(head).child(fields.flex_none()).child(actions),
+        Dock::Right => panel.w(px(240.0)).border_l_1().child(head).child(fields).child(actions),
         Dock::Bottom => panel
             .border_t_1()
             .child(head)
-            .child(view().flex_row().gap(px(10.0)).child(fields).child(actions.flex_row().items_center())),
+            .child(view().flex_row().gap(px(10.0)).child(fields.flex_1()).child(actions.flex_row().items_center())),
     }
 }
 

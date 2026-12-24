@@ -27,6 +27,7 @@ import re
 import statistics
 import subprocess
 import sys
+import threading
 import time
 
 # The numbers for Aegisub began at 6 to 12 % too.
@@ -89,7 +90,31 @@ def value(line, name):
     return float(found.group(1)) if found else None
 
 
-def run(exe, bench, rows, extra):
+def repaint(pid, done):
+    """Asks the windows of `pid` to paint, every 2 ms, until `done`."""
+    from ctypes import wintypes
+
+    user = ctypes.windll.user32
+    user.InvalidateRect.argtypes = [wintypes.HWND, ctypes.c_void_p, wintypes.BOOL]
+    of = wintypes.DWORD()
+    each = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+    @each
+    def window(handle, _):
+        user.GetWindowThreadProcessId(handle, ctypes.byref(of))
+        if of.value == pid and user.IsWindowVisible(handle):
+            found.append(handle)
+        return True
+
+    ctypes.windll.winmm.timeBeginPeriod(1)
+    while not done.wait(0.002):
+        found = []
+        user.EnumWindows(window, 0)
+        for handle in found:
+            user.InvalidateRect(handle, None, False)
+
+
+def run(exe, bench, rows, extra, pump=False):
     data = OUT / "data"
     data.mkdir(parents=True, exist_ok=True)
     out = OUT / "result.json"
@@ -103,11 +128,19 @@ def run(exe, bench, rows, extra):
         env["NSH_FPS"] = "hidden"
     busy = quiet()
     began = time.time()
-    done = subprocess.run([str(exe), str(sample(rows))], env=env, stderr=subprocess.PIPE, timeout=120)
+    ended = threading.Event()
+    with subprocess.Popen([str(exe), str(sample(rows))], env=env, stderr=subprocess.PIPE) as program:
+        if pump:
+            threading.Thread(target=repaint, args=(program.pid, ended), daemon=True).start()
+        try:
+            said = program.communicate(timeout=120)[1]
+        finally:
+            ended.set()
+            program.kill()
     result = json.loads(out.read_text("utf-8"))
     result["load_before"] = round(busy, 1)
     result["start"] = result["ready_at"] - began * 1000
-    log = done.stderr.decode("utf-8", "replace")
+    log = said.decode("utf-8", "replace")
     during = re.search(r"bench \w+ begins(.*)bench \w+ ends", log, re.S)
     lines = [l for l in (during.group(1) if during else "").splitlines() if "fps " in l]
     # The first second also holds what came before.
@@ -150,6 +183,8 @@ def main():
     ask.add_argument("--bench", default=BENCHES)
     ask.add_argument("--repeat", type=int, default=5)
     ask.add_argument("--env", action="append", default=[], help="NAME=VALUE for the program")
+    ask.add_argument("--repaint", action="store_true",
+                     help="ask for a paint every 2 ms: GPUI draws nothing while the display is off")
     args = ask.parse_args()
     exe = args.exe.resolve()
     extra = dict(e.split("=", 1) for e in args.env)
@@ -160,7 +195,7 @@ def main():
             for _ in range(args.repeat):
                 if bench == "cold":
                     evict(exe)
-                runs.append(run(exe, "start" if bench == "cold" else bench, rows, extra))
+                runs.append(run(exe, "start" if bench == "cold" else bench, rows, extra, args.repaint))
             (OUT / f"{exe.stem}-{bench}-{rows}.json").write_text(json.dumps(runs, indent=1), "utf-8")
             print(f"{rows:>6} {bench:<10} {summarise(bench, runs)}", flush=True)
 
