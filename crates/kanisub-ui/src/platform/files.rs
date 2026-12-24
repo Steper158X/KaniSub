@@ -14,6 +14,7 @@ pub struct Opened {
     pub place: Option<Place>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn name_of(path: &std::path::Path) -> String {
     path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())
 }
@@ -104,12 +105,20 @@ mod here {
         text: String,
     ) -> Result<Option<(String, Option<Place>)>, String> {
         let args = serde_json::json!({ "name": name, "text": text });
-        host_call("file.save", args).await.map_err(|e| e.message().to_owned())?;
+        host_call("file.save", args).await.map_err(|e| e.to_string())?;
         Ok(Some((name, None)))
     }
 
+    /// The script the page's address names, if any.
     pub async fn at_start() -> Option<Result<Opened, String>> {
-        None
+        match host_call("file.at_start", serde_json::Value::Null).await {
+            Ok(file) => {
+                let part = |name: &str| file[name].as_str().map(str::to_owned);
+                let (name, text) = part("name").zip(part("text"))?;
+                Some(Ok(Opened { name, bytes: text.into_bytes(), place: None }))
+            }
+            Err(error) => Some(Err(error.to_string())),
+        }
     }
 }
 

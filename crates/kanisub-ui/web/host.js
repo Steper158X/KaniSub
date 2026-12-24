@@ -1,22 +1,63 @@
-// What a browser page does for KaniSub that Rust cannot ask the web runtime
-// for: handing the user a file (kanisub-ui/src/platform/web.rs).
+// What the page does for KaniSub in a browser: files, and telling the
+// measurements when a change was on the screen.
+
+// The browser saves a file of its own; it never overwrites the one opened.
+function save({ name, text }) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  return null;
+}
+
+// `?open=<path>` opens a script served beside the page.
+async function atStart() {
+  const path = new URLSearchParams(location.search).get("open");
+  if (!path) return null;
+  const url = new URL(path, location.href);
+  if (url.origin !== location.origin) throw new Error("only scripts of this site can be opened by address");
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`${answer.status} ${url.pathname}`);
+  return { name: url.pathname.split("/").pop(), text: await answer.text() };
+}
+
+// `?bench=<name>`: see src/bench.rs.
+function setting(name) {
+  return new URLSearchParams(location.search).get(name);
+}
+
 const functions = new Map([
-  ["file.save", ({ name, text }) => {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([text], { type: "text/x-ssa" }));
-    link.download = name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-    return true;
-  }],
+  ["file.save", save],
+  ["file.at_start", atStart],
+  ["bench.done", (result) => { globalThis.kanisubBench = result; return null; }],
 ]);
 
-export function createHost() {
+function probe(ctx) {
+  const element = document.createElement("div");
+  const channel = new MessageChannel();
+  let rev = 0;
+  // The first message after a frame's callbacks comes when it was painted.
+  channel.port1.onmessage = () => ctx.emit("drawn", { rev });
+  return {
+    element,
+    setProp(name, value) {
+      if (name !== "rev") return;
+      rev = value;
+      requestAnimationFrame(() => channel.port2.postMessage(0));
+    },
+  };
+}
+
+export function createHost(player) {
+  const bench = setting("bench");
+  if (bench) player.registerComponent("kanisub.probe", probe);
   return {
     call(name, args) {
-      const run = functions.get(name);
-      if (!run) throw new Error(`no host function ${name}`);
-      return run(args);
+      if (name === "bench.name") return bench;
+      const f = functions.get(name);
+      if (!f) throw new Error(`no host function ${name}`);
+      return f(args);
     },
   };
 }
