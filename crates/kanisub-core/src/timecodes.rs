@@ -434,8 +434,18 @@ pub fn parse_keyframes(text: &str) -> Result<Vec<i32>, KeyframeError> {
         return Ok(counted(rows.map(|(_, row)| kind(row))));
     }
     if header.starts_with("#options:") {
+        // Rows stand in the order of coding. The frame each is for is its "in".
         let kind = |row: &str| row.split_once("type:").and_then(|(_, kind)| kind.bytes().next());
-        return Ok(counted(rows.map(|(_, row)| kind(row))));
+        let shown = |row: &str| row.strip_prefix("in:").and_then(leading_number).filter(|&frame| frame >= 0);
+        let rows: Vec<&str> = rows.map(|(_, row)| row).collect();
+        if rows.iter().all(|row| kind(row).is_none() || shown(row).is_some()) {
+            let key = |row: &&str| matches!(kind(row), Some(b'I' | b'i'));
+            let mut found: Vec<i32> = rows.into_iter().filter(key).filter_map(shown).collect();
+            found.sort_unstable();
+            found.dedup();
+            return Ok(found);
+        }
+        return Ok(counted(rows.into_iter().map(kind)));
     }
     if header.starts_with("# WWXD log file, using qpfile format") {
         let mut found = Vec::new();
