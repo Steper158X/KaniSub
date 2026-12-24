@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Measure the running KaniSub with the samples the Aegisub numbers used.
+
+    python tools/measure.py [--exe target/release/kanisub.exe] [--rows 10000,100000]
+                            [--bench type,page,...] [--repeat 5]
+
+Prints one line per measurement and keeps everything in target/measure/.
+Times are in ms:
+
+  latency  from a change to the frame that shows it: committed, laid out and
+           drawn, without the wait for the display, like the Aegisub numbers
+  frame    the part of it the window's thread spends, as nsh's own performance
+           monitor counts it
+
+The benches named paced_* do one change per refresh and show the gaps between the
+frames drawn instead. They need a display that is on.
+
+`start` is from starting the program to the first frame that shows the script,
+`cold` the same with the program's file put out of Windows' cache first.
+"""
+import argparse
+import ctypes
+import json
+import os
+import pathlib
+import re
+import statistics
+import subprocess
+import sys
+import time
+
+# The numbers for Aegisub began at 6 to 12 % too.
+BUSY = 12
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / "target" / "measure"
+sys.path.insert(0, str(ROOT / "tools" / "bench"))
+BENCHES = "start,open,page,scroll,type,undo_type,next,select,all,shift,undo_shift,drag,picture,idle"
+
+
+def sample(rows):
+    from gen_samples import make_ass
+
+    path = ROOT / "tools" / "bench" / "samples" / f"lines_{rows}.ass"
+    if not path.exists():
+        path.parent.mkdir(exist_ok=True)
+        make_ass(path, rows)
+    return path
+
+
+def evict(path):
+    """Opening a file unbuffered puts its pages out of the cache."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.restype = ctypes.c_void_p
+    handle = kernel.CreateFileW(str(path), 0x80000000, 7, None, 3, 0x20000000, None)
+    if handle not in (None, ctypes.c_void_p(-1).value):
+        kernel.CloseHandle(ctypes.c_void_p(handle))
+
+
+def load(seconds=0.5):
+    """How busy the processor is with everything, in %."""
+    def times():
+        idle, kernel, user = (ctypes.c_uint64() for _ in range(3))
+        ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user))
+        return idle.value, kernel.value + user.value
+
+    idle, both = times()
+    time.sleep(seconds)
+    idle, both = times()[0] - idle, times()[1] - both
+    return 100 * (1 - idle / both)
+
+
+def quiet():
+    """Waits for a moment without much else going on, half a minute at most."""
+    for _ in range(60):
+        busy = load()
+        if busy <= BUSY:
+            break
+    return busy
+
+
+def stat(line, name):
+    """`name mean/p50/p95/max` in a line of nsh's performance monitor."""
+    found = re.search(rf"\b{name} ([\d.]+)/([\d.]+)/([\d.]+)/([\d.]+)", line)
+    return [float(v) for v in found.groups()] if found else None
+
+
+def value(line, name):
+    found = re.search(rf"\b{name} ([\d.]+)", line)
+    return float(found.group(1)) if found else None
+
+
+def run(exe, bench, rows, extra):
+    data = OUT / "data"
+    data.mkdir(parents=True, exist_ok=True)
+    out = OUT / "result.json"
+    out.unlink(missing_ok=True)
+    env = os.environ | extra | {
+        "KANISUB_BENCH": bench, "KANISUB_BENCH_OUT": str(out), "KANISUB_DATA": str(data),
+        "KANISUB_BACKGROUND": "1", "RUST_LOG": "nsh::fps=info,kanisub_ui=info",
+    }
+    # The monitor makes every frame a little dearer; starting is timed without.
+    if bench != "start":
+        env["NSH_FPS"] = "hidden"
+    busy = quiet()
+    began = time.time()
+    done = subprocess.run([str(exe), str(sample(rows))], env=env, stderr=subprocess.PIPE, timeout=120)
+    result = json.loads(out.read_text("utf-8"))
+    result["load_before"] = round(busy, 1)
+    result["start"] = result["ready_at"] - began * 1000
+    log = done.stderr.decode("utf-8", "replace")
+    during = re.search(r"bench \w+ begins(.*)bench \w+ ends", log, re.S)
+    lines = [l for l in (during.group(1) if during else "").splitlines() if "fps " in l]
+    # The first second also holds what came before.
+    result["fps_lines"] = lines[1:] or lines
+    return result
+
+
+def summarise(bench, runs):
+    parts = []
+    lines = [l for r in runs for l in r["fps_lines"]]
+    shown = [l for l in lines if stat(l, "frame")]
+    if shown:
+        parts.append(f"frame {statistics.median(stat(l, 'frame')[1] for l in shown):.2f}")
+        parts.append(f"cpu {statistics.median(value(l, 'cpu') or 0 for l in shown):.0f}%")
+        parts.append(f"mem {statistics.median(value(l, 'mem') or 0 for l in shown):.0f} MB")
+    result = [r["result"] for r in runs if r["result"]]
+    if result and "drawn" in result[0]:
+        parts.insert(0, "gaps {:.2f} slowest1% {:.2f} fps {:.1f} pictures/s {:.1f}".format(
+            statistics.median(r["drawn"]["p50"] for r in result),
+            statistics.median(r["drawn"]["slowest1%"] for r in result),
+            statistics.median(r["fps"] for r in result),
+            statistics.median(r["pictures_per_second"] for r in result)))
+    elif result:
+        mid = [r["p50"] for r in result]
+        parts.insert(0, f"latency {statistics.median(mid):.2f} ({min(mid):.2f}-{max(mid):.2f}) "
+                        f"p95 {statistics.median(r['p95'] for r in result):.2f} slowest1% "
+                        f"{statistics.median(r['slowest1%'] for r in result):.2f} n {sum(r['n'] for r in result)}")
+    if bench in ("start", "cold"):
+        times = [r["start"] for r in runs]
+        parts.append(f"{statistics.median(times):.0f} ({min(times):.0f}-{max(times):.0f}) n {len(times)}")
+    if (busy := max(r["load_before"] for r in runs)) > BUSY:
+        parts.append(f"BUSY MACHINE {busy:.0f}%")
+    return "  ".join(parts)
+
+
+def main():
+    ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ask.add_argument("--exe", type=pathlib.Path, default=ROOT / "target/release/kanisub.exe")
+    ask.add_argument("--rows", default="10000,100000")
+    ask.add_argument("--bench", default=BENCHES)
+    ask.add_argument("--repeat", type=int, default=5)
+    ask.add_argument("--env", action="append", default=[], help="NAME=VALUE for the program")
+    args = ask.parse_args()
+    exe = args.exe.resolve()
+    extra = dict(e.split("=", 1) for e in args.env)
+    print(f"{exe.name} {exe.stat().st_size:,} bytes")
+    for rows in map(int, args.rows.split(",")):
+        for bench in args.bench.split(","):
+            runs = []
+            for _ in range(args.repeat):
+                if bench == "cold":
+                    evict(exe)
+                runs.append(run(exe, "start" if bench == "cold" else bench, rows, extra))
+            (OUT / f"{exe.stem}-{bench}-{rows}.json").write_text(json.dumps(runs, indent=1), "utf-8")
+            print(f"{rows:>6} {bench:<10} {summarise(bench, runs)}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

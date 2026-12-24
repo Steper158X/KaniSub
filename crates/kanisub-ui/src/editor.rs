@@ -326,8 +326,9 @@ impl Editor {
         }
     }
 
-    pub fn scroll_grid(&self, by: Points) {
-        self.rows_view.scroll_by(point(px(0.0), by));
+    /// Scrolls the grid to `top`, at once.
+    pub fn scroll_grid(&self, top: Points) {
+        self.rows_view.scroll_to_offset(top, false);
     }
 
     // --- Finding ---
