@@ -18,6 +18,10 @@ pub struct Settings {
     pub grid_text: Signal<u32>,
     /// The fields pasting over changes, a bit for each.
     pub paste_over: Signal<u32>,
+    /// How a plain text was imported last.
+    pub import_actor: Signal<String>,
+    pub import_comment: Signal<String>,
+    pub import_blank: Signal<bool>,
 }
 
 fn kept<T: PartialEq + ToString + std::str::FromStr + 'static>(key: &'static str, default: T) -> Signal<T> {
@@ -52,6 +56,9 @@ impl Settings {
             grid_text: kept("grid_text", 11),
             // The text.
             paste_over: kept("paste_over", 1 << 10),
+            import_actor: kept("import_actor", ":".to_owned()),
+            import_comment: kept("import_comment", "#".to_owned()),
+            import_blank: kept("import_blank", false),
         }
     }
 

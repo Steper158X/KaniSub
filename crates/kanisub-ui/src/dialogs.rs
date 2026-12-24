@@ -1,12 +1,23 @@
 //! Dialogs. They are drawn in the window over everything else, never as a
 //! window of their own, so they work the same in a browser tab.
 
-use kanisub_core::{edit::Field, time};
-use nsh_base::dialog;
+use std::sync::Arc;
+
+use kanisub_core::{
+    charset::{self, Candidate, Charset, Detection},
+    edit::Field,
+    format::{Loss, LossKind},
+    plain::Import,
+    time,
+};
+use nsh_base::{dialog, radio};
 use nsh_core::prelude::*;
 
 use crate::{
-    editor::{Editor, Losing, Modal},
+    ask::Answer,
+    editor::{Editor, Modal},
+    recovery::Copy,
+    scripts::{Discard, Lossy},
     settings::{LANGUAGES, Settings, choose_language, language},
     theme::{self, *},
     widgets::{choice, field, one_of, text_button, text_field, tick},
@@ -276,17 +287,207 @@ fn about(editor: Editor) -> impl IntoElement {
     frame(editor, || t!("command.about"), 380.0, contents, (|| t!("dialog.close"), ok), Vec::new())
 }
 
-fn discard(editor: Editor, losing: Losing) -> impl IntoElement {
-    let save = move || {
-        editor.modal.set(None);
-        editor.save_and_leave(losing);
+fn discard(editor: Editor, answer: Answer<Discard>) -> impl IntoElement {
+    let give = move |what: Discard| {
+        let answer = answer.clone();
+        move || {
+            answer.give(what);
+            editor.modal.set(None);
+        }
     };
-    let lose = move || {
-        editor.modal.set(None);
-        editor.lose(losing);
-    };
-    let others: Vec<Choice> = vec![(|| t!("discard.ok"), Box::new(lose)), cancel(editor)];
+    let others: Vec<Choice> = vec![(|| t!("discard.ok"), Box::new(give(Discard::Lose))), cancel(editor)];
+    let save = give(Discard::Save);
     frame(editor, || t!("discard.title"), 420.0, label(|| t!("discard.text")), (|| t!("command.save"), save), others)
+}
+
+/// A few rows of a file, as one charset has them.
+fn sample(rows: impl IntoReactive<SharedString>) -> impl IntoElement {
+    view()
+        .bg(PAPER)
+        .border_1()
+        .border_color(FIELD_LINE)
+        .rounded(px(2.0))
+        .px(px(8.0))
+        .py(px(5.0))
+        .child(label(rows).line_height(px(20.0)))
+}
+
+fn which_charset(
+    editor: Editor,
+    (name, bytes): (String, Arc<Vec<u8>>),
+    found: &Detection,
+    answer: Answer<Charset>,
+) -> impl IntoElement {
+    let chosen = signal(found.charset);
+    let mut likely = view().gap(px(10.0));
+    for Candidate { charset, preview } in found.candidates.clone() {
+        let rows: Vec<&str> = preview.lines().take(3).collect();
+        likely = likely.child(
+            view()
+                .gap(px(4.0))
+                .child(one_of(
+                    move || charset.name().to_owned(),
+                    move || chosen.get() == charset,
+                    move || chosen.set(charset),
+                ))
+                .child(sample(rows.join("\n"))),
+        );
+    }
+    let is_likely = {
+        let likely: Vec<Charset> = found.candidates.iter().map(|c| c.charset).collect();
+        move |charset: Charset| likely.contains(&charset)
+    };
+    let others = {
+        let is_likely = is_likely.clone();
+        move || {
+            let others = Charset::all().filter(|charset| !is_likely(*charset));
+            others.map(|charset| (charset.name().to_owned(), charset.name().to_owned())).collect()
+        }
+    };
+    let other = computed(move || Some(chosen.get()).filter(|charset| !is_likely(*charset)));
+    let contents = view()
+        .gap(px(12.0))
+        .child(label(move || t!("charset.which", name = name.clone())))
+        .child(likely)
+        .child(setting(
+            || t!("charset.other"),
+            choice(
+                others,
+                move || other.get().map_or_else(String::new, |charset| charset.name().to_owned()),
+                || t!("charset.other"),
+                px(180.0),
+                move |name| {
+                    if let Some(charset) = Charset::from_name(name) {
+                        chosen.set(charset);
+                    }
+                },
+            ),
+        ))
+        .child(when(
+            move || other.get().is_some(),
+            move || {
+                let bytes = bytes.clone();
+                sample(move || other.get().map_or_else(String::new, |other| charset::preview(&bytes, other)))
+            },
+        ));
+    let ok = move || {
+        answer.give(chosen.get_untracked());
+        editor.modal.set(None);
+    };
+    frame(editor, || t!("charset.title"), 520.0, contents, (|| t!("charset.ok"), ok), vec![cancel(editor)])
+}
+
+fn import(editor: Editor, settings: Settings, answer: Answer<Import>) -> impl IntoElement {
+    let live = |value: Signal<String>, name: fn() -> String| {
+        setting(
+            name,
+            field().w(px(70.0)).child(text_field(move || value.get(), name, move |text| value.set(text.to_owned()))),
+        )
+    };
+    let contents = view()
+        .gap(px(12.0))
+        .child(label(|| t!("import.what")))
+        .child(live(settings.import_actor, || t!("import.actor")))
+        .child(live(settings.import_comment, || t!("import.comment")))
+        .child(tick(
+            || t!("import.blank"),
+            move || settings.import_blank.get(),
+            move |on| settings.import_blank.set(on),
+        ));
+    let ok = move || {
+        answer.give(Import {
+            actor_separator: settings.import_actor.get_untracked(),
+            comment_starter: settings.import_comment.get_untracked(),
+            blank_rows: settings.import_blank.get_untracked(),
+        });
+        editor.modal.set(None);
+    };
+    frame(editor, || t!("import.title"), 440.0, contents, (|| t!("import.ok"), ok), vec![cancel(editor)])
+}
+
+fn lost(kind: LossKind) -> String {
+    match kind {
+        LossKind::Times => t!("loss.times"),
+        LossKind::Comments => t!("loss.comments"),
+        LossKind::EmptyLines => t!("loss.empty_lines"),
+        LossKind::Tags => t!("loss.tags"),
+        LossKind::Drawings => t!("loss.drawings"),
+        LossKind::Styles => t!("loss.styles"),
+        LossKind::Actors => t!("loss.actors"),
+        LossKind::Layers => t!("loss.layers"),
+        LossKind::Margins => t!("loss.margins"),
+        LossKind::Effects => t!("loss.effects"),
+        LossKind::Attachments => t!("loss.attachments"),
+        LossKind::Extradata => t!("loss.extradata"),
+        LossKind::Script => t!("loss.script"),
+    }
+}
+
+fn losses(editor: Editor, name: String, losses: Vec<Loss>, answer: Answer<Lossy>) -> impl IntoElement {
+    let give = move |what: Lossy| {
+        let answer = answer.clone();
+        move || {
+            answer.give(what);
+            editor.modal.set(None);
+        }
+    };
+    let mut list = view().gap(px(5.0));
+    for Loss { kind, lines, first } in losses {
+        let where_ = move || {
+            if lines == 0 { String::new() } else { t!("loss.lines", lines = lines, first = first + 1) }
+        };
+        list = list.child(
+            view()
+                .flex_row()
+                .justify_between()
+                .gap(px(12.0))
+                .child(label(move || lost(kind)).flex_1())
+                .child(label(where_).text_color(FAINT)),
+        );
+    }
+    let contents = view().gap(px(12.0)).child(label(move || t!("loss.what", name = name.clone()))).child(list);
+    let others: Vec<Choice> = vec![(|| t!("loss.write"), Box::new(give(Lossy::Write))), cancel(editor)];
+    frame(editor, || t!("loss.title"), 480.0, contents, (|| t!("loss.keep"), give(Lossy::KeepAss)), others)
+}
+
+fn copies(editor: Editor, crashed: bool, copies: Vec<Copy>, answer: Answer<Copy>) -> impl IntoElement {
+    let chosen = signal(0_usize);
+    let part = |content: Text, width: f32| content.w(px(width)).flex_none().truncate();
+    let mut list = view().border_1().border_color(FIELD_LINE).rounded(px(2.0)).bg(PAPER);
+    for (n, copy) in copies.iter().enumerate() {
+        let on = move || chosen.get() == n;
+        let (is_original, lines) = (copy.is_original(), copy.lines);
+        let kind = move || if is_original { t!("copies.original") } else { t!("copies.autosave") };
+        let spoken = format!("{} {}", copy.name, copy.time);
+        list = list.child(
+            radio()
+                .checked(on)
+                .on_change(move |_: &bool| chosen.set(n))
+                .accessibility_label(move || Some(SharedString::from(spoken.clone())))
+                .flex_row()
+                .items_center()
+                .gap(px(10.0))
+                .px(px(8.0))
+                .py(px(5.0))
+                .bg(move || if on() { ROW_SELECTED } else { PAPER })
+                .child(label(copy.name.clone()).flex_1().min_w(px(0.0)).truncate())
+                .child(part(label(copy.time.clone()), 130.0))
+                .child(part(label(kind).text_color(FAINT), 120.0))
+                .child(part(label(move || t!("copies.lines", lines = lines)), 90.0).text_right()),
+        );
+    }
+    let what = move || if crashed { t!("copies.crashed") } else { t!("copies.what") };
+    let contents = view().gap(px(12.0)).child(label(what)).child(list);
+    let ok = move || {
+        if let Some(copy) = copies.get(chosen.get_untracked()) {
+            answer.give(copy.clone());
+        }
+        editor.modal.set(None);
+    };
+    let later: Choice = (|| t!("copies.later"), Box::new(move || editor.modal.set(None)));
+    let others = if crashed { vec![later] } else { vec![cancel(editor)] };
+    let title = move || if crashed { t!("copies.crashed_title") } else { t!("command.open_copy") };
+    frame(editor, title, 640.0, contents, (|| t!("copies.ok"), ok), others)
 }
 
 pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
@@ -310,7 +511,11 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::PasteOver => paste_over(editor, settings).into_element(),
             Modal::Preferences => preferences(editor, settings).into_element(),
             Modal::About => about(editor).into_element(),
-            Modal::Discard(losing) => discard(editor, losing).into_element(),
+            Modal::Discard(answer) => discard(editor, answer).into_element(),
+            Modal::Charset { file, found, answer } => which_charset(editor, file, &found, answer).into_element(),
+            Modal::Import(answer) => import(editor, settings, answer).into_element(),
+            Modal::Losses { name, losses: lost, answer } => losses(editor, name, lost, answer).into_element(),
+            Modal::Copies { crashed, copies: found, answer } => copies(editor, crashed, found, answer).into_element(),
         })
     })
 }

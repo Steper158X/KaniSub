@@ -101,6 +101,9 @@ impl Autosave {
     /// The user saved this state.
     pub fn saved(&mut self, revision: u64) {
         self.in_file = Some(revision);
+        // The last copy is older than the file, and no longer the work to
+        // offer after a crash.
+        self.in_copy = None;
         if self.is_safe() {
             self.since = None;
         }

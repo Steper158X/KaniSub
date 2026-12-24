@@ -15,6 +15,7 @@ use std::{
     time::Duration,
 };
 
+use kanisub_core::{Selection, edit};
 use nsh_core::{element::desktop, element::native, prelude::*};
 use serde_json::{Value, json};
 
@@ -191,6 +192,69 @@ async fn open(editor: Editor, times: u32) -> Value {
     spread(taken)
 }
 
+/// Saves the script to its file again and again, each time after an edit: from
+/// the key press until it is on the disk, whole. The first one also keeps the
+/// file as it was. Then the gaps between frames while it saves.
+async fn save(editor: Editor, times: u32) -> Value {
+    let mut taken = Vec::new();
+    for _ in 0..times {
+        editor.insert_text("ที่");
+        nsh_core::element::timer(Duration::from_millis(200)).await;
+        let start = nsh_core::time::now();
+        if editor.write(false).await {
+            taken.push(ms(nsh_core::time::now() - start));
+        }
+    }
+    let first = taken.first().copied();
+    let drawn = while_running(async move {
+        for _ in 0..times {
+            editor.insert_text("ที่");
+            editor.write(false).await;
+        }
+    });
+    let drawn = drawn.await;
+    json!({ "first": first, "all": spread(taken), "while_saving": drawn })
+}
+
+/// Does a command to the selected lines: how long it took, and the gaps
+/// between frames meanwhile.
+async fn command(editor: Editor, every_other: bool, run: impl FnOnce()) -> Value {
+    let rows = editor.document().len();
+    editor.select(|selection| {
+        *selection = match every_other {
+            true => Selection::of((0..rows).step_by(2).map(|row| row..row + 1), 0),
+            false => Selection::of([0..rows], 0),
+        }
+    });
+    nsh_core::element::timer(Duration::from_millis(500)).await;
+    let before = editor.revision();
+    run();
+    while_running(async move {
+        while editor.revision() == before {
+            nsh_core::element::timer(Duration::from_millis(1)).await;
+        }
+        // It is over when it is on the screen.
+        until_shown(mark()).await;
+    })
+    .await
+}
+
+/// The gaps between looks at the interface thread while `work` is done.
+async fn while_running(work: impl Future<Output = ()> + 'static) -> Value {
+    let over = signal(false);
+    let start = nsh_core::time::now();
+    spawn(async move {
+        work.await;
+        over.set(true);
+    });
+    let mut looks = vec![start];
+    while !over.get_untracked() {
+        nsh_core::element::timer(Duration::from_millis(1)).await;
+        looks.push(nsh_core::time::now());
+    }
+    json!({ "took": ms(nsh_core::time::now() - start), "gaps": gaps(&looks) })
+}
+
 /// Waits until the window shows all of revision `rev`: when the last of its
 /// frames was drawn. Rows that scroll in come a frame after the scrolling, so
 /// the first frame is not enough; it is over once nothing was drawn for a while.
@@ -276,6 +340,9 @@ pub(crate) async fn start(editor: Editor) {
             every_frame(time, |_| {}).await
         }
         "open" => open(editor, 7).await,
+        "save" => save(editor, 15).await,
+        "split_karaoke" => command(editor, false, || editor.run(edit::split_karaoke)).await,
+        "duplicate_every_other" => command(editor, true, || editor.run(edit::duplicate)).await,
         "type" => until_drawn(100, nothing, type_one).await,
         "undo_type" => {
             let before = |n| {
@@ -301,6 +368,7 @@ pub(crate) async fn start(editor: Editor) {
         let _ = std::fs::write(path, line);
         if setting("KANISUB_BENCH_STAY").is_none() {
             editor.dirty.set(false);
+            editor.keeper.end().await;
             desktop::quit();
         }
     }

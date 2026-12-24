@@ -2,6 +2,7 @@
 //! differs between machines is behind [`platform`].
 
 mod app;
+mod ask;
 mod audio;
 pub mod bench;
 mod command;
@@ -13,6 +14,8 @@ mod grid;
 mod icons;
 mod menu;
 pub mod platform;
+mod recovery;
+mod scripts;
 mod settings;
 mod theme;
 mod video;

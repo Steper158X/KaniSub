@@ -3,17 +3,23 @@
 use std::{ops::Range, rc::Rc, sync::Arc};
 
 use kanisub_core::{
-    Document, Edit, History, Line, Selection, Span,
-    ass::{self, Loaded},
-    charset,
+    Document, Edit, History, Line, Selection, Span, ass,
+    charset::{Charset, Detection},
     edit::{self, Field, Side},
+    format::Loss,
     peaks::Peaks,
+    plain::Import,
     search,
 };
 use nsh_base::{Editor as TextEditor, editor::EditorApi};
 use nsh_core::{element::SignalEquals, prelude::*};
 
-use crate::platform::{clipboard, files, media, work};
+use crate::{
+    ask::Answer,
+    platform::{clipboard, media, work},
+    recovery::{Copy, Keeper},
+    scripts::{self, Discard, File, Lossy},
+};
 
 /// A command on more lines than this runs away from the interface, which
 /// would stand still for longer than a few frames of the display.
@@ -24,8 +30,13 @@ const MANY: usize = 10_000;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
     Ready,
+    New,
     Loading(String),
     Opened(String, usize),
+    /// In a charset other than UTF-8.
+    OpenedIn(String, usize, &'static str),
+    /// Out of a recovery copy.
+    Restored(String, usize),
     /// Opened, but so many places in it are not as they should be.
     Damaged(String, usize),
     Saved(String),
@@ -33,23 +44,42 @@ pub enum Status {
     Replaced(usize),
     NotFound,
     KeyTaken,
+    /// It is not a text file at all, or not one of its format.
+    NotText(String),
+    Unreadable(String),
+    /// There are no recovery copies, or none could be written.
+    NoCopies,
+    NoCopy,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub enum Modal {
     Shift,
     PasteOver,
     Preferences,
     About,
-    /// Unsaved changes would be lost by this.
-    Discard(Losing),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Losing {
-    New,
-    Open,
-    Quit,
+    /// Unsaved changes would be lost.
+    Discard(Answer<Discard>),
+    /// The charset of a file, its name and contents, is not certain.
+    Charset {
+        file: (String, Arc<Vec<u8>>),
+        found: Detection,
+        answer: Answer<Charset>,
+    },
+    /// How to make lines of a plain text.
+    Import(Answer<Import>),
+    /// The format of the file `name` cannot hold all of the script.
+    Losses {
+        name: String,
+        losses: Vec<Loss>,
+        answer: Answer<Lossy>,
+    },
+    /// Recovery copies to open.
+    Copies {
+        crashed: bool,
+        copies: Vec<Copy>,
+        answer: Answer<Copy>,
+    },
 }
 
 /// What is looked for, kept while the panel is moved or closed.
@@ -67,25 +97,21 @@ pub enum Dock {
     Bottom,
 }
 
-/// The file the open script is in.
-#[derive(Clone, Default)]
-struct Around {
-    name: String,
-    place: Option<files::Place>,
-}
-
 #[derive(Clone, Copy, PartialEq)]
 pub struct Editor {
-    history: Signal<History>,
-    around: Signal<Around>,
+    pub(crate) history: Signal<History>,
+    pub(crate) file: Signal<File>,
     /// Grows with every opened script: what is measured per file is
     /// measured again.
     pub opened: Signal<u32>,
     pub dirty: Signal<bool>,
-    /// Grows with every edit: tells whether a save has the latest.
-    edits: Signal<u64>,
+    /// The state of the script that is in its file.
+    pub(crate) saved: Signal<Option<u64>>,
     /// A save is on its way to the disk.
-    saving: Signal<bool>,
+    pub(crate) saving: Signal<bool>,
+    /// The files opened last, by where they are.
+    pub recent: Signal<Vec<String>>,
+    pub(crate) keeper: Keeper,
     pub selection: Signal<Selection>,
     pub styles: Signal<Vec<Arc<str>>>,
     pub status: Signal<Status>,
@@ -118,11 +144,13 @@ impl Editor {
         let never = || SignalEquals::Never;
         let editor = Editor {
             history: signal_with(History::default(), never()),
-            around: signal_with(Around::default(), never()),
+            file: signal_with(File::default(), never()),
             opened: signal(0),
             dirty: signal(false),
-            edits: signal(0),
+            saved: signal(None),
             saving: signal(false),
+            recent: signal(scripts::recent()),
+            keeper: Keeper::new(),
             selection: signal(Selection::at(0)),
             styles: signal(Vec::new()),
             status: signal(Status::Ready),
@@ -174,7 +202,7 @@ impl Editor {
     }
 
     pub fn file_name(&self) -> String {
-        self.around.with(|a| a.name.clone())
+        self.file.with(|file| file.name.clone())
     }
 
     fn rows(&self) -> Vec<Range<usize>> {
@@ -227,7 +255,7 @@ impl Editor {
         });
     }
 
-    fn revision(&self) -> u64 {
+    pub(crate) fn revision(&self) -> u64 {
         self.history.with_untracked(History::revision)
     }
 
@@ -236,8 +264,9 @@ impl Editor {
     }
 
     fn changed(&self) {
-        self.edits.update(|n| *n += 1);
-        self.dirty.set(true);
+        let revision = self.revision();
+        self.dirty.set(self.saved.get_untracked() != Some(revision));
+        self.keeper.edited(*self, revision);
     }
 
     pub fn type_text(&self, text: &str) {
@@ -419,148 +448,6 @@ impl Editor {
                     });
                 }
             });
-        }
-    }
-
-    // --- Files ---
-
-    pub fn start_empty(&self) {
-        self.show(ass::template(), String::new(), None);
-        self.status.set(Status::Ready);
-    }
-
-    pub fn show(&self, mut script: Document, name: String, place: Option<files::Place>) {
-        batch(|| {
-            self.styles.set(script.styles().into_iter().map(|style| style.name.into()).collect());
-            if script.is_empty() {
-                script.insert(0, [edit::first_line()]);
-            }
-            self.status.set(Status::Opened(name.clone(), script.len()));
-            self.around.set(Around { name, place });
-            self.history.set(History::new(script));
-            self.selection.set(Selection::at(0));
-            self.dirty.set(false);
-            self.opened.update(|n| *n += 1);
-        });
-    }
-
-    /// Shows what the user opened, read and parsed away from the interface.
-    pub async fn load(self, opened: Result<files::Opened, String>) {
-        let read = match opened {
-            Ok(file) => {
-                self.status.set(Status::Loading(file.name.clone()));
-                let bytes = file.bytes;
-                let parsed = work::run(move || {
-                    let found = charset::detect(&bytes).ok_or(ass::NotAss)?;
-                    let text = charset::decode(&bytes, found.charset);
-                    ass::read(&text.text).map(|script| (script, text.damaged))
-                });
-                match parsed.await {
-                    Some(Ok((script, damaged))) => Ok((script, damaged, file.name, file.place)),
-                    Some(Err(error)) => Err(error.to_string()),
-                    None => Err("the parser failed".to_owned()),
-                }
-            }
-            Err(error) => Err(error),
-        };
-        match read {
-            Ok((Loaded { document, warnings }, damaged, name, place)) => {
-                self.show(document, name.clone(), place);
-                if damaged + warnings.len() > 0 {
-                    self.status.set(Status::Damaged(name, damaged + warnings.len()));
-                }
-            }
-            Err(error) => self.status.set(Status::Failed(error)),
-        }
-    }
-
-    pub fn open(self) {
-        let filter = t!("file.filter");
-        work::start(async move {
-            match files::open(filter).await {
-                Ok(Some(file)) => self.load(Ok(file)).await,
-                Ok(None) => {}
-                Err(error) => self.status.set(Status::Failed(error)),
-            }
-        });
-    }
-
-    pub fn save(self, ask: bool) {
-        work::start(async move {
-            self.write(ask).await;
-        });
-    }
-
-    /// Saves, asking where when there is no place yet or `ask`. Whether the
-    /// script is now in a file as it was when this began.
-    async fn write(self, ask: bool) -> bool {
-        // One at a time: they would write the same file.
-        if self.saving.get_untracked() {
-            return false;
-        }
-        self.saving.set(true);
-        let around = self.around.with_untracked(Clone::clone);
-        let filter = t!("file.filter");
-        let name = if around.name.is_empty() { t!("file.untitled") + ".ass" } else { around.name.clone() };
-        let place = around.place.clone().filter(|_| !ask);
-        let script = self.document();
-        let (opened, edits) = (self.opened.get_untracked(), self.edits.get_untracked());
-        let saved = match work::run(move || ass::write(&script)).await {
-            Some(text) => files::save(place, name, filter, text).await,
-            None => Err("the script could not be written".to_owned()),
-        };
-        self.saving.set(false);
-        match saved {
-            Ok(Some((name, place))) => {
-                // Another script may be open by now, or this one edited on.
-                if self.opened.get_untracked() == opened {
-                    self.around.update(|a| {
-                        a.name.clone_from(&name);
-                        a.place = place;
-                    });
-                    if self.edits.get_untracked() == edits {
-                        self.dirty.set(false);
-                    }
-                }
-                self.status.set(Status::Saved(name));
-                true
-            }
-            Ok(None) => false,
-            Err(error) => {
-                self.status.set(Status::Failed(error));
-                false
-            }
-        }
-    }
-
-    /// Does what would lose unsaved changes, after asking when there are any.
-    pub fn leave(self, losing: Losing) {
-        if self.dirty.get_untracked() {
-            self.modal.set(Some(Modal::Discard(losing)));
-        } else {
-            self.lose(losing);
-        }
-    }
-
-    pub fn save_and_leave(self, losing: Losing) {
-        work::start(async move {
-            // Nothing is left behind unless all of it was saved.
-            if self.write(false).await && !self.dirty.get_untracked() {
-                self.lose(losing);
-            }
-        });
-    }
-
-    /// The changes stay marked as unsaved until another script takes their
-    /// place: the user may still cancel choosing one.
-    pub fn lose(self, losing: Losing) {
-        match losing {
-            Losing::New => self.start_empty(),
-            Losing::Open => self.open(),
-            Losing::Quit => {
-                self.dirty.set(false);
-                nsh_core::element::desktop::quit();
-            }
         }
     }
 

@@ -23,11 +23,14 @@ enum Entry {
     /// A line between groups.
     Line,
     More(fn() -> String, &'static [Entry]),
+    /// The files opened last.
+    Recents,
 }
 
-use Entry::{Do, Line, More};
+use Entry::{Do, Line, More, Recents};
 
-const FILE: &[Entry] = &[Do(New), Do(Open), Do(Save), Do(SaveAs), Line, Do(Quit)];
+const FILE: &[Entry] =
+    &[Do(New), Do(Open), Recents, Do(OpenCopy), Do(Reopen), Line, Do(Save), Do(SaveAs), Line, Do(Quit)];
 const EDIT: &[Entry] = &[
     Do(Undo),
     Do(Redo),
@@ -190,14 +193,53 @@ fn entry(editor: Editor, what: &'static Entry) -> AnyElement {
     match what {
         Do(command) => item(editor, *command).into_element(),
         Line => separator().into_element(),
+        // A browser has no files to come back to.
+        Recents => when(!cfg!(target_arch = "wasm32"), move || recents(editor)).into_element(),
         More(label, entries) => {
-            let mut more = submenu().trigger(nested(*label));
+            let mut more = submenu().trigger(nested(None, *label));
             for inside in *entries {
                 more = more.child(entry(editor, inside));
             }
             more.into_element()
         }
     }
+}
+
+fn recents(editor: Editor) -> impl IntoElement {
+    let always = computed(|| true);
+    let any = computed(move || editor.recent.with(|recent| !recent.is_empty()));
+    let plain = move |label: String, enabled: Memo<bool>, choose: Box<dyn Fn()>| {
+        menu_item().disabled(move || !enabled.get()).on_select(choose).focus(|s| s.bg(HOVER)).child(row(
+            view().into_element(),
+            label,
+            view().into_element(),
+            enabled,
+        ))
+    };
+    submenu()
+        .trigger(nested(Some(Icon::Recent), || t!("menu.recent")))
+        .child(dynamic(move || {
+            let mut files = view();
+            for key in editor.recent.get() {
+                let shown = short(&key);
+                files = files.child(plain(shown, always, Box::new(move || editor.open_recent(key.clone()))));
+            }
+            files
+        }))
+        .child(separator())
+        .child(plain(t!("menu.forget_recent"), any, Box::new(move || editor.forget_recent())))
+}
+
+/// A path with its middle left out when it is long: the name tells most.
+fn short(path: &str) -> String {
+    const MOST: usize = 70;
+    let count = path.chars().count();
+    if count <= MOST {
+        return path.to_owned();
+    }
+    let start: String = path.chars().take(15).collect();
+    let end: String = path.chars().skip(count - (MOST - 16)).collect();
+    format!("{start}…{end}")
 }
 
 fn commands(editor: Editor, label: impl IntoReactive<SharedString>, entries: &'static [Entry]) -> impl IntoElement {
@@ -217,13 +259,14 @@ pub fn with_line_menu(editor: Editor, about: impl IntoElement) -> impl IntoEleme
     menu
 }
 
-fn nested(label: impl IntoReactive<SharedString>) -> View {
+fn nested(before: Option<Icon>, label: impl IntoReactive<SharedString>) -> View {
     let next = view().text_color(FAINT).child(text("›").text_size(px(14.0))).into_element();
-    row(view().into_element(), label, next, computed(|| true)).hover(|s| s.bg(HOVER))
+    let before = before.map_or_else(|| view().into_element(), |i| icon(i).into_element());
+    row(before, label, next, computed(|| true)).hover(|s| s.bg(HOVER))
 }
 
 fn view_menu(settings: Settings) -> impl IntoElement {
-    let mut themes = submenu().trigger(nested(move || t!("menu.theme")));
+    let mut themes = submenu().trigger(nested(None, move || t!("menu.theme")));
     for (theme, _) in Theme::ALL {
         let label = move || match theme {
             Theme::System => t!("theme.system"),
@@ -233,7 +276,7 @@ fn view_menu(settings: Settings) -> impl IntoElement {
         themes =
             themes.child(option(label, move || settings.theme.get() == theme, move || settings.choose_theme(theme)));
     }
-    let mut languages = submenu().trigger(nested(move || t!("menu.language")));
+    let mut languages = submenu().trigger(nested(None, move || t!("menu.language")));
     for (tag, name) in LANGUAGES {
         languages = languages.child(option(name.to_owned(), move || language() == tag, move || choose_language(tag)));
     }

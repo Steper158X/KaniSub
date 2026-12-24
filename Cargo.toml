@@ -36,6 +36,8 @@ gpui_platform = { package = "gpui-fast-platform", version = "=0.1.23", default-f
 env_logger = "0.11"
 # The version GPUI takes pictures in.
 image = { version = "0.25", default-features = false }
+# Only the user's own time zone.
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform"] }
 log = "0.4"
 serde_json = "1"
 

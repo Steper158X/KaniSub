@@ -3296,6 +3296,7 @@ dependencies = [
 name = "kanisub-ui"
 version = "0.1.0"
 dependencies = [
+ "jiff",
  "kanisub-core",
  "log",
  "nsh-base",
