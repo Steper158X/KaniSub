@@ -152,3 +152,17 @@ index 0000000..d670620
 +        all
 +    }
 +}
+diff --git a/vendor/nsh-base/src/plot.rs b/vendor/nsh-base/src/plot.rs
+new file mode 100644
+index 0000000..5d5ef5e
+--- /dev/null
++++ b/vendor/nsh-base/src/plot.rs
+@@ -0,0 +1,8 @@
++//! Charts, which KaniSub's copy leaves out. `nsh package` guesses from an
++//! app's sources which features to build and may turn this one on, so there is
++//! a set of components here with nothing in it.
++use nsh_core::element::Registry;
++
++pub fn registry() -> Registry {
++    Registry::ui_set("nsh/base/plot")
++}

@@ -22,19 +22,29 @@ fn main() {
         let from = sound.length() * (i * 7 % 20) / 20;
         let start = Instant::now();
         player.play(from, from + rate / 2);
+        // Where it is in the middle says when it began and when it must end.
+        // What the device says about its first samples can be far off.
+        std::thread::sleep(Duration::from_millis(300));
+        let (middle, at) = (player.position().expect("it plays"), Instant::now());
         while player.position().is_some() {
             std::thread::sleep(Duration::from_millis(1));
         }
-        let took = start.elapsed();
+        let over = at.elapsed();
+        let after = |samples: i64| samples as f64 * 1000.0 / rate as f64;
         let Some(started) = player.start() else { panic!("{:?}", player.trouble()) };
         given.push(ms(started.given));
-        heard.push(ms(started.heard));
-        ends.push(ms(took) - ms(started.heard) - 500.0);
+        if ms(started.given) > 20.0 {
+            println!("play {i}: the first sample was given after {:.1} ms", ms(started.given));
+        }
+        heard.push(ms(at - start) - after(middle - from));
+        ends.push(ms(over) - after(from + rate / 2 - middle));
         std::thread::sleep(Duration::from_millis(100));
     }
-    for (name, all) in
-        [("first sample given", &mut given), ("first sample heard", &mut heard), ("end beside the clock", &mut ends)]
-    {
+    for (name, all) in [
+        ("first sample given", &mut given),
+        ("first sample heard", &mut heard),
+        ("last sample beside the clock", &mut ends),
+    ] {
         all.sort_by(f64::total_cmp);
         println!("{name}: median {:.1} ms, {:.1} to {:.1}", all[10], all[0], all[19]);
     }
