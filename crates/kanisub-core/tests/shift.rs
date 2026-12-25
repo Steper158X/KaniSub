@@ -91,11 +91,12 @@ fn slow(spans: &[(i32, i32)], lead_in: i32, lead_out: i32) -> Vec<(i32, i32)> {
     let mut sorted: Vec<(usize, i32, i32)> = spans.iter().enumerate().map(|(n, s)| (n, s.0, s.1)).collect();
     sorted.sort_by_key(|line| line.1);
     let apart = |a: (usize, i32, i32), b: (usize, i32, i32)| if a.1 < b.1 { b.1 >= a.2 } else { a.1 >= b.2 };
-    for n in 0..sorted.len() {
+    // A lead of nothing is none: Aegisub does not look at the lines at all.
+    for n in 0..if lead_in > 0 { sorted.len() } else { 0 } {
         let others = sorted[..n].iter().filter(|other| apart(sorted[n], **other));
         sorted[n].1 = others.fold(sorted[n].1 - lead_in, |time, other| time.max(other.2)).max(0);
     }
-    for n in 0..sorted.len() {
+    for n in 0..if lead_out > 0 { sorted.len() } else { 0 } {
         let others = sorted[n + 1..].iter().filter(|other| apart(sorted[n], **other));
         sorted[n].2 = others.fold(sorted[n].2 + lead_out, |time, other| time.min(other.1));
     }
