@@ -172,7 +172,7 @@ fn pasting_over_changes_only_the_chosen_fields() {
             actor: "A".into(),
             effect: "E".into(),
             text: text.into(),
-            kept: None,
+            ..Line::default()
         };
         (Span { start: 7, end: 8 }, line)
     };

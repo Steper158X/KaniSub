@@ -18,7 +18,7 @@ mod here {
     };
 
     use kanisub_core::{
-        Format, charset,
+        Format, charset, original,
         recovery::{self, Kind},
     };
 
@@ -193,13 +193,30 @@ mod here {
         }
 
         pub fn prune(&self, now: u64) {
-            let files = self.files();
+            let mut files = self.files();
+            // The original of a copy counts with it, and goes with it.
+            let of_copy = |file: &str| file.strip_suffix(original::EXTENSION)?.strip_suffix('.').map(str::to_owned);
+            let originals: Vec<(String, String, u64)> = files
+                .iter()
+                .filter_map(|(file, size)| Some((file.clone(), of_copy(file)?, *size)))
+                .filter(|(_, copy, _)| copy.ends_with(".AUTOSAVE.ass"))
+                .collect();
+            for (_, copy, size) in &originals {
+                if let Some((_, whole)) = files.iter_mut().find(|(file, _)| file == copy) {
+                    *whole += size;
+                }
+            }
             let sessions = files.iter().filter(|(file, _)| file.ends_with(".session"));
             let needed: Vec<String> = sessions
                 .filter_map(|(file, _)| Session::parse(&String::from_utf8_lossy(&self.read(file).ok()?)).copy)
                 .collect();
             for file in recovery::outdated(&files, &needed, now) {
                 let _ = fs::remove_file(self.path.join(file));
+            }
+            for (file, copy, _) in originals {
+                if !self.path.join(copy).exists() {
+                    let _ = fs::remove_file(self.path.join(file));
+                }
             }
         }
     }

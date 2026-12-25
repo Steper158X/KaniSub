@@ -48,6 +48,8 @@ icons! {
     // KaniSub's own.
     LeadIn = "lead-in", LeadOut = "lead-out", PlayBefore = "play-before", PlayAfter = "play-after",
     PlayFirst = "play-first", PlayLast = "play-last",
+    Translate = "book-a", ArrowDown = "arrow-down", ArrowUp = "arrow-up", ToDo = "list-todo",
+    FileInput = "file-input", Flag = "flag",
     CloseGaps = "unfold-horizontal", Tags = "braces", Eye = "eye", EyeOff = "eye-off",
 }
 

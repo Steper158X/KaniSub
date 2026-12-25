@@ -10,6 +10,7 @@ use kanisub_core::{
     charset::{self, Charset, Detection},
     edit,
     format::{Loss, LossKind},
+    original::{self, Stored},
     plain::{self, Import},
     recovery::Kind,
 };
@@ -23,6 +24,7 @@ use crate::{
         settings, sound, work,
     },
     recovery::Copy,
+    settings::Layout,
 };
 
 /// The extensions of the scripts KaniSub reads.
@@ -43,6 +45,26 @@ pub struct File {
     accepted: Vec<LossKind>,
     /// There is a copy of the file as it was before KaniSub wrote to it.
     backed_up: bool,
+    /// It is being translated: what it was before is kept with it.
+    pub is_translation: bool,
+    /// That is in a file beside it.
+    pub has_original: bool,
+}
+
+impl File {
+    /// Where the original is, or will be when it is saved.
+    pub fn original_place(&self) -> Option<Place> {
+        Some(self.place.as_ref()?.beside(original::EXTENSION))
+    }
+}
+
+/// What came of the original kept with a script.
+enum Original {
+    /// There is none: the script is its own.
+    None,
+    /// So many lines are not as they were when it was kept.
+    Found(usize),
+    Damaged,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -64,6 +86,7 @@ enum Read {
         loaded: Loaded,
         damaged: usize,
         charset: Charset,
+        original: Original,
     },
     /// These have to be asked first.
     Which(Detection),
@@ -72,7 +95,33 @@ enum Read {
     Unreadable,
 }
 
-fn read(name: &str, bytes: &[u8], charset: Option<Charset>, ask: bool, import: Option<&Import>) -> Read {
+/// Gives a script just read its original: the one `stored` with it, else what
+/// it is now.
+fn with_original(document: &mut Document, name: &str, stored: Option<&[u8]>) -> Original {
+    let found = stored.map(|stored| Stored::read(&String::from_utf8_lossy(stored)));
+    let original = match found {
+        None => Original::None,
+        Some(None) => Original::Damaged,
+        Some(Some(stored)) => {
+            let is_damaged = stored.is_damaged;
+            let lost = stored.attach(document);
+            if is_damaged { Original::Damaged } else { Original::Found(lost) }
+        }
+    };
+    if document.source().is_none() {
+        document.keep_original(name);
+    }
+    original
+}
+
+fn read(
+    name: &str,
+    bytes: &[u8],
+    charset: Option<Charset>,
+    ask: bool,
+    import: Option<&Import>,
+    stored: Option<&[u8]>,
+) -> Read {
     let charset = match charset {
         Some(charset) => charset,
         None => match charset::detect(bytes) {
@@ -94,7 +143,10 @@ fn read(name: &str, bytes: &[u8], charset: Option<Charset>, ask: bool, import: O
         _ => format.read(text),
     };
     match loaded {
-        Ok(loaded) => Read::Script { loaded, damaged: decoded.damaged, charset },
+        Ok(mut loaded) => {
+            let original = with_original(&mut loaded.document, name, stored);
+            Read::Script { loaded, damaged: decoded.damaged, charset, original }
+        }
         Err(_) => Read::Unreadable,
     }
 }
@@ -249,29 +301,21 @@ impl Editor {
             Err(error) => return self.status.set(Status::Failed(error)),
         };
         self.status.set(Status::Loading(name.clone()));
+        let stored = match (&copy, &place) {
+            (Some(copy), _) => Ok(self.keeper.read_original(&copy.file).await),
+            (None, Some(place)) => files::read_if_there(place.beside(original::EXTENSION)).await,
+            (None, None) => Ok(None),
+        };
+        // One that is there but cannot be read holds up nothing.
+        let stored = stored.unwrap_or_else(|error| {
+            log::warn!("the original kept with {name}: {error}");
+            Some(Vec::new())
+        });
         let bytes = Arc::new(bytes);
-        let (mut charset, mut import) = (None, None);
-        let (loaded, damaged, charset) = loop {
-            let (of, from, how) = (name.clone(), bytes.clone(), import.clone());
-            match work::run(move || read(&of, &from, charset, ask_charset, how.as_ref())).await {
-                Some(Read::Script { loaded, damaged, charset }) => break (loaded, damaged, charset),
-                Some(Read::Which(found)) => {
-                    let file = (name.clone(), bytes.clone());
-                    charset = self.ask(|answer| Modal::Charset { file, found, answer }).await;
-                    if charset.is_none() {
-                        return self.status.set(Status::Ready);
-                    }
-                }
-                Some(Read::HowText) => {
-                    import = self.ask(Modal::Import).await;
-                    if import.is_none() {
-                        return self.status.set(Status::Ready);
-                    }
-                }
-                Some(Read::NotText) => return self.status.set(Status::NotText(name)),
-                Some(Read::Unreadable) => return self.status.set(Status::Unreadable(name)),
-                None => return self.status.set(Status::Failed("the file could not be read".to_owned())),
-            }
+        let Some((loaded, damaged, charset, original)) =
+            self.understand(&name, bytes.clone(), ask_charset, stored).await
+        else {
+            return;
         };
         // The user may have gone on while it was read.
         if self.state() != before && !self.may_lose().await {
@@ -281,10 +325,23 @@ impl Editor {
         let damaged = damaged + warnings.len();
         let is_copy = copy.is_some();
         let bytes = place.is_none().then_some(bytes);
-        self.show(document, File { name: name.clone(), place, bytes, ..File::default() }, copy);
+        let has_original = !matches!(original, Original::None);
+        let file = File {
+            name: name.clone(),
+            place,
+            bytes,
+            is_translation: has_original,
+            has_original: has_original && !is_copy,
+            ..File::default()
+        };
+        self.show(document, file, copy);
         let lines = self.document().len();
         self.status.set(if damaged > 0 {
             Status::Damaged(name, damaged)
+        } else if matches!(original, Original::Damaged) {
+            Status::OriginalDamaged(name)
+        } else if let Original::Found(changed @ 1..) = original {
+            Status::OriginalMatched(name, changed)
         } else if is_copy {
             Status::Restored(name, lines)
         } else if charset == Charset::UTF_8 {
@@ -293,6 +350,50 @@ impl Editor {
             Status::OpenedIn(name, lines, charset.name())
         });
         self.remember();
+    }
+
+    /// Makes a script of what is in a file, and asks what the file does not
+    /// tell. `None` when it is none, or the user would not say; the status
+    /// tells which.
+    async fn understand(
+        self,
+        name: &str,
+        bytes: Arc<Vec<u8>>,
+        ask_charset: bool,
+        stored: Option<Vec<u8>>,
+    ) -> Option<(Loaded, usize, Charset, Original)> {
+        let (mut charset, mut import) = (None, None);
+        let stored = Arc::new(stored);
+        let status = loop {
+            let (of, from, how, stored) = (name.to_owned(), bytes.clone(), import.clone(), stored.clone());
+            let read = work::run(move || {
+                let stored = stored.as_ref().as_deref();
+                read(&of, &from, charset, ask_charset, how.as_ref(), stored)
+            });
+            match read.await {
+                Some(Read::Script { loaded, damaged, charset, original }) => {
+                    return Some((loaded, damaged, charset, original));
+                }
+                Some(Read::Which(found)) => {
+                    let file = (name.to_owned(), bytes.clone());
+                    charset = self.ask(|answer| Modal::Charset { file, found, answer }).await;
+                    if charset.is_none() {
+                        break Status::Ready;
+                    }
+                }
+                Some(Read::HowText) => {
+                    import = self.ask(Modal::Import).await;
+                    if import.is_none() {
+                        break Status::Ready;
+                    }
+                }
+                Some(Read::NotText) => break Status::NotText(name.to_owned()),
+                Some(Read::Unreadable) => break Status::Unreadable(name.to_owned()),
+                None => break Status::Failed("the file could not be read".to_owned()),
+            }
+        };
+        self.status.set(status);
+        None
     }
 
     pub fn start_empty(self) {
@@ -306,14 +407,21 @@ impl Editor {
         if let Some(copy) = &copy {
             file.origin.clone_from(&copy.origin);
         }
+        file.is_translation |= self.settings.layout.get_untracked() == Layout::Translation;
         batch(|| {
             self.styles.set(script.styles().into_iter().map(|style| style.name.into()).collect());
             if script.is_empty() {
                 script.insert(0, [edit::first_line()]);
             }
-            let history = History::new(script);
+            let mut history = History::new(script);
             let revision = history.revision();
-            self.history.set(history);
+            self.history.update(|now| std::mem::swap(now, &mut history));
+            // A long script takes a while to free. Later: what shows it still
+            // holds parts of it for a moment.
+            work::start(async move {
+                timer(Duration::from_millis(500)).await;
+                work::run(move || drop(history)).await;
+            });
             self.saved.set(copy.is_none().then_some(revision));
             self.dirty.set(copy.is_some());
             self.selection.set(Selection::at(0));
@@ -389,7 +497,7 @@ impl Editor {
             kept = Some(until_done);
         }
         let mut format = Format::of(&name).unwrap_or(Format::Ass);
-        let (state, text) = loop {
+        let (state, text, original) = loop {
             if !chosen {
                 let near = place.clone().or_else(|| Place::of(&file.origin));
                 match files::ask_where(name.clone(), near.as_ref(), self.kinds(format)).await? {
@@ -403,13 +511,18 @@ impl Editor {
                 }
             }
             let (state, script, agreed) = (self.state(), self.document(), accepted.clone());
+            let is_translation = self.file.with_untracked(|file| file.is_translation);
             let text = work::run(move || {
                 let losses: Vec<Loss> =
                     format.losses(&script).into_iter().filter(|loss| !agreed.contains(&loss.kind)).collect();
-                if losses.is_empty() { Ok(format.write(&script)) } else { Err(losses) }
+                if !losses.is_empty() {
+                    return Err(losses);
+                }
+                let original = if is_translation { original::write(&script, format) } else { None };
+                Ok((format.write(&script), original))
             });
             match text.await.ok_or("the script could not be written")? {
-                Ok(text) => break (state, text),
+                Ok((text, original)) => break (state, text, original),
                 Err(losses) => {
                     accepted.extend(losses.iter().map(|loss| loss.kind));
                     match self.ask(|answer| Modal::Losses { name: name.clone(), losses, answer }).await {
@@ -429,16 +542,145 @@ impl Editor {
             self.keeper.keep_original(&name, place).await;
         }
         files::write(&name, place.clone(), text).await?;
+        // The subtitles are safe by now, whatever becomes of the other file.
+        let mut has_original = is_same && file.has_original;
+        let mut failed = None;
+        if let Some((there, original)) = place.as_ref().map(|place| place.beside(original::EXTENSION)).zip(original) {
+            match self.write_original(there, original, !file.backed_up || !is_same).await {
+                Ok(()) => has_original = true,
+                Err(error) => failed = Some(error),
+            }
+        }
         // Another script may be open by now, or this one edited on.
         if self.state().0 == state.0 {
-            self.file.set(File { name: name.clone(), place, accepted, backed_up: true, ..File::default() });
+            let is_translation = self.file.with_untracked(|file| file.is_translation);
+            self.file.set(File {
+                name: name.clone(),
+                place,
+                accepted,
+                backed_up: true,
+                is_translation,
+                has_original,
+                ..File::default()
+            });
             self.saved.set(Some(state.1));
             self.dirty.set(self.revision() != state.1);
             self.keeper.saved(&self.file.with_untracked(Clone::clone), state.1);
             self.remember();
         }
-        self.status.set(Status::Saved(name));
+        self.status.set(match failed {
+            Some(error) => Status::OriginalNotKept(error),
+            None => Status::Saved(name),
+        });
         Ok(true)
+    }
+
+    /// Puts the original beside the subtitles, after a copy of what is there
+    /// if `keep`.
+    async fn write_original(self, place: Place, text: String, keep: bool) -> Result<(), String> {
+        let name = place.name();
+        if keep {
+            self.keeper.keep_original(&name, place.clone()).await;
+        }
+        files::write(&name, Some(place), text).await
+    }
+
+    // --- The original of a translation ---
+
+    /// The script is being translated from now on: its original is kept with
+    /// it. The file on the disk may have changes already that the user would
+    /// not save again.
+    pub fn begin_translation(self) {
+        let file = self.file.with_untracked(Clone::clone);
+        if file.is_translation {
+            return;
+        }
+        self.file.update(|file| file.is_translation = true);
+        let is_other = !self.dirty.get_untracked() && self.history.with_untracked(History::can_undo);
+        let Some(place) = file.original_place().filter(|_| is_other) else { return };
+        let (opened, script) = (self.opened.get_untracked(), self.document());
+        let format = Format::of(&file.name).unwrap_or(Format::Ass);
+        work::start(async move {
+            let Some(Some(text)) = work::run(move || original::write(&script, format)).await else { return };
+            match self.write_original(place, text, true).await {
+                Ok(()) if self.opened.get_untracked() == opened => {
+                    self.file.update(|file| file.has_original = true);
+                }
+                Ok(()) => {}
+                Err(error) => self.status.set(Status::OriginalNotKept(error)),
+            }
+        });
+    }
+
+    /// Asks for a file to take the original from; its lines find those of the
+    /// script by their times.
+    pub fn choose_original(self) {
+        work::start(async move {
+            let kinds = vec![(t!("file.all"), EXTENSIONS.to_vec())];
+            match files::open(kinds).await {
+                Ok(Some(file)) => {
+                    let bytes = Arc::new(file.bytes);
+                    if let Some((loaded, ..)) = self.understand(&file.name, bytes, false, None).await {
+                        self.use_original(file.name, loaded.document).await;
+                    }
+                }
+                Ok(None) => {}
+                Err(error) => self.status.set(Status::Failed(error)),
+            }
+        });
+    }
+
+    /// Takes `original` for the original of the open script. Undo brings the
+    /// one before back.
+    pub async fn use_original(self, name: String, original: Document) {
+        let original = Arc::new(original);
+        loop {
+            let (before, mut script) = (self.state(), self.document());
+            let (of, from) = (name.clone(), original.clone());
+            let matched = work::run(move || {
+                let found = script.take_original(&of, Document::clone(&from));
+                (script, found)
+            });
+            let Some((script, found)) = matched.await else {
+                return self.status.set(Status::Failed("the original could not be read".to_owned()));
+            };
+            // Once more when the user went on meanwhile.
+            if self.state() == before {
+                let lines = script.len();
+                self.replace(script);
+                return self.status.set(Status::OriginalTaken(found, lines));
+            }
+        }
+    }
+
+    /// The text as it is now becomes the original.
+    pub fn use_present_text(self) {
+        let mut script = self.document();
+        script.keep_original(&self.file.with_untracked(|file| file.name.clone()));
+        self.replace(script);
+    }
+
+    /// The translation is finished: the file with the original goes, and a
+    /// copy of it stays with the recovery copies.
+    pub fn finish_translation(self) {
+        work::start(async move {
+            if self.ask(Modal::Finish).await.is_none() {
+                return;
+            }
+            while self.saving.get_untracked() {
+                timer(Duration::from_millis(10)).await;
+            }
+            let file = self.file.with_untracked(Clone::clone);
+            if let Some(place) = file.original_place().filter(|_| file.has_original) {
+                self.keeper.keep_original(&place.name(), place.clone()).await;
+                if let Err(error) = files::delete(place).await {
+                    return self.status.set(Status::Failed(error));
+                }
+            }
+            self.file.update(|file| (file.is_translation, file.has_original) = (false, false));
+            self.settings.layout.set(Layout::Full);
+            self.status.set(Status::Finished);
+        });
     }
 
     /// The formats to save in, `first` before the others.

@@ -19,8 +19,9 @@ use crate::{
     editor::Editor,
     grid::Column,
     icons::{Icon, icon},
-    settings::{LANGUAGES, Settings, Tags, choose_language, language},
+    settings::{LANGUAGES, Layout, Settings, Tags, choose_language, language},
     theme::{self, *},
+    translation::Translate,
     widgets::{divider, icon_button, popup},
 };
 
@@ -166,7 +167,17 @@ const VIDEO_MENU: &[Entry] = &[
     Line,
     Do(Slider),
 ];
-const TOOLS: &[Entry] = &[Do(Preferences)];
+const TOOLS: &[Entry] = &[
+    Do(Arrange(Layout::Translation)),
+    More(|| t!("menu.original"), ORIGINAL),
+    Do(Command::Translate(Translate::NextWaiting)),
+    Do(Command::Translate(Translate::Finish)),
+    Line,
+    Do(Preferences),
+];
+const ORIGINAL: &[Entry] = &[Do(Command::Translate(Translate::FromFile)), Do(Command::Translate(Translate::FromText))];
+/// The ways to lay out the window.
+const LAYOUTS: &[Layout] = &[Layout::Full, Layout::Translation];
 const HELP: &[Entry] = &[Do(About)];
 /// About the selected lines, in the order of Aegisub's.
 const LINES: &[Entry] = &[
@@ -228,6 +239,7 @@ const TOOLBAR: &[Option<Command>] = &[
     Some(Find),
     None,
     Some(CycleTags),
+    Some(Arrange(Layout::Translation)),
     None,
     Some(Preferences),
 ];
@@ -415,7 +427,7 @@ pub fn with_line_menu(editor: Editor, about: impl IntoElement) -> impl IntoEleme
 }
 
 /// `about` with the menu that shows and hides the columns of the grid.
-pub fn with_column_menu(editor: Editor, settings: Settings, about: impl IntoElement) -> impl IntoElement {
+pub fn with_column_menu(editor: Editor, hidden: Signal<u32>, about: impl IntoElement) -> impl IntoElement {
     let follow = follow_menu(editor);
     let mut menu = context_menu()
         .popup_style(|s| popup(s).min_w(px(200.0)))
@@ -426,8 +438,8 @@ pub fn with_column_menu(editor: Editor, settings: Settings, about: impl IntoElem
         })
         .trigger(about);
     for column in Column::ALL {
-        let is_shown = move || settings.hidden_columns.get() & column.bit() == 0;
-        let switch = move || settings.hidden_columns.update(|hidden| *hidden ^= column.bit());
+        let is_shown = move || hidden.get() & column.bit() == 0;
+        let switch = move || hidden.update(|hidden| *hidden ^= column.bit());
         menu = menu.child(option(move || column.name(), is_shown, switch));
     }
     menu
@@ -510,14 +522,20 @@ fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
         option(label, move || settings.tags.get() == tags, move || settings.tags.set(tags))
     };
     let follow = follow_menu(editor);
-    menu()
+    let mut menu = menu()
         .popup_style(|s| popup(s).min_w(px(200.0)))
         .on_open_change(move |event: &MenuEvent| {
             if let MenuEvent::OpenChange(open, _) = event {
                 follow(*open);
             }
         })
-        .trigger(title(move || t!("menu.view")))
+        .trigger(title(move || t!("menu.view")));
+    for layout in LAYOUTS {
+        let choose = Arrange(*layout);
+        let is_on = move || settings.layout.get() == *layout;
+        menu = menu.child(option(move || choose.label(), is_on, move || choose.run(editor)));
+    }
+    menu.child(separator())
         .child(themes)
         .child(languages)
         .child(separator())
@@ -598,7 +616,8 @@ mod tests {
     #[test]
     fn every_command_shown_has_a_name() {
         let menus = [FILE, EDIT, SUBTITLE, TIMING, AUDIO_MENU, VIDEO_MENU, TOOLS, HELP, LINES];
-        let shown = menus.into_iter().flat_map(commands).chain(TOOLBAR.iter().copied().flatten());
+        let layouts = LAYOUTS.iter().map(|layout| Arrange(*layout));
+        let shown = menus.into_iter().flat_map(commands).chain(layouts).chain(TOOLBAR.iter().copied().flatten());
         for command in shown {
             assert!(Command::ALL.iter().any(|(named, _)| *named == command), "{command:?}");
         }

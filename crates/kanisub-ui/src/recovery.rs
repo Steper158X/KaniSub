@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use kanisub_core::{
-    ass,
+    Format, ass, original,
     recovery::{Autosave, Kind, Session, copy_name},
 };
 use nsh_core::prelude::*;
@@ -61,6 +61,11 @@ impl PartialEq for Keeper {
     fn eq(&self, _: &Self) -> bool {
         true
     }
+}
+
+/// The file with the original of a copy.
+fn original_of(copy: &str) -> String {
+    format!("{copy}.{}", original::EXTENSION)
 }
 
 fn now() -> u64 {
@@ -160,7 +165,15 @@ impl Keeper {
             return;
         };
         let file = name.clone();
-        let written = work::run(move || folder.write(&file, ass::write(&script).as_bytes())).await;
+        let is_translation = editor.file.with_untracked(|file| file.is_translation);
+        let written = work::run(move || {
+            // The original first: a copy that is there has all it needs.
+            if let Some(original) = original::write(&script, Format::Ass).filter(|_| is_translation) {
+                folder.write(&original_of(&file), original.as_bytes())?;
+            }
+            folder.write(&file, ass::write(&script).as_bytes())
+        })
+        .await;
         let is_written = matches!(written, Some(Ok(())));
         if !is_written {
             log::warn!("no recovery copy: {written:?}");
@@ -215,6 +228,11 @@ impl Keeper {
         let folder = self.0.with(|state| state.folder.clone()).ok_or("there are no recovery copies")?;
         let bytes = work::run(move || folder.read(&file)).await.ok_or("the copy could not be read")?;
         bytes.map_err(|error| error.to_string())
+    }
+
+    /// What a copy is a translation of, if it is one.
+    pub async fn read_original(self, copy: &str) -> Option<Vec<u8>> {
+        self.read(original_of(copy)).await.ok()
     }
 
     /// The unsaved work of every KaniSub that did not end properly.

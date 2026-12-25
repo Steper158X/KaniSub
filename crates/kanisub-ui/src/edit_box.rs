@@ -49,7 +49,11 @@ fn look(highlight: Highlight) -> Option<(AdaptiveColor, bool)> {
 }
 
 /// The colours of the tags in `text`, at places in UTF-16 as the field counts.
-fn decorations(text: &str, karaoke: bool) -> Vec<EditorDecoration> {
+pub fn decorations(text: &str, karaoke: bool) -> Vec<EditorDecoration> {
+    // Most lines have nothing to colour.
+    if !karaoke && !text.contains(['{', '}', '\\']) {
+        return Vec::new();
+    }
     let mut at = 0;
     let mut found = Vec::new();
     for run in tags::highlighted(text, karaoke) {
@@ -131,50 +135,57 @@ fn delete_back(text: &EditorApi, step: Step) {
     }
 }
 
-fn text_box(editor: Editor, settings: Settings) -> impl IntoElement {
+/// Binds a key of a field while it has the keyboard. These mean something else
+/// to the field itself, so they are not the app's at other times.
+fn bind_key(editor: Editor, keys: &'static str, run: fn(Editor)) {
+    let options = KeyOptions {
+        when: nsh_core::keymap::When::Always,
+        over_focused: true.into(),
+        repeat: ["backspace", "left", "right"].iter().any(|key| keys.ends_with(key)),
+        ..KeyOptions::default()
+    };
+    on_key_with(keys, options, move |_| run(editor));
+}
+
+/// The keys that every field for a text of the script has. For an effect that
+/// runs while the field has the keyboard.
+pub fn bind_text_keys(editor: Editor) {
+    let bind = |keys, run| bind_key(editor, keys, run);
+    bind("shift+enter", |editor| {
+        if let Some(text) = editor.text_api() {
+            text.insert("\\N".into());
+        }
+    });
+    bind("mod+shift+space", |editor| editor.insert_text("\\h"));
+    macro_rules! with_text {
+        ($run:expr) => {
+            |editor: Editor| {
+                if let Some(text) = editor.text_api() {
+                    $run(&text);
+                }
+            }
+        };
+    }
+    bind("backspace", with_text!(|text| delete_back(text, |value, at| before_one(&value[..at]))));
+    bind("mod+backspace", with_text!(|text| delete_back(text, words::previous)));
+    bind("mod+left", with_text!(|text| travel(text, words::previous, false)));
+    bind("mod+right", with_text!(|text| travel(text, words::next, false)));
+    bind("mod+shift+left", with_text!(|text| travel(text, words::previous, true)));
+    bind("mod+shift+right", with_text!(|text| travel(text, words::next, true)));
+    bind("tab", |editor| editor.focus(Place::Grid));
+    bind("escape", |editor| editor.focus(Place::Grid));
+}
+
+fn text_box(editor: Editor) -> impl IntoElement {
     let shown = active(editor, |_, line| line.text.to_string());
     let focused = signal(false);
 
-    // These keys mean something else to the field, so they are the app's
-    // only while the field has the keyboard.
     effect(move || {
-        if !focused.get() {
-            return;
+        if focused.get() {
+            bind_key(editor, "enter", |editor| editor.commit(editor.settings.next_on_commit.get_untracked()));
+            bind_key(editor, "mod+enter", |editor| editor.commit(false));
+            bind_text_keys(editor);
         }
-        let bind = |keys: &'static str, run: fn(Editor, Settings)| {
-            let options = KeyOptions {
-                when: nsh_core::keymap::When::Always,
-                over_focused: true.into(),
-                repeat: ["backspace", "left", "right"].iter().any(|key| keys.ends_with(key)),
-                ..KeyOptions::default()
-            };
-            on_key_with(keys, options, move |_| run(editor, settings));
-        };
-        bind("enter", |editor, settings| editor.commit(settings.next_on_commit.get_untracked()));
-        bind("mod+enter", |editor, _| editor.commit(false));
-        bind("shift+enter", |editor, _| {
-            if let Some(text) = editor.text_api() {
-                text.insert("\\N".into());
-            }
-        });
-        bind("mod+shift+space", |editor, _| editor.insert_text("\\h"));
-        macro_rules! with_text {
-            ($run:expr) => {
-                |editor, _| {
-                    if let Some(text) = editor.text_api() {
-                        $run(&text);
-                    }
-                }
-            };
-        }
-        bind("backspace", with_text!(|text| delete_back(text, |value, at| before_one(&value[..at]))));
-        bind("mod+backspace", with_text!(|text| delete_back(text, words::previous)));
-        bind("mod+left", with_text!(|text| travel(text, words::previous, false)));
-        bind("mod+right", with_text!(|text| travel(text, words::next, false)));
-        bind("mod+shift+left", with_text!(|text| travel(text, words::previous, true)));
-        bind("mod+shift+right", with_text!(|text| travel(text, words::next, true)));
-        bind("tab", |editor, _| editor.focus(Place::Grid));
-        bind("escape", |editor, _| editor.focus(Place::Grid));
     });
 
     let karaoke = active(editor, |_, line| line.comment && line.effect.starts_with("template"));
@@ -215,7 +226,7 @@ fn text_box(editor: Editor, settings: Settings) -> impl IntoElement {
 }
 
 /// nsh's editor with nothing of a code editor about it.
-fn script_text() -> nsh_base::EditorElement {
+pub fn script_text() -> nsh_base::EditorElement {
     let part = |style: StyleRefinement| Style::from(style).into();
     let mut styles = EditorStyles::default();
     styles.caret = Some(part(StyleRefinement::default().bg(TEXT).w(px(1.5))));
@@ -266,7 +277,7 @@ fn original(editor: Editor) -> impl IntoElement {
 }
 
 /// A row of fields. What does not fit goes into one below it.
-fn bar() -> View {
+pub fn bar() -> View {
     view().min_h(px(26.0)).flex_none().flex_row().flex_wrap().items_center().gap(px(3.0)).px(px(3.0))
 }
 
@@ -275,7 +286,7 @@ fn group() -> View {
 }
 
 /// The characters in the longest row, marked when they are too many.
-fn row_length(editor: Editor, settings: Settings) -> impl IntoElement {
+pub fn row_length(editor: Editor, settings: Settings) -> impl IntoElement {
     let longest = active(editor, |_, line| tags::longest_row(&line.text, tags::Ignore::ALL));
     let too_long = computed(move || longest.get().unwrap_or(0) > settings.row_limit.get() as usize);
     let limit = move || t!("edit.too_long", limit = settings.row_limit.get());
@@ -417,7 +428,7 @@ pub fn edit_box(editor: Editor, settings: Settings) -> impl IntoElement {
                 ),
         )
         .child(when(move || settings.show_original.get(), move || original(editor)))
-        .child(text_box(editor, settings))
+        .child(text_box(editor))
 }
 
 /// What Aegisub's fields for margins hold.

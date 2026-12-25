@@ -19,6 +19,7 @@ mod recovery;
 mod scripts;
 mod settings;
 mod theme;
+mod translation;
 mod video;
 mod widgets;
 

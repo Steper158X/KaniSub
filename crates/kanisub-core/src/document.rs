@@ -6,9 +6,16 @@
 //! keeps its times apart from the rest: shifting every line of a file
 //! rewrites eight bytes a line and never touches a text.
 
-use std::{iter, ops::Range, sync::Arc};
+use std::{
+    iter,
+    ops::Range,
+    sync::{Arc, LazyLock},
+};
 
-use crate::script::Frame;
+use crate::{
+    original::{Origin, Source},
+    script::Frame,
+};
 
 /// Lines in a full chunk. Small enough that rewriting one for a keystroke
 /// costs microseconds, large enough that 100,000 lines are 400 pointers. An
@@ -17,7 +24,7 @@ use crate::script::Frame;
 const CHUNK: usize = 256;
 
 /// When a line shows, in milliseconds.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Span {
     pub start: i32,
     pub end: i32,
@@ -46,6 +53,11 @@ pub struct Line {
     pub effect: Arc<str>,
     pub text: Arc<str>,
     pub kept: Option<Arc<Kept>>,
+    /// What it is a translation of.
+    pub origin: Origin,
+    /// The parts of its text the user accepted as translated, a bit for each.
+    /// See [`ALL_ACCEPTED`](crate::original::ALL_ACCEPTED).
+    pub accepted: u32,
 }
 
 /// What a file has about a line that KaniSub does not edit.
@@ -63,15 +75,20 @@ pub struct Kept {
 
 impl Default for Line {
     fn default() -> Self {
+        /// Shared: a reader makes one for every line it fills in.
+        static NAMES: LazyLock<[Arc<str>; 2]> = LazyLock::new(|| ["".into(), "Default".into()]);
+        let [none, style] = &*NAMES;
         Line {
             comment: false,
             layer: 0,
             margins: [0; 3],
-            style: "Default".into(),
-            actor: "".into(),
-            effect: "".into(),
-            text: "".into(),
+            style: style.clone(),
+            actor: none.clone(),
+            effect: none.clone(),
+            text: none.clone(),
             kept: None,
+            origin: Origin::default(),
+            accepted: 0,
         }
     }
 }
@@ -105,6 +122,8 @@ pub struct Document {
     chunks: Vec<Chunk>,
     len: usize,
     pub(crate) frame: Arc<Frame>,
+    /// What the lines are translated from; no file of subtitles has it.
+    pub(crate) source: Option<Arc<Source>>,
 }
 
 /// What differs between two versions of a document: `removed` lines from
@@ -168,6 +187,15 @@ impl Document {
     pub fn update(&mut self, index: usize, change: impl FnOnce(&mut Line)) {
         if let Some((chunk, at)) = self.find(index) {
             change(&mut Arc::make_mut(&mut self.chunks[chunk].lines)[at]);
+        }
+    }
+
+    /// Changes every line in place, given its row.
+    pub(crate) fn each_line(&mut self, mut change: impl FnMut(usize, &mut Line)) {
+        for chunk in &mut self.chunks {
+            for (at, line) in Arc::make_mut(&mut chunk.lines).iter_mut().enumerate() {
+                change(chunk.first + at, line);
+            }
         }
     }
 
@@ -366,7 +394,8 @@ impl Document {
 
     pub(crate) fn same(&self, other: &Document) -> bool {
         let changes = self.changes(other);
-        changes.removed + changes.added == 0 && !changes.script
+        let source = |document: &Document| document.source.as_ref().map(Arc::as_ptr);
+        changes.removed + changes.added == 0 && !changes.script && source(self) == source(other)
     }
 
     /// About how many bytes this document holds that `other` does not.

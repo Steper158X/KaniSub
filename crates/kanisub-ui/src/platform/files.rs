@@ -50,6 +50,14 @@ mod here {
         pub(crate) fn path(&self) -> &Path {
             &self.0
         }
+
+        /// The file beside it that has its name and `extension` after that.
+        pub fn beside(&self, extension: &str) -> Self {
+            let mut path = self.0.as_os_str().to_owned();
+            path.push(".");
+            path.push(extension);
+            Place(path.into())
+        }
     }
 
     pub(crate) fn failed(error: impl ToString) -> String {
@@ -60,6 +68,22 @@ mod here {
         let from = place.0.clone();
         let bytes = work::run(move || fs::read(from)).await.ok_or("the file could not be read")?.map_err(failed)?;
         Ok(Opened { name: place.name(), bytes, place: Some(place) })
+    }
+
+    /// What is in a file that need not be there. `Err` when it is there and
+    /// cannot be read.
+    pub async fn read_if_there(place: Place) -> Result<Option<Vec<u8>>, String> {
+        let read = work::run(move || match fs::read(place.0) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(failed(error)),
+        });
+        read.await.ok_or("the file could not be read")?
+    }
+
+    pub async fn delete(place: Place) -> Result<(), String> {
+        let gone = work::run(move || fs::remove_file(place.0));
+        gone.await.ok_or("the file could not be deleted")?.map_err(failed)
     }
 
     fn dialog(kinds: Vec<Kind>) -> FileDialog {
@@ -208,6 +232,10 @@ mod here {
         pub fn name(&self) -> String {
             match self.0 {}
         }
+
+        pub fn beside(&self, _: &str) -> Self {
+            match self.0 {}
+        }
     }
 
     fn opened(file: &PickedFile) -> Opened {
@@ -215,6 +243,14 @@ mod here {
     }
 
     pub async fn read(place: Place) -> Result<Opened, String> {
+        match place.0 {}
+    }
+
+    pub async fn read_if_there(place: Place) -> Result<Option<Vec<u8>>, String> {
+        match place.0 {}
+    }
+
+    pub async fn delete(place: Place) -> Result<(), String> {
         match place.0 {}
     }
 
@@ -268,6 +304,8 @@ mod here {
     }
 }
 
-pub use here::{ask_where, at_start, dropped, dropped_place, open, pick, place_at_start, read, write};
+pub use here::{
+    ask_where, at_start, delete, dropped, dropped_place, open, pick, place_at_start, read, read_if_there, write,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use here::{part_of, real, write_whole};

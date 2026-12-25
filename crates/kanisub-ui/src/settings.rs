@@ -43,14 +43,46 @@ impl std::str::FromStr for Tags {
     }
 }
 
+/// How the main window is laid out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Full,
+    /// The original and the translation of each line, side by side.
+    Translation,
+}
+
+impl Layout {
+    pub const ALL: [(Layout, &str); 2] = [(Layout::Full, "full"), (Layout::Translation, "translation")];
+}
+
+impl std::fmt::Display for Layout {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(Layout::ALL.iter().find(|(layout, _)| layout == self).map_or("", |(_, name)| name))
+    }
+}
+
+impl std::str::FromStr for Layout {
+    type Err = ();
+
+    fn from_str(text: &str) -> Result<Self, ()> {
+        Layout::ALL.iter().find(|(_, name)| *name == text).map(|(layout, _)| *layout).ok_or(())
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub struct Settings {
     pub theme: Signal<Theme>,
+    pub layout: Signal<Layout>,
+    /// The picture and the sound of each line come with it while translating.
+    pub see_line: Signal<bool>,
+    pub hear_line: Signal<bool>,
     pub next_on_commit: Signal<bool>,
     /// How the grid shows override tags.
     pub tags: Signal<Tags>,
     /// The columns of the grid the user hid, a bit for each.
     pub hidden_columns: Signal<u32>,
+    /// The same while translating, which needs the room for two texts.
+    pub hidden_in_translation: Signal<u32>,
     /// Shows the text a line had before it was edited.
     pub show_original: Signal<bool>,
     /// Rows with more characters are too long.
@@ -92,9 +124,14 @@ impl Settings {
         theme.get_untracked().show();
         Settings {
             theme,
+            layout: kept("layout", Layout::Full),
+            see_line: kept("see_line", true),
+            hear_line: kept("hear_line", false),
             next_on_commit: kept("next_on_commit", true),
             tags: kept("grid_tags", Tags::Sign),
             hidden_columns: kept("hidden_columns", 0),
+            // Number, start, reading speed and actor stay.
+            hidden_in_translation: kept("hidden_in_translation", !0b0101_0101 & 0x7ff),
             show_original: kept("show_original", false),
             row_limit: kept("row_limit", 40),
             global_play_key: kept("global_play_key", false),

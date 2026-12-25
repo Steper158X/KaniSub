@@ -16,8 +16,9 @@ use crate::{
     grid::grid,
     menu::{menu_bar, toolbar},
     platform::{files, sound, work},
-    settings::Settings,
+    settings::{Layout, Settings},
     theme::*,
+    translation::translation,
     video::video,
 };
 
@@ -42,6 +43,12 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::NoCopies => t!("status.no_copies"),
         Status::NoCopy => t!("status.no_copy"),
         Status::Sound(stage) => stage.text(),
+        Status::OriginalDamaged(name) => t!("status.original_damaged", name = name),
+        Status::OriginalMatched(name, lines) => t!("status.original_matched", name = name, lines = lines),
+        Status::OriginalNotKept(error) => t!("status.original_not_kept", error = error),
+        Status::OriginalTaken(found, lines) => t!("status.original_taken", found = found, lines = lines),
+        Status::AllTranslated => t!("status.all_translated"),
+        Status::Finished => t!("status.finished"),
     };
     let selected = move || {
         let (selected, active) = editor.selection.with(|s| (s.len(), s.active() + 1));
@@ -68,9 +75,43 @@ fn title(editor: Editor) -> String {
     format!("{}{name} – {}", if editor.dirty.get() { "* " } else { "" }, crate::NAME)
 }
 
+/// The picture and what is about the active line, over the lines.
+fn panels(editor: Editor, settings: Settings, is_translating: bool) -> impl IntoElement {
+    let line = view().flex_1().min_w(px(0.0));
+    let line = if is_translating {
+        line.child(translation(editor, settings))
+    } else {
+        line.child(audio(editor)).child(edit_box(editor, settings))
+    };
+    // Half of a usual window's height, as wide as the picture needs on the
+    // left. The original text takes its room from the grid.
+    let least = move || if !is_translating && settings.show_original.get() { 450.0 } else { 340.0 };
+    view()
+        .flex_1()
+        .min_w(px(0.0))
+        .child(
+            view()
+                .h(relative(if is_translating { 0.4 } else { 0.5 }))
+                .min_h(move || px(if is_translating { 230.0 } else { least() }))
+                .flex_none()
+                .flex_row()
+                .child(
+                    view()
+                        .w(relative(if is_translating { 0.35 } else { 0.42 }))
+                        .flex_none()
+                        .border_r_1()
+                        .border_color(LINE)
+                        .child(video(editor)),
+                )
+                .child(line),
+        )
+        .child(grid(editor, settings, is_translating))
+}
+
 fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
     command::bind(editor);
     let docked = move |dock: Dock| when(move || editor.find.get() == Some(dock), move || find_panel(editor, dock));
+    let is_translating = computed(move || settings.layout.get() == Layout::Translation);
     view()
         .flex_1()
         .bg(WINDOW)
@@ -82,37 +123,7 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
                 .flex_1()
                 .min_h(px(0.0))
                 .flex_row()
-                .child(
-                    view()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .child(
-                            // Half of a usual window's height, as wide as the
-                            // picture needs on the left. The original text
-                            // takes its room from the grid.
-                            view()
-                                .h(relative(0.5))
-                                .min_h(move || px(if settings.show_original.get() { 450.0 } else { 340.0 }))
-                                .flex_none()
-                                .flex_row()
-                                .child(
-                                    view()
-                                        .w(relative(0.42))
-                                        .flex_none()
-                                        .border_r_1()
-                                        .border_color(LINE)
-                                        .child(video(editor)),
-                                )
-                                .child(
-                                    view()
-                                        .flex_1()
-                                        .min_w(px(0.0))
-                                        .child(audio(editor))
-                                        .child(edit_box(editor, settings)),
-                                ),
-                        )
-                        .child(grid(editor, settings)),
-                )
+                .child(dynamic(move || panels(editor, settings, is_translating.get())))
                 .child(docked(Dock::Right)),
         )
         .child(docked(Dock::Bottom))
