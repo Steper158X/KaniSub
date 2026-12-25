@@ -7,6 +7,7 @@ use kanisub_core::ass;
 use kanisub_core::attachment::Font;
 use kanisub_core::document::{Document, Line, Span};
 use kanisub_core::spelling::Speller;
+use kanisub_media::subtitles::widths::{Fit, News, Sheet, Widths};
 use kanisub_media::subtitles::{Fitted, Libass, Ruler, Stage};
 
 const SIZE: (usize, usize) = (640, 360);
@@ -126,4 +127,53 @@ fn a_line_is_broken_so_that_it_fits() {
     assert_eq!(text.replace("\\N", ""), long);
     let Fitted::Broken(_, rows) = fit(&long.repeat(3)) else { panic!() };
     assert!((5..=7).contains(&rows), "{rows}");
+}
+
+/// What the thread tells until every line has its answer.
+fn wait(news: &std::sync::mpsc::Receiver<News>) {
+    while !matches!(news.recv_timeout(std::time::Duration::from_secs(20)).unwrap(), News::Over) {}
+}
+
+#[test]
+fn a_thread_goes_through_the_script() {
+    let mut script = script();
+    let long = "เมื่อวานนี้ฉันไปซื้อขนมที่ตลาดกับเพื่อน".repeat(3);
+    let texts = ["short".to_owned(), long.clone(), format!("{{\\pos(1,1)}}{long}")];
+    script.insert(0, (0..999).map(|n| (Span { start: 0, end: 1000 }, line(&texts[n % 3]))));
+    let (tell, news) = std::sync::mpsc::channel();
+    let widths = Widths::start(move |one| drop(tell.send(one)));
+    let sheet =
+        |script: &Document, size, is_plain| Sheet { script: script.clone(), fonts: Arc::default(), size, is_plain };
+    assert_eq!(widths.answer(&line("short")), None);
+    widths.set(sheet(&script, SIZE, false));
+    wait(&news);
+    let answers = |script: &Document| script.iter().take(3).map(|(_, line)| widths.answer(line)).collect::<Vec<_>>();
+    assert_eq!(answers(&script), [Some(false), Some(true), Some(false)]);
+    assert_eq!(widths.left(), 0);
+    // Only the line that changed.
+    script.update(0, |line| line.text = format!("x{long}").into());
+    widths.set(sheet(&script, SIZE, false));
+    wait(&news);
+    assert_eq!(answers(&script), [Some(true), Some(true), Some(false)]);
+
+    let fit = |rows: Option<Vec<std::ops::Range<usize>>>| {
+        let (tell, fitted) = std::sync::mpsc::channel();
+        let done = Box::new(move |found| drop(tell.send(found)));
+        let (speller, stop) = (Arc::default(), Arc::default());
+        widths.fit(Fit { sheet: sheet(&script, SIZE, false), rows, speller, stop, done });
+        fitted.recv().unwrap()
+    };
+    let one = fit(Some(vec![0..1, 2..4]));
+    assert!(matches!(&one[..], [(0, Fitted::Broken(..))]), "{one:?}");
+    assert_eq!(fit(None).len(), 334);
+
+    // The letters of players are smaller than those of the style.
+    let short = "เมื่อวานนี้ฉันไปซื้อขนมที่ตลาดกับเพื่อน";
+    script.update(0, |line| line.text = short.into());
+    widths.set(sheet(&script, SIZE, false));
+    wait(&news);
+    assert_eq!(answers(&script)[0], Some(true));
+    widths.set(sheet(&script, SIZE, true));
+    wait(&news);
+    assert_eq!(answers(&script)[..2], [Some(false), Some(true)]);
 }

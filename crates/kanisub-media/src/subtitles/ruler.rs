@@ -11,7 +11,7 @@ use kanisub_core::width;
 
 use super::libass::Ink;
 use super::stage::{carried, fonts_of, header};
-use super::{Libass, SubtitleRenderer, families};
+use super::{Fitted, Libass, SubtitleRenderer, families};
 use crate::missing::Missing;
 
 /// libass draws nothing outside its frame. So the picture gets this many times
@@ -32,17 +32,6 @@ impl Reach {
     pub fn is_outside(self) -> bool {
         self.left < -width::TOLERANCE || self.right > 1.0 + width::TOLERANCE
     }
-}
-
-/// What came of breaking a line.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Fitted {
-    /// It is inside the picture, or nobody can tell.
-    AsItWas,
-    /// Its text, and how many rows that has.
-    Broken(String, usize),
-    /// A word of it alone is too wide.
-    Impossible,
 }
 
 /// Measures the lines of a script, each as if it was alone.

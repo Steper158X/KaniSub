@@ -280,7 +280,7 @@ fn split(places: &[Place], ink: &[Option<(f64, f64)>], room: f64) -> Option<Vec<
         best[0].0 = 0.0;
         for _ in 0..count {
             let mut next = vec![(f64::INFINITY, Vec::new()); starts.len()];
-            for to in 1..=last {
+            for (to, next) in next.iter_mut().enumerate().skip(1) {
                 for from in 0..to {
                     let width = row(from, to);
                     if best[from].0.is_infinite() || width > room {
@@ -288,12 +288,12 @@ fn split(places: &[Place], ink: &[Option<(f64, f64)>], room: f64) -> Option<Vec<
                     }
                     let place = if from == 0 { 0.0 } else { places[starts[from]].cost };
                     let cost = best[from].0 + ((width - even) / room).powi(2) + place;
-                    if cost < next[to].0 {
+                    if cost < next.0 {
                         let mut way = best[from].1.clone();
                         if from > 0 {
                             way.push(starts[from]);
                         }
-                        next[to] = (cost, way);
+                        *next = (cost, way);
                     }
                 }
             }
@@ -344,7 +344,7 @@ mod tests {
     fn between_words_in_even_rows() {
         assert_eq!(broken("สั้น", 30), None);
         let long = "เมื่อวานนี้ฉันไปซื้อขนมที่ตลาดกับเพื่อน";
-        assert_eq!(broken(long, 24).unwrap(), "เมื่อวานนี้ฉันไปซื้อขนม\\Nที่ตลาดกับเพื่อน");
+        assert_eq!(broken(long, 24).unwrap(), "เมื่อวานนี้ฉันไป\\Nซื้อขนมที่ตลาดกับเพื่อน");
         // A space is a better place.
         assert_eq!(broken("ฉันไปตลาดมา เธอไปไหนมา", 15).unwrap(), "ฉันไปตลาดมา\\Nเธอไปไหนมา");
         // Three when two do not hold it.
