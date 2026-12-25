@@ -1,3 +1,4 @@
+// Changed by KaniSub: see its vendor/README.md.
 //! The display map: how the text is laid out in display rows. Tabs advance
 //! to the next tab stop, widths come from the editor's font (measured once
 //! per character and cached), long lines soft-wrap at a width, a folded
@@ -1740,7 +1741,14 @@ fn overflow_break(
     at: usize,
     x: f32,
 ) -> Option<(usize, f32)> {
-    last_break(text, start, &fonts.replaced, row_start, lead, at).map(|offset| {
+    let found = last_break(text, start, &fonts.replaced, row_start, lead, at);
+    // KaniSub: the app's words, unless a label is in the text's place.
+    let found = if fonts.replaced.is_empty() {
+        super::words::row_end(text, row_start.max(lead)..at, found)
+    } else {
+        found
+    };
+    found.map(|offset| {
         (
             offset,
             x_before(fonts, start, text, row_start, offset, at, x),

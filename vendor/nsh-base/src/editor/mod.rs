@@ -1,3 +1,4 @@
+// Changed by KaniSub: see its vendor/README.md.
 //! `Editor`: a code editor (`nsh/base`), the port of GPUI Kit's `Editor`
 //! to NSH's primitives.
 //!
@@ -40,6 +41,7 @@ pub(crate) mod state;
 mod touch;
 mod types;
 mod view;
+mod words;
 
 pub use completion::{
     EditorCompletionAcceptEvent, EditorCompletionItem, EditorCompletionKind,
@@ -62,6 +64,7 @@ pub use layout::EditorScrollBeyond;
 use nsh_core::prelude::*;
 pub use parts::{EditorClasses, EditorPart, EditorStyles};
 pub use touch::EditorRect;
+pub use words::{EditorWords, set_editor_words};
 
 use self::controller::Ed;
 

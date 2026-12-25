@@ -4,12 +4,14 @@
 //! Words, also in scripts that write them without spaces: Thai by our own
 //! dictionary, the others by ICU's.
 
+use std::ops::Range;
+
 use icu_segmenter::{
     GraphemeClusterSegmenter, WordSegmenter,
     options::{WordBreakInvariantOptions, WordType},
 };
 
-use crate::thai::{self, UserWords, is_mark, is_thai};
+use crate::thai::{self, UserWords, is_mark, is_thai, may_split_at};
 
 /// A word, or what stands between two.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +75,51 @@ pub fn next(text: &str, at: usize) -> usize {
 pub fn previous(text: &str, at: usize) -> usize {
     let start = |piece: &&Piece| piece.start < at && !text[piece.start..].starts_with(char::is_whitespace);
     split(text).iter().rfind(start).map_or(0, |piece| piece.start)
+}
+
+/// Whether a row may end between two letters: between words, but never before
+/// a sign that belongs to the word before it.
+fn row_may_end(before: &str, after: &str) -> bool {
+    let (Some(last), Some(first)) = (before.chars().next_back(), after.chars().next()) else { return false };
+    if first.is_whitespace() || matches!(first, 'ๆ' | 'ฯ') || is_mark(first) {
+        return false;
+    }
+    let letter = |c: char| is_thai(c) || c.is_ascii_alphabetic();
+    last.is_whitespace()
+        || (letter(last) && letter(first) && (is_thai(last) || is_thai(first)))
+        // The rows the line itself is broken into.
+        || ["\\N", "\\n", "\\h"].iter().any(|sign| before.ends_with(sign))
+}
+
+/// Where the rows of a field may end in a text with Thai in it, by words.
+pub fn row_ends(text: &str) -> Vec<usize> {
+    let starts = split(text).into_iter().map(|piece| piece.start);
+    starts.filter(|&at| row_may_end(&text[..at], &text[at..])).collect()
+}
+
+/// Where a row that is full at `row.end` ends, given `ends`, [`row_ends`] of
+/// the text, and the place the field `found` by Unicode's rules, which know
+/// no Thai words.
+pub fn row_end(text: &str, ends: &[usize], row: Range<usize>, found: Option<usize>) -> Option<usize> {
+    let between_words = ends[..ends.partition_point(|&end| end <= row.end)].last().filter(|&&end| end > row.start);
+    let found = found.filter(|&at| !text[at..].starts_with(['ๆ', 'ฯ']));
+    between_words.copied().max(found).or_else(|| {
+        // A word longer than the row: at least between its syllables.
+        let inside = text.get(row.start..row.end)?;
+        let split = |(at, after): (usize, char)| {
+            let before = inside[..at].chars().next_back()?;
+            may_split_at(before, after).then_some(row.start + at)
+        };
+        let full = text[row.end..].chars().next().map(|after| (inside.len(), after));
+        full.into_iter().chain(inside.char_indices().rev()).find_map(split)
+    })
+}
+
+/// The word at `at` of a run of letters: the one before it at the run's end.
+pub fn word_at(run: &str, at: usize) -> Range<usize> {
+    let pieces = split(run);
+    let piece = pieces.iter().find(|piece| at < piece.end).or(pieces.last());
+    piece.map_or(0..run.len(), |piece| piece.start..piece.end)
 }
 
 /// The text with a zero width space wherever a row may break between two Thai

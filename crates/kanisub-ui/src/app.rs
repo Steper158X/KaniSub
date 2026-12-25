@@ -113,6 +113,7 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
 #[component]
 pub fn App() -> impl IntoElement {
     set_tokens(crate::theme::tokens());
+    crate::edit_box::teach_words();
     let settings = Settings::load();
     let editor = Editor::new();
     editor.run_clock();

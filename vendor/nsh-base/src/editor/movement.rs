@@ -1,3 +1,4 @@
+// Changed by KaniSub: see its vendor/README.md.
 //! Where the caret goes: graphemes, words, line and row ends, vertical
 //! moves keeping their x, and brackets.
 //!
@@ -237,7 +238,14 @@ pub(crate) fn word_range(buffer: &Buffer, offset: usize, word_chars: &str) -> Ra
         (None, Some(b)) => b,
         (None, None) => return offset..offset,
     };
-    run_start(buffer, offset, class, word_chars)..run_end(buffer, offset, class, word_chars)
+    let run =
+        run_start(buffer, offset, class, word_chars)..run_end(buffer, offset, class, word_chars);
+    if class != Class::Word {
+        return run;
+    }
+    // KaniSub: the app may know words inside the run.
+    let word = super::words::word_at(&buffer.slice(run.clone()), offset - run.start);
+    run.start + word.start..run.start + word.end
 }
 
 /// The first non-whitespace offset of the line offset is on (its end when the line is blank).

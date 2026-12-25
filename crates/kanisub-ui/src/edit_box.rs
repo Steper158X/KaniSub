@@ -1,9 +1,15 @@
 //! The edit box: everything about the active line.
 
-use kanisub_core::{Line, Span, tags, time};
+use std::{cell::RefCell, ops::Range};
+
+use kanisub_core::{
+    Line, Span,
+    tags::{self, words},
+    time,
+};
 use nsh_base::editor::{
     EditorApi, EditorCommand, EditorDecoration, EditorEdit, EditorPosition, EditorRange, EditorScrollBeyond,
-    EditorStyles,
+    EditorSelection, EditorStyles, EditorWords, set_editor_words,
 };
 use nsh_core::{
     TouchEvent, TouchPhase,
@@ -124,24 +130,77 @@ fn decorations(text: &str) -> Vec<EditorDecoration> {
         .collect()
 }
 
-/// Whether `before` ends in Thai: there Backspace takes one vowel, mark or
-/// letter, as in other Windows programs, so that a wrong mark is typed again
-/// without its letter. The field alone would take the letter with its marks.
-fn ends_in_thai(before: &[u16]) -> bool {
-    matches!(before.last(), Some(0x0e01..=0x0e5b))
+/// Tells nsh's editor about Thai words: where rows end and what a double
+/// click takes. Its own rules only know spaces.
+pub fn teach_words() {
+    thread_local! {
+        /// The last text and where its rows may end: asked for row by row.
+        static ENDS: RefCell<(String, Vec<usize>)> = RefCell::default();
+    }
+    fn row_end(text: &str, row: Range<usize>, found: Option<usize>) -> Option<usize> {
+        ENDS.with_borrow_mut(|(known, ends)| {
+            if known != text {
+                text.clone_into(known);
+                *ends = words::row_ends(text);
+            }
+            words::row_end(text, ends, row, found)
+        })
+    }
+    set_editor_words(EditorWords { row_end, word_at: words::word_at });
 }
 
-fn backspace(text: &EditorApi) {
+/// Where `units` of UTF-16 into `text` is, in bytes.
+fn to_bytes(text: &str, units: u32) -> usize {
+    let mut left = units as usize;
+    let before = text.chars().take_while(|c| {
+        let fits = left >= c.len_utf16();
+        left = left.saturating_sub(c.len_utf16());
+        fits
+    });
+    before.map(char::len_utf8).sum()
+}
+
+fn to_units(text: &str) -> u32 {
+    text.encode_utf16().count() as u32
+}
+
+/// The start of the letter or the mark before the end of `before`. In Thai
+/// Backspace takes one vowel, mark or letter, as in other Windows programs, so
+/// that a wrong mark is typed again without its letter. The field alone would
+/// take the letter with its marks.
+fn before_one(before: &str) -> usize {
+    match before.char_indices().next_back() {
+        Some((at, '\u{E01}'..='\u{E5B}')) => at,
+        _ => words::character_start(before, before.len().saturating_sub(1)),
+    }
+}
+
+/// Where a key takes the caret, or what it deletes up to, from a place in the
+/// text.
+type Step = fn(&str, usize) -> usize;
+
+/// Moves the caret by `step`, or the end of the selection with it.
+fn travel(text: &EditorApi, step: Step, select: bool) {
+    let value = text.value();
+    let moved = text.selections().into_iter().map(|one| {
+        let to = step(&value, to_bytes(&value, text.position_to_offset(one.head)));
+        let head = text.offset_to_position(to_units(&value[..to]));
+        if select { EditorSelection::new(one.anchor, head) } else { EditorSelection::caret(head) }
+    });
+    text.set_selections(moved.collect());
+}
+
+/// Deletes what is selected, else from the caret back to where `step` goes.
+fn delete_back(text: &EditorApi, step: Step) {
     let caret = match text.selections()[..] {
         [one] if one.anchor == one.head => text.position_to_offset(one.head),
         _ => return text.run(EditorCommand::DeleteBackward),
     };
-    let units: Vec<u16> = text.value().encode_utf16().collect();
-    if units.get(..caret as usize).is_some_and(ends_in_thai) {
-        let range = EditorRange::new(text.offset_to_position(caret - 1), text.offset_to_position(caret));
+    let value = text.value();
+    let from = to_units(&value[..step(&value, to_bytes(&value, caret))]);
+    if from < caret {
+        let range = EditorRange::new(text.offset_to_position(from), text.offset_to_position(caret));
         text.edit(vec![EditorEdit::new(range, "")]);
-    } else {
-        text.run(EditorCommand::DeleteBackward);
     }
 }
 
@@ -159,7 +218,7 @@ fn text_box(editor: Editor, settings: Settings) -> impl IntoElement {
             let options = KeyOptions {
                 when: nsh_core::keymap::When::Always,
                 over_focused: true.into(),
-                repeat: keys == "backspace",
+                repeat: ["backspace", "left", "right"].iter().any(|key| keys.ends_with(key)),
                 ..KeyOptions::default()
             };
             on_key_with(keys, options, move |_| run(editor, settings));
@@ -171,11 +230,21 @@ fn text_box(editor: Editor, settings: Settings) -> impl IntoElement {
                 text.insert("\\N".into());
             }
         });
-        bind("backspace", |editor, _| {
-            if let Some(text) = editor.text_api() {
-                backspace(&text);
-            }
-        });
+        macro_rules! with_text {
+            ($run:expr) => {
+                |editor, _| {
+                    if let Some(text) = editor.text_api() {
+                        $run(&text);
+                    }
+                }
+            };
+        }
+        bind("backspace", with_text!(|text| delete_back(text, |value, at| before_one(&value[..at]))));
+        bind("mod+backspace", with_text!(|text| delete_back(text, words::previous)));
+        bind("mod+left", with_text!(|text| travel(text, words::previous, false)));
+        bind("mod+right", with_text!(|text| travel(text, words::next, false)));
+        bind("mod+shift+left", with_text!(|text| travel(text, words::previous, true)));
+        bind("mod+shift+right", with_text!(|text| travel(text, words::next, true)));
         bind("tab", |editor, _| editor.focus(Place::Grid));
         bind("escape", |editor, _| editor.focus(Place::Grid));
     });
@@ -336,13 +405,19 @@ pub fn edit_box(editor: Editor, settings: Settings) -> impl IntoElement {
 
 #[cfg(test)]
 mod tests {
-    use super::{ends_in_thai, tags};
+    use super::{before_one, tags, to_bytes};
 
     #[test]
     fn backspace_takes_thai_apart() {
-        let ends = |t: &str| ends_in_thai(&t.encode_utf16().collect::<Vec<_>>());
-        assert!(["ผู้", "น้ำ", "กา"].into_iter().all(ends));
-        assert!(!["", "e\u{301}", "😀", "ก "].into_iter().any(ends));
+        let left = |text: &'static str| &text[..before_one(text)];
+        assert_eq!(["ผู้", "น้ำ", "กา", "ก "].map(left), ["ผู", "น้", "ก", "ก"]);
+        assert_eq!(["", "e\u{301}", "a😀"].map(left), ["", "", "a"]);
+    }
+
+    #[test]
+    fn places_are_counted_in_both_ways() {
+        let text = "ก😀b";
+        assert_eq!([0, 1, 3, 4, 9].map(|units| to_bytes(text, units)), [0, 3, 7, 8, 8]);
     }
 
     #[test]
