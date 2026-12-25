@@ -408,6 +408,10 @@ mod here {
             match self.0 {}
         }
 
+        pub(crate) fn folder(&self) -> Option<Self> {
+            None
+        }
+
         pub fn has_one_of(&self, _: &[&str]) -> bool {
             match self.0 {}
         }

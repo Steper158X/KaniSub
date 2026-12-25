@@ -230,7 +230,7 @@ fn left_over(app: &Headless, old: &Texts, now: &Texts) -> Vec<String> {
     let is_old = |said: &str| {
         let differ = |(key, text): (&String, &String)| {
             // A style and a key have these names in any language.
-            !["language.name", "encoding.default", "styles.delete"].contains(&key.as_str())
+            !["language.name", "encoding.default", "styles.delete", "attachments.delete"].contains(&key.as_str())
                 && now[key] != *text
                 && has_words(text)
                 && is_of(said, text)
