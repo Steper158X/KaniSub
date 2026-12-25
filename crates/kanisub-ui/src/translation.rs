@@ -238,6 +238,12 @@ impl Editor {
         self.insert_text(&text);
     }
 
+    /// Whether the video goes to each line: a choice of its own while
+    /// translating.
+    pub fn follows_line(&self) -> Signal<bool> {
+        if self.is_translating() { self.settings.see_line } else { self.video.scroll }
+    }
+
     /// The picture and the sound of the active line, as far as they are to
     /// come by themselves.
     fn present_line(&self) {

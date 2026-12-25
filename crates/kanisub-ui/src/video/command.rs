@@ -79,7 +79,7 @@ impl VideoCommand {
 
     pub fn is_on(self, editor: Editor) -> Option<bool> {
         Some(match self {
-            AutoScroll => editor.video.scroll.get(),
+            AutoScroll => editor.follows_line().get(),
             Enlarge => editor.video.size.get() == Size::Large,
             Fill => editor.video.size.get() == Size::Whole,
             _ => return None,
@@ -129,7 +129,7 @@ impl VideoCommand {
             ZoomOut => video.zoom_by(-1, None),
             ZoomTo(percent) => video.zoom_to(Some(percent.into()), None),
             Fit => video.zoom_to(None, None),
-            AutoScroll => video.scroll.update(|on| *on = !*on),
+            AutoScroll => editor.follows_line().update(|on| *on = !*on),
             Enlarge => to(Size::Large),
             Fill => to(Size::Whole),
         }

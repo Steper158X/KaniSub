@@ -331,7 +331,7 @@ impl Video {
             self.stays.set(false);
             let is_other = !stays && old.is_some_and(|old| old.0 == now.0 && old.1 != now.1);
             if is_other
-                && self.scroll.get_untracked()
+                && untracked(|| !editor.is_translating() && self.scroll.get())
                 && self.is_open_now()
                 && !editor.playing.get_untracked()
                 && let Some((span, _)) = untracked(|| editor.active_line())
