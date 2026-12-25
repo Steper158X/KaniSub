@@ -235,6 +235,19 @@ impl Editor {
             Ok(folder) => folder?,
             Err(error) => return Some(Err(error)),
         };
+        let written = self.write_into(folder.clone(), items, back, export::always()).await?;
+        Some(Ok((folder.name(), written)))
+    }
+
+    /// The same with a folder that is known. `None` when the user would
+    /// rather not.
+    pub async fn write_into(
+        self,
+        folder: Place,
+        items: Vec<Item>,
+        back: Option<Modal>,
+        go_on: export::GoOn,
+    ) -> Option<Written> {
         let items = Arc::new(items);
         let names = export::in_the_way(folder.clone(), items.clone()).await;
         let mut replaces = false;
@@ -246,14 +259,13 @@ impl Editor {
             }
             replaces = answer?;
         }
-        let written = export::write(folder.clone(), items, replaces).await;
-        Some(Ok((folder.name(), written)))
+        Some(export::write(folder, items, replaces, go_on).await)
     }
 }
 
 /// What came of writing files into a folder.
 pub fn told(folder: &str, written: &Written) -> String {
-    let Written { written, kept, failed } = written;
+    let Written { written, kept, failed, .. } = written;
     if let Some((name, why)) = failed.first() {
         return t!("export.failed", count = failed.len(), name = name, error = why, written = written);
     }

@@ -2,6 +2,7 @@
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod font_files;
 mod fonts;
 mod keys;
 mod screen;
@@ -14,7 +15,8 @@ fn main() -> impl std::process::Termination {
     // The window's thread mostly waits; what it does is seen.
     kanisub_ui::platform::work::step_up();
     kanisub_ui::platform::keys::promise();
-    kanisub_ui::platform::fonts::find_with(fonts::installed);
+    use kanisub_ui::platform::fonts::{Finder, find_with};
+    find_with(Finder { names: fonts::installed, look_up: font_files::look_up });
     set_ui_sets(vec![nsh_base::registry()]);
     // Test runs keep their settings apart and leave the user's window alone.
     let set = |name| std::env::var_os(name);

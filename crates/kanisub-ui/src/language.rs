@@ -100,6 +100,7 @@ fn every() -> Vec<Modal> {
         Modal::Taking { name: "a.mks".to_owned(), share: signal(40), answer: question().0 },
         Modal::Properties,
         Modal::Attachments,
+        Modal::Fonts,
         Modal::Replace { folder: "b".to_owned(), names: vec!["c.ttf".to_owned()], answer: question().0 },
         Modal::Style(Editing { list: List::Script, at: Some(0), style: Style::default() }),
         Modal::NewStorage,
@@ -137,9 +138,10 @@ fn number(modal: &Modal) -> usize {
         Modal::ImportStyles { .. } => 19,
         Modal::Replace { .. } => 20,
         Modal::Attachments => 21,
+        Modal::Fonts => 22,
     }
 }
-const DIALOGS: usize = 22;
+const DIALOGS: usize = 23;
 
 /// Something of each kind that says more than its own words.
 fn statuses() -> Vec<Status> {
@@ -150,7 +152,7 @@ fn statuses() -> Vec<Status> {
         Status::Failed(Why::Reading),
         Status::Failed(Why::Original),
         Status::Carried { name: name(), used: 2, left_out: 1 },
-        Status::Exported(name(), Written { written: 1, kept: 0, failed: vec![("c.ttf".to_owned(), "d".to_owned())] }),
+        Status::Exported(name(), Written { failed: vec![("c.ttf".to_owned(), "d".to_owned())], ..Written::default() }),
         Status::Sound(audio::Stage::Failed(name(), Why::Halfway)),
         Status::Sound(audio::Stage::NeedsFfmpeg(name(), missing())),
         Status::Video(video::Stage::Failed(name(), Why::Halfway)),

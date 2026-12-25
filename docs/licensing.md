@@ -99,7 +99,7 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 | หน้าจอ | `nsh` 0.11.0 | Apache-2.0 | ได้ มี target `web` (`website/docs/web.md` ใน repo ของ nsh) | ใช่ |
 | ถอดวิดีโอ เดสก์ท็อป | FFmpeg ผ่าน `libloading` | LGPL-3.0+ / ISC | ไม่ใช้ | ไม่ |
 | ถอดวิดีโอ เว็บ | WebCodecs ผ่าน `web-sys` | API ของเบราว์เซอร์ | ได้ตาม codec ที่เบราว์เซอร์มี | ไม่ |
-| คลาย zlib ในซับของ MKV | `miniz_oxide` 0.8.9 | MIT/Zlib/Apache-2.0 | build ผ่าน | ใช่ |
+| คลาย zlib ในซับของ MKV และบีบ zip ของฟอนต์ | `miniz_oxide` 0.8.9 | MIT/Zlib/Apache-2.0 | build ผ่าน | ใช่ |
 | แยก container บนเว็บ | `matroska-demuxer` 0.8.3, `re_mp4` 0.6.0 | Zlib/MIT/Apache-2.0, MIT | build ผ่าน | วิดีโอบนเว็บเท่านั้น ซับจาก MKV ใช้[ตัวอ่านของเราเอง](decisions/mkv-subtitles.md) |
 | ถอดเสียง | `symphonia` 0.6.1 | MPL-2.0 | build ผ่าน | ใช่; codec ที่ไม่มี (AC-3, DTS, Opus) ใช้ FFmpeg บนเดสก์ท็อป |
 | เล่นเสียง | `cpal` 0.18.2 | Apache-2.0 | build ผ่าน | ใช่ |
@@ -109,7 +109,7 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 | ตรวจสะกด | `spellbook` 0.4.2 | MPL-2.0 | build ผ่าน | ใช่ |
 | ตัดคำ | `icu_segmenter` 2.4.0; ไทยใช้ `fst` 0.4.7 กับรายการคำของเรา | Unicode-3.0; MIT | build ผ่าน | ใช่ |
 | ตรวจ charset | `chardetng` 1.0.0, `encoding_rs` 0.8.44 | Apache-2.0/MIT; มี BSD-3 | build ผ่าน | ใช่; มี test ภาษาไทยกับ Windows-874 ในแพ็กเกจ |
-| อ่านฟอนต์ | `skrifa` 0.50.0, `fontdb` 0.24.0 | MIT/Apache-2.0, MIT | build ผ่าน | อ่านไฟล์ได้; รายชื่อฟอนต์ในเครื่องต้องผ่าน Local Font Access API (Chromium) |
+| อ่านฟอนต์ที่แนบมา | `skrifa` 0.44.0 (รุ่นที่ nsh ใช้) | MIT/Apache-2.0 | build ผ่าน | ใช่; รายชื่อฟอนต์ในเครื่องต้องผ่าน Local Font Access API (Chromium) |
 | regex | `fancy-regex` 0.22.0 | MIT | build ผ่าน | ใช่ |
 | รวมตัวอักษรกับเครื่องหมาย (NFC) ตอนค้นหา | `icu_normalizer` 2.4.0 | Unicode-3.0 | build ผ่าน | ใช่ |
 | Lua เดสก์ท็อป | `mlua` 0.12.3 | MIT | ไม่ใช้ | ไม่ |
