@@ -120,14 +120,43 @@ def attachments(app, shot):
     shot("attachments")
 
 
+WIDE = ["ทุกคนหายไปไหนกันหมดเช้านี้", "ถ้าเธอยังไม่ยอมบอกความจริงกับฉันตอนนี้เราก็คงไม่มีทางช่วยเพื่อนของเธอออกมาจากที่นั่นได้ทันเวลา", "One more, please.",
+        "{\\i1}ฉันรู้ว่าเธอไม่อยากฟัง{\\i0}แต่ John Smith บอกว่าเขาจะรอพวกเราอยู่ที่สถานีรถไฟจนกว่าขบวนสุดท้ายจะออกไป", "ไม่มีใครบอกฉันเรื่องน้ำแข็งเลย",
+        "ก่อนที่พายุจะพัดเข้ามาถึงหมู่บ้านริมทะเลแห่งนี้ชาวประมงทุกคนต้องนำเรือกลับเข้าฝั่งและช่วยกันขนข้าวของขึ้นไปไว้บนศาลาวัดเพราะไม่มีใครรู้ว่าน้ำจะขึ้นสูงแค่ไหนในคืนนี้"]
+
+
+@functools.cache
+def wide_script():
+    path = OUT / "wide.ass"
+    head = SCRIPT.replace("640", "1920").replace("360", "1080").replace("Tahoma,28", "Tahoma,72")
+    rows = [f"Dialogue: 0,0:{n // 20:02}:{n % 20 * 3:02}.00,0:{n // 20:02}:{n % 20 * 3 + 2:02}.50,Default,,0,0,0,,{WIDE[n % 6]}" for n in range(60)]
+    path.write_text(head + "\n".join(rows) + "\n", "utf-8-sig")
+    return path
+
+
+def wide(app, shot):
+    """The sign in the grid and at the edit box, in the translation view, and the dialog for the whole script."""
+    app.key("f4", wait=.6)
+    shot("wide")
+    app.key("ctrl+shift+enter", wait=.6)
+    shot("wide-broken")
+    app.key("ctrl+z", wait=.4)
+    menu(app, "subtitle", "down", "down", "enter", "end", wait=.3)
+    shot("wide-all", 1)
+    app.key("escape", "ctrl+shift+5", wait=.5)
+    shot("wide-translation", 1)
+
+
 ATTACHMENTS = 9
 ATTACHED = ROOT / "crates/kanisub-core/tests/data/attached.mkv"
-SHOTS = {"attachments": attachments, "styles": styles, "style": style, "find": find, "shift": shift, "select": select, "post": post, "spelling": spelling, "word": word}
+SHOTS = {"attachments": attachments, "styles": styles, "style": style, "find": find, "shift": shift, "select": select, "post": post, "spelling": spelling, "word": word, "wide": wide}
 
 
 def one(work, language, theme, size=(1600, 900), name="", **settings):
     of = f"{language}-{theme}{name}"
-    files = [script(), *([VIDEO] if work == "style" and VIDEO.exists() else [])]
+    files = [script(), *([VIDEO] if work in ("style", "wide") and VIDEO.exists() else [])]
+    if work == "wide":
+        files[0] = wide_script()
     if work == "attachments":
         files = [carrying(), ATTACHED]
     with App(f"{work}-{of}", *files, language=language, theme=theme, size=size, **settings) as app:
@@ -141,7 +170,7 @@ if __name__ == "__main__":
         jobs = [pool.submit(one, work, *look) for work in works for look in (("en", "light"), ("th", "dark"), ("en", "dark"), ("th", "light"))]
         jobs += [pool.submit(one, "find", language, "light", (1280, 720), "-1280", find_at_bottom=bottom) for language, bottom in (("th", False), ("en", True)) if "find" in works]
         jobs += [pool.submit(one, "style", language, "dark", (1280, 720), "-1280") for language in ("th", "en") if "style" in works]
-        small = [work for work in ("attachments",) if work in works]
+        small = [work for work in ("attachments", "wide") if work in works]
         jobs += [pool.submit(one, work, language, theme, (1280, 720), "-1280") for work in small for language in ("th", "en") for theme in ("light", "dark")]
         for job in jobs:
             job.result()

@@ -582,7 +582,7 @@ pub fn translation(editor: Editor, settings: Settings) -> impl IntoElement {
         .child(
             caption_row()
                 .child(caption(|| t!("translate.translation")).flex_1())
-                .child(wide::note(editor))
+                .child(wide::note(editor, px(17.0)))
                 .child(row_length(editor, settings)),
         )
         .child(translation_box(editor))

@@ -361,20 +361,22 @@ fn row(
         .px(px(5.0))
         .truncate()
         .whitespace_nowrap();
+    let is_wide = editor.wide.watch(move || {
+        let index = at.index();
+        own.with(|own| own.as_ref().map(|(_, line)| (index, line.clone())))
+    });
+    let sign = when(move || is_wide.get(), badge);
     // Asked once for all rows: in other layouts they have nothing of this.
     let row = if let Some(source) = source {
         let beside = beside(source, own, settings);
         let waits = computed(move || beside.with(|beside| beside.1 == Some(false)));
         // What still says the same as the original is no translation.
-        row.child(original(beside, height)).child(text.text_color(move || if waits.get() { FAINT } else { TEXT }))
+        let text = text.text_color(move || if waits.get() { FAINT } else { TEXT });
+        let half = view().flex_1().min_w(px(0.0)).flex_row().items_center();
+        row.child(original(beside, height)).child(half.child(text).child(sign))
     } else {
-        row.child(text)
+        row.child(text).child(sign)
     };
-    let is_wide = editor.wide.watch(move || {
-        let index = at.index();
-        own.with(|own| own.as_ref().map(|(_, line)| (index, line.clone())))
-    });
-    let row = row.child(when(move || is_wide.get(), badge));
     row.child(when(
         move || state.with(|s| s.active),
         || view().absolute().inset_0().border_1().border_color(ACCENT).pointer_events(PointerEvents::None),

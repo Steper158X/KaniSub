@@ -258,7 +258,7 @@ pub fn badge() -> impl IntoElement {
 }
 
 /// The same beside the text that is being written. It breaks the line.
-pub fn note(editor: Editor) -> impl IntoElement {
+pub fn note(editor: Editor, height: Points) -> impl IntoElement {
     let is_wide = editor.wide.watch(move || Some((editor.active(), editor.active_line()?.1)));
     when(
         move || is_wide.get(),
@@ -267,7 +267,7 @@ pub fn note(editor: Editor) -> impl IntoElement {
                 .accessibility_label(|| Some(SharedString::from(t!("wide.fix"))))
                 .tooltip(hint(move || crate::command::with_keys(t!("wide.fix"), Command::FitLines.keys(editor))))
                 .on_press(move || Command::FitLines.run(editor))
-                .h(px(21.0))
+                .h(height)
                 .flex_none()
                 .items_center()
                 .justify_center()

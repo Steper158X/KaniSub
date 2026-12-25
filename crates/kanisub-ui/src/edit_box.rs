@@ -369,7 +369,7 @@ pub fn edit_box(editor: Editor, settings: Settings) -> impl IntoElement {
                     |line, name| line.effect = name,
                 ))
                 .child(row_length(editor, settings))
-                .child(wide::note(editor)),
+                .child(wide::note(editor, px(21.0))),
         )
         .child(
             bar()
