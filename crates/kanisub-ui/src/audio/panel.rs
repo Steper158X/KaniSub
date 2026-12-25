@@ -1,7 +1,7 @@
 //! The audio display: the sound, a ruler over it, the lines in it, and what
 //! the mouse does to them.
 
-use std::{rc::Rc, time::Duration};
+use std::{rc::Rc, sync::Arc, time::Duration};
 
 use kanisub_core::{Sight, sight::LEVELS, timing::Around};
 use kanisub_media::spectrum::TILE;
@@ -29,7 +29,7 @@ use crate::{
         work,
     },
     theme::*,
-    widgets::{divider, hint, icon_button, text_button},
+    widgets::{divider, hint, icon_button, pressed, text_button},
 };
 
 const RULER: Points = px(19.0);
@@ -142,7 +142,7 @@ fn draw(editor: Editor, height: Signal<usize>) -> [Signal<Option<Frame>>; 2] {
         batch(|| {
             for (frame, pixels) in frames.iter().zip(pixels) {
                 let (width, stamp) = (sight.width as usize, stamp.get());
-                frame.set(Some(Frame { width, height, stamp, pixels: pixels.into() }));
+                frame.set(Some(Frame { width, height, stamp, time: 0, pixels: pixels.into(), over: Arc::default() }));
             }
             audio.lacks.set(lacks);
         });
@@ -458,11 +458,6 @@ fn sliders(audio: Audio) -> impl IntoElement {
                 )),
         )
         .child(view().h(FIELD).flex_none().items_end().px(px(6.0)).child(pressed(link, move || options.link.get())))
-}
-
-/// `button` as it looks when it is switched on.
-fn pressed(button: impl IntoElement, is_on: impl Fn() -> bool + 'static) -> impl IntoElement {
-    view().rounded(px(3.0)).border_1().border_color(move || if is_on() { ACCENT } else { WINDOW }).child(button)
 }
 
 const TOOLBAR: &[Option<AudioCommand>] = &[

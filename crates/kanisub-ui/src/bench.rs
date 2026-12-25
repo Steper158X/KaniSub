@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 
 use crate::{
     editor::Editor,
-    platform::{files, media::Screen, sound},
+    platform::{files, media::Screen, media_extensions},
 };
 
 /// The component hosts register to say what they drew.
@@ -32,7 +32,10 @@ type Instant = nsh_core::time::Instant;
 /// Frames drawn: when, and the revision they showed.
 static DRAWN: Mutex<Vec<(Instant, u32)>> = Mutex::new(Vec::new());
 static PICTURES: AtomicU32 = AtomicU32::new(0);
-static LAST_PICTURE: Mutex<Option<Instant>> = Mutex::new(None);
+/// The pictures of the video drawn: when, and which by their time in it.
+static VIDEO: Mutex<Vec<(Instant, i32)>> = Mutex::new(Vec::new());
+/// The same of those the window was given.
+static GIVEN: Mutex<Vec<(Instant, i32)>> = Mutex::new(Vec::new());
 /// When the sound was drawn last.
 static LAST_SOUND: Mutex<Option<Instant>> = Mutex::new(None);
 static REV: AtomicU32 = AtomicU32::new(0);
@@ -69,13 +72,21 @@ pub fn drew(rev: u32) {
 }
 
 /// A host drew a picture on this screen it had not drawn before.
-pub fn drew_picture(screen: &str) {
+pub fn drew_picture(screen: &str, time: i32) {
     if on() && screen == Screen::SOUND {
         *LAST_SOUND.lock().unwrap_or_else(|e| e.into_inner()) = Some(nsh_core::time::now());
     }
     if on() && screen == Screen::VIDEO {
-        *LAST_PICTURE.lock().unwrap_or_else(|e| e.into_inner()) = Some(nsh_core::time::now());
+        VIDEO.lock().unwrap_or_else(|e| e.into_inner()).push((nsh_core::time::now(), time));
         PICTURES.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// The window was given this picture of the video.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn gave_picture(time: i32) {
+    if on() {
+        GIVEN.lock().unwrap_or_else(|e| e.into_inner()).push((nsh_core::time::now(), time));
     }
 }
 
@@ -195,7 +206,7 @@ async fn open(editor: Editor, times: u32) -> Value {
     for _ in 0..times {
         nsh_core::element::timer(Duration::from_millis(100)).await;
         let start = nsh_core::time::now();
-        let Some(opened) = files::at_start(&sound::EXTENSIONS).await else { break };
+        let Some(opened) = files::at_start(&media_extensions()).await else { break };
         editor.load(opened).await;
         if let Some(at) = until_shown(mark()).await {
             taken.push(ms(at - start));
@@ -296,22 +307,116 @@ async fn until_shown(rev: u32) -> Option<Instant> {
     None
 }
 
-/// Shows `times` pictures of the video, each once the last one is on screen.
-async fn pictures(editor: Editor, times: u32) -> Value {
-    let mut taken = Vec::new();
-    for n in 0..times {
-        let before = PICTURES.load(Ordering::Relaxed);
-        let start = nsh_core::time::now();
-        editor.seek(1000 + n as i32 * 42);
-        while PICTURES.load(Ordering::Relaxed) == before && nsh_core::time::now() - start < Duration::from_secs(1) {
-            nsh_core::element::timer(Duration::from_micros(200)).await;
+/// When the picture of `time` was drawn, looking no longer than five seconds.
+async fn until_picture(time: i32) -> Option<Instant> {
+    let start = nsh_core::time::now();
+    while nsh_core::time::now() - start < Duration::from_secs(5) {
+        let drawn = VIDEO.lock().unwrap_or_else(|e| e.into_inner()).iter().rfind(|d| d.1 == time).map(|d| d.0);
+        if drawn.is_some() {
+            return drawn;
         }
-        // Not when this looked: a timer may sleep for 15 ms.
-        if let Some(at) = *LAST_PICTURE.lock().unwrap_or_else(|e| e.into_inner()) {
-            taken.push(ms(at.saturating_duration_since(start)));
+        nsh_core::element::timer(Duration::from_micros(200)).await;
+    }
+    None
+}
+
+/// Goes to each of these frames, once the last one is on screen: from the
+/// change of the time to the drawing of that very picture.
+async fn pictures(editor: Editor, frames: impl Iterator<Item = i32>) -> Value {
+    let (mut taken, mut lost) = (Vec::new(), 0);
+    for frame in frames {
+        nsh_core::element::timer(Duration::from_millis(rest())).await;
+        VIDEO.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        let start = nsh_core::time::now();
+        editor.seek_frame(frame);
+        match until_picture(untracked(|| editor.video.time_of(frame))).await {
+            Some(at) => taken.push(ms(at - start)),
+            None => lost += 1,
+        }
+    }
+    let mut result = spread(taken);
+    result["lost"] = lost.into();
+    result
+}
+
+/// Writes in the line that is on the picture: from the change to the drawing
+/// of the picture with it.
+async fn edits(editor: Editor, times: u32) -> Value {
+    if let Some((span, _)) = untracked(|| editor.active_line()) {
+        editor.seek_frame(untracked(|| editor.video.frame_at(span.start)) + 1);
+    }
+    let mut taken = Vec::new();
+    for _ in 0..times {
+        nsh_core::element::timer(Duration::from_millis(rest())).await;
+        VIDEO.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        let start = nsh_core::time::now();
+        editor.insert_text("ที่");
+        if let Some(at) = until_picture(untracked(|| editor.time.get())).await {
+            taken.push(ms(at - start));
         }
     }
     spread(taken)
+}
+
+/// Plays the video. How many of its frames were never drawn, how far the
+/// pictures drawn were behind the sound, and the gaps between them; the same
+/// of what the window was given to draw, as a display may take fewer.
+async fn play(editor: Editor, time: Duration) -> Value {
+    for all in [&VIDEO, &GIVEN] {
+        all.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+    editor.play_pause();
+    let start = nsh_core::time::now();
+    let mut heard = Vec::new();
+    while nsh_core::time::now() - start < time && editor.playing.get_untracked() {
+        if let Some(clock) = editor.audio.clock() {
+            heard.push((nsh_core::time::now(), f64::from(clock)));
+        }
+        nsh_core::element::timer(Duration::from_millis(2)).await;
+    }
+    editor.stop_playing();
+    let taken = |from: &Mutex<Vec<(Instant, i32)>>| {
+        let mut all = std::mem::take(&mut *from.lock().unwrap_or_else(|e| e.into_inner()));
+        // The first moments are about starting.
+        all.retain(|(at, _)| *at - start > Duration::from_millis(500));
+        judged(editor, &all, &heard)
+    };
+    json!({ "drawn": taken(&VIDEO), "given": taken(&GIVEN) })
+}
+
+fn judged(editor: Editor, pictures: &[(Instant, i32)], heard: &[(Instant, f64)]) -> Value {
+    let mut numbers: Vec<i32> = pictures.iter().map(|p| untracked(|| editor.video.frame_at(p.1))).collect();
+    numbers.sort_unstable();
+    numbers.dedup();
+    let all = numbers.last().zip(numbers.first()).map_or(0, |(last, first)| last - first + 1);
+    let behind = pictures.iter().filter_map(|(at, time)| {
+        // The clock is asked in between, so it is taken from both sides.
+        let next = heard.partition_point(|h| h.0 < *at);
+        let (before, after) = (heard.get(next.checked_sub(1)?)?, heard.get(next)?);
+        let part = (*at - before.0).as_secs_f64() / (after.0 - before.0).as_secs_f64().max(1e-9);
+        Some(before.1 + (after.1 - before.1) * part - f64::from(*time))
+    });
+    let behind: Vec<f64> = behind.collect();
+    let ahead = behind.iter().copied().fold(0.0, f64::min);
+    json!({ "frames": all, "missing": all - numbers.len() as i32, "behind": spread(behind), "ahead": ahead,
+        "gaps": gaps(&pictures.iter().map(|p| p.0).collect::<Vec<_>>()) })
+}
+
+/// When the video of the command line showed first, and when all its frames
+/// were known, as times of day.
+async fn video_start(editor: Editor) -> Value {
+    let start = nsh_core::time::now();
+    let day = |at: Instant| nsh_core::time::unix_ms() - ms(nsh_core::time::now() - at);
+    let (mut first, mut whole) = (None, None);
+    while (first.is_none() || whole.is_none()) && nsh_core::time::now() - start < Duration::from_secs(60) {
+        first = first.or_else(|| VIDEO.lock().unwrap_or_else(|e| e.into_inner()).first().map(|d| day(d.0)));
+        whole = whole.or_else(|| {
+            let known = editor.video.is_open_now() && editor.video.known.with_untracked(|known| known.whole);
+            known.then(nsh_core::time::unix_ms)
+        });
+        nsh_core::element::timer(Duration::from_millis(1)).await;
+    }
+    json!({ "first": first, "whole": whole })
 }
 
 /// When the sound of the command line showed first, and when all of it was
@@ -351,7 +456,7 @@ pub(crate) async fn start(editor: Editor) {
     let ready = first.map(|at| nsh_core::time::unix_ms() - ms(nsh_core::time::now() - at));
     let rows = editor.document().len();
     // While the sound is still read.
-    let at_once = what.starts_with("sound_") || what == "type_loading";
+    let at_once = what.starts_with("sound_") || what == "video_start" || what == "type_loading";
     if what != "start" && !at_once {
         nsh_core::element::timer(Duration::from_millis(1500)).await;
     }
@@ -424,7 +529,19 @@ pub(crate) async fn start(editor: Editor) {
         "wave_switch" => until_drawn(50, |_| view(true), |_| view(false)).await,
         "spectrum_switch" => until_drawn(50, |_| view(false), |_| view(true)).await,
         "paced_wave_scroll" | "paced_spectrum_scroll" => every_frame(time, |_| by(7)).await,
-        "picture" => pictures(editor, 200).await,
+        "picture" => pictures(editor, 24..224).await,
+        "picture_near" => pictures(editor, (1..=20).map(|n| n * 58)).await,
+        // Everywhere in the video, never near the last one.
+        "picture_far" => {
+            let count = i64::from(untracked(|| editor.video.last_frame()));
+            pictures(editor, (1..=20).map(move |n| (n * 7919 % 20 * count / 20 + n * 37) as i32)).await
+        }
+        "picture_edit" => edits(editor, 60).await,
+        "video_start" => video_start(editor).await,
+        "video_play" => {
+            let seconds = setting("KANISUB_BENCH_SECONDS").and_then(|v| v.parse().ok()).unwrap_or(20);
+            play(editor, Duration::from_secs(seconds)).await
+        }
         "all" => until_drawn(30, |_| editor.go_to(0), |_| editor.select(|s| s.select_all(rows))).await,
         _ => Value::Null,
     };

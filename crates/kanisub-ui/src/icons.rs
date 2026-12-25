@@ -48,6 +48,8 @@ icons! {
     // KaniSub's own.
     LeadIn = "lead-in", LeadOut = "lead-out", PlayBefore = "play-before", PlayAfter = "play-after",
     PlayFirst = "play-first", PlayLast = "play-last",
+    Film = "film", Monitor = "monitor", VideoFile = "file-video", Follow = "link-2", Focus = "focus",
+    ZoomIn = "zoom-in", ZoomOut = "zoom-out", Expand = "expand", Fullscreen = "fullscreen", Warning = "triangle-alert",
     CloseGaps = "unfold-horizontal", Tags = "braces", Eye = "eye", EyeOff = "eye-off",
 }
 

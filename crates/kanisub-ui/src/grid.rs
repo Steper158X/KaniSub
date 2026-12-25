@@ -3,12 +3,14 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    sync::Arc,
 };
 
 use kanisub_core::{
     Selection, Span,
     edit::TimePart,
     tags, time,
+    timecodes::Framerate,
     widest::{Measure, Widest},
 };
 use nsh_core::{
@@ -21,7 +23,7 @@ use crate::{
     editor::{Editor, Place},
     fields::frames,
     menu::{with_column_menu, with_line_menu},
-    platform::{fonts, media},
+    platform::fonts,
     settings::{Settings, Tags},
     theme::*,
 };
@@ -137,7 +139,7 @@ impl State {
 struct Columns([Points; 11]);
 
 impl Columns {
-    fn of(widest: &Widest, count: usize, hidden: u32, by_frame: bool, size: u32) -> Self {
+    fn of(widest: &Widest, count: usize, hidden: u32, by_frame: Option<&Framerate>, size: u32) -> Self {
         let font = format!("{size}px {FONT}");
         let bold = format!("bold {font}");
         let width = |font: &str, text: &str| measure_text(font, text) + px(11.0);
@@ -145,7 +147,10 @@ impl Columns {
         let name = |name: &str| (!name.is_empty()).then(|| name.to_owned());
         let time = |ms: i32, part| {
             let span = Span { start: ms, end: ms };
-            Some(if by_frame { "0".repeat(frames(span, part).to_string().len()) } else { "0:00:00.00".to_owned() })
+            Some(match by_frame {
+                Some(rate) => "0".repeat(frames(rate, span, part).to_string().len()),
+                None => "0:00:00.00".to_owned(),
+            })
         };
         Columns(Column::ALL.map(|column| {
             let content = match column {
@@ -231,7 +236,7 @@ fn row(
     height: Memo<Points>,
     shown: Memo<u32>,
     active_span: Memo<Span>,
-    frame: Memo<i32>,
+    frame: Memo<Option<(Arc<Framerate>, i32)>>,
     at: Position,
 ) -> impl IntoElement {
     let settings = editor.settings;
@@ -242,14 +247,18 @@ fn row(
         editor.with_document(|d| d.span(index).zip(d.line(index).cloned()))
     });
     let data = computed(move || {
-        let (shown, by_frame, tags) = (shown.get(), editor.by_frame.get(), settings.tags.get());
+        let (shown, tags) = (shown.get(), settings.tags.get());
+        let by_frame = editor.by_frame.get().then(|| editor.video.rate());
         own.with(|own| {
             let Some((span, line)) = own else { return Row::default() };
             let span = *span;
             let cps = tags::cps(&line.text, span.duration(), tags::Ignore::ALL);
             // Nothing where Aegisub shows nothing.
             let number = |n: i32| if n == 0 { String::new() } else { n.to_string() };
-            let time = |ms: i32, part| if by_frame { frames(span, part).to_string() } else { time::format(ms) };
+            let time = |ms: i32, part| match &by_frame {
+                Some(rate) => frames(rate, span, part).to_string(),
+                None => time::format(ms),
+            };
             let cells = Column::ALL.map(|column| match column {
                 _ if shown & column.bit() == 0 => SharedString::default(),
                 Column::Number => (at.index() + 1).to_string().into(),
@@ -277,7 +286,10 @@ fn row(
                 selected,
                 active: index == active,
                 comment: line.comment,
-                in_frame: !line.comment && frames(*span, TimePart::Start) <= now && now <= frames(*span, TimePart::End),
+                in_frame: !line.comment
+                    && now.as_ref().is_some_and(|(rate, now)| {
+                        frames(rate, *span, TimePart::Start) <= *now && *now <= frames(rate, *span, TimePart::End)
+                    }),
                 overlaps: index != active && !line.comment && span.start < other.end && other.start < span.end,
             }
         })
@@ -420,11 +432,15 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
     });
     let columns = computed(move || {
         let _ = locale();
-        let (size, hidden, by_frame) = (settings.grid_text.get(), settings.hidden_columns.get(), editor.by_frame.get());
-        widest.with(|(widest, count)| Columns::of(widest, *count, hidden, by_frame, size))
+        let (size, hidden) = (settings.grid_text.get(), settings.hidden_columns.get());
+        let by_frame = editor.by_frame.get().then(|| editor.video.rate());
+        widest.with(|(widest, count)| Columns::of(widest, *count, hidden, by_frame.as_deref(), size))
     });
     let shown = computed(move || columns.with(Columns::shown));
-    let frame = computed(move || media::frame_at(editor.time.get()));
+    let frame = computed(move || {
+        let video = editor.video;
+        video.is_open().then(|| (video.rate(), video.frame_at(editor.time.get())))
+    });
     let height = computed(move || px((settings.grid_text.get() as f32 * 1.7).round()));
     let active_span = computed(move || {
         let row = editor.active();

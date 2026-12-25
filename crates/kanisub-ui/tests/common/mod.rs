@@ -46,7 +46,17 @@ pub fn choose(app: &mut Headless, path: &[&str]) {
 }
 
 pub fn storage(language: &str) -> Arc<MemoryStorage> {
-    MemoryStorage::new([("language".to_owned(), language.to_owned())])
+    // Sixty blank pictures a second, for numbers that are easy to follow.
+    let blank = "?dummy:60:36000:320:180:0:0:0:";
+    MemoryStorage::new([("language", language), ("blank_video", blank)].map(|(k, v)| (k.to_owned(), v.to_owned())))
+}
+
+/// Opens the blank video. The keyboard stays in its panel.
+pub fn open_blank_video(app: &mut Headless) {
+    app.press("Blank Video…").unwrap();
+    app.settle();
+    app.press("Open").unwrap();
+    soon(app, "the video", |app| !app.shows("No video is open. Open one, or time against a blank video."));
 }
 
 pub fn english() -> Headless {

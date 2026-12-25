@@ -20,10 +20,11 @@ use nsh_core::{element::SignalEquals, prelude::*};
 use crate::{
     ask::Answer,
     audio::{Audio, Stage},
-    platform::{clipboard, media, work},
+    platform::{clipboard, work},
     recovery::{Copy, Keeper},
     scripts::{self, Discard, File, Lossy},
     settings::Settings,
+    video::{self, Video},
 };
 
 /// A command on more lines than this runs away from the interface, which
@@ -57,6 +58,8 @@ pub enum Status {
     NoCopy,
     /// About a sound.
     Sound(Stage),
+    /// About a video.
+    Video(video::Stage),
 }
 
 #[derive(Clone, PartialEq)]
@@ -66,6 +69,9 @@ pub enum Modal {
     PasteOver,
     Preferences,
     About,
+    BlankVideo,
+    /// About the open video.
+    Details,
     /// Unsaved changes would be lost.
     Discard(Answer<Discard>),
     /// The charset of a file, its name and contents, is not certain.
@@ -133,6 +139,7 @@ pub struct Editor {
     pub time: Signal<i32>,
     pub playing: Signal<bool>,
     pub audio: Audio,
+    pub video: Video,
     /// Playing stops here: the end of the line being played.
     until: Signal<Option<i32>>,
     /// What had the keyboard last, to give it back after a dialog.
@@ -209,6 +216,7 @@ impl Editor {
             time: signal(0),
             playing: signal(false),
             audio: Audio::new(),
+            video: Video::new(),
             until: signal(None),
             last_place: signal(Place::Text),
             keyboard: signal(None),
@@ -362,13 +370,13 @@ impl Editor {
     /// A time typed for the selected lines, in milliseconds or in frames.
     pub fn retime(&self, part: TimePart, value: i32) {
         let field = if part == TimePart::Start { Field::Start } else { Field::End };
-        let rate = self.by_frame.get_untracked().then(media::framerate);
+        let rate = self.by_frame.get_untracked().then(|| untracked(|| self.video.rate()));
         let (selection, revision) = (self.chosen(), self.revision());
         let known = self.retiming.with_untracked(Clone::clone);
         let known = known.filter(|known| known.revision == revision && known.selection == selection);
         let mut before = known.map_or_else(|| self.document(), |known| known.before);
         self.edit(Edit::Filling(field), |d| {
-            edit::retime(d, &mut before, selection.ranges(), part, value, rate.as_ref());
+            edit::retime(d, &mut before, selection.ranges(), part, value, rate.as_deref());
         });
         self.retiming.set(Some(Retiming { revision: self.revision(), selection, before }));
     }
@@ -715,19 +723,30 @@ impl Editor {
 
     // --- Playing ---
 
+    /// Goes to the picture at `ms`. What plays goes on from there.
     pub fn seek(&self, ms: i32) {
-        self.time.set(ms.clamp(0, media::LENGTH));
+        self.show_time(ms);
+        if self.playing.get_untracked() {
+            self.until.set(None);
+            self.audio.stop();
+            self.audio.play_with_video(self.time.get_untracked(), None);
+        }
+    }
+
+    fn show_time(&self, ms: i32) {
+        let video = self.video;
+        self.time.set(untracked(|| ms.clamp(0, video.time_of(video.last_frame()))));
     }
 
     /// Shows `frame`, or the one nearest to it that there is.
     pub fn seek_frame(&self, frame: i32) {
-        let frame = frame.clamp(0, media::frame_at(media::LENGTH));
-        self.seek(media::time_of(frame));
+        let video = self.video;
+        self.seek(untracked(|| video.time_of(frame.clamp(0, video.last_frame()))));
     }
 
     /// The first and the last frame the active line shows in.
     pub fn active_frames(&self) -> Option<(i32, i32)> {
-        let rate = media::framerate();
+        let rate = untracked(|| self.video.rate());
         let (span, _) = untracked(|| self.active_line())?;
         Some((rate.frame_at(span.start, Rounding::Start), rate.frame_at(span.end, Rounding::End)))
     }
@@ -736,7 +755,7 @@ impl Editor {
     /// frame; past both, to the line on that side.
     pub fn seek_edge(&self, side: Side) {
         let Some((first, last)) = self.active_frames() else { return };
-        let now = media::frame_at(self.time.get_untracked());
+        let now = untracked(|| self.video.frame_at(self.time.get()));
         let edge = match side {
             Side::After => [first, last].into_iter().find(|edge| *edge > now),
             Side::Before => [last, first].into_iter().find(|edge| *edge < now),
@@ -747,6 +766,7 @@ impl Editor {
         let row = self.selection.with_untracked(Selection::active);
         let to = if side == Side::After { row + 1 } else { row.wrapping_sub(1) };
         if to < self.document().len() {
+            self.video.stays.set(true);
             self.go_to(to);
             if let Some((first, last)) = self.active_frames() {
                 self.seek_frame(if side == Side::After { first } else { last });
@@ -755,7 +775,7 @@ impl Editor {
     }
 
     pub fn play_line(&self) {
-        if let Some((span, _)) = self.active_line() {
+        if let Some((span, _)) = self.active_line().filter(|_| untracked(|| self.video.is_open())) {
             self.seek(span.start);
             self.until.set(Some(span.end));
             self.start_playing(span.start < span.end);
@@ -763,11 +783,20 @@ impl Editor {
     }
 
     pub fn play_pause(&self) {
+        let video = self.video;
+        if !untracked(|| video.is_open()) {
+            return;
+        }
         self.until.set(None);
-        if self.time.get_untracked() >= media::LENGTH {
+        if untracked(|| video.frame_at(self.time.get()) >= video.last_frame()) && !self.playing.get_untracked() {
             self.time.set(0);
         }
         self.start_playing(!self.playing.get_untracked());
+    }
+
+    pub fn stop_playing(&self) {
+        self.audio.stop();
+        self.playing.set(false);
     }
 
     /// The sound, if there is one, plays along and says the time.
@@ -779,26 +808,33 @@ impl Editor {
         self.playing.set(plays);
     }
 
-    /// Moves the time with the display's frames while playing.
+    /// Moves the time while playing, whenever the next picture is due. Not
+    /// with the display's frames: nsh gives none while the display is off,
+    /// also when somebody watches from elsewhere (Remote Desktop).
     pub fn run_clock(self) {
         effect(move || {
             if !self.playing.get() {
                 return;
             }
             spawn(async move {
-                let mut last = next_frame().await;
-                loop {
-                    let now = next_frame().await;
-                    if !self.playing.get_untracked() {
-                        break;
-                    }
-                    let passed = self.time.get_untracked() + (now - last).as_millis() as i32;
-                    let time = self.audio.clock().unwrap_or(passed);
-                    last = now;
-                    self.seek(time);
-                    let until = self.until.get_untracked().unwrap_or(media::LENGTH);
-                    if time >= until.min(media::LENGTH) {
-                        self.seek(time.min(until));
+                let mut alarm = work::Alarm::start();
+                let mut last = nsh_core::time::now();
+                while self.playing.get_untracked() {
+                    let passed = (nsh_core::time::now() - last).as_millis();
+                    last += Duration::from_millis(passed as u64);
+                    let time = self.audio.clock().unwrap_or(self.time.get_untracked() + passed as i32);
+                    self.show_time(time);
+                    let (length, next) = untracked(|| {
+                        let video = self.video;
+                        (video.length(), video.time_of(video.frame_at(time) + 1))
+                    });
+                    let until = self.until.get_untracked().unwrap_or(length).min(length);
+                    if time < until {
+                        // Now and then also in a long picture: the sound can stop.
+                        let wait = (next.min(until) - time).clamp(1, 100);
+                        alarm.after(Duration::from_millis(wait as u64)).await;
+                    } else {
+                        self.show_time(until);
                         self.audio.stop();
                         self.playing.set(false);
                         break;

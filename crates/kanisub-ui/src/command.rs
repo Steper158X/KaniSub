@@ -8,8 +8,9 @@ use crate::{
     audio::AudioCommand as Sound,
     editor::{Dock, Editor, Modal, Place},
     icons::Icon,
-    platform::{keypad, media},
+    platform::keypad,
     settings::{Settings, Tags},
+    video::VideoCommand as Picture,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +92,7 @@ pub enum Command {
     Preferences,
     About,
     Audio(Sound),
+    Video(Picture),
 }
 
 /// How many frames a long step goes, as in Aegisub.
@@ -105,19 +107,19 @@ pub enum Where {
     /// These come before [`NotTyping`](Self::NotTyping): the same key can do
     /// another thing in each panel.
     Grid,
-    Video,
+    Slider,
     /// The grid has these keys for itself.
     NotGrid,
 }
 
-use Where::*;
+use Where::{Everywhere, Grid, NotGrid, NotTyping};
 
 impl Where {
     fn holds(self, place: Option<Place>) -> bool {
         match self {
             Everywhere | NotTyping => true,
             Grid => place == Some(Place::Grid),
-            Video => place == Some(Place::Video),
+            Where::Slider => place == Some(Place::Video),
             NotGrid => place != Some(Place::Grid),
         }
     }
@@ -231,6 +233,21 @@ impl Command {
         (Audio(Sound::AutoNext), "audio/opt/autonext"),
         (Audio(Sound::AutoScroll), "audio/opt/autoscroll"),
         (Audio(Sound::Link), "audio/opt/vertical_link"),
+        (Video(Picture::OpenSound), "audio/open/video"),
+        (Video(Picture::Open), "video/open"),
+        (Video(Picture::Blank), "video/open/dummy"),
+        (Video(Picture::Close), "video/close"),
+        (Video(Picture::Details), "video/details"),
+        (Video(Picture::Stop), "video/stop"),
+        (Video(Picture::ZoomIn), "video/zoom/in"),
+        (Video(Picture::ZoomOut), "video/zoom/out"),
+        (Video(Picture::ZoomTo(50)), "video/zoom/50"),
+        (Video(Picture::ZoomTo(100)), "video/zoom/100"),
+        (Video(Picture::ZoomTo(200)), "video/zoom/200"),
+        (Video(Picture::Fit), "video/reset_pan"),
+        (Video(Picture::AutoScroll), "video/opt/autoscroll"),
+        (Video(Picture::Enlarge), "video/detach"),
+        (Video(Picture::Fill), "video/fill"),
         (PlayPause, "video/play"),
         (PlayLine, "video/play/line"),
         (ToStart, "video/jump/start"),
@@ -329,6 +346,7 @@ impl Command {
             Preferences => t!("command.preferences"),
             About => t!("command.about"),
             Audio(command) => command.label(),
+            Video(command) => command.label(),
         }
     }
 
@@ -398,6 +416,7 @@ impl Command {
             SnapEnd => Icon::SnapEnd,
             MoveToFrame => Icon::ToFrame,
             Audio(command) => command.icon(),
+            Video(command) => command.icon(),
         }
     }
 
@@ -433,12 +452,12 @@ impl Command {
             NextLine => &[("mod+num2", Everywhere), ("mod+down", NotGrid), ("x", Grid)],
             ToStart => &[("mod+1", Everywhere)],
             ToEnd => &[("mod+2", Everywhere)],
-            Step(1) => &[("mod+num6", Everywhere), ("right", Grid), ("right", Video)],
-            Step(-1) => &[("mod+num4", Everywhere), ("left", Grid), ("left", Video)],
-            Step(LONG) => &[("alt+right", Grid), ("alt+right", Video)],
-            Step(_) => &[("alt+left", Grid), ("alt+left", Video)],
-            NextEdge => &[("mod+right", Grid), ("mod+right", Video)],
-            PreviousEdge => &[("mod+left", Grid), ("mod+left", Video)],
+            Step(1) => &[("mod+num6", Everywhere), ("right", Grid), ("right", Where::Slider)],
+            Step(-1) => &[("mod+num4", Everywhere), ("left", Grid), ("left", Where::Slider)],
+            Step(LONG) => &[("alt+right", Grid), ("alt+right", Where::Slider)],
+            Step(_) => &[("alt+left", Grid), ("alt+left", Where::Slider)],
+            NextEdge => &[("mod+right", Grid), ("mod+right", Where::Slider)],
+            PreviousEdge => &[("mod+left", Grid), ("mod+left", Where::Slider)],
             Jump => &[("mod+g", Everywhere)],
             Slider => &[("mod+space", Everywhere)],
             SnapStart => &[("mod+3", Everywhere)],
@@ -465,6 +484,7 @@ impl Command {
                 Sound::LeadOut => &[("v", Grid)],
                 _ => &[],
             },
+            Video(command) => command.shortcuts(),
             _ => &[],
         }
     }
@@ -476,6 +496,8 @@ impl Command {
         }
         let (keys, _) = self.shortcuts().first()?;
         let names = keys.split('+').map(|key| match key.strip_prefix("num") {
+            Some("add") => "Num +".to_owned(),
+            Some("subtract") => "Num -".to_owned(),
             Some(digit) => format!("Num {digit}"),
             None if key == "mod" => "Ctrl".to_owned(),
             None => key[..1].to_uppercase() + &key[1..],
@@ -496,6 +518,7 @@ impl Command {
                 | Step(_)
                 | NextEdge
                 | PreviousEdge
+                | Video(Picture::ZoomIn | Picture::ZoomOut)
                 | Audio(Sound::ScrollLeft | Sound::ScrollRight)
         )
     }
@@ -530,8 +553,36 @@ impl Command {
                     .with(|s| editor.with_document(|d| s.ranges().iter().any(|rows| d.rows(rows.clone()).any(is_sung))))
             }
             FindNext => editor.needle.find.with(|text| !text.is_empty()),
+            // As in Aegisub, frames are a video's.
+            InsertAtTime
+            | InsertBeforeAtTime
+            | SplitAtFrame
+            | SplitBefore
+            | SplitAfter
+            | PlayPause
+            | PlayLine
+            | ToStart
+            | ToEnd
+            | Step(_)
+            | NextEdge
+            | PreviousEdge
+            | Jump
+            | Command::Slider
+            | SnapStart
+            | SnapEnd
+            | MoveToFrame => editor.video.is_open(),
             Audio(command) => command.enabled(editor),
+            Video(command) => command.enabled(editor),
             _ => true,
+        }
+    }
+
+    /// Whether it is on, for one that is switched.
+    pub fn is_on(self, editor: Editor) -> Option<bool> {
+        match self {
+            Audio(command) => command.is_on(editor),
+            Video(command) => command.is_on(editor),
+            _ => None,
         }
     }
 
@@ -540,6 +591,8 @@ impl Command {
             return;
         }
         let time = editor.time.get_untracked();
+        let (rate, frame) = untracked(|| (editor.video.rate(), editor.video.frame_at(time)));
+        let here = untracked(|| editor.video.span_of(frame));
         match self {
             New => editor.start_new(),
             Open => editor.open(),
@@ -581,18 +634,17 @@ impl Command {
             SplitKeep | SplitEstimate | SplitAtFrame => {
                 let at = editor.caret();
                 editor.run(move |d, s| {
-                    let rate = media::framerate();
                     let times = match self {
                         SplitKeep => Times::Keep,
                         SplitEstimate => Times::Estimate,
-                        _ => Times::Frame(&rate, media::frame_at(time)),
+                        _ => Times::Frame(&rate, frame),
                     };
                     edit::split(d, s, at, times);
                 });
             }
             SplitBefore | SplitAfter => {
                 let side = if self == SplitBefore { Side::Before } else { Side::After };
-                editor.run(move |d, s| edit::split_at_frame(d, s, side, &media::framerate(), media::frame_at(time)));
+                editor.run(move |d, s| edit::split_at_frame(d, s, side, &rate, frame));
             }
             SplitKaraoke => editor.run(edit::split_karaoke),
             Join(how) => editor.run(move |d, s| edit::join(d, s, how)),
@@ -616,21 +668,22 @@ impl Command {
             }
             // As in Aegisub, single frames are for a picture that stands.
             Step(1 | -1) if editor.playing.get_untracked() => {}
-            Step(by) => editor.seek_frame(media::frame_at(time).saturating_add(by)),
+            Step(by) => editor.seek_frame(frame.saturating_add(by)),
             NextEdge => editor.seek_edge(Side::After),
             PreviousEdge => editor.seek_edge(Side::Before),
             Jump => editor.modal.set(Some(Modal::Jump)),
             Slider => editor.toggle_slider(),
-            SnapStart => editor.run_times(|d, s| edit::snap(d, s, Side::Before, media::span_of(media::frame_at(time)))),
-            SnapEnd => editor.run_times(|d, s| edit::snap(d, s, Side::After, media::span_of(media::frame_at(time)))),
+            SnapStart => editor.run_times(|d, s| edit::snap(d, s, Side::Before, here)),
+            SnapEnd => editor.run_times(|d, s| edit::snap(d, s, Side::After, here)),
             MoveToFrame => {
                 if let Some((span, _)) = untracked(|| editor.active_line()) {
-                    editor.shift(media::span_of(media::frame_at(time)).start - span.start, false);
+                    editor.shift(here.start - span.start, false);
                 }
             }
             Preferences => editor.modal.set(Some(Modal::Preferences)),
             About => editor.modal.set(Some(Modal::About)),
             Audio(command) => command.run(editor),
+            Video(command) => command.run(editor),
         }
     }
 }
@@ -757,6 +810,8 @@ mod tests {
             ("video/jump/end", "mod+2"),
             ("video/jump/start", "mod+1"),
             ("video/play", "mod+p"),
+            ("video/zoom/in", "mod+numadd"),
+            ("video/zoom/out", "mod+numsubtract"),
         ] {
             let command = Command::ALL.iter().find(|(_, of)| *of == name).unwrap_or_else(|| panic!("no {name}")).0;
             assert!(command.shortcuts().iter().any(|(of, _)| *of == keys), "{name}: {keys}");

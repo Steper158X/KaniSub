@@ -21,6 +21,7 @@ use crate::{
     icons::{Icon, icon},
     settings::{LANGUAGES, Settings, Tags, choose_language, language},
     theme::{self, *},
+    video::VideoCommand as Picture,
     widgets::{divider, icon_button, popup},
 };
 
@@ -106,6 +107,7 @@ const TIMING: &[Entry] = &[
 ];
 const AUDIO_MENU: &[Entry] = &[
     Do(Audio(Sound::Open)),
+    Do(Video(Picture::OpenSound)),
     Do(Audio(Sound::Close)),
     Tracks,
     Line,
@@ -150,8 +152,19 @@ const COMMIT: &[Entry] = &[
 ];
 const CONTINUOUS: &[Entry] = &[Do(CloseBefore), Do(CloseAfter)];
 const VIDEO_MENU: &[Entry] = &[
+    Do(Video(Picture::Open)),
+    Do(Video(Picture::Blank)),
+    Do(Video(Picture::Close)),
+    Do(Video(Picture::Details)),
+    Line,
+    Do(Video(Picture::Enlarge)),
+    Do(Video(Picture::Fill)),
+    More(|| t!("menu.zoom"), ZOOM),
+    Do(Video(Picture::AutoScroll)),
+    Line,
     Do(PlayPause),
     Do(PlayLine),
+    Do(Video(Picture::Stop)),
     Line,
     Do(Jump),
     Do(ToStart),
@@ -165,6 +178,15 @@ const VIDEO_MENU: &[Entry] = &[
     Do(Step(LONG)),
     Line,
     Do(Slider),
+];
+const ZOOM: &[Entry] = &[
+    Do(Video(Picture::ZoomIn)),
+    Do(Video(Picture::ZoomOut)),
+    Line,
+    Do(Video(Picture::Fit)),
+    Do(Video(Picture::ZoomTo(50))),
+    Do(Video(Picture::ZoomTo(100))),
+    Do(Video(Picture::ZoomTo(200))),
 ];
 const TOOLS: &[Entry] = &[Do(Preferences)];
 const HELP: &[Entry] = &[Do(About)];
@@ -247,10 +269,8 @@ fn row(before: AnyElement, label: impl IntoReactive<SharedString>, after: AnyEle
 }
 
 fn item(editor: Editor, command: Command) -> AnyElement {
-    if let Audio(sound) = command
-        && untracked(|| sound.is_on(editor)).is_some()
-    {
-        let is_on = move || sound.is_on(editor) == Some(true);
+    if untracked(|| command.is_on(editor)).is_some() {
+        let is_on = move || command.is_on(editor) == Some(true);
         return option(move || command.label(), is_on, move || command.run(editor)).into_element();
     }
     let enabled = computed(move || command.enabled(editor));

@@ -10,17 +10,18 @@ use kanisub_core::{
     plain::Import,
     time,
 };
+use kanisub_media::video::Blank;
 use nsh_base::{dialog, radio};
 use nsh_core::{keymap::When, prelude::*};
 
 use crate::{
     ask::Answer,
     editor::{Editor, Modal},
-    platform::media,
     recovery,
     scripts::{Discard, Lossy},
     settings::{LANGUAGES, Settings, Tags, choose_language, language},
     theme::{self, *},
+    video::blank,
     widgets::{self, choice, field, one_of, text_field, tick},
 };
 
@@ -201,7 +202,8 @@ fn shift(editor: Editor) -> impl IntoElement {
 
 /// To a frame of the video, by its number or its time; each follows the other.
 fn jump(editor: Editor) -> impl IntoElement {
-    let frame = signal(media::frame_at(editor.time.get_untracked()));
+    let video = editor.video;
+    let frame = signal(untracked(|| video.frame_at(editor.time.get())));
     let contents = view()
         .gap(px(12.0))
         .child(setting(
@@ -222,11 +224,11 @@ fn jump(editor: Editor) -> impl IntoElement {
         .child(setting(
             || t!("jump.time"),
             field().w(px(110.0)).child(text_field(
-                move || time::format(media::time_of(frame.get())),
+                move || time::format(video.time_of(frame.get())),
                 || t!("jump.time"),
                 move |text| {
                     if let Some(ms) = time::parse(text) {
-                        frame.set(media::frame_at(ms));
+                        frame.set(untracked(|| video.frame_at(ms)));
                     }
                 },
             )),
@@ -236,6 +238,201 @@ fn jump(editor: Editor) -> impl IntoElement {
         editor.modal.set(None);
     };
     self::frame(editor, || t!("command.jump"), 320.0, contents, (|| t!("jump.ok"), ok), vec![cancel(editor)])
+}
+
+/// A video of one colour. What is chosen is kept for the next time.
+fn blank_video(editor: Editor) -> impl IntoElement {
+    let wanted = editor.video.blank;
+    let blank = signal(blank::read(&wanted.get_untracked()).unwrap_or(blank::FIRST));
+    let length = move || {
+        let Blank { rate: (num, den), count, .. } = blank.get();
+        (count as i64 * 1000 * den / num) as i32
+    };
+    let set = move |change: &dyn Fn(&mut Blank)| blank.update(change);
+    let row = |name: fn() -> String, value: Input| setting(name, field().w(px(110.0)).child(value));
+    let sizes = [(640, 480), (720, 480), (720, 576), (1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)];
+    let hex = move || blank.get().colour.iter().map(|part| format!("{part:02X}")).collect::<String>();
+    let colour = move || {
+        let [r, g, b] = blank.get().colour.map(u32::from);
+        AdaptiveColor::rgb(r << 16 | g << 8 | b, r << 16 | g << 8 | b)
+    };
+    let contents = view()
+        .gap(px(12.0))
+        .child(row(
+            || t!("blank.rate"),
+            text_field(
+                move || blank::rate_text(blank.get().rate),
+                || t!("blank.rate"),
+                move |text| {
+                    // As long as before.
+                    if let Some(rate) = blank::rate(text) {
+                        let ms = i64::from(untracked(length));
+                        let count = (ms * rate.0 / rate.1 / 1000).clamp(1, blank::MOST as i64) as usize;
+                        set(&|blank| (blank.rate, blank.count) = (rate, count));
+                    }
+                },
+            )
+            .auto_focus(true),
+        ))
+        .child(setting(
+            || t!("blank.size"),
+            choice(
+                move || {
+                    let mut sizes = sizes.to_vec();
+                    let now = blank.with(|blank| (blank.width, blank.height));
+                    if !sizes.contains(&now) {
+                        sizes.push(now);
+                    }
+                    sizes.iter().map(|(w, h)| (format!("{w}x{h}"), format!("{w} × {h}"))).collect()
+                },
+                move || blank.with(|blank| format!("{}x{}", blank.width, blank.height)),
+                || t!("blank.size"),
+                px(110.0),
+                move |name| {
+                    if let Some((w, h)) = name.split_once('x').and_then(|(w, h)| w.parse().ok().zip(h.parse().ok())) {
+                        set(&|blank| (blank.width, blank.height) = (w, h));
+                    }
+                },
+            ),
+        ))
+        .child(row(
+            || t!("blank.width"),
+            text_field(
+                move || blank.with(|blank| blank.width.to_string()),
+                || t!("blank.width"),
+                move |text| {
+                    if let Ok(wide) = text.trim().parse() {
+                        set(&|blank| blank.width = blank::size(wide));
+                    }
+                },
+            ),
+        ))
+        .child(row(
+            || t!("blank.height"),
+            text_field(
+                move || blank.with(|blank| blank.height.to_string()),
+                || t!("blank.height"),
+                move |text| {
+                    if let Ok(high) = text.trim().parse() {
+                        set(&|blank| blank.height = blank::size(high));
+                    }
+                },
+            ),
+        ))
+        .child(row(
+            || t!("blank.length"),
+            text_field(
+                move || time::format(length()),
+                || t!("blank.length"),
+                move |text| {
+                    if let Some(ms) = time::parse(text) {
+                        let (num, den) = untracked(|| blank.get().rate);
+                        let count = (i64::from(ms) * num / den / 1000).clamp(1, blank::MOST as i64) as usize;
+                        set(&|blank| blank.count = count);
+                    }
+                },
+            ),
+        ))
+        .child(setting(
+            || t!("blank.colour"),
+            view()
+                .flex_row()
+                .gap(px(6.0))
+                .child(view().size(px(23.0)).rounded(px(2.0)).border_1().border_color(FIELD_LINE).bg(colour))
+                .child(field().w(px(81.0)).child(text_field(
+                    hex,
+                    || t!("blank.colour"),
+                    move |text| {
+                        let text = text.trim().trim_start_matches('#');
+                        if let Some(value) = u32::from_str_radix(text, 16).ok().filter(|_| text.len() == 6) {
+                            let [_, colour @ ..] = value.to_be_bytes();
+                            set(&|blank| blank.colour = colour);
+                        }
+                    },
+                ))),
+        ))
+        .child(tick(
+            || t!("blank.squares"),
+            move || blank.with(|blank| blank.squares),
+            move |on| set(&|blank| blank.squares = on),
+        ));
+    let ok = move || {
+        let blank = blank.get_untracked();
+        wanted.set(blank::write(blank));
+        editor.modal.set(None);
+        editor.video.open_blank(editor, blank);
+    };
+    frame(editor, || t!("blank.title"), 360.0, contents, (|| t!("blank.ok"), ok), vec![cancel(editor)])
+}
+
+/// What is known of the open video, and which fonts its subtitles lack.
+fn details(editor: Editor) -> impl IntoElement {
+    let video = editor.video;
+    let row = |name: fn() -> String, value: String| {
+        view()
+            .flex_row()
+            .gap(px(12.0))
+            .child(label(name).w(px(130.0)).flex_none().text_color(FAINT))
+            .child(label(value).flex_1())
+    };
+    let mut contents = view().gap(px(8.0));
+    if let Some(loaded) = video.loaded.get_untracked() {
+        let info = &loaded.info;
+        let known = video.known.get_untracked();
+        let rate = blank::rate_text(info.rate.unwrap_or((0, 1)));
+        let rate = if known.whole && known.rate.is_variable() {
+            t!("details.variable", rate = format!("{:.3}", known.rate.fps()))
+        } else {
+            rate
+        };
+        let length = untracked(|| video.length());
+        contents = contents
+            .child(row(|| t!("details.file"), loaded.name()))
+            .child(row(|| t!("details.size"), format!("{} × {}", info.width, info.height)))
+            .child(row(|| t!("details.rate"), rate))
+            .child(row(
+                || t!("details.length"),
+                t!("details.length_is", time = time::format(length), frames = known.count),
+            ))
+            .child(row(|| t!("details.keyframes"), known.keyframes.len().to_string()));
+        if loaded.place.is_some() {
+            let decoder = if info.hardware { t!("details.hardware") } else { t!("details.software") };
+            let colours = info.colours();
+            let range = if colours.full { t!("details.full") } else { t!("details.limited") };
+            let mut said = format!("{:?}, {range}", colours.matrix);
+            if info.matrix.is_none() {
+                said = t!("details.guessed", colours = said);
+            }
+            if info.wide {
+                said = t!("details.wide", colours = said);
+            }
+            contents = contents
+                .child(row(|| t!("details.codec"), info.codec.clone()))
+                .child(row(|| t!("details.decoder"), decoder))
+                .child(row(|| t!("details.colours"), said));
+        }
+    }
+    match video.lacking.get_untracked() {
+        Some(Err(missing)) => {
+            let why = t!("video.no_subtitles", missing = crate::video::missing(missing));
+            contents = contents.child(label(why).text_color(ERROR));
+        }
+        Some(Ok(lacking)) => {
+            if !lacking.fonts.is_empty() {
+                contents = contents
+                    .child(row(|| t!("details.fonts"), lacking.fonts.join("\n")))
+                    .child(label(|| t!("details.fonts_what")).text_color(FAINT));
+            }
+            if !lacking.characters.is_empty() {
+                let each: Vec<String> =
+                    lacking.characters.iter().take(20).map(|c| format!("{c} (U+{:04X})", u32::from(*c))).collect();
+                contents = contents.child(row(|| t!("details.characters"), each.join(", ")));
+            }
+        }
+        None => {}
+    }
+    let ok = move || editor.modal.set(None);
+    frame(editor, || t!("video.details"), 460.0, contents, (|| t!("dialog.close"), ok), Vec::new())
 }
 
 fn paste_over(editor: Editor, settings: Settings) -> impl IntoElement {
@@ -596,6 +793,8 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::PasteOver => paste_over(editor, settings).into_element(),
             Modal::Preferences => preferences(editor, settings).into_element(),
             Modal::About => about(editor).into_element(),
+            Modal::BlankVideo => blank_video(editor).into_element(),
+            Modal::Details => details(editor).into_element(),
             Modal::Discard(answer) => discard(editor, answer).into_element(),
             Modal::Charset { file, found, answer } => which_charset(editor, file, &found, answer).into_element(),
             Modal::Import(answer) => import(editor, settings, answer).into_element(),

@@ -7,7 +7,7 @@ use kanisub_core::{
     Edit, Line, Span,
     edit::{Field, TimePart},
     time,
-    timecodes::Rounding,
+    timecodes::{Framerate, Rounding},
 };
 use nsh_base::{MenuEvent, menu, menu_item};
 use nsh_core::{KeyEvent, prelude::*};
@@ -15,7 +15,6 @@ use nsh_core::{KeyEvent, prelude::*};
 use crate::{
     editor::Editor,
     icons::{Icon, icon},
-    platform::media,
     settings::Settings,
     theme::*,
     widgets::{field, hint, live_field, one_line, popup},
@@ -144,7 +143,7 @@ pub fn time_field(editor: Editor, settings: Settings, label: fn() -> String, par
         TimePart::End => span.end,
         TimePart::Duration => span.duration(),
     });
-    let frame = active(editor, move |span, _| frames(span, part));
+    let frame = active(editor, move |span, _| frames(&editor.video.rate(), span, part));
     let take = move |value| editor.retime(part, value);
     field().w(px(74.0)).tooltip(hint(label)).child(dynamic(move || {
         if editor.by_frame.get() {
@@ -162,8 +161,7 @@ pub fn time_field(editor: Editor, settings: Settings, label: fn() -> String, par
 }
 
 /// The first or the last frame a line shows in, or how many.
-pub fn frames(span: Span, part: TimePart) -> i32 {
-    let rate = media::framerate();
+pub fn frames(rate: &Framerate, span: Span, part: TimePart) -> i32 {
     let start = rate.frame_at(span.start, Rounding::Start);
     let end = rate.frame_at(span.end, Rounding::End);
     match part {
