@@ -8,7 +8,7 @@ use nsh_core::{
 };
 
 use crate::{
-    editor::{Dock, Editor, Losing, Modal},
+    editor::{Dock, Editor, Modal},
     icons::Icon,
     platform::media,
     settings::Settings,
@@ -18,6 +18,9 @@ use crate::{
 pub enum Command {
     New,
     Open,
+    /// The open file again, in a charset the user chooses.
+    Reopen,
+    OpenCopy,
     Save,
     SaveAs,
     Quit,
@@ -100,6 +103,8 @@ impl Command {
         match self {
             New => t!("command.new"),
             Open => t!("command.open"),
+            Reopen => t!("command.reopen"),
+            OpenCopy => t!("command.open_copy"),
             Save => t!("command.save"),
             SaveAs => t!("command.save_as"),
             Quit => t!("command.quit"),
@@ -153,6 +158,8 @@ impl Command {
         Some(match self {
             New => Icon::New,
             Open => Icon::Open,
+            Reopen => Icon::Charset,
+            OpenCopy => Icon::Recover,
             Save => Icon::Save,
             SaveAs => Icon::SaveAs,
             Undo => Icon::Undo,
@@ -238,6 +245,8 @@ impl Command {
     pub fn enabled(self, editor: Editor) -> bool {
         let selected = || editor.selection.with(kanisub_core::Selection::len);
         match self {
+            Reopen => editor.can_reopen(),
+            OpenCopy => editor.keeper.is_on(),
             Undo => editor.can_undo(),
             Redo => editor.can_redo(),
             PreviousLine => editor.active() > 0,
@@ -269,11 +278,13 @@ impl Command {
         }
         let time = editor.time.get_untracked();
         match self {
-            New => editor.leave(Losing::New),
-            Open => editor.leave(Losing::Open),
+            New => editor.start_new(),
+            Open => editor.open(),
+            Reopen => editor.reopen(),
+            OpenCopy => editor.open_copy(),
             Save => editor.save(false),
             SaveAs => editor.save(true),
-            Quit => editor.leave(Losing::Quit),
+            Quit => editor.quit(),
             Undo => editor.undo(),
             Redo => editor.redo(),
             Insert => editor.run(|d, s| edit::insert(d, s, Side::After, edit::DURATION)),

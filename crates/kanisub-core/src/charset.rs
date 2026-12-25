@@ -328,7 +328,7 @@ fn guesses(bytes: &[u8]) -> Vec<Charset> {
 
 /// The first rows that are not plain ASCII, which look the same in every
 /// charset; or the first rows, when there are no others.
-fn preview(bytes: &[u8], charset: Charset) -> String {
+pub fn preview(bytes: &[u8], charset: Charset) -> String {
     let start = &bytes[..bytes.len().min(SAMPLE)];
     let decoded = decode(start, charset);
     let rows = || decoded.text.lines().map(str::trim).filter(|row| !row.is_empty());

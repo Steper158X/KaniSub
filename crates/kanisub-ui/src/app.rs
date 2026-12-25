@@ -1,7 +1,7 @@
 //! The main window.
 
 use nsh_core::{
-    desktop::WindowAttributes,
+    desktop::{QuitRequestOptions, WindowAttributes},
     element::desktop::{self, window as app_window},
     prelude::*,
 };
@@ -11,11 +11,11 @@ use crate::{
     bench, command,
     dialogs::dialogs,
     edit_box::edit_box,
-    editor::{Dock, Editor, Losing, Status},
+    editor::{Dock, Editor, Status},
     find::find_panel,
     grid::grid,
     menu::{menu_bar, toolbar, with_line_menu},
-    platform::files,
+    platform::{files, work},
     settings::Settings,
     theme::*,
     video::video,
@@ -25,14 +25,22 @@ fn status_line(editor: Editor) -> impl IntoElement {
     let message = move || match editor.status.get() {
         Status::Ready => String::new(),
         Status::Loading(name) => t!("status.loading", name = name),
-        Status::Opened(name, lines) if name.is_empty() => t!("status.new", lines = lines),
+        Status::New => t!("status.new", lines = editor.count()),
         Status::Opened(name, lines) => t!("status.opened", name = name, lines = lines),
+        Status::OpenedIn(name, lines, charset) => {
+            t!("status.opened_in", name = name, lines = lines, charset = charset)
+        }
+        Status::Restored(name, lines) => t!("status.restored", name = name, lines = lines),
         Status::Damaged(name, places) => t!("status.damaged", name = name, places = places),
         Status::Saved(name) => t!("status.saved", name = name),
         Status::Failed(error) => t!("status.failed", error = error),
         Status::Replaced(lines) => t!("status.replaced", lines = lines),
         Status::NotFound => t!("status.not_found"),
         Status::KeyTaken => t!("status.key_taken"),
+        Status::NotText(name) => t!("status.not_text", name = name),
+        Status::Unreadable(name) => t!("status.unreadable", name = name),
+        Status::NoCopies => t!("status.no_copies"),
+        Status::NoCopy => t!("status.no_copy"),
     };
     let selected = move || {
         let (selected, active) = editor.selection.with(|s| (s.len(), s.active() + 1));
@@ -65,6 +73,7 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
     view()
         .flex_1()
         .bg(WINDOW)
+        .on_file_drop(move |files: &FileDropEvent| editor.open_dropped(files))
         .child(menu_bar(editor, settings))
         .child(toolbar(editor))
         .child(
@@ -118,12 +127,18 @@ pub fn App() -> impl IntoElement {
     let editor = Editor::new();
     editor.run_clock();
     command::bind_everywhere(editor, settings);
-    desktop::on_quit_request(move || editor.leave(Losing::Quit));
+    desktop::on_quit_request(move || editor.quit());
+    // Logging out and shutting down ask first too.
+    desktop::set_quit_request_options(QuitRequestOptions::default().system(true));
     spawn(async move {
         if let Some(opened) = files::at_start().await {
             editor.load(opened).await;
         }
         editor.focus(crate::editor::Place::Text);
+        work::start(async move {
+            editor.keeper.start(editor).await;
+            editor.offer_crashed().await;
+        });
         bench::start(editor).await;
     });
     // Only `leave` closes the window: there may be changes to save.
@@ -134,5 +149,5 @@ pub fn App() -> impl IntoElement {
         .title(move || title(editor))
         .attributes(attributes)
         .content(move || main_view(editor, settings))
-        .on_close_press(move |_| editor.leave(Losing::Quit))
+        .on_close_press(move |_| editor.quit())
 }

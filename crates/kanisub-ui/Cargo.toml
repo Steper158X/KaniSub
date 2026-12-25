@@ -13,6 +13,9 @@ nsh-base.workspace = true
 log.workspace = true
 serde_json.workspace = true
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+jiff.workspace = true
+
 [dev-dependencies]
 nsh-engine.workspace = true
 nsh-testing.workspace = true

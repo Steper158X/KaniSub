@@ -1,28 +1,9 @@
 //! The whole interface on nsh's headless engine.
 
-use std::sync::Arc;
+mod common;
 
-use nsh_core::{Size, geometry::px, platform::Os};
-use nsh_engine::{EngineConfig, Root};
+use common::*;
 use nsh_testing::{Headless, MemoryStorage};
-
-fn start(storage: &Arc<MemoryStorage>) -> Headless {
-    let root = Root::of::<kanisub_ui::App>().translations(kanisub_ui::translations());
-    let mut config = EngineConfig::new(root);
-    config.ui_sets = vec![nsh_base::registry()];
-    config.viewport = Size { width: px(1586.0), height: px(862.0) };
-    config.environment.os = Os::Windows;
-    config.storage = Some(storage.clone());
-    let mut app = Headless::start(config).expect("the app starts");
-    app.first_render().unwrap();
-    app
-}
-
-fn choose(app: &mut Headless, path: [&str; 3]) {
-    for item in path.into_iter().filter(|item| !item.is_empty()) {
-        app.press(item).unwrap();
-    }
-}
 
 /// The locale files' text for `key`.
 fn said(language: &str, key: &str) -> String {
@@ -37,7 +18,7 @@ fn the_language_changes_at_once_and_is_remembered() {
     let storage = MemoryStorage::new([("language".to_owned(), "en".to_owned())]);
     let mut app = start(&storage);
     app.wait_for("File").unwrap();
-    choose(&mut app, ["View", "Language", "ไทย"]);
+    choose(&mut app, &["View", "Language", "ไทย"]);
     app.wait_for(&said("th", "menu.file")).unwrap();
     // Nothing on screen is left in the old language.
     let old =
@@ -50,7 +31,7 @@ fn the_language_changes_at_once_and_is_remembered() {
 
     let mut app = start(&storage);
     app.wait_for(&said("th", "menu.file")).unwrap();
-    choose(&mut app, [&said("th", "menu.view"), &said("th", "menu.language"), "English"]);
+    choose(&mut app, &[&said("th", "menu.view"), &said("th", "menu.language"), "English"]);
     app.wait_for("File").unwrap();
     assert_eq!(storage.entries()["language"], "en");
 }
@@ -60,7 +41,7 @@ fn the_theme_is_remembered() {
     let storage = MemoryStorage::new([("language".to_owned(), "en".to_owned())]);
     let mut app = start(&storage);
     assert!(!storage.entries().contains_key("theme"), "until one is chosen the system's is followed");
-    choose(&mut app, ["View", "Theme", "Dark"]);
+    choose(&mut app, &["View", "Theme", "Dark"]);
     assert_eq!(storage.entries()["theme"], "dark");
     drop(app);
 
@@ -80,13 +61,6 @@ fn lines(rows: &[&str]) -> String {
     rows.iter().map(line).collect()
 }
 
-fn english() -> Headless {
-    let storage = MemoryStorage::new([("language".to_owned(), "en".to_owned())]);
-    let mut app = start(&storage);
-    app.wait_for("File").unwrap();
-    app
-}
-
 /// The row that says `text`: the last of those, the edit box is above.
 fn selector(app: &Headless, text: &str) -> String {
     let count = app.screen().texts().iter().filter(|shown| **shown == text).count();
@@ -98,13 +72,6 @@ fn click(app: &mut Headless, row: &str) {
     app.drag(&selector(app, row), Default::default(), nsh_testing::DragOptions::default()).unwrap();
 }
 
-/// Those of the texts `of` that rows of the grid have, from the top.
-fn grid(app: &Headless, of: &[&str]) -> Vec<String> {
-    let texts = app.screen().texts();
-    let header = texts.iter().rposition(|text| *text == "CPS").expect("the grid has a header");
-    texts[header..].iter().filter(|text| of.contains(text)).map(ToString::to_string).collect()
-}
-
 #[test]
 fn line_commands_work_from_menus_keys_and_the_right_button() {
     let mut app = english();
@@ -114,10 +81,10 @@ fn line_commands_work_from_menus_keys_and_the_right_button() {
         assert_eq!(grid(app, &all), rows);
     };
     app.set_clipboard(Some(lines(&["3|three", "1|one", "2|two"])));
-    choose(&mut app, ["Edit", "Paste lines", ""]);
+    choose(&mut app, &["Edit", "Paste lines"]);
     app.wait_for("three").unwrap();
     now(&mut app, &["three", "one", "two"]);
-    choose(&mut app, ["Subtitle", "Sort all lines", "Start time"]);
+    choose(&mut app, &["Subtitle", "Sort all lines", "Start time"]);
     now(&mut app, &["one", "two", "three"]);
 
     // Two lines can be swapped, but these are three.
@@ -148,7 +115,7 @@ fn line_commands_work_from_menus_keys_and_the_right_button() {
     app.press("Join lines").unwrap();
     app.press("As karaoke").unwrap();
     now(&mut app, &["◦one◦two", "three"]);
-    choose(&mut app, ["Subtitle", "Split lines", "Split by karaoke"]);
+    choose(&mut app, &["Subtitle", "Split lines", "Split by karaoke"]);
     now(&mut app, &["one", "two", "three"]);
     app.press_key("mod+z").unwrap();
     app.press_key("mod+z").unwrap();
@@ -168,14 +135,14 @@ fn line_commands_work_from_menus_keys_and_the_right_button() {
 fn a_line_splits_at_the_caret() {
     let mut app = english();
     app.set_clipboard(Some(lines(&["1|น้ำใจ two"])));
-    choose(&mut app, ["Edit", "Paste lines", ""]);
+    choose(&mut app, &["Edit", "Paste lines"]);
     app.wait_for("text:น้ำใจ two").unwrap();
     app.settle();
     app.press_key("end").unwrap();
     for _ in 0..3 {
         app.press_key("left").unwrap();
     }
-    choose(&mut app, ["Subtitle", "Split lines", "At the cursor, both keep the times"]);
+    choose(&mut app, &["Subtitle", "Split lines", "At the cursor, both keep the times"]);
     app.settle();
     assert_eq!(grid(&app, &["น้ำใจ", "two", "น้ำใจ two"]), ["น้ำใจ", "two"], "{:?}", app.screen().texts());
 }
@@ -214,4 +181,27 @@ fn closing_the_window_never_loses_changes_silently() {
     let saved = std::fs::read_to_string(&file).unwrap();
     assert_eq!(saved.matches("Dialogue: ").count(), 2);
     std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn the_keyboard_goes_back_to_the_work() {
+    let mut app = english();
+    app.press("Comment").unwrap();
+    app.settle();
+    let mut typed = String::new();
+    let mut types = |app: &mut Headless, letter: &str, after: &str| {
+        app.fast_forward(std::time::Duration::from_millis(50)).ok();
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        app.settle();
+        app.press_char(letter).unwrap();
+        app.settle();
+        typed.push_str(letter);
+        assert!(app.shows(&typed), "{after}: {:?}", app.screen().texts());
+    };
+    app.press("File").unwrap();
+    app.press_key("escape").unwrap();
+    types(&mut app, "a", "a menu");
+    choose(&mut app, &["Help", "About KaniSub"]);
+    app.press_key("escape").unwrap();
+    types(&mut app, "b", "a dialog");
 }
