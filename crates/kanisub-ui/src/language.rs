@@ -280,6 +280,14 @@ fn nothing_stays_in_the_old_language() {
     for dialog in 0..=DIALOGS + Tool::ALL.len() {
         app.press_key("f24").unwrap();
         app.settle();
+        // The post-processor counts beside the interface.
+        for _ in 0..200 {
+            if !app.shows(&say("post.counting")) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            app.settle();
+        }
         switch(&mut app, &format!("dialog {dialog}"));
     }
 }
