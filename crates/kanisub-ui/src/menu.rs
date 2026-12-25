@@ -81,10 +81,7 @@ const EDIT: &[Entry] = &[
 const SUBTITLE: &[Entry] = &[
     Do(Styles),
     Do(Spelling),
-    Line,
-    Do(NextWide),
-    Do(FitLines),
-    Do(FitAll),
+    More(|| t!("menu.wide"), WIDE),
     Line,
     More(|| t!("menu.insert"), INSERT),
     Do(Duplicate),
@@ -103,6 +100,7 @@ const SUBTITLE: &[Entry] = &[
     Do(PreviousLine),
     Do(NextLine),
 ];
+const WIDE: &[Entry] = &[Do(NextWide), Do(FitLines), Do(FitAll)];
 const INSERT: &[Entry] = &[Do(InsertBefore), Do(Insert), Do(InsertBeforeAtTime), Do(InsertAtTime)];
 const SPLIT: &[Entry] = &[
     Do(SplitKeep),

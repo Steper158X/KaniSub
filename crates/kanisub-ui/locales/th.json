@@ -10,7 +10,7 @@
   "command.play_line": "เล่นบรรทัดนี้", "command.previous_line": "บรรทัดก่อนหน้า", "command.next_line": "บรรทัดถัดไป",
   "command.to_start": "ไปที่ต้นบรรทัด", "command.to_end": "ไปที่ท้ายบรรทัด", "command.preferences": "การตั้งค่า",
   "command.about": "เกี่ยวกับ KaniSub",
-  "menu.insert": "แทรกบรรทัด", "menu.split": "แยกบรรทัด", "menu.join": "รวมบรรทัด",
+  "menu.insert": "แทรกบรรทัด", "menu.split": "แยกบรรทัด", "menu.join": "รวมบรรทัด", "menu.wide": "บรรทัดที่ล้นภาพ",
   "menu.sort_all": "เรียงทุกบรรทัด", "menu.sort_selected": "เรียงบรรทัดที่เลือก", "command.insert_before": "แทรกบรรทัดก่อนหน้า",
   "command.insert_at_time": "แทรกบรรทัดถัดไป ที่เวลาของวิดีโอ", "command.insert_before_at_time": "แทรกบรรทัดก่อนหน้า ที่เวลาของวิดีโอ", "command.paste_over": "วางทับบรรทัด…",
   "command.move_up": "ย้ายบรรทัดขึ้น", "command.move_down": "ย้ายบรรทัดลง", "command.swap": "สลับบรรทัด",

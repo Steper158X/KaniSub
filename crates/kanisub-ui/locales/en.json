@@ -10,7 +10,7 @@
   "command.play_line": "Play current line", "command.previous_line": "Previous line", "command.next_line": "Next line",
   "command.to_start": "Jump to start of line", "command.to_end": "Jump to end of line", "command.preferences": "Preferences",
   "command.about": "About KaniSub",
-  "menu.insert": "Insert line", "menu.split": "Split lines", "menu.join": "Join lines",
+  "menu.insert": "Insert line", "menu.split": "Split lines", "menu.join": "Join lines", "menu.wide": "Too wide lines",
   "menu.sort_all": "Sort all lines", "menu.sort_selected": "Sort selected lines", "command.insert_before": "Insert line before",
   "command.insert_at_time": "Insert line after, at video time", "command.insert_before_at_time": "Insert line before, at video time", "command.paste_over": "Paste over lines...",
   "command.move_up": "Move lines up", "command.move_down": "Move lines down", "command.swap": "Swap lines",
