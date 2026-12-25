@@ -156,6 +156,13 @@ pub fn snap(document: &mut Document, selection: &Selection, side: Side, frame: S
     }
 }
 
+/// Gives the selected lines these times.
+pub fn set_times(document: &mut Document, selection: &Selection, span: Span) {
+    for row in selection.ranges().iter().cloned().flatten() {
+        document.set_span(row, span);
+    }
+}
+
 /// The times of lines while they are typed. A start typed after the end takes
 /// the end along; `before` has the end it goes back to once the start is
 /// before it again. `value` is in milliseconds, or in frames of `rate`.

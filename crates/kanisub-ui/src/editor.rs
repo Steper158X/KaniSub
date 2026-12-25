@@ -22,13 +22,14 @@ use nsh_core::{element::SignalEquals, prelude::*};
 use crate::{
     ask::Answer,
     audio::{Audio, Stage},
+    linked::Linked,
     platform::{clipboard, work},
     recovery::{Copy, Keeper},
     scripts::{self, Discard, File, Lossy},
     settings::Settings,
     tracks::Purpose,
     translation::Translation,
-    video::{self, Video},
+    video::{self, TableKind, Video},
 };
 
 /// A command on more lines than this runs away from the interface, which
@@ -64,6 +65,13 @@ pub enum Status {
     Sound(Stage),
     /// About a video.
     Video(video::Stage),
+    /// A file of times, with its frames a second; one of so many keyframes.
+    Timecodes(String, String),
+    Keyframes(String, usize),
+    /// A file is none of this kind.
+    NoTable(TableKind, String),
+    /// Files a script names that are not there.
+    LinksMissing(String),
     /// The original kept with a script: some of it could not be read.
     OriginalDamaged(String),
     /// So many lines were changed by another program since.
@@ -114,6 +122,12 @@ pub enum Modal {
         crashed: bool,
         copies: Vec<Copy>,
         answer: Answer<Copy>,
+    },
+    /// A script names files that could open with it, and some that are gone.
+    Linked {
+        linked: Linked,
+        missing: Vec<String>,
+        answer: Answer<()>,
     },
     /// The original would no longer be kept.
     Finish(Answer<()>),

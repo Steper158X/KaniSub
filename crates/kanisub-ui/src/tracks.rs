@@ -168,6 +168,7 @@ impl Editor {
                     return;
                 }
                 self.show(document, File::taken(script.clone(), &place), None);
+                self.join_source(&place);
             }
         }
         self.status.set(if taken.is_cut {

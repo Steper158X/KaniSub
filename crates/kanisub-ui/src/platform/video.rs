@@ -169,6 +169,11 @@ mod here {
         pub fn set_script(&self, script: Document) {
             self.0.set_script(script);
         }
+
+        /// Other times for its pictures than those of the file.
+        pub fn set_rate(&self, rate: Option<Arc<Framerate>>) {
+            self.0.set_rate(rate);
+        }
     }
 }
 
@@ -200,6 +205,8 @@ mod here {
         pub fn want(&self, _: Want) {}
 
         pub fn set_script(&self, _: Document) {}
+
+        pub fn set_rate(&self, _: Option<Arc<Framerate>>) {}
     }
 }
 

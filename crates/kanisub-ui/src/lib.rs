@@ -14,6 +14,7 @@ mod find;
 mod grid;
 mod icons;
 mod layout;
+mod linked;
 mod menu;
 pub mod platform;
 mod recovery;

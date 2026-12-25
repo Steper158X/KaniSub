@@ -76,6 +76,33 @@ fn a_track_becomes_the_original() {
     see(&mut app, "Opened film.tha.ass, lines: 16");
 }
 
+/// The video is `variable.mkv` of `kanisub-media` with the first track of
+/// `subtitles.mks`, put together by FFmpeg.
+#[test]
+fn a_track_of_the_open_video_belongs_with_it() {
+    let folder = Folder::new("track-of-open");
+    let video = folder.file("ep 1.mkv", include_bytes!("../../kanisub-core/tests/data/video.mkv"));
+    let mut app = english();
+    // Not the first script: what is open belonged to that one.
+    app.on_open_dialog(vec![folder.file("old.srt", "1\n00:00:01,000 --> 00:00:02,000\nold\n")]).unwrap();
+    app.press_key("mod+o").unwrap();
+    see(&mut app, "Opened old.srt, lines: 1");
+    app.drop_files("CPS", vec![format!("file:///{}", video.display().to_string().replace('\\', "/"))]).unwrap();
+    see(&mut app, "Fit");
+    see(&mut app, "ep 1.mkv has no sound in it");
+    std::thread::sleep(Duration::from_millis(300));
+    // It asks for no file.
+    choose(&mut app, &["File", "Subtitles from an MKV Video…"]);
+    see(&mut app, "Subtitles in ep 1.mkv:");
+    app.press("Open").unwrap();
+    soon(&mut app, "the track", |app| app.screen().texts().iter().any(|t| t.starts_with("Opened ep 1")));
+    let saved = folder.0.join("ep 1.ass");
+    app.on_save_dialog(Some(saved.clone())).unwrap();
+    app.press_key("mod+s").unwrap();
+    see(&mut app, "Saved ep 1.ass");
+    assert!(std::fs::read_to_string(saved).unwrap().contains("Video File: ep 1.mkv"));
+}
+
 #[test]
 fn what_is_no_such_file_says_so() {
     let folder = Folder::new("no-tracks");

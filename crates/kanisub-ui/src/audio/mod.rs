@@ -9,6 +9,7 @@ use std::{cell::Cell, ops::Range, rc::Rc, sync::Arc, time::Duration};
 
 use kanisub_core::{
     Sight, Span, Timing,
+    timecodes::Rounding,
     timing::{Around, End, Others},
 };
 use kanisub_media::{Error, Made, Missing, Sound, Spectrum, Track, Wave};
@@ -44,6 +45,8 @@ pub struct Options {
     /// Marks stop at others; with Shift the other way around.
     pub snap: Signal<bool>,
     pub others: Signal<u32>,
+    /// Scenes of the video begin with a mark, and marks of lines stop there.
+    pub keyframes: Signal<bool>,
     pub zoom: Signal<i32>,
     /// Both from 1 to 100; 50 is as it is.
     pub tall: Signal<u32>,
@@ -64,6 +67,7 @@ impl Options {
             wheel_zooms: kept("audio_wheel_zooms", false),
             snap: kept("audio_snap", true),
             others: kept("audio_others", 3),
+            keyframes: kept("audio_keyframes", true),
             zoom: kept("audio_zoom", 0),
             tall: kept("audio_height", 50),
             loud: kept("audio_volume", 50),
@@ -91,6 +95,8 @@ const BESIDE: i32 = 500;
 /// An open sound and what works on it. All of it stops when it goes.
 pub struct Loaded {
     pub place: Option<Place>,
+    /// How it was made up, without a file.
+    pub made: Option<Made>,
     pub sound: Arc<Sound>,
     pub wave: Wave,
     pub spectrum: Spectrum,
@@ -149,6 +155,9 @@ pub struct Audio {
     pub options: Options,
     pub loaded: Signal<Option<Rc<Loaded>>>,
     pub stage: Signal<Stage>,
+    /// It goes into the open script when that is saved, or that there is none:
+    /// not what was opened for another script.
+    pub is_linked: Signal<bool>,
     /// Counts what was opened or closed: what still works for an earlier one
     /// ends.
     turn: Signal<u32>,
@@ -175,6 +184,15 @@ pub struct Audio {
     /// How far the wheel turned since the last step of the zoom.
     turned: Signal<f32>,
     pub view: ElementRef,
+    /// When lines that begin with a scene start, if those are to show.
+    keyframes: Signal<Arc<Vec<i32>>>,
+}
+
+/// Those of `times` that show.
+fn within<'a>(times: &'a [i32], sight: &Sight) -> &'a [i32] {
+    let (from, until) = sight.times();
+    let first = times.partition_point(|time| *time < from);
+    &times[first..first + times[first..].partition_point(|time| *time <= until)]
 }
 
 /// What a drawing of the sound had to go by.
@@ -207,6 +225,7 @@ impl Audio {
             options,
             loaded: signal_with(None, SignalEquals::Never),
             stage: signal(Stage::Empty),
+            is_linked: signal(false),
             turn: signal(0),
             timing: signal(Timing::default()),
             followed: signal(0),
@@ -222,6 +241,7 @@ impl Audio {
             scrolls: signal(false),
             turned: signal(0.0),
             view: element_ref(),
+            keyframes: signal(Arc::default()),
         }
     }
 
@@ -258,7 +278,7 @@ impl Audio {
                 return;
             }
             let stage = match opened {
-                Some(Ok(sound)) => return self.take(Some(place), sound),
+                Some(Ok(sound)) => return self.take(Some(place), None, sound),
                 Some(Err(Error::NeedsFfmpeg(missing))) => Stage::NeedsFfmpeg(name, missing),
                 Some(Err(Error::Silent)) => Stage::Silent(name),
                 Some(Err(error)) => Stage::Failed(name, error.to_string()),
@@ -273,9 +293,10 @@ impl Audio {
     }
 
     /// Aegisub's two and a half hours to time against without a file.
-    pub fn open_made(self, made: Made) {
+    pub fn open_made(self, editor: Editor, made: Made) {
+        editor.make_room(false);
         self.next_turn();
-        self.take(None, Sound::made(made, 150 * 60));
+        self.take(None, Some(made), Sound::made(made, 150 * 60));
     }
 
     fn next_turn(&self) -> u32 {
@@ -287,7 +308,7 @@ impl Audio {
         self.loaded.with_untracked(Option::is_some)
     }
 
-    fn take(self, place: Option<Place>, sound: Sound) {
+    fn take(self, place: Option<Place>, made: Option<Made>, sound: Sound) {
         let sound = Arc::new(sound);
         let turn = self.turn.get_untracked();
         work::start(async move {
@@ -300,12 +321,13 @@ impl Audio {
             let spectrum = Spectrum::new(sound.clone());
             let player = sound::player(sound.clone());
             player.set_volume(Options::strength(self.options.loud.get_untracked()));
-            let loaded = Loaded { place, sound, wave, spectrum, player, settled: Cell::new(false) };
+            let loaded = Loaded { place, made, sound, wave, spectrum, player, settled: Cell::new(false) };
             batch(|| {
                 self.played.set(None);
                 self.percent.set(loaded.wave.percent());
                 self.sight.update(|s| *s = Sight { length: loaded.length().into(), ..*s }.at(0));
                 self.loaded.set(Some(Rc::new(loaded)));
+                self.is_linked.set(true);
                 self.stage.set(Stage::Open);
                 self.show_line();
             });
@@ -317,6 +339,7 @@ impl Audio {
         self.next_turn();
         batch(|| {
             self.loaded.set(None);
+            self.is_linked.set(true);
             self.played.set(None);
             self.stage.set(Stage::Empty);
             self.sight.update(|s| *s = Sight { length: 0, ..*s }.at(0));
@@ -433,6 +456,18 @@ impl Audio {
             });
         });
         effect(move || {
+            let video = editor.video;
+            // A frame without a video or a file of times is nowhere.
+            let shows = self.options.keyframes.get() && video.has_rate();
+            let times = if shows {
+                let rate = video.rate();
+                video.keyframes().iter().map(|frame| rate.time_at(*frame, Rounding::Start).max(0)).collect()
+            } else {
+                Vec::new()
+            };
+            self.keyframes.set(Arc::new(times));
+        });
+        effect(move || {
             if self.lacks.get() {
                 self.watch();
             }
@@ -455,10 +490,14 @@ impl Audio {
     fn mark(self, editor: Editor, snap: bool, change: impl FnOnce(&mut Timing, Around)) {
         let sight = self.sight.get_untracked();
         let near = (NEAR * sight.density * sight.per_pixel()) as i32;
-        // The edges of the shown picture.
+        // The edges of the shown picture, and the keyframes in sight.
         let stops = untracked(|| {
-            let span = editor.video.span_of(editor.video.frame_at(editor.time.get()));
-            if editor.video.is_open() { vec![span.start, span.end] } else { Vec::new() }
+            let mut stops = self.keyframes.with(|times| within(times, &sight).to_vec());
+            if editor.video.is_open() {
+                let span = editor.video.span_of(editor.video.frame_at(editor.time.get()));
+                stops.extend([span.start, span.end]);
+            }
+            stops
         });
         batch(|| {
             editor.history.with_untracked(|history| {

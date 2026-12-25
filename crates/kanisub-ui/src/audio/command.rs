@@ -216,8 +216,8 @@ impl AudioCommand {
                     Err(error) => editor.status.set(Status::Failed(error)),
                 }
             }),
-            Blank => audio.open_made(Made::Blank),
-            Noise => audio.open_made(Made::Noise),
+            Blank => audio.open_made(editor, Made::Blank),
+            Noise => audio.open_made(editor, Made::Noise),
             Close => audio.close(),
             PlayLine => play(|span| span.start..span.end, false),
             PlaySelection => play(|span| span.start..span.end, true),

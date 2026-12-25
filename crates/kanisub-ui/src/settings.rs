@@ -47,6 +47,8 @@ impl std::str::FromStr for Tags {
 pub struct Settings {
     pub theme: Signal<Theme>,
     pub panels: Arrangement,
+    /// What to do with the files a script names.
+    pub linked_files: Signal<LinkedFiles>,
     /// The picture and the sound of each line come with it while translating.
     pub see_line: Signal<bool>,
     pub hear_line: Signal<bool>,
@@ -71,6 +73,34 @@ pub struct Settings {
     pub import_actor: Signal<String>,
     pub import_comment: Signal<String>,
     pub import_blank: Signal<bool>,
+}
+
+/// Whether the video, the sound and the others that a script was last worked
+/// on with open together with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkedFiles {
+    Ask,
+    Always,
+    Never,
+}
+
+impl LinkedFiles {
+    pub const ALL: [(LinkedFiles, &str); 3] =
+        [(LinkedFiles::Ask, "ask"), (LinkedFiles::Always, "always"), (LinkedFiles::Never, "never")];
+}
+
+impl std::fmt::Display for LinkedFiles {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(LinkedFiles::ALL.iter().find(|(what, _)| what == self).map_or("", |(_, name)| name))
+    }
+}
+
+impl std::str::FromStr for LinkedFiles {
+    type Err = ();
+
+    fn from_str(text: &str) -> Result<Self, ()> {
+        LinkedFiles::ALL.iter().find(|(_, name)| *name == text).map(|(what, _)| *what).ok_or(())
+    }
 }
 
 /// A value kept under `key`.
@@ -99,6 +129,7 @@ impl Settings {
         Settings {
             theme,
             panels: Arrangement::load(),
+            linked_files: kept("linked_files", LinkedFiles::Ask),
             see_line: kept("see_line", true),
             hear_line: kept("hear_line", false),
             next_on_commit: kept("next_on_commit", true),

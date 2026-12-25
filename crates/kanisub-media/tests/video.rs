@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use kanisub_core::ass;
 use kanisub_core::document::{Line, Span};
-use kanisub_core::timecodes::Rounding;
+use kanisub_core::timecodes::{Framerate, Rounding};
 use kanisub_media::Missing;
 use kanisub_media::subtitles::Lacking;
 use kanisub_media::video::index::{Index, Indexes};
@@ -174,6 +174,26 @@ fn a_blank_video_has_the_times_of_its_rate() {
     assert!(Arc::ptr_eq(&next.pixels, &first.pixels));
     open.video.want(Want::Number(5000));
     assert_eq!(open.pictures.recv_timeout(Duration::from_secs(20)).unwrap().ticks, 99);
+}
+
+#[test]
+fn subtitles_go_by_other_times_when_told() {
+    let open = open("variable.mkv", false);
+    let mut script = ass::template();
+    script.remove(0..script.len());
+    script.insert(0, [(Span { start: 5000, end: 6000 }, Line { text: "late".into(), ..Line::default() })]);
+    open.video.set_script(script);
+    let index = open.whole();
+    open.video.want(Want::Number(5));
+    let own = open.at(open.video.info().milliseconds(index.times[5]));
+    assert!(own.subtitles.is_empty());
+    // A picture a second: the fifth is there when the line is.
+    let slow = Framerate::from_times((0..100).map(|second| second * 1000).collect()).unwrap();
+    open.video.set_rate(Some(Arc::new(slow)));
+    let late = open.at(5000);
+    assert!(Arc::ptr_eq(&late.pixels, &own.pixels) && !late.subtitles.is_empty());
+    open.video.set_rate(None);
+    assert!(open.at(own.milliseconds).subtitles.is_empty());
 }
 
 #[test]

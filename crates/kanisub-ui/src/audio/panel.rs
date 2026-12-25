@@ -131,8 +131,11 @@ fn draw(editor: Editor, height: Signal<usize>) -> [Signal<Option<Frame>>; 2] {
             return;
         }
         let (strengths, lacks) = strengths(&loaded, &sight, height, amplitude, is_spectrum);
+        let keyframes = audio.keyframes.get();
         let pixels = lines.with(|lines| {
-            let marks = Marks::of(&sight, lines, rgba(AUDIO_SECOND), rgba(AUDIO_OTHER));
+            let keys = super::within(&keyframes, &sight);
+            let marks =
+                Marks::of(&sight, lines, rgba(AUDIO_SECOND), rgba(AUDIO_OTHER)).and(&sight, keys, rgba(KEYFRAME));
             let kinds = paint::kinds(&sight, lines);
             let palette = palette.get();
             let draw = |kinds| paint::pixels(&strengths, &palette, kinds, &marks);

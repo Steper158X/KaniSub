@@ -1,7 +1,10 @@
 //! What the user can ask for, once: menus, the toolbar and the keyboard all
 //! read this table.
 
-use kanisub_core::edit::{self, Join, Side, SortBy, Times};
+use kanisub_core::{
+    edit::{self, Join, Side, SortBy, Times},
+    scenes,
+};
 use nsh_core::{keymap::When, prelude::*};
 
 use crate::{
@@ -12,7 +15,7 @@ use crate::{
     platform::keypad,
     settings::{Settings, Tags},
     translation::Translate,
-    video::VideoCommand as Picture,
+    video::{TableKind, VideoCommand as Picture},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +94,10 @@ pub enum Command {
     /// The selected lines start, or end, with the shown frame.
     SnapStart,
     SnapEnd,
+    /// They take the times of the scene around that frame.
+    SnapScene,
+    /// Selects what shows in it.
+    SelectVisible,
     /// The selected lines move, so that the active one starts there.
     MoveToFrame,
     Preferences,
@@ -161,6 +168,7 @@ impl Command {
         (Paste, "edit/line/paste"),
         (PasteOver, "edit/line/paste/over"),
         (SelectAll, "subtitle/select/all"),
+        (SelectVisible, "subtitle/select/visible"),
         (Find, "edit/find_replace"),
         (FindNext, "subtitle/find/next"),
         (Insert, "subtitle/insert/after"),
@@ -208,6 +216,7 @@ impl Command {
         (MoveToFrame, "time/frame/current"),
         (SnapStart, "time/snap/start_video"),
         (SnapEnd, "time/snap/end_video"),
+        (SnapScene, "time/snap/scene"),
         (CloseBefore, "time/continuous/start"),
         (CloseAfter, "time/continuous/end"),
         (Audio(Sound::LeadBoth), "time/lead/both"),
@@ -250,6 +259,10 @@ impl Command {
         (Video(Picture::Blank), "video/open/dummy"),
         (Video(Picture::Close), "video/close"),
         (Video(Picture::Details), "video/details"),
+        (Video(Picture::OpenTable(TableKind::Timecodes)), "timecode/open"),
+        (Video(Picture::CloseTable(TableKind::Timecodes)), "timecode/close"),
+        (Video(Picture::OpenTable(TableKind::Keyframes)), "keyframe/open"),
+        (Video(Picture::CloseTable(TableKind::Keyframes)), "keyframe/close"),
         (Video(Picture::Stop), "video/stop"),
         (Video(Picture::ZoomIn), "video/zoom/in"),
         (Video(Picture::ZoomOut), "video/zoom/out"),
@@ -269,6 +282,8 @@ impl Command {
         (Step(-1), "video/frame/prev"),
         (Step(LONG), "video/frame/next/large"),
         (Step(-LONG), "video/frame/prev/large"),
+        (Video(Picture::NextKey), "video/frame/next/keyframe"),
+        (Video(Picture::PreviousKey), "video/frame/prev/keyframe"),
         (NextEdge, "video/frame/next/boundary"),
         (PreviousEdge, "video/frame/prev/boundary"),
         (Slider, "video/focus_seek"),
@@ -369,6 +384,8 @@ impl Command {
             Slider => t!("command.slider"),
             SnapStart => t!("command.snap_start"),
             SnapEnd => t!("command.snap_end"),
+            SnapScene => t!("command.snap_scene"),
+            SelectVisible => t!("command.select_visible"),
             MoveToFrame => t!("command.move_to_frame"),
             Preferences => t!("command.preferences"),
             About => t!("command.about"),
@@ -448,6 +465,8 @@ impl Command {
             Slider => Icon::Slider,
             SnapStart => Icon::SnapStart,
             SnapEnd => Icon::SnapEnd,
+            SnapScene => Icon::Scene,
+            SelectVisible => Icon::Visible,
             MoveToFrame => Icon::ToFrame,
             Audio(command) => command.icon(),
             Arrange(Layout::Subtitles) => Icon::Subtitles,
@@ -502,6 +521,7 @@ impl Command {
             Slider => &[("mod+space", Everywhere)],
             SnapStart => &[("mod+3", Everywhere)],
             SnapEnd => &[("mod+4", Everywhere)],
+            SnapScene => &[("mod+5", Everywhere)],
             MoveToFrame => &[("mod+6", Everywhere)],
             Preferences => &[("alt+o", Everywhere)],
             // Aegisub has no keys for these.
@@ -572,7 +592,7 @@ impl Command {
                 | Step(_)
                 | NextEdge
                 | PreviousEdge
-                | Video(Picture::ZoomIn | Picture::ZoomOut)
+                | Video(Picture::ZoomIn | Picture::ZoomOut | Picture::NextKey | Picture::PreviousKey)
                 | Audio(Sound::ScrollLeft | Sound::ScrollRight)
                 | Translate(Translate::Next | Translate::Previous)
         )
@@ -611,9 +631,9 @@ impl Command {
             Command::Slider => editor.video.is_open() && editor.settings.panels.layout.get().has_video(),
             // As in Aegisub, frames are a video's.
             InsertAtTime | InsertBeforeAtTime | SplitAtFrame | SplitBefore | SplitAfter | PlayPause | PlayLine
-            | ToStart | ToEnd | Step(_) | NextEdge | PreviousEdge | Jump | SnapStart | SnapEnd | MoveToFrame => {
-                editor.video.is_open()
-            }
+            | ToStart | ToEnd | Step(_) | NextEdge | PreviousEdge | Jump | SnapStart | SnapEnd | SelectVisible
+            | MoveToFrame => editor.video.is_open(),
+            SnapScene => editor.video.is_open() && !editor.video.keyframes().is_empty(),
             Audio(command) => command.enabled(editor),
             Video(command) => command.enabled(editor),
             Translate(what) => what.enabled(editor),
@@ -720,6 +740,18 @@ impl Command {
             Slider => editor.toggle_slider(),
             SnapStart => editor.run_times(|d, s| edit::snap(d, s, Side::Before, here)),
             SnapEnd => editor.run_times(|d, s| edit::snap(d, s, Side::After, here)),
+            SnapScene => {
+                let (keys, last) = untracked(|| (editor.video.keyframes(), editor.video.last_frame()));
+                let span = scenes::span_of(&rate, scenes::scene(&keys, frame, last + 1));
+                editor.run_times(|d, s| edit::set_times(d, s, span));
+            }
+            SelectVisible => {
+                editor.stop_playing();
+                if let Some(visible) = editor.with_document_now(|d| scenes::visible(d, &rate, frame)) {
+                    editor.video.stays.set(true);
+                    editor.select(|s| *s = visible);
+                }
+            }
             MoveToFrame => {
                 if let Some((span, _)) = untracked(|| editor.active_line()) {
                     editor.shift(here.start - span.start, false);

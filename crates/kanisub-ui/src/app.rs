@@ -16,7 +16,7 @@ use crate::{
     platform::{self, files, sound, work},
     settings::Settings,
     theme::*,
-    video::Size,
+    video::{Size, TableKind},
 };
 
 fn status_line(editor: Editor) -> impl IntoElement {
@@ -41,6 +41,11 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::NoCopy => t!("status.no_copy"),
         Status::Sound(stage) => stage.text(),
         Status::Video(stage) => stage.text(),
+        Status::Timecodes(name, rate) => t!("status.timecodes", name = name, rate = rate),
+        Status::Keyframes(name, count) => t!("status.keyframes", name = name, count = count),
+        Status::NoTable(TableKind::Timecodes, name) => t!("status.no_timecodes", name = name),
+        Status::NoTable(TableKind::Keyframes, name) => t!("status.no_keyframes", name = name),
+        Status::LinksMissing(names) => t!("status.links_missing", names = names),
         Status::OriginalDamaged(name) => t!("status.original_damaged", name = name),
         Status::OriginalMatched(name, lines) => t!("status.original_matched", name = name, lines = lines),
         Status::OriginalNotKept(error) => t!("status.original_not_kept", error = error),
@@ -114,14 +119,18 @@ pub fn App() -> impl IntoElement {
     desktop::on_quit_request(move || editor.quit());
     // Logging out and shutting down ask first too.
     desktop::set_quit_request_options(QuitRequestOptions::default().system(true));
-    if let Some(place) = files::place_at_start(&platform::video::EXTENSIONS) {
+    let video = files::place_at_start(&platform::video::EXTENSIONS);
+    let sound = files::place_at_start(&sound::EXTENSIONS).filter(|_| video.is_none());
+    let has_media = video.is_some() || sound.is_some();
+    if let Some(place) = video {
         editor.video.open(editor, place);
-    } else if let Some(place) = files::place_at_start(&sound::EXTENSIONS) {
+    }
+    if let Some(place) = sound {
         editor.audio.open(editor, place, None);
     }
     spawn(async move {
         if let Some(opened) = files::at_start(&platform::media_extensions()).await {
-            editor.load(opened).await;
+            editor.load_beside(opened, has_media).await;
         }
         editor.focus(crate::editor::Place::Text);
         work::start(async move {

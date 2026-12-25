@@ -1,0 +1,224 @@
+//! What a script belongs with, and going by the scenes of a video.
+
+mod common;
+
+use std::path::{Path, PathBuf};
+
+use common::*;
+use nsh_testing::Headless;
+
+const FRAME: &str = "Number of the frame";
+const TITLE: &str = "Files of this script";
+const EVENTS: &str = "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
+
+fn sample(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kanisub-media/tests/data").join(name)
+}
+
+fn drop(app: &mut Headless, files: &[&Path]) {
+    let url = |file: &&Path| format!("file:///{}", file.display().to_string().replace('\\', "/"));
+    app.drop_files("CPS", files.iter().map(url).collect::<Vec<_>>()).unwrap();
+}
+
+fn field(app: &Headless, label: &str) -> String {
+    app.screen().input_text(&format!("label:{label}")).unwrap().unwrap_or_default().to_owned()
+}
+
+fn key(app: &mut Headless, keys: &str) {
+    app.press_key(keys).unwrap();
+    app.settle();
+}
+
+fn go_to(app: &mut Headless, frame: u32) {
+    app.type_text(&format!("label:{FRAME}"), &frame.to_string()).unwrap();
+    key(app, "enter");
+}
+
+fn times(app: &Headless) -> (String, String) {
+    (field(app, "Start"), field(app, "End"))
+}
+
+/// A folder with a video and a script that has these rows about its files.
+fn project(name: &str, rows: &str, info: &str) -> (Folder, PathBuf) {
+    // SAFETY: every test sets the same, before anything reads it.
+    unsafe { std::env::set_var("KANISUB_AUDIO", "nowhere") };
+    let folder = Folder::new(name);
+    folder.file("ep 1.mkv", std::fs::read(sample("variable.mkv")).unwrap());
+    let text = format!(
+        "[Script Info]\nScriptType: v4.00+\n{info}\n[Aegisub Project Garbage]\n{rows}\n{EVENTS}\
+         Dialogue: 0,0:00:00.10,0:00:00.40,Default,,0,0,0,,one\n"
+    );
+    let script = folder.file("ep 1.ass", text);
+    (folder, script)
+}
+
+#[test]
+fn a_project_opens_with_one_question() {
+    let (_folder, script) = project(
+        "linked",
+        "Audio File: ep 1.mkv\nVideo File: ep 1.mkv\nTimecodes File: gone.txt\nVideo Position: 7\n",
+        "PlayResX: 320\nPlayResY: 180\n",
+    );
+    let mut app = english();
+    drop(&mut app, &[&script]);
+    soon(&mut app, "the question", |app| app.shows(TITLE));
+    let said = app.screen().texts().join("\n");
+    assert!(said.contains("ep 1.mkv") && said.contains("gone.txt"), "{said}");
+    // The video brings its sound: only the menu has that word.
+    assert_eq!(said.lines().filter(|text| *text == "Audio").count(), 1, "{said}");
+    app.press("Open").unwrap();
+    soon(&mut app, "the frame", |app| field(app, FRAME) == "7");
+    assert!(!app.shows(TITLE) && app.shows("Files of this script that were not found: gone.txt"));
+
+    go_to(&mut app, 9);
+    key(&mut app, "ctrl+s");
+    soon(&mut app, "the file", |app| app.shows("Saved ep 1.ass"));
+    let saved = std::fs::read_to_string(&script).unwrap();
+    for row in ["Video File: ep 1.mkv\n", "Audio File: ep 1.mkv\n", "Video Position: 9\n"] {
+        assert!(saved.replace('\r', "").contains(row), "{row} in {saved}");
+    }
+    assert!(!saved.contains("gone.txt"), "{saved}");
+}
+
+#[test]
+fn a_script_keeps_what_it_names_when_nothing_was_opened() {
+    let (_folder, script) = project("kept", "Video File: ep 1.mkv\nKeyframes File: k.txt\n", "");
+    let before = std::fs::read_to_string(&script).unwrap();
+    let mut app = english();
+    drop(&mut app, &[&script]);
+    soon(&mut app, "the question", |app| app.shows(TITLE));
+    app.press("Do this every time").unwrap();
+    app.press("Not Now").unwrap();
+    app.settle();
+    key(&mut app, "ctrl+s");
+    soon(&mut app, "the file", |app| app.shows("Saved ep 1.ass"));
+    assert_eq!(std::fs::read_to_string(&script).unwrap().trim_start_matches('\u{feff}'), before);
+    // It was to be so every time.
+    drop(&mut app, &[&script]);
+    soon(&mut app, "the script", |app| app.shows("Opened ep 1.ass, lines: 1"));
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    app.settle();
+    assert!(!app.shows(TITLE));
+}
+
+#[test]
+fn a_video_beside_the_script_asks_nothing_and_belongs_to_it() {
+    let (folder, script) = project("beside", "Video File: other.mkv\n", "");
+    let mut app = english();
+    drop(&mut app, &[&folder.0.join("ep 1.mkv"), &script]);
+    soon(&mut app, "the script", |app| app.shows("one"));
+    soon(&mut app, "the video", |app| !app.shows("Opening ep 1.mkv...") && app.shows("Fit"));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    app.settle();
+    assert!(!app.shows(TITLE));
+    key(&mut app, "ctrl+s");
+    soon(&mut app, "the file", |app| app.shows("Saved ep 1.ass"));
+    assert!(std::fs::read_to_string(&script).unwrap().contains("Video File: ep 1.mkv"));
+
+    // Another script has nothing to do with that video.
+    let other = folder.file("ep 2.ass", format!("[Script Info]\n\n{EVENTS}"));
+    drop(&mut app, &[&other]);
+    soon(&mut app, "the other", |app| app.shows("ep 2.ass – KaniSub") || app.shows("Opened ep 2.ass, lines: 1"));
+    key(&mut app, "ctrl+s");
+    soon(&mut app, "the file", |app| app.shows("Saved ep 2.ass"));
+    assert!(!std::fs::read_to_string(&other).unwrap().contains("Video File"));
+}
+
+#[test]
+fn lines_snap_to_frames_and_scenes_of_a_video_without_a_steady_rate() {
+    let (folder, _) = project("scenes", "", "");
+    let mut app = english();
+    let times_file = folder.file("times.txt", "# timecode format v2\n0\n40\n100\n200\n300\n450\n500\n700\n900\n1000\n");
+    let keys_file = folder.file("keys.txt", "# keyframe format v1\nfps 0\n0\n3\n6\n");
+    drop(&mut app, &[&folder.0.join("ep 1.mkv")]);
+    soon(&mut app, "the video", |app| app.shows("Fit"));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    drop(&mut app, &[&times_file]);
+    soon(&mut app, "the times", |app| app.screen().texts().iter().any(|t| t.contains("those of times.txt")));
+    drop(&mut app, &[&keys_file]);
+    soon(&mut app, "the keyframes", |app| app.shows("Keyframes are those of keys.txt: 3"));
+
+    // Frame 4 is from 300 to 450 ms; its scene is frames 3 to 5. Lines start
+    // and end halfway between the times of two frames.
+    go_to(&mut app, 4);
+    assert_eq!(field(&app, "Time of the picture"), "0:00:00.30");
+    key(&mut app, "ctrl+3");
+    key(&mut app, "ctrl+4");
+    assert_eq!(times(&app), ("0:00:00.25".to_owned(), "0:00:00.38".to_owned()));
+    key(&mut app, "ctrl+5");
+    assert_eq!(times(&app), ("0:00:00.15".to_owned(), "0:00:00.48".to_owned()));
+
+    // From key to key, with the keyboard at the slider.
+    key(&mut app, "ctrl+space");
+    let mut to = |keys: &str| {
+        key(&mut app, keys);
+        field(&app, FRAME)
+    };
+    let last = [to("shift+right"), to("shift+left"), to("shift+left"), to("shift+left")];
+    assert_eq!(last, ["6", "3", "0", "0"]);
+    choose(&mut app, &["Video", "Close Keyframes"]);
+    choose(&mut app, &["Video", "Close Timecodes File"]);
+    app.settle();
+    go_to(&mut app, 4);
+    assert_ne!(field(&app, "Time of the picture"), "0:00:00.30");
+}
+
+#[test]
+fn the_lines_on_the_picture_are_selected() {
+    let mut app = english();
+    open_blank_video(&mut app);
+    let line = |from: u32, until: u32, text: &str| {
+        format!("Dialogue: 0,0:00:0{from}.00,0:00:0{until}.00,Default,,0,0,0,,{text}\n")
+    };
+    app.set_clipboard(Some([line(1, 3, "a"), line(4, 5, "b"), line(2, 6, "c"), line(3, 4, "d")].concat()));
+    choose(&mut app, &["Edit", "Paste lines"]);
+    soon(&mut app, "the lines", |app| app.shows("d"));
+    app.type_text("label:Time of the picture", "0:00:03.50").unwrap();
+    key(&mut app, "enter");
+    choose(&mut app, &["Edit", "Select Visible Lines"]);
+    app.settle();
+    // An empty first line is there from 0 to 5 s.
+    assert!(app.screen().texts().iter().any(|t| t.ends_with("selected: 3")), "{:?}", app.screen().texts());
+    assert_eq!(field(&app, "Time of the picture"), "0:00:03.50");
+}
+
+#[test]
+fn a_script_for_another_shape_can_be_mended() {
+    let (folder, script) = project("shape", "", "PlayResX: 640\nPlayResY: 480\n");
+    let mut app = english();
+    drop(&mut app, &[&folder.0.join("ep 1.mkv"), &script]);
+    let says = |app: &Headless| app.screen().texts().iter().any(|t| t.starts_with("The script is for 640 × 480"));
+    soon(&mut app, "the notice", says);
+    let button = app.screen().texts().iter().find(|t| t.starts_with("Use ")).unwrap().to_string();
+    app.press(&button).unwrap();
+    app.settle();
+    assert!(!says(&app));
+    key(&mut app, "ctrl+z");
+    assert!(says(&app));
+    app.press("Leave It").unwrap();
+    app.settle();
+    assert!(!says(&app));
+}
+
+/// Left with the lines alone, it still shows what is opened with it.
+#[test]
+fn what_opens_with_a_script_gets_its_panel() {
+    let (folder, script) = project("room", "Video File: ep 1.mkv\n", "PlayResX: 320\nPlayResY: 180\n");
+    let has_panel = |app: &Headless| app.screen().layout("label:Position in the video").unwrap().is_some();
+    let mut app = english();
+    key(&mut app, "mod+shift+1");
+    drop(&mut app, &[&script]);
+    soon(&mut app, "the question", |app| app.shows(TITLE));
+    app.press("Not Now").unwrap();
+    app.settle();
+    assert!(!has_panel(&app));
+    drop(&mut app, &[&script]);
+    soon(&mut app, "the question", |app| app.shows(TITLE));
+    app.press("Open").unwrap();
+    soon(&mut app, "the panel", has_panel);
+
+    let mut app = english();
+    key(&mut app, "mod+shift+1");
+    drop(&mut app, &[&folder.0.join("ep 1.mkv"), &script]);
+    soon(&mut app, "the panel, with the script", |app| app.shows("one") && has_panel(app));
+}

@@ -2,12 +2,13 @@
 
 mod command;
 mod panel;
+mod tables;
 mod zoom;
 
 use std::{rc::Rc, sync::Arc};
 
 use kanisub_core::{
-    Selection, Span,
+    Document, Format, Selection, Span,
     timecodes::{Framerate, Rounding},
 };
 use kanisub_media::{
@@ -24,6 +25,7 @@ use self::zoom::Zoom;
 pub use self::{
     command::{VideoCommand, missing},
     panel::video,
+    tables::{EXTENSIONS as TABLES, Table, TableKind},
 };
 use crate::{
     editor::{Editor, Status},
@@ -40,6 +42,8 @@ use crate::{
 pub struct Loaded {
     pub place: Option<Place>,
     pub info: Info,
+    /// How it was made up, without a file.
+    pub blank: Option<Blank>,
     video: platform::Video,
     output: Arc<Output>,
 }
@@ -87,6 +91,20 @@ pub struct Video {
     /// wanted any more once another one was.
     turn: Signal<u32>,
     pub known: Signal<Known>,
+    /// Files that say when the frames are, and where scenes begin, better than
+    /// the video does.
+    pub timecodes: Signal<Option<Table<Framerate>>>,
+    pub keyframe_file: Signal<Option<Table<Vec<i32>>>>,
+    /// Whether each of the three goes into the open script when it is saved,
+    /// or that there is none: not what was opened for another script.
+    pub is_linked: Signal<bool>,
+    pub are_timecodes_linked: Signal<bool>,
+    pub are_keyframes_linked: Signal<bool>,
+    /// The frame to show first, and the time it was thought to be at before
+    /// the file was read to its end.
+    arrives: Signal<Option<(i32, i32)>>,
+    /// The script and the two shapes the user leaves as they are.
+    pub(crate) left_apart: Signal<Option<Shapes>>,
     /// What the subtitles ask for and is not here, or why there are none.
     pub lacking: Signal<Option<Result<Lacking, Missing>>>,
     pub size: Signal<Size>,
@@ -110,6 +128,13 @@ impl Video {
             stage: signal(Stage::Empty),
             turn: signal(0),
             known: signal(Known::at_first(None)),
+            timecodes: signal_with(None, SignalEquals::Never),
+            keyframe_file: signal_with(None, SignalEquals::Never),
+            is_linked: signal(false),
+            are_timecodes_linked: signal(false),
+            are_keyframes_linked: signal(false),
+            arrives: signal(None),
+            left_apart: signal(None),
             lacking: signal(None),
             size: signal(Size::Beside),
             scroll: kept("video_scroll", true),
@@ -132,7 +157,19 @@ impl Video {
     // --- Frames and times ---
 
     pub fn rate(&self) -> Arc<Framerate> {
-        self.known.with(|known| known.rate.clone())
+        let own = self.timecodes.with(|file| file.as_ref().map(|file| file.what.clone()));
+        own.unwrap_or_else(|| self.known.with(|known| known.rate.clone()))
+    }
+
+    /// Whether frames have times at all.
+    pub fn has_rate(&self) -> bool {
+        self.is_open() || self.timecodes.with(Option::is_some)
+    }
+
+    /// Where scenes begin, as far as that is known.
+    pub fn keyframes(&self) -> Arc<Vec<i32>> {
+        let own = self.keyframe_file.with(|file| file.as_ref().map(|file| file.what.clone()));
+        own.unwrap_or_else(|| self.known.with(|known| known.keyframes.clone()))
     }
 
     pub fn last_frame(&self) -> i32 {
@@ -141,23 +178,23 @@ impl Video {
 
     /// The end of the last frame, in milliseconds. Zero without a video.
     pub fn length(&self) -> i32 {
-        self.known.with(|known| if known.count > 0 { known.rate.time_at(known.count, Rounding::Exact) } else { 0 })
+        let count = self.known.with(|known| known.count);
+        if count > 0 { self.rate().time_at(count, Rounding::Exact) } else { 0 }
     }
 
     /// The frame shown at `ms`.
     pub fn frame_at(&self, ms: i32) -> i32 {
-        self.known.with(|known| known.rate.frame_at(ms, Rounding::Exact)).clamp(0, self.last_frame())
+        self.rate().frame_at(ms, Rounding::Exact).clamp(0, self.last_frame())
     }
 
     /// When `frame` comes on the screen.
     pub fn time_of(&self, frame: i32) -> i32 {
-        self.known.with(|known| known.rate.time_at(frame, Rounding::Exact)).max(0)
+        self.rate().time_at(frame, Rounding::Exact).max(0)
     }
 
     /// When a line has to start and end to show in `frame` alone.
     pub fn span_of(&self, frame: i32) -> Span {
-        let at = |rounding| self.known.with(|known| known.rate.time_at(frame, rounding)).max(0);
-        Span { start: at(Rounding::Start), end: at(Rounding::End) }
+        kanisub_core::scenes::span_of(&self.rate(), frame..frame + 1)
     }
 
     // --- Opening ---
@@ -170,45 +207,68 @@ impl Video {
     /// Opens a video and the sound in it. The one that is open stays until
     /// then.
     pub fn open(self, editor: Editor, place: Place) {
+        work::start(async move {
+            self.load(editor, place, 0, true).await;
+        });
+    }
+
+    /// Opens a video at one of its frames, with the sound in it or without.
+    /// Whether it is open now.
+    pub async fn load(self, editor: Editor, place: Place, frame: i32, with_sound: bool) -> bool {
         editor.make_room(true);
         let turn = self.next_turn();
         let name = place.name();
         self.stage.set(Stage::Opening(name.clone()));
         let (to, mail) = work::mail();
         let output = Arc::new(Output::default());
-        work::start(async move {
-            let (from, out, kept) = (place.clone(), output.clone(), platform::indexes());
-            let opened = work::run(move || platform::Video::open(&from, kept, out, to)).await;
-            if self.turn.get_untracked() != turn {
-                return;
-            }
-            let stage = match opened {
-                Some(Ok(video)) => {
-                    let old = self.loaded.with_untracked(|old| old.as_ref()?.place.clone());
-                    let sounds = editor.audio.loaded.with_untracked(|sound| sound.as_ref()?.place.clone());
-                    if old.is_some() && old == sounds {
-                        editor.audio.close();
-                    }
+        let (from, out, kept) = (place.clone(), output.clone(), platform::indexes());
+        let opened = work::run(move || platform::Video::open(&from, kept, out, to)).await;
+        if self.turn.get_untracked() != turn {
+            return false;
+        }
+        let stage = match opened {
+            Some(Ok(video)) => {
+                let old = self.loaded.with_untracked(|old| old.as_ref()?.place.clone());
+                let sounds = editor.audio.loaded.with_untracked(|sound| sound.as_ref()?.place.clone());
+                if old.is_some() && old == sounds {
+                    editor.audio.close();
+                }
+                if with_sound {
                     editor.audio.open_with_video(editor, place.clone());
-                    let info = video.info().clone();
-                    let known = Known::at_first(Some(&info));
-                    return self.take(editor, Loaded { place: Some(place), info, video, output }, known, mail);
                 }
-                Some(Err(Error::NeedsFfmpeg(missing))) => Stage::NeedsFfmpeg(name, missing),
-                Some(Err(Error::NoPicture)) => {
-                    // It can still have a sound, and that is worth something.
+                let info = video.info().clone();
+                let known = Known::at_first(Some(&info));
+                self.take(editor, Loaded { place: Some(place), info, blank: None, video, output }, known, mail);
+                self.arrive(editor, frame);
+                return true;
+            }
+            Some(Err(Error::NeedsFfmpeg(missing))) => Stage::NeedsFfmpeg(name, missing),
+            Some(Err(Error::NoPicture)) => {
+                // It can still have a sound, and that is worth something.
+                if with_sound {
                     editor.audio.open_with_video(editor, place);
-                    Stage::NoPicture(name)
                 }
-                Some(Err(Error::NoDecoder(codec))) => Stage::NoDecoder(name, codec),
-                Some(Err(Error::Undecodable)) => Stage::Undecodable(name),
-                Some(Err(error)) => Stage::Failed(name, error.to_string()),
-                None => Stage::Failed(name, "it stopped halfway".to_owned()),
-            };
-            log::warn!("{stage:?}");
-            editor.status.set(Status::Video(stage.clone()));
-            self.stage.set(if self.is_open_now() { Stage::Open } else { stage });
-        });
+                Stage::NoPicture(name)
+            }
+            Some(Err(Error::NoDecoder(codec))) => Stage::NoDecoder(name, codec),
+            Some(Err(Error::Undecodable)) => Stage::Undecodable(name),
+            Some(Err(error)) => Stage::Failed(name, error.to_string()),
+            None => Stage::Failed(name, "it stopped halfway".to_owned()),
+        };
+        log::warn!("{stage:?}");
+        editor.status.set(Status::Video(stage.clone()));
+        self.stage.set(if self.is_open_now() { Stage::Open } else { stage });
+        false
+    }
+
+    /// Shows `frame` of a video that was just opened. Which one that is may
+    /// be known only once the file is read.
+    pub(crate) fn arrive(&self, editor: Editor, frame: i32) {
+        if frame > 0 {
+            editor.seek_frame(frame);
+            let is_certain = self.known.with_untracked(|known| known.whole);
+            self.arrives.set((!is_certain).then(|| (frame, editor.time.get_untracked())));
+        }
     }
 
     /// A video of one colour, to time against and to see subtitles on.
@@ -220,7 +280,7 @@ impl Video {
         let Some(video) = platform::Video::blank(blank, output.clone(), to) else { return };
         let info = video.info().clone();
         let known = Known { count: blank.count as i32, ..Known::at_first(Some(&info)) };
-        self.take(editor, Loaded { place: None, info, video, output }, known, mail);
+        self.take(editor, Loaded { place: None, info, blank: Some(blank), video, output }, known, mail);
     }
 
     fn take(self, editor: Editor, loaded: Loaded, known: Known, mut mail: Receiver<News>) {
@@ -237,6 +297,9 @@ impl Video {
             self.lacking.set(None);
             self.zoom.set(Zoom::default());
             self.stage.set(Stage::Open);
+            self.arrives.set(None);
+            self.forget_tables();
+            self.is_linked.set(true);
             editor.time.set(0);
         });
         work::start(async move {
@@ -248,7 +311,17 @@ impl Video {
                     // Until all of it is read, what the file says of itself is
                     // nearer than what was read so far.
                     News::Known(new) if !new.whole => self.known.update(|known| known.keyframes = new.keyframes),
-                    News::Known(new) => self.known.set(new),
+                    News::Known(new) => {
+                        self.known.set(new);
+                        // Unless the user went elsewhere meanwhile.
+                        let arrives = self.arrives.get_untracked();
+                        self.arrives.set(None);
+                        if let Some((frame, time)) = arrives
+                            && editor.time.get_untracked() == time
+                        {
+                            editor.seek_frame(frame);
+                        }
+                    }
                     News::Lacking(found) => self.tell_lacking(editor, found),
                     News::Picture(frame) => {
                         self.image.set(Some(ImageSrc::rgba(frame.width as u32, frame.height as u32, frame)));
@@ -283,6 +356,8 @@ impl Video {
             self.lacking.set(None);
             self.image.set(None);
             self.stage.set(Stage::Empty);
+            self.forget_tables();
+            self.is_linked.set(true);
             self.size.set(Size::Beside);
             editor.time.set(0);
             editor.by_frame.set(false);
@@ -322,6 +397,14 @@ impl Video {
                 }
             });
         });
+        effect(move || {
+            let rate = self.timecodes.with(|file| file.as_ref().map(|file| file.what.clone()));
+            self.loaded.with(|loaded| {
+                if let Some(loaded) = loaded {
+                    loaded.video.set_rate(rate);
+                }
+            });
+        });
         let line = computed(move || (editor.opened.get(), editor.selection.with(Selection::active)));
         let before = std::cell::Cell::new(None);
         effect(move || {
@@ -344,6 +427,30 @@ impl Video {
                 editor.seek_frame(rate.frame_at(span.start, Rounding::Start));
             }
         });
+    }
+
+    // --- The shape of the script ---
+
+    /// The size of the open script and of the video, where a picture of the
+    /// one is not as wide as one of the other: subtitles are then not where,
+    /// or as wide, as they were meant to be.
+    pub fn apart(&self, editor: Editor) -> Option<Shapes> {
+        let has_size =
+            |file: &crate::scripts::File| !matches!(Format::of(&file.name), Some(Format::Srt | Format::Text));
+        // A blank video is whatever shape it was made.
+        let video = self.loaded.with(|loaded| {
+            let info = &loaded.as_ref().filter(|loaded| loaded.place.is_some())?.info;
+            Some(((info.width as f64 * info.shape).round() as i32, info.height as i32))
+        })?;
+        let script = editor.file.with(has_size).then(|| editor.with_document(script_size))?;
+        let shapes = Shapes { opened: editor.opened.get(), script, video };
+        let (own, other) = (shape(script), shape(video));
+        ((own - other).abs() / other > 0.01 && self.left_apart.get() != Some(shapes)).then_some(shapes)
+    }
+
+    /// What the open script is written for.
+    pub fn script_size(&self, editor: Editor) -> (i32, i32) {
+        editor.with_document(script_size)
     }
 
     // --- Zooming ---
@@ -375,6 +482,37 @@ impl Video {
     fn pan(&self, by: zoom::Size) {
         let (picture, room) = untracked(|| (self.picture_size(), self.room.get()));
         self.zoom.update(|zoom| *zoom = zoom.moved(by, picture, room));
+    }
+}
+
+/// The size a script is written for, and that of the video under it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shapes {
+    opened: u32,
+    pub script: (i32, i32),
+    pub video: (i32, i32),
+}
+
+impl Shapes {
+    /// As wide as the video and as high as before: texts keep their size.
+    pub fn mended(&self) -> (i32, i32) {
+        ((f64::from(self.script.1) * shape(self.video)).round() as i32, self.script.1)
+    }
+}
+
+fn shape((width, height): (i32, i32)) -> f64 {
+    f64::from(width) / f64::from(height.max(1))
+}
+
+/// The size a script says it is written for, or what every program takes it
+/// for when it does not say.
+fn script_size(script: &Document) -> (i32, i32) {
+    let side = |key| script.value("Script Info", key).and_then(|value| value.parse().ok()).filter(|side| *side > 0);
+    match (side("PlayResX"), side("PlayResY")) {
+        (Some(x), Some(y)) => (x, y),
+        (Some(x), None) => (x, (x * 3 / 4).max(1)),
+        (None, Some(y)) => (y * 4 / 3, y),
+        (None, None) => (384, 288),
     }
 }
 
