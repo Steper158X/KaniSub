@@ -78,6 +78,7 @@ const EDIT: &[Entry] = &[
     Do(SelectLines),
 ];
 const SUBTITLE: &[Entry] = &[
+    Do(Styles),
     Do(Spelling),
     Line,
     More(|| t!("menu.insert"), INSERT),
@@ -286,6 +287,7 @@ const TOOLBAR: &[Option<Command>] = &[
     Some(SnapEnd),
     Some(MoveToFrame),
     None,
+    Some(Styles),
     Some(Properties),
     Some(Shift),
     Some(PostProcess),

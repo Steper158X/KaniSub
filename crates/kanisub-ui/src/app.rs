@@ -66,6 +66,8 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::TakenInPart(name, lines) => t!("tracks.in_part", name = name, lines = lines),
         Status::AllTranslated => t!("status.all_translated"),
         Status::SettingsUnread => t!("status.settings_unread"),
+        Status::NoStyles => t!("status.no_styles"),
+        Status::StylesRead(count) => t!("status.styles_read", count = count),
         Status::Finished => t!("status.finished"),
     };
     let selected = move || {
@@ -141,6 +143,7 @@ pub fn App() -> impl IntoElement {
     }
     editor.run_clock();
     editor.follow_line();
+    editor.follow_styles();
     hotkeys::bind_everywhere(editor, settings);
     desktop::on_quit_request(move || editor.quit());
     // Logging out and shutting down ask first too.

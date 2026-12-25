@@ -311,7 +311,7 @@ pub fn panel(editor: Editor, _settings: Settings) -> AnyElement {
         width: 270.0,
         more: None,
         contents: contents.into_element(),
-        enter: Box::new(ok),
+        enter: Some(Box::new(ok)),
         actions: vec![
             Action::new(|| t!("dialog.ok"), ok),
             Action::new(|| t!("dialog.cancel"), move || editor.close_tool()),

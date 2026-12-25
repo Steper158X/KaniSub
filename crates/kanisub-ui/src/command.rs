@@ -86,6 +86,7 @@ pub enum Command {
     /// The timing post-processor.
     PostProcess,
     Spelling,
+    Styles,
     /// Each selected line starts where the one before it ends, or ends where
     /// the next one starts.
     CloseBefore,
@@ -204,6 +205,7 @@ impl Command {
         (Shift, "time/shift"),
         (PostProcess, "tool/time/postprocess"),
         (Spelling, "subtitle/spellcheck"),
+        (Styles, "tool/style/manager"),
         (MoveToFrame, "time/frame/current"),
         (SnapStart, "time/snap/start_video"),
         (SnapEnd, "time/snap/end_video"),
@@ -363,6 +365,7 @@ impl Command {
             Shift => t!("command.shift"),
             PostProcess => t!("command.post"),
             Spelling => t!("command.spelling"),
+            Styles => t!("command.styles"),
             CloseBefore => t!("command.close_before"),
             CloseAfter => t!("command.close_after"),
             CycleTags => t!("command.cycle_tags"),
@@ -449,6 +452,7 @@ impl Command {
             Shift => Icon::Shift,
             PostProcess => Icon::Wand,
             Spelling => Icon::Spelling,
+            Styles => Icon::Styles,
             Properties => Icon::Properties,
             CloseBefore | CloseAfter => Icon::CloseGaps,
             CycleTags | Show(Tags::Sign) => Icon::Tags,
@@ -745,6 +749,7 @@ impl Command {
             Shift => editor.open_tool(Tool::Shift),
             PostProcess => editor.open_tool(Tool::Post),
             Spelling => editor.check_spelling(),
+            Styles => editor.open_tool(Tool::Styles),
             Properties => editor.modal.set(Some(Modal::Properties)),
             CloseBefore => editor.run_times(|d, s| edit::make_continuous(d, s, Side::Before)),
             CloseAfter => editor.run_times(|d, s| edit::make_continuous(d, s, Side::After)),

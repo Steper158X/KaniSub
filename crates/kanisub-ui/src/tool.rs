@@ -21,11 +21,12 @@ pub enum Tool {
     Shift,
     Post,
     Spelling,
+    Styles,
 }
 
 impl Tool {
     #[cfg(test)]
-    pub const ALL: [Tool; 5] = [Tool::Find, Tool::Select, Tool::Shift, Tool::Post, Tool::Spelling];
+    pub const ALL: [Tool; 6] = [Tool::Find, Tool::Select, Tool::Shift, Tool::Post, Tool::Spelling, Tool::Styles];
 }
 
 /// Where a tool sits.
@@ -42,11 +43,13 @@ pub struct Tools {
     /// Grows whenever one is asked for: it takes the keyboard then.
     pub asked: Signal<u32>,
     pub has_keyboard: Signal<bool>,
+    /// What gets the keyboard back in it after a dialog that it opened.
+    pub back: Signal<Option<ElementRef>>,
 }
 
 impl Tools {
     pub fn new() -> Self {
-        Tools { open: signal(None), asked: signal(0), has_keyboard: signal(false) }
+        Tools { open: signal(None), asked: signal(0), has_keyboard: signal(false), back: signal(None) }
     }
 }
 
@@ -54,6 +57,7 @@ impl Editor {
     pub fn open_tool(&self, tool: Tool) {
         batch(|| {
             self.tools.open.set(Some(tool));
+            self.tools.back.set(None);
             self.tools.asked.update(|n| *n += 1);
         });
     }
@@ -98,7 +102,8 @@ pub struct Panel {
     /// Beside the button that closes it.
     pub more: Option<AnyElement>,
     pub contents: AnyElement,
-    pub enter: Box<dyn Fn()>,
+    /// What Enter does anywhere but on the buttons below.
+    pub enter: Option<Box<dyn Fn()>>,
     pub actions: Vec<Action>,
 }
 
@@ -109,7 +114,7 @@ impl Panel {
         this.on_focus_in(move || has_keyboard.set(true));
         this.on_focus_out(move || has_keyboard.set(false));
         let on_button = signal(false);
-        let enter = std::rc::Rc::new(self.enter);
+        let enter = self.enter.map(std::rc::Rc::new);
         effect(move || {
             // A dialog over it has these keys then.
             if !has_keyboard.get() || editor.modal.with(Option::is_some) {
@@ -117,8 +122,8 @@ impl Panel {
             }
             let options = KeyOptions { when: When::Always, ..KeyOptions::default() };
             on_key_with("escape", options, move |_| editor.close_tool());
+            let Some(enter) = enter.clone() else { return };
             let options = KeyOptions { when: When::Always, for_focus: !on_button.get(), ..KeyOptions::default() };
-            let enter = enter.clone();
             on_key_with("enter", options, move |_| enter());
         });
         let close = icon_button(|| Icon::Close, || t!("dialog.close"), || true, move || editor.close_tool());
@@ -187,6 +192,7 @@ pub fn tools(editor: Editor, settings: Settings, dock: Dock) -> impl IntoElement
             Tool::Shift => crate::shift::panel(editor, settings),
             Tool::Post => crate::post::panel(editor),
             Tool::Spelling => crate::spelling::panel(editor),
+            Tool::Styles => crate::styles::panel(editor),
         })
     })
 }

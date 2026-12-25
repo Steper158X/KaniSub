@@ -9,7 +9,7 @@ use std::{
 };
 
 use kanisub_core::{
-    charset,
+    Style, charset,
     format::{Loss, LossKind as Kind},
     matroska,
     recovery::Kind as CopyKind,
@@ -30,6 +30,7 @@ use crate::{
     linked::{Linked, Source},
     platform::files::Place,
     recovery::Copy,
+    styles::{Ask, Editing, List},
     tool::Tool,
     tracks::Purpose,
     video,
@@ -98,6 +99,14 @@ fn every() -> Vec<Modal> {
         Modal::Tracks { name: "a.mks".to_owned(), tracks: tracks(), purpose: Purpose::Script, answer: question().0 },
         Modal::Taking { name: "a.mks".to_owned(), share: signal(40), answer: question().0 },
         Modal::Properties,
+        Modal::Style(Editing { list: List::Script, at: Some(0), style: Style::default() }),
+        Modal::NewStorage,
+        Modal::AskStyles(Ask::Overwrite(vec!["a".to_owned()]), question().0),
+        Modal::ImportStyles {
+            name: "a.ass".to_owned(),
+            styles: std::rc::Rc::new(vec![Style::default()]),
+            answer: question().0,
+        },
     ]
 }
 
@@ -120,9 +129,13 @@ fn number(modal: &Modal) -> usize {
         Modal::Tracks { .. } => 13,
         Modal::Taking { .. } => 14,
         Modal::Properties => 15,
+        Modal::Style(_) => 16,
+        Modal::NewStorage => 17,
+        Modal::AskStyles(..) => 18,
+        Modal::ImportStyles { .. } => 19,
     }
 }
-const DIALOGS: usize = 16;
+const DIALOGS: usize = 20;
 
 /// Something of each kind that says more than its own words.
 fn statuses() -> Vec<Status> {
@@ -210,7 +223,11 @@ fn left_over(app: &Headless, old: &Texts, now: &Texts) -> Vec<String> {
     let same = |said: &str| now.values().any(|text| has_words(text) && is_of(said, text));
     let is_old = |said: &str| {
         let differ = |(key, text): (&String, &String)| {
-            key != "language.name" && now[key] != *text && has_words(text) && is_of(said, text)
+            // A style and a key have these names in any language.
+            !["language.name", "encoding.default", "styles.delete"].contains(&key.as_str())
+                && now[key] != *text
+                && has_words(text)
+                && is_of(said, text)
         };
         old.iter().any(differ)
     };
@@ -226,7 +243,9 @@ fn switch(app: &mut Headless, what: &str) {
     // Nothing put together from Thai pieces either. Languages keep their names,
     // and files what is in them.
     let is_thai = |said: &&String| said.chars().any(|c| ('\u{e00}'..'\u{e80}').contains(&c));
-    let is_own = |said: &&String| !["ไทย", "ไทยเต็ม", "ไทย (tha)", "ไทย (tha) ไทยเต็ม", "ด้"].contains(&said.as_str());
+    // The words that show a font are in both alphabets.
+    let own = ["ไทย", "ไทยเต็ม", "ไทย (tha)", "ไทย (tha) ไทยเต็ม", "ด้", "กขค Abc", "กขค น้ำใจ Aa 123"];
+    let is_own = |said: &&String| !own.contains(&said.as_str());
     let shown = all(app);
     let left: Vec<_> = shown.iter().filter(is_thai).filter(is_own).collect();
     assert!(left.is_empty(), "{what} in English still says {left:?}");

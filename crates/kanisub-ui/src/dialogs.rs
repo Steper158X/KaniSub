@@ -26,6 +26,8 @@ use crate::{
     recovery,
     scripts::{Discard, Lossy},
     settings::{Kept, LinkedFiles, Settings},
+    style_editor::style_editor,
+    styles,
     theme::{self, *},
     tracks::{Purpose, kind},
     video::blank,
@@ -61,7 +63,15 @@ pub fn frame(
     others: Vec<Choice>,
 ) -> impl IntoElement {
     let contents = scroll().flex_shrink(1.0).flex_grow(0.0).child(view().p(px(14.0)).gap(px(12.0)).child(contents));
-    shell(editor, title, width, contents, view(), ok, others)
+    shell(editor, title, (width, Side::Middle), contents, view(), ok, others)
+}
+
+/// Where a dialog is.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Side {
+    Middle,
+    /// With what is beside it as it was: the video shows what is done.
+    Right,
 }
 
 /// What all dialogs have: title, contents, buttons: what is `aside`, `ok`,
@@ -69,7 +79,7 @@ pub fn frame(
 pub fn shell(
     editor: Editor,
     title: impl Fn() -> String + Clone + 'static,
-    width: f32,
+    (width, side): (f32, Side),
     contents: impl IntoElement,
     aside: impl IntoElement,
     ok: (fn() -> String, impl Fn() + Clone + 'static),
@@ -119,10 +129,11 @@ pub fn shell(
         .close_on_backdrop_press(false)
         .on_cancel(close)
         .flex_1()
-        .child(view().absolute().inset_0().bg(SCRIM).opacity(0.45))
+        .child(view().absolute().inset_0().bg(SCRIM).opacity(if side == Side::Middle { 0.45 } else { 0.0 }))
         .child(
             view()
                 .m(auto())
+                .mr(if side == Side::Middle { auto() } else { px(12.0).into() })
                 .w(px(width))
                 .max_h(relative(0.94))
                 .flex_shrink(1.0)
@@ -873,11 +884,15 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
     // The keyboard goes back to where it was. nsh does this itself on macOS
     // and Linux only.
     let open = computed(move || editor.modal.with(Option::is_some));
-    let was_open = std::cell::Cell::new(false);
+    let (was_open, of_tool) = (std::cell::Cell::new(false), std::cell::Cell::new(false));
     effect(move || {
         let open = open.get();
-        if was_open.replace(open) && !open {
-            editor.back_to_work(editor.tools.asked.get_untracked());
+        let was_open = was_open.replace(open);
+        if open && !was_open {
+            of_tool.set(editor.tools.has_keyboard.get_untracked());
+        }
+        if was_open && !open {
+            editor.back_from_dialog(of_tool.get());
         }
     });
     dynamic(move || {
@@ -889,6 +904,10 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::BlankVideo => blank_video(editor).into_element(),
             Modal::Details => details(editor).into_element(),
             Modal::Properties => properties(editor).into_element(),
+            Modal::Style(editing) => style_editor(editor, editing).into_element(),
+            Modal::NewStorage => styles::new_storage(editor).into_element(),
+            Modal::AskStyles(ask, answer) => styles::ask(editor, ask, answer).into_element(),
+            Modal::ImportStyles { name, styles, answer } => styles::import(editor, name, styles, answer).into_element(),
             Modal::Discard(answer) => discard(editor, answer).into_element(),
             Modal::Charset { file, found, answer } => which_charset(editor, file, &found, answer).into_element(),
             Modal::Import(answer) => import(editor, settings, answer).into_element(),

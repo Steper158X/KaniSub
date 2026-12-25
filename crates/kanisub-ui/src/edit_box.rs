@@ -343,6 +343,12 @@ pub fn edit_box(editor: Editor, settings: Settings) -> impl IntoElement {
                     px(170.0),
                     move |style| editor.change_lines(Edit::Lines, |line| line.style = style.into()),
                 ))
+                .child(icon_button(
+                    || Icon::Edit,
+                    || t!("styles.edit_line"),
+                    move || editor.has_line_style(),
+                    move || editor.edit_line_style(),
+                ))
                 .child(name_field(
                     editor,
                     settings,

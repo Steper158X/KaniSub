@@ -11,7 +11,7 @@ use nsh_core::{geometry::Axis, i18n::available_locales, prelude::*};
 
 use crate::{
     command::Command,
-    dialogs::{button, label, shell},
+    dialogs::{Side, button, label, shell},
     editor::Editor,
     hotkey_list::{self, hotkey_list},
     icons::Icon,
@@ -428,7 +428,15 @@ pub fn preferences(editor: Editor) -> impl IntoElement {
             .into_element()
     }));
     let close = move || editor.modal.set(None);
-    shell(editor, || t!("command.preferences"), 780.0, contents, aside, (|| t!("dialog.close"), close), Vec::new())
+    shell(
+        editor,
+        || t!("command.preferences"),
+        (780.0, Side::Middle),
+        contents,
+        aside,
+        (|| t!("dialog.close"), close),
+        Vec::new(),
+    )
 }
 
 /// In tests, F21 gives every setting another value and F22 puts all back.
