@@ -92,7 +92,7 @@ fn a_line_is_timed_with_clicks_and_a_key() {
     app.right_click(WAVE).unwrap();
     app.press_key("g").unwrap();
     let rows = times(&app);
-    assert!(rows[2] == "0:00:05.00" && rows[3] > "0:00:08.00".to_owned(), "{rows:?}");
+    assert!(rows[2] == "0:00:05.00" && *rows[3] > *"0:00:08.00", "{rows:?}");
     // One step back for each commit, and the line that came with it.
     app.press_key("z").unwrap();
     app.press_key("mod+z").unwrap();

@@ -1,8 +1,16 @@
 //! The list of lines. Only the rows in view exist, however long the script.
 
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
-use kanisub_core::{Selection, Span, tags, time};
+use kanisub_core::{
+    Selection, Span,
+    edit::TimePart,
+    tags, time,
+    widest::{Measure, Widest},
+};
 use nsh_core::{
     AccessibilityValue, TouchEvent, TouchPhase,
     keymap::{Keystroke, Modifiers},
@@ -11,24 +19,93 @@ use nsh_core::{
 
 use crate::{
     editor::{Editor, Place},
-    platform::fonts,
-    settings::Settings,
+    fields::frames,
+    menu::{with_column_menu, with_line_menu},
+    platform::{fonts, media},
+    settings::{Settings, Tags},
     theme::*,
 };
+
+/// The columns, in their order. The text is not one of them: it is always there
+/// and takes the rest of the width.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Column {
+    Number,
+    Layer,
+    Start,
+    End,
+    Cps,
+    Style,
+    Actor,
+    Effect,
+    Left,
+    Right,
+    Vertical,
+}
+
+impl Column {
+    pub const ALL: [Column; 11] = [
+        Column::Number,
+        Column::Layer,
+        Column::Start,
+        Column::End,
+        Column::Cps,
+        Column::Style,
+        Column::Actor,
+        Column::Effect,
+        Column::Left,
+        Column::Right,
+        Column::Vertical,
+    ];
+
+    /// Its place in [`Settings::hidden_columns`].
+    pub fn bit(self) -> u32 {
+        1 << self as u32
+    }
+
+    fn title(self) -> String {
+        match self {
+            Column::Number => "#".to_owned(),
+            Column::Layer => t!("grid.layer"),
+            Column::Start => t!("grid.start"),
+            Column::End => t!("grid.end"),
+            Column::Cps => t!("grid.cps"),
+            Column::Style => t!("grid.style"),
+            Column::Actor => t!("grid.actor"),
+            Column::Effect => t!("grid.effect"),
+            Column::Left => t!("grid.left"),
+            Column::Right => t!("grid.right"),
+            Column::Vertical => t!("grid.vertical"),
+        }
+    }
+
+    /// What the menu of the columns calls it.
+    pub fn name(self) -> String {
+        match self {
+            Column::Number => t!("column.number"),
+            Column::Layer => t!("column.layer"),
+            Column::Start => t!("column.start"),
+            Column::End => t!("column.end"),
+            Column::Cps => t!("column.cps"),
+            Column::Left => t!("edit.margin_left"),
+            Column::Right => t!("edit.margin_right"),
+            Column::Vertical => t!("edit.margin_vertical"),
+            other => other.title(),
+        }
+    }
+
+    fn is_number(self) -> bool {
+        !matches!(self, Column::Style | Column::Actor | Column::Effect)
+    }
+}
 
 /// What a row shows, made in one go: cells change only when their part does.
 #[derive(Clone, PartialEq, Default)]
 struct Row {
-    number: String,
-    layer: String,
-    start: String,
-    end: String,
+    /// By [`Column`]; the ones not shown stay empty.
+    cells: [SharedString; 11],
     cps: Option<u32>,
-    style: SharedString,
-    actor: SharedString,
-    effect: SharedString,
     text: String,
-    comment: bool,
 }
 
 /// How a row stands out.
@@ -54,64 +131,92 @@ impl State {
     }
 }
 
-/// Widths of the columns but the text, which takes the rest. A column none
-/// of whose cells has anything is not shown.
+/// Widths of the columns by [`Column`]. Zero for those that are hidden, or
+/// where no line has anything.
 #[derive(Clone, Copy, PartialEq)]
-struct Columns {
-    number: Points,
-    layer: Points,
-    time: Points,
-    cps: Points,
-    style: Points,
-    actor: Points,
-    effect: Points,
-}
+struct Columns([Points; 11]);
 
 impl Columns {
-    fn of(editor: Editor, size: u32) -> Self {
+    fn of(widest: &Widest, count: usize, hidden: u32, by_frame: bool, size: u32) -> Self {
         let font = format!("{size}px {FONT}");
-        let width = |text: &str| measure_text(&font, text) + px(11.0);
-        editor.with_document(|d| {
-            // The widest names, by letters: measuring 100,000 would take longer
-            // than reading the file did.
-            let mut widest: [&str; 3] = [""; 3];
-            let mut layers = false;
-            for (_, line) in d.iter() {
-                layers |= line.layer != 0;
-                for (widest, text) in widest.iter_mut().zip([&line.style, &line.actor, &line.effect]) {
-                    if text.len() > widest.len() {
-                        *widest = text;
-                    }
-                }
-            }
-            let named = |text: &str, header: String| {
-                if text.is_empty() { px(0.0) } else { width(text).max(width(&header)).min(px(220.0)) }
+        let bold = format!("bold {font}");
+        let width = |font: &str, text: &str| measure_text(font, text) + px(11.0);
+        let number = |n: i32| (n != 0).then(|| "0".repeat(n.to_string().len()));
+        let name = |name: &str| (!name.is_empty()).then(|| name.to_owned());
+        let time = |ms: i32, part| {
+            let span = Span { start: ms, end: ms };
+            Some(if by_frame { "0".repeat(frames(span, part).to_string().len()) } else { "0:00:00.00".to_owned() })
+        };
+        Columns(Column::ALL.map(|column| {
+            let content = match column {
+                _ if hidden & column.bit() != 0 => None,
+                Column::Number => Some("0".repeat(count.to_string().len().max(2) + 1)),
+                Column::Layer => number(widest.layer),
+                Column::Start => time(widest.start, TimePart::Start),
+                Column::End => time(widest.end, TimePart::End),
+                Column::Cps => Some("999".to_owned()),
+                Column::Style => name(&widest.style),
+                Column::Actor => name(&widest.actor),
+                Column::Effect => name(&widest.effect),
+                Column::Left => number(widest.margins[0]),
+                Column::Right => number(widest.margins[1]),
+                Column::Vertical => number(widest.margins[2]),
             };
-            Columns {
-                number: width(&"0".repeat(d.len().to_string().len().max(2))) + px(10.0),
-                layer: if layers { width("00") } else { px(0.0) },
-                time: width("0:00:00.00"),
-                cps: width("CPS").max(width("0000")),
-                style: named(widest[0], t!("grid.style")),
-                actor: named(widest[1], t!("grid.actor")),
-                effect: named(widest[2], t!("grid.effect")),
-            }
-        })
+            // A line that is too fast says so in bold.
+            let content = content.map(|content| {
+                let font = if column == Column::Cps { &bold } else { &font };
+                width(font, &content).max(width(font, &column.title())).min(px(220.0))
+            });
+            content.unwrap_or(px(0.0))
+        }))
+    }
+
+    fn width(&self, column: Column) -> Points {
+        self.0[column as usize]
+    }
+
+    /// A bit for each column that is shown.
+    fn shown(&self) -> u32 {
+        Column::ALL.iter().filter(|column| self.width(**column) > px(0.0)).map(|column| column.bit()).sum()
     }
 }
 
-/// `text` as the grid shows it: each `{...}` of override tags as one sign.
-fn without_tags(text: &str) -> String {
+/// `text` as the grid shows it. What is longer than any row is left out.
+fn shown_text(text: &str, tags: Tags) -> String {
+    const MOST: usize = 512;
+    let mut shown = match tags {
+        Tags::Show => text.to_owned(),
+        Tags::Sign => without_tags(text, "◦"),
+        Tags::Hide => without_tags(text, ""),
+    };
+    if let Some((end, _)) = shown.char_indices().nth(MOST) {
+        shown.truncate(end);
+        shown.push('…');
+    }
+    shown
+}
+
+/// `text` with `sign` for each `{...}` of override tags.
+fn without_tags(text: &str, sign: &str) -> String {
     let mut shown = String::with_capacity(text.len());
     let mut rest = text;
     while let Some((before, tags)) = rest.split_once('{') {
         let Some((_, after)) = tags.split_once('}') else { break };
         shown.push_str(before);
-        shown.push('◦');
+        shown.push_str(sign);
         rest = after;
     }
     shown.push_str(rest);
     shown
+}
+
+/// How far a reading speed is from the one to warn from to the one that is
+/// wrong.
+fn too_fast(cps: Option<u32>, warning: u32, error: u32) -> f32 {
+    match cps {
+        Some(cps) if cps > warning => ((cps - warning + 1) as f32 / (error.max(warning) - warning + 1) as f32).min(1.0),
+        _ => 0.0,
+    }
 }
 
 /// `whitespace_nowrap` says more than `truncate` here: nsh measures a text that
@@ -122,12 +227,14 @@ fn cell(content: impl IntoReactive<SharedString>, width: impl IntoReactive<Lengt
 
 fn row(
     editor: Editor,
-    settings: Settings,
     columns: Memo<Columns>,
     height: Memo<Points>,
+    shown: Memo<u32>,
     active_span: Memo<Span>,
+    frame: Memo<i32>,
     at: Position,
 ) -> impl IntoElement {
+    let settings = editor.settings;
     // An edit asks every row whether it is the one: comparing the line is
     // cheaper than making what the row shows.
     let own = computed(move || {
@@ -135,44 +242,73 @@ fn row(
         editor.with_document(|d| d.span(index).zip(d.line(index).cloned()))
     });
     let data = computed(move || {
+        let (shown, by_frame, tags) = (shown.get(), editor.by_frame.get(), settings.tags.get());
         own.with(|own| {
             let Some((span, line)) = own else { return Row::default() };
             let span = *span;
-            Row {
-                number: (at.index() + 1).to_string(),
-                layer: line.layer.to_string(),
-                start: time::format(span.start),
-                end: time::format(span.end),
-                cps: tags::cps(&line.text, span.duration(), tags::Ignore::ALL),
-                style: line.style.to_string().into(),
-                actor: line.actor.to_string().into(),
-                effect: line.effect.to_string().into(),
-                text: if settings.hide_tags.get() { without_tags(&line.text) } else { line.text.to_string() },
-                comment: line.comment,
-            }
+            let cps = tags::cps(&line.text, span.duration(), tags::Ignore::ALL);
+            // Nothing where Aegisub shows nothing.
+            let number = |n: i32| if n == 0 { String::new() } else { n.to_string() };
+            let time = |ms: i32, part| if by_frame { frames(span, part).to_string() } else { time::format(ms) };
+            let cells = Column::ALL.map(|column| match column {
+                _ if shown & column.bit() == 0 => SharedString::default(),
+                Column::Number => (at.index() + 1).to_string().into(),
+                Column::Layer => number(line.layer).into(),
+                Column::Start => time(span.start, TimePart::Start).into(),
+                Column::End => time(span.end, TimePart::End).into(),
+                Column::Cps => cps.map(|cps| cps.to_string()).unwrap_or_default().into(),
+                Column::Style => line.style.to_string().into(),
+                Column::Actor => line.actor.to_string().into(),
+                Column::Effect => line.effect.to_string().into(),
+                Column::Left => number(line.margins[0]).into(),
+                Column::Right => number(line.margins[1]).into(),
+                Column::Vertical => number(line.margins[2]).into(),
+            });
+            Row { cells, cps, text: shown_text(&line.text, tags) }
         })
     });
     let state = computed(move || {
         let index = at.index();
         let (selected, active) = editor.selection.with(|s| (s.contains(index), s.active()));
-        let (now, other) = (editor.time.get(), active_span.get());
+        let (now, other) = (frame.get(), active_span.get());
         own.with(|own| {
             let Some((span, line)) = own else { return State::default() };
             State {
                 selected,
                 active: index == active,
                 comment: line.comment,
-                in_frame: !line.comment && span.start <= now && now < span.end,
+                in_frame: !line.comment && frames(*span, TimePart::Start) <= now && now <= frames(*span, TimePart::End),
                 overlaps: index != active && !line.comment && span.start < other.end && other.start < span.end,
             }
         })
     });
-    let ink = move || if state.with(|s| s.overlaps) { ERROR } else { TEXT };
-    let line = move |part: fn(&Row) -> String, width: fn(&Columns) -> Points| {
-        cell(move || data.with(part), move || columns.with(width), height)
-    };
-    let time_cell = move |part: fn(&Row) -> String| {
-        line(part, |c| c.time).text_color(ink).style_when(move || state.with(|s| s.overlaps), |s| s.underline())
+    let one = move |column: Column| {
+        let cell = cell(
+            move || data.with(|row| row.cells[column as usize].clone()),
+            move || columns.with(|c| c.width(column)),
+            height,
+        );
+        let cell = if column.is_number() { cell.text_right() } else { cell };
+        match column {
+            Column::Number => cell
+                .bg(GRID_NUMBERS)
+                .border_r_1()
+                .border_color(LINE)
+                .text_color(move || if state.with(|s| s.selected) { TEXT } else { FAINT })
+                .style_when(move || state.with(|s| s.selected), |s| s.font_weight(FontWeight::BOLD)),
+            Column::Start | Column::End => cell
+                .text_color(move || if state.with(|s| s.overlaps) { ERROR } else { TEXT })
+                .style_when(move || state.with(|s| s.overlaps), |s| s.underline()),
+            Column::Cps => {
+                let fast = computed(move || {
+                    let (warning, error) = (settings.cps_warning.get(), settings.cps_error.get());
+                    too_fast(data.with(|row| row.cps), warning, error)
+                });
+                cell.bg(move || CPS_FAST.opacity(fast.get()))
+                    .style_when(move || fast.get() >= 1.0, |s| s.font_weight(FontWeight::BOLD))
+            }
+            _ => cell,
+        }
     };
     view()
         .h(move || height.get())
@@ -184,51 +320,26 @@ fn row(
         .style_when(move || state.with(|s| s.comment), |s| s.italic())
         .border_b_1()
         .border_color(LINE)
+        // A mark while the line is in the picture.
         .child(
-            // The number, with a mark while the line is in the picture.
             view()
-                .flex_row()
+                .w(MARK)
                 .flex_none()
-                .bg(GRID_NUMBERS)
-                .border_r_1()
-                .border_color(LINE)
-                .child(
-                    view()
-                        .w(px(4.0))
-                        .h_full()
-                        .bg(move || if state.with(|s| s.in_frame) { ACCENT } else { GRID_NUMBERS }),
-                )
-                .child(
-                    line(|r| r.number.clone(), |c| c.number - px(4.0))
-                        .text_right()
-                        .text_color(move || if state.with(|s| s.selected) { TEXT } else { FAINT })
-                        .style_when(move || state.with(|s| s.selected), |s| s.font_weight(FontWeight::BOLD)),
-                ),
+                .h_full()
+                .bg(move || if state.with(|s| s.in_frame) { ACCENT } else { GRID_NUMBERS }),
         )
-        .child(when(
-            move || columns.with(|c| c.layer > px(0.0)),
-            move || line(|r| r.layer.clone(), |c| c.layer).text_right(),
-        ))
-        .child(time_cell(|r| r.start.clone()))
-        .child(time_cell(|r| r.end.clone()))
+        // Which columns there are changes for all rows at once, and seldom:
+        // asking for each whether to show it would take longer than the page.
+        .child(dynamic(move || {
+            let shown = shown.get();
+            let mut cells = view().flex_row().flex_none();
+            for column in Column::ALL.into_iter().filter(|column| shown & column.bit() != 0) {
+                cells = cells.child(one(column));
+            }
+            cells
+        }))
         .child(
-            line(|r| r.cps.map(|c| c.to_string()).unwrap_or_default(), |c| c.cps)
-                .text_right()
-                .text_color(move || match data.with(|r| r.cps) {
-                    Some(cps) if cps >= settings.cps_error.get() => ERROR,
-                    Some(cps) if cps >= settings.cps_warning.get() => WARNING,
-                    _ => TEXT,
-                })
-                .style_when(
-                    move || data.with(|r| r.cps).is_some_and(|c| c >= settings.cps_error.get()),
-                    |s| s.font_weight(FontWeight::BOLD),
-                ),
-        )
-        .child(line(|r| r.style.to_string(), |c| c.style))
-        .child(when(move || columns.with(|c| c.actor > px(0.0)), move || line(|r| r.actor.to_string(), |c| c.actor)))
-        .child(when(move || columns.with(|c| c.effect > px(0.0)), move || line(|r| r.effect.to_string(), |c| c.effect)))
-        .child(
-            text(move || data.with(|r| r.text.clone()))
+            text(move || data.with(|row| row.text.clone()))
                 .flex_1()
                 .min_w(px(0.0))
                 .h(move || height.get())
@@ -242,9 +353,10 @@ fn row(
         ))
 }
 
-fn header(columns: Memo<Columns>, height: Memo<Points>, settings: Settings) -> impl IntoElement {
-    let title =
-        move |label: fn() -> String, width: fn(&Columns) -> Points| cell(label, move || columns.with(width), height);
+/// The width of the mark at the start of a row.
+const MARK: Points = px(4.0);
+
+fn header(columns: Memo<Columns>, shown: Memo<u32>, height: Memo<Points>, settings: Settings) -> impl IntoElement {
     view()
         .h(move || height.get())
         .flex_none()
@@ -256,23 +368,40 @@ fn header(columns: Memo<Columns>, height: Memo<Points>, settings: Settings) -> i
         .border_t_1()
         .border_b_1()
         .border_color(LINE)
-        .child(title(|| "#".to_owned(), |c| c.number + px(1.0)).text_right())
-        .child(when(move || columns.with(|c| c.layer > px(0.0)), move || title(|| t!("grid.layer"), |c| c.layer)))
-        .child(title(|| t!("grid.start"), |c| c.time))
-        .child(title(|| t!("grid.end"), |c| c.time))
-        .child(title(|| t!("grid.cps"), |c| c.cps))
-        .child(title(|| t!("grid.style"), |c| c.style))
-        .child(when(move || columns.with(|c| c.actor > px(0.0)), move || title(|| t!("grid.actor"), |c| c.actor)))
-        .child(when(move || columns.with(|c| c.effect > px(0.0)), move || title(|| t!("grid.effect"), |c| c.effect)))
+        .child(view().w(MARK).flex_none())
+        .child(dynamic(move || {
+            let shown = shown.get();
+            let mut titles = view().flex_row().flex_none();
+            for column in Column::ALL.into_iter().filter(|column| shown & column.bit() != 0) {
+                let title = cell(move || column.title(), move || columns.with(|c| c.width(column)), height);
+                titles = titles.child(if column.is_number() { title.text_right() } else { title });
+            }
+            titles
+        }))
         .child(cell(|| t!("grid.text"), px(200.0), height))
 }
 
-/// A press on row `row` with these keys held.
+/// A press on row `row` with these keys held, as in Aegisub.
 fn press(selection: &mut Selection, row: usize, keys: Modifiers) {
-    match keys {
-        Modifiers { shift: true, .. } => selection.extend_to(row),
-        Modifiers { ctrl: true, .. } => selection.toggle(row),
-        _ => *selection = Selection::at(row),
+    match (keys.ctrl, keys.shift, keys.alt) {
+        (false, false, false) => *selection = Selection::at(row),
+        (true, false, false) => selection.toggle(row),
+        (false, false, true) => selection.activate(row),
+        _ => drag_to(selection, row, keys),
+    }
+}
+
+/// The pointer came to `row` with the button down.
+fn drag_to(selection: &mut Selection, row: usize, keys: Modifiers) {
+    if keys.ctrl { selection.extend_adding(row) } else { selection.extend_to(row) }
+}
+
+/// A key that goes to `row`.
+fn go(selection: &mut Selection, row: usize, keys: Modifiers) {
+    match (keys.ctrl, keys.shift, keys.alt) {
+        (false, false, false) => *selection = Selection::at(row),
+        (false, true, false) => selection.extend_to(row),
+        _ => selection.activate(row),
     }
 }
 
@@ -280,16 +409,22 @@ fn press(selection: &mut Selection, row: usize, keys: Modifiers) {
 fn spoken(editor: Editor) -> String {
     let Some((span, line)) = editor.active_line() else { return String::new() };
     let row = editor.active() + 1;
-    format!("{row}, {} – {}, {}", time::format(span.start), time::format(span.end), without_tags(&line.text))
+    format!("{row}, {} – {}, {}", time::format(span.start), time::format(span.end), without_tags(&line.text, " "))
 }
 
 pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
-    let columns = computed(move || {
-        editor.opened.get();
-        let _ = locale();
-        let size = settings.grid_text.get();
-        untracked(|| Columns::of(editor, size))
+    let measure = RefCell::new(Measure::default());
+    let widest = computed(move || {
+        let document = editor.history.with(|h| h.document().clone());
+        (measure.borrow_mut().of(&document), document.len())
     });
+    let columns = computed(move || {
+        let _ = locale();
+        let (size, hidden, by_frame) = (settings.grid_text.get(), settings.hidden_columns.get(), editor.by_frame.get());
+        widest.with(|(widest, count)| Columns::of(widest, *count, hidden, by_frame, size))
+    });
+    let shown = computed(move || columns.with(Columns::shown));
+    let frame = computed(move || media::frame_at(editor.time.get()));
     let height = computed(move || px((settings.grid_text.get() as f32 * 1.7).round()));
     let active_span = computed(move || {
         let row = editor.active();
@@ -299,11 +434,11 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
 
     // Keeps the active line in view.
     let seen = Rc::new(Cell::new((px(0.0), px(0.0))));
-    let shown = seen.clone();
+    let view_of = seen.clone();
     effect(move || {
         let (row, height) = (editor.active() as f32, height.get());
         let _ = editor.opened.get();
-        let (offset, size) = shown.get();
+        let (offset, size) = view_of.get();
         let top = height * row;
         if top < offset {
             list_ref.scroll_to_offset(top, false);
@@ -313,14 +448,14 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
     });
 
     // Dragging over rows selects them. The rows are all as high, so the way
-    // the pointer went says which one it is over.
+    // the pointer went over them, scrolled or not, says which one it is on.
     let drag = Rc::new(Cell::new(None::<(usize, Points)>));
     let last_press = Rc::new(Cell::new(None::<(usize, std::time::Duration)>));
-    let (page, laid_out) = (seen.clone(), seen.clone());
+    let (page, laid_out, scrolled) = (seen.clone(), seen.clone(), seen.clone());
     let count = computed(move || editor.count());
 
     let rows = list(count, move |at| {
-        let (drag, last_press) = (drag.clone(), last_press.clone());
+        let (drag, last_press, scrolled) = (drag.clone(), last_press.clone(), scrolled.clone());
         view()
             .on_touch(move |touch: &TouchEvent| {
                 let Some(point) = touch.points.iter().find(|p| p.changed) else { return };
@@ -328,22 +463,25 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
                 match touch.phase {
                     TouchPhase::Start => {
                         editor.grid.focus();
-                        drag.set(Some((index, point.page.y - point.location.y)));
+                        drag.set(Some((index, point.page.y - point.location.y + scrolled.get().0)));
                         editor.select(|s| press(s, index, touch.modifiers));
                         let now = std::time::Duration::from_secs_f64(touch.timestamp.max(0.0) / 1000.0);
                         let twice = last_press
                             .replace(Some((index, now)))
                             .is_some_and(|(row, before)| row == index && now.saturating_sub(before).as_millis() < 400);
-                        if twice && let Some((span, _)) = untracked(|| editor.active_line()) {
+                        if twice
+                            && touch.modifiers == Modifiers::default()
+                            && let Some((span, _)) = untracked(|| editor.active_line())
+                        {
                             editor.seek(span.start);
                         }
                     }
                     TouchPhase::Move => {
                         let Some((from, top)) = drag.get() else { return };
-                        let rows = ((point.page.y - top) / height.get_untracked()).floor() as isize;
+                        let rows = ((point.page.y + scrolled.get().0 - top) / height.get_untracked()).floor() as isize;
                         let to = from.saturating_add_signed(rows).min(count.get_untracked().saturating_sub(1));
                         if editor.selection.with_untracked(|s| s.active()) != to {
-                            editor.select(|s| s.extend_to(to));
+                            editor.select(|s| drag_to(s, to, touch.modifiers));
                         }
                     }
                     _ => drag.set(None),
@@ -356,7 +494,7 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
                     editor.select(|s| *s = Selection::at(index));
                 }
             })
-            .child(row(editor, settings, columns, height, active_span, at))
+            .child(row(editor, columns, height, shown, active_span, frame, at))
     })
     .element_ref(&list_ref)
     .estimated_item_size(height.get_untracked())
@@ -366,7 +504,8 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
     .flex_1();
 
     let moves = ["up", "down", "pageup", "pagedown", "home", "end"];
-    let keys = moves.iter().flat_map(|k| [(*k).to_owned(), format!("shift+{k}")]);
+    let keys =
+        moves.iter().flat_map(|k| ["", "shift+", "ctrl+", "alt+", "ctrl+shift+"].map(|held| format!("{held}{k}")));
     let keys = keys.filter_map(|k| Keystroke::parse(&k, os()).ok());
     view()
         .element_ref(&editor.grid)
@@ -376,7 +515,8 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
         .on_key_down(move |event: &KeyEvent| {
             let count = count.get_untracked();
             let row = editor.selection.with_untracked(|s| s.active());
-            let rows = (page.get().1 / height.get_untracked()).floor().max(1.0) as usize;
+            // One less than there are, so that a line stays to go on from.
+            let rows = (page.get().1 / height.get_untracked()).floor().max(2.0) as usize - 1;
             let to = match event.key.as_str() {
                 "ArrowUp" => row.saturating_sub(1),
                 "ArrowDown" => row + 1,
@@ -387,11 +527,8 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
                 "Enter" => return editor.focus(Place::Text),
                 _ => return,
             };
-            if event.modifiers.ctrl {
-                return;
-            }
             let to = to.min(count.saturating_sub(1));
-            editor.select(|s| if event.modifiers.shift { s.extend_to(to) } else { *s = Selection::at(to) });
+            editor.select(|s| go(s, to, event.modifiers));
         })
         .label(|| t!("grid.name"))
         // One control that says the active line. As views of their own the
@@ -405,17 +542,44 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
         .min_h(px(60.0))
         .bg(PAPER)
         .font_family(fonts::interface())
-        .child(header(columns, height, settings))
-        .child(rows.accessibility_elements_hidden(true))
+        .child(with_column_menu(editor, settings, header(columns, shown, height, settings)))
+        .child(with_line_menu(editor, rows.accessibility_elements_hidden(true)))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::without_tags;
+    use super::*;
 
     #[test]
-    fn tags_show_as_one_sign() {
-        assert_eq!(without_tags(r"{\i1}ที่นี่{\i0} ok"), "◦ที่นี่◦ ok");
-        assert_eq!(without_tags("open { brace"), "open { brace");
+    fn tags_show_in_three_ways() {
+        let text = r"{\i1}ที่นี่{\i0} ok";
+        assert_eq!(shown_text(text, Tags::Sign), "◦ที่นี่◦ ok");
+        assert_eq!(shown_text(text, Tags::Hide), "ที่นี่ ok");
+        assert_eq!(shown_text(text, Tags::Show), text);
+        assert_eq!(shown_text("open { brace", Tags::Hide), "open { brace");
+        assert_eq!(shown_text(&"ก".repeat(600), Tags::Show).chars().count(), 513);
+    }
+
+    #[test]
+    fn a_speed_grows_from_the_warning_to_the_error() {
+        assert_eq!([None, Some(15), Some(30), Some(99)].map(|cps| too_fast(cps, 15, 30)), [0.0, 0.0, 1.0, 1.0]);
+        assert_eq!(too_fast(Some(23), 15, 30), 9.0 / 16.0);
+        // The user may have set them the wrong way round.
+        assert_eq!(too_fast(Some(16), 15, 3), 1.0);
+    }
+
+    #[test]
+    fn keys_held_choose_what_a_press_does() {
+        let after = |keys: Modifiers| {
+            let mut selection = Selection::at(2);
+            press(&mut selection, 4, keys);
+            (selection.ranges().to_vec(), selection.active())
+        };
+        let held = |ctrl, shift, alt| Modifiers { ctrl, shift, alt, ..Modifiers::default() };
+        assert_eq!(after(held(false, false, false)), (vec![4..5], 4));
+        assert_eq!(after(held(true, false, false)), (vec![2..3, 4..5], 4));
+        assert_eq!(after(held(false, true, false)), (vec![2..5], 4));
+        assert_eq!(after(held(false, false, true)), (vec![2..3], 4));
+        assert_eq!(after(held(true, true, false)), (vec![2..5], 4));
     }
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 AND BSD-3-Clause
 //
 // Ported from Aegisub src/command/edit.cpp, src/command/subtitle.cpp,
-// src/command/grid.cpp and src/ass_karaoke.cpp (commit b8896988).
+// src/command/grid.cpp, src/command/time.cpp and src/ass_karaoke.cpp (commit b8896988).
 // Copyright (c) 2005-2010, Niels Martin Hansen
 // Copyright (c) 2005-2010, Rodrigo Braz Monteiro
 // Copyright (c) 2010, Amar Takhar
@@ -109,6 +109,36 @@ pub enum Field {
     MarginVertical,
     Effect,
     Text,
+}
+
+/// Whether [`make_continuous`] can do anything: it takes one line, or several
+/// without others between them.
+pub fn can_be_continuous(selection: &Selection) -> bool {
+    selection.ranges().len() == 1
+}
+
+/// Closes the gaps between the selected lines: each starts where the one
+/// before it ends, or ends where the next one starts. A line alone is closed
+/// up to its neighbour.
+pub fn make_continuous(document: &mut Document, selection: &Selection, side: Side) {
+    let [rows] = selection.ranges() else { return };
+    let alone = rows.len() == 1;
+    let old = document.clone();
+    for row in rows.clone() {
+        let Some(span) = old.span(row) else { continue };
+        let span = match side {
+            Side::Before if alone || row > rows.start => {
+                let Some(before) = row.checked_sub(1).and_then(|row| old.span(row)) else { continue };
+                Span { start: before.end, end: span.end.max(before.end) }
+            }
+            Side::After if alone || row + 1 < rows.end => {
+                let Some(next) = old.span(row + 1) else { continue };
+                Span { start: span.start.min(next.start), end: next.start }
+            }
+            _ => continue,
+        };
+        document.set_span(row, span);
+    }
 }
 
 /// The times of lines while they are typed. A start typed after the end takes

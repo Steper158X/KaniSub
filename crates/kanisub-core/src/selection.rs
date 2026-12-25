@@ -66,6 +66,20 @@ impl Selection {
         self.active = row;
     }
 
+    /// Ctrl, Shift and a click: from the anchor to `row` as well as what was
+    /// selected.
+    pub fn extend_adding(&mut self, row: usize) {
+        self.add(self.anchor.min(row)..self.anchor.max(row) + 1);
+        self.active = row;
+    }
+
+    /// Alt and a click, or Ctrl and an arrow: another line in the edit box,
+    /// the same ones selected.
+    pub fn activate(&mut self, row: usize) {
+        self.active = row;
+        self.anchor = row;
+    }
+
     /// Every one of `count` rows; the active one stays.
     pub fn select_all(&mut self, count: usize) {
         self.ranges = if count == 0 { Vec::new() } else { vec![0..count] };
@@ -141,6 +155,18 @@ mod tests {
         assert_eq!(selection.ranges(), [5..9]);
         selection.extend_to(2);
         assert_eq!((selection.ranges(), selection.active()), (&[2..6][..], 2));
+    }
+
+    #[test]
+    fn the_active_row_moves_alone() {
+        let mut selection = Selection::at(5);
+        selection.extend_to(8);
+        selection.activate(12);
+        assert_eq!((selection.ranges(), selection.active()), (&[5..9][..], 12));
+        selection.extend_adding(14);
+        assert_eq!((selection.ranges(), selection.active()), (&[5..9, 12..15][..], 14));
+        selection.extend_to(10);
+        assert_eq!(selection.ranges(), [10..13]);
     }
 
     #[test]

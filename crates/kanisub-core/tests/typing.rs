@@ -2,8 +2,8 @@
 //! for many lines at once.
 
 use kanisub_core::{
-    Document, Line, Span,
-    edit::{TimePart, retime},
+    Document, Line, Selection, Span,
+    edit::{self, Side, TimePart, retime},
     tags::{same_place, toggle, without_words},
     timecodes::{Framerate, Rounding},
 };
@@ -116,4 +116,21 @@ proptest! {
         };
         prop_assert_eq!(words(&after), words(&text));
     }
+}
+
+#[test]
+fn times_close_the_gaps_between_lines() {
+    let source: Document =
+        [(0, 10), (15, 25), (20, 40)].map(|(start, end)| (Span { start, end }, Line::default())).into_iter().collect();
+    let times = |rows: std::ops::Range<usize>, side| {
+        let mut document = source.clone();
+        edit::make_continuous(&mut document, &Selection::of([rows], 0), side);
+        document.iter().map(|(span, _)| (span.start, span.end)).collect::<Vec<_>>()
+    };
+    assert_eq!(times(0..3, Side::Before), [(0, 10), (10, 25), (25, 40)]);
+    assert_eq!(times(0..3, Side::After), [(0, 15), (15, 20), (20, 40)]);
+    // A line alone goes up to its neighbour.
+    assert_eq!(times(1..2, Side::Before), [(0, 10), (10, 25), (20, 40)]);
+    assert_eq!(times(1..2, Side::After), [(0, 10), (15, 20), (20, 40)]);
+    assert_eq!(times(0..1, Side::Before), times(2..3, Side::After));
 }

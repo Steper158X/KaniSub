@@ -14,7 +14,7 @@ use crate::{
     editor::{Dock, Editor, Status},
     find::find_panel,
     grid::grid,
-    menu::{menu_bar, toolbar, with_line_menu},
+    menu::{menu_bar, toolbar},
     platform::{files, sound, work},
     settings::Settings,
     theme::*,
@@ -111,7 +111,7 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
                                         .child(edit_box(editor, settings)),
                                 ),
                         )
-                        .child(with_line_menu(editor, grid(editor, settings))),
+                        .child(grid(editor, settings)),
                 )
                 .child(docked(Dock::Right)),
         )
@@ -126,7 +126,7 @@ pub fn App() -> impl IntoElement {
     set_tokens(crate::theme::tokens());
     crate::edit_box::teach_words();
     let settings = Settings::load();
-    let editor = Editor::new();
+    let editor = Editor::new(settings);
     editor.run_clock();
     editor.follow_line();
     command::bind_everywhere(editor, settings);

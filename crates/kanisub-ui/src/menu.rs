@@ -14,8 +14,9 @@ use crate::{
     audio::AudioCommand as Sound,
     command::Command::{self, *},
     editor::Editor,
+    grid::Column,
     icons::{Icon, icon},
-    settings::{LANGUAGES, Settings, choose_language, language},
+    settings::{LANGUAGES, Settings, Tags, choose_language, language},
     theme::{self, *},
     widgets::{divider, icon_button, popup},
 };
@@ -86,6 +87,7 @@ const JOIN: &[Entry] =
     &[Do(Command::Join(Join::Texts)), Do(Command::Join(Join::First)), Do(Command::Join(Join::Karaoke))];
 const TIMING: &[Entry] = &[
     Do(Shift),
+    More(|| t!("menu.continuous"), CONTINUOUS),
     Line,
     Do(Audio(Sound::LeadBoth)),
     Do(Audio(Sound::LeadIn)),
@@ -140,6 +142,7 @@ const COMMIT: &[Entry] = &[
     Do(Audio(Sound::CommitDefault)),
     Do(Audio(Sound::CommitStay)),
 ];
+const CONTINUOUS: &[Entry] = &[Do(CloseBefore), Do(CloseAfter)];
 const VIDEO_MENU: &[Entry] = &[Do(PlayPause), Do(PlayLine), Line, Do(ToStart), Do(ToEnd)];
 const TOOLS: &[Entry] = &[Do(Preferences)];
 const HELP: &[Entry] = &[Do(About)];
@@ -157,6 +160,7 @@ const LINES: &[Entry] = &[
     Line,
     Do(Swap),
     More(|| t!("menu.join"), JOIN),
+    More(|| t!("menu.continuous"), CONTINUOUS),
     Do(Recombine),
     More(|| t!("menu.sort_selected"), &sorting(true)),
     Line,
@@ -193,6 +197,8 @@ const TOOLBAR: &[Option<Command>] = &[
     None,
     Some(Shift),
     Some(Find),
+    None,
+    Some(CycleTags),
     None,
     Some(Preferences),
 ];
@@ -379,6 +385,25 @@ pub fn with_line_menu(editor: Editor, about: impl IntoElement) -> impl IntoEleme
     menu
 }
 
+/// `about` with the menu that shows and hides the columns of the grid.
+pub fn with_column_menu(editor: Editor, settings: Settings, about: impl IntoElement) -> impl IntoElement {
+    let follow = follow_menu(editor);
+    let mut menu = context_menu()
+        .popup_style(|s| popup(s).min_w(px(200.0)))
+        .on_open_change(move |event: &ContextMenuEvents| {
+            if let ContextMenuEvents::OpenChange(open, _) = event {
+                follow(*open);
+            }
+        })
+        .trigger(about);
+    for column in Column::ALL {
+        let is_shown = move || settings.hidden_columns.get() & column.bit() == 0;
+        let switch = move || settings.hidden_columns.update(|hidden| *hidden ^= column.bit());
+        menu = menu.child(option(move || column.name(), is_shown, switch));
+    }
+    menu
+}
+
 /// `about` with the menu of the edit box's text at the right mouse button.
 pub fn with_text_menu(editor: Editor, about: impl IntoElement) -> impl IntoElement {
     let follow = follow_menu(editor);
@@ -451,6 +476,10 @@ fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
     for (tag, name) in LANGUAGES {
         languages = languages.child(option(name.to_owned(), move || language() == tag, move || choose_language(tag)));
     }
+    let show = move |tags: Tags| {
+        let label = move || Show(tags).label();
+        option(label, move || settings.tags.get() == tags, move || settings.tags.set(tags))
+    };
     let follow = follow_menu(editor);
     menu()
         .popup_style(|s| popup(s).min_w(px(200.0)))
@@ -462,6 +491,10 @@ fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
         .trigger(title(move || t!("menu.view")))
         .child(themes)
         .child(languages)
+        .child(separator())
+        .child(show(Tags::Show))
+        .child(show(Tags::Sign))
+        .child(show(Tags::Hide))
 }
 
 pub fn menu_bar(editor: Editor, settings: Settings) -> impl IntoElement {

@@ -40,6 +40,7 @@ icons! {
     // KaniSub's own.
     LeadIn = "lead-in", LeadOut = "lead-out", PlayBefore = "play-before", PlayAfter = "play-after",
     PlayFirst = "play-first", PlayLast = "play-last",
+    CloseGaps = "unfold-horizontal", Tags = "braces", Eye = "eye", EyeOff = "eye-off",
 }
 
 pub fn icon(icon: Icon) -> impl IntoElement {
