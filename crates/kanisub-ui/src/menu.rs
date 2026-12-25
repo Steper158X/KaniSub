@@ -78,6 +78,7 @@ const EDIT: &[Entry] = &[
     Do(SelectLines),
 ];
 const SUBTITLE: &[Entry] = &[
+    Do(Styles),
     Do(Spelling),
     Line,
     More(|| t!("menu.insert"), INSERT),
@@ -287,6 +288,7 @@ const TOOLBAR: &[Option<Command>] = &[
     Some(SnapEnd),
     Some(MoveToFrame),
     None,
+    Some(Styles),
     Some(Properties),
     Some(Shift),
     Some(PostProcess),
@@ -524,7 +526,34 @@ pub fn with_column_menu(editor: Editor, hidden: Signal<u32>, about: impl IntoEle
 
 /// `about` with the menu of the edit box's text at the right mouse button. A
 /// word that looks wrong, or is selected, has the first items.
+///
+/// nsh's editor keeps a press on its text for itself and only tells of it, so
+/// there is a second menu for that, about a spot that goes to the pointer.
 pub fn with_text_menu(editor: Editor, about: impl IntoElement) -> impl IntoElement {
+    let pressed = editor.spelling.pressed;
+    let (area, spot) = (element_ref(), signal(None::<Point<Points>>));
+    effect(move || {
+        let Some(event) = pressed.get() else { return };
+        spawn(async move {
+            if let Some(area) = area.measure().await {
+                let (at, size) = (Point::new(event.x - area.page.x, event.y - area.page.y), area.frame.size);
+                // Not on a field in another layout.
+                let is_here = at.x >= px(0.0) && at.y >= px(0.0) && at.x <= size.width && at.y <= size.height;
+                spot.set(is_here.then_some(at));
+            }
+        });
+    });
+    let left = move || spot.get().map_or(px(0.0), |spot| spot.x);
+    let top = move || spot.get().map_or(px(0.0), |spot| spot.y);
+    let marker = view().absolute().left(left).top(top).size(px(1.0));
+    view().element_ref(&area).flex_1().child(text_menu(editor, None, about)).child(text_menu(
+        editor,
+        Some(spot),
+        marker,
+    ))
+}
+
+fn text_menu(editor: Editor, spot: Option<Signal<Option<Point<Points>>>>, about: impl IntoElement) -> impl IntoElement {
     let follow = follow_menu(editor);
     let of_text = move |icon_shown: Icon, label: fn() -> String, keys: &'static str, command: EditorCommand| {
         let keys = text(keys).text_size(SMALL).text_color(FAINT).into_element();
@@ -544,8 +573,11 @@ pub fn with_text_menu(editor: Editor, about: impl IntoElement) -> impl IntoEleme
         .popup_style(|s| popup(s).min_w(px(230.0)))
         .on_open_change(move |event: &ContextMenuEvents| {
             if let ContextMenuEvents::OpenChange(open, _) = event {
-                if *open {
-                    editor.look_at_word();
+                if let Some(spot) = spot.filter(|_| !open) {
+                    spot.set(None);
+                }
+                if spot.is_none() && *open {
+                    editor.look_at_word(None);
                 }
                 follow(*open);
             }
@@ -561,7 +593,19 @@ pub fn with_text_menu(editor: Editor, about: impl IntoElement) -> impl IntoEleme
         let Do(command) = inside else { continue };
         menu = menu.child(item(editor, command));
     }
-    menu
+    match spot {
+        // The app opened it, so nothing else says that it did.
+        Some(spot) => {
+            let is_open = computed(move || spot.with(Option::is_some));
+            effect(move || {
+                if is_open.get() {
+                    follow(true);
+                }
+            });
+            menu.open(move || Some(is_open.get()))
+        }
+        None => menu,
+    }
 }
 
 fn nested(before: Option<Icon>, label: impl IntoReactive<SharedString>) -> View {

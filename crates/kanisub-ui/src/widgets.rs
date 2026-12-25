@@ -8,6 +8,9 @@ use crate::{
     theme::*,
 };
 
+/// A text in the language the interface has at the time.
+pub type Say = fn() -> String;
+
 /// A button showing an icon, named by `label` for tooltips and screen readers.
 pub fn icon_button(
     shown: impl Fn() -> Icon + 'static,

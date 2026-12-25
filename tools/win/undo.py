@@ -40,13 +40,39 @@ def post(app):
 
 
 def spelling(app):
-    menu(app, "subtitle")
+    menu(app, "subtitle", "down")
     # The first suggestion, everywhere.
     app.key("tab", wait=1)
     app.press(4)
 
 
-TOOLS = {"find": find, "shift": shift, "select": select, "post": post, "spelling": spelling}
+def word(app):
+    """The first suggestion of the menu over a word."""
+    app.click(700, 554)
+    app.click(785, 326, "right")
+    app.key("down", wait=.15)
+    app.key("enter", wait=.4)
+
+
+def style(app):
+    """Another name for a style, in its lines too, and a larger size."""
+    menu(app, "subtitle")
+    app.key("enter", wait=.8)
+    app.key("ctrl+a")
+    app.type("Talk")
+    app.key("tab", "tab", "tab", "tab", "ctrl+a")
+    app.type("60")
+    app.key("enter", wait=.8)
+
+
+def styles(app):
+    """All the styles deleted at once."""
+    menu(app, "subtitle")
+    app.key("ctrl+a", wait=.4)
+    app.key("delete", wait=.5)
+
+
+TOOLS = {"style": style, "styles": styles, "find": find, "shift": shift, "select": select, "post": post, "spelling": spelling, "word": word}
 
 
 def one(name):

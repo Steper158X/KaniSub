@@ -3,7 +3,7 @@
 use std::{iter, ops::Range, rc::Rc, sync::Arc, time::Duration};
 
 use kanisub_core::{
-    Document, Edit, History, Line, Selection, Span, ass,
+    Document, Edit, History, Line, Selection, Span, Style, ass,
     charset::{Charset, Detection},
     edit::{self, Field, Side, TimePart},
     format::Loss,
@@ -35,6 +35,7 @@ use crate::{
     settings::Settings,
     shift::Shifting,
     spelling::Spelling,
+    styles::{Ask, Editing, Styling},
     tool::Tools,
     tracks::Purpose,
     translation::Translation,
@@ -61,6 +62,10 @@ pub enum Status {
     Damaged(String, usize),
     Saved(String),
     Failed(Why),
+    /// None were found where styles were looked for.
+    NoStyles,
+    /// So many were read.
+    StylesRead(usize),
     /// So many lines.
     Replaced(usize),
     /// So many places that were found.
@@ -165,6 +170,16 @@ pub enum Modal {
     Properties,
     /// Unsaved changes would be lost.
     Discard(Answer<Discard>),
+    /// A style, to change it or to make one.
+    Style(Editing),
+    NewStorage,
+    AskStyles(Ask, Answer<bool>),
+    /// Which styles of the script `name` to take.
+    ImportStyles {
+        name: String,
+        styles: Rc<Vec<Style>>,
+        answer: Answer<Vec<usize>>,
+    },
     /// The charset of a file, its name and contents, is not certain.
     Charset {
         file: (String, Arc<Vec<u8>>),
@@ -247,6 +262,7 @@ pub struct Editor {
     pub shifting: Shifting,
     pub posting: Posting,
     pub spelling: Spelling,
+    pub styling: Styling,
     /// The time of the shown picture, in milliseconds.
     pub time: Signal<i32>,
     pub playing: Signal<bool>,
@@ -349,6 +365,7 @@ impl Editor {
             shifting: Shifting::load(),
             posting: Posting::load(),
             spelling: Spelling::load(),
+            styling: Styling::load(),
             time: signal(0),
             playing: signal(false),
             audio: Audio::new(),
@@ -381,6 +398,17 @@ impl Editor {
 
     pub fn with_document<R>(&self, f: impl FnOnce(&Document) -> R) -> R {
         self.history.with(|h| f(h.document()))
+    }
+
+    /// The script as the video shows it: with the style that is being edited.
+    pub fn shown_script(&self) -> Document {
+        let mut script = self.with_document(Clone::clone);
+        self.styling.trying.with(|trying| {
+            if let Some((at, style)) = trying {
+                script.set_style(*at, style);
+            }
+        });
+        script
     }
 
     /// The document without following its changes.
@@ -839,6 +867,21 @@ impl Editor {
                 self.focus(self.last_place.get_untracked());
             }
         });
+    }
+
+    /// The same after a dialog, which a tool may have opened.
+    pub fn back_from_dialog(self, of_tool: bool) {
+        match self.tools.back.get_untracked().filter(|_| of_tool && self.tools.open.with_untracked(Option::is_some)) {
+            Some(place) => {
+                spawn(async move {
+                    timer(Duration::from_millis(20)).await;
+                    if self.modal.with_untracked(Option::is_none) {
+                        place.focus();
+                    }
+                });
+            }
+            None => self.back_to_work(self.tools.asked.get_untracked()),
+        };
     }
 
     /// To the video's slider, or from there back to where the keyboard was.

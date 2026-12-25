@@ -24,6 +24,7 @@ pub mod sight;
 pub mod spelling;
 pub mod srt;
 pub mod style;
+pub mod styles;
 pub mod tags;
 mod thai;
 pub mod time;

@@ -204,6 +204,32 @@ impl Document {
         }
     }
 
+    /// Writes the styles in another order: `order[n]` is the one that comes
+    /// as number `n`.
+    pub(crate) fn reorder_styles(&mut self, order: &[usize], styles: &[Style]) {
+        let frame = self.frame_mut();
+        let mut rows: Vec<(usize, String)> = Vec::with_capacity(styles.len());
+        let mut sections: Vec<_> =
+            frame.before.iter_mut().chain(&mut frame.after).filter(|section| section.is_styles()).collect();
+        for (number, section) in sections.iter().enumerate() {
+            rows.extend(style_rows(section).map(|(row, _)| (number, section.text[row].to_owned())));
+        }
+        let mut at = 0;
+        for (number, section) in sections.iter_mut().enumerate() {
+            let places: Vec<_> = style_rows(section).map(|(row, _)| row).collect();
+            // From the last, so that those before stay where they are.
+            for (nth, place) in places.iter().enumerate().rev() {
+                let from = order[at + nth];
+                let (home, text) = &rows[from];
+                let layout = layout_at(section, place.start);
+                // Another section may have other columns.
+                let text = if *home == number { text.clone() } else { layout.write(&styles[from], "") };
+                section.text.replace_range(place.clone(), &text);
+            }
+            at += places.len();
+        }
+    }
+
     /// The same script with none of its lines.
     pub fn without_lines(&self) -> Document {
         let mut document = Document::default();

@@ -481,7 +481,7 @@ fn header(
 }
 
 /// A press on row `row` with these keys held, as in Aegisub.
-fn press(selection: &mut Selection, row: usize, keys: Modifiers) {
+pub fn press(selection: &mut Selection, row: usize, keys: Modifiers) {
     match (keys.ctrl, keys.shift, keys.alt) {
         (false, false, false) => *selection = Selection::at(row),
         (true, false, false) => selection.toggle(row),
@@ -496,7 +496,7 @@ fn drag_to(selection: &mut Selection, row: usize, keys: Modifiers) {
 }
 
 /// A key that goes to `row`.
-fn go(selection: &mut Selection, row: usize, keys: Modifiers) {
+pub fn go(selection: &mut Selection, row: usize, keys: Modifiers) {
     match (keys.ctrl, keys.shift, keys.alt) {
         (false, false, false) => *selection = Selection::at(row),
         (false, true, false) => selection.extend_to(row),

@@ -481,7 +481,7 @@ fn translation_box(editor: Editor) -> impl IntoElement {
                     all.extend(editor.spelling.marked(editor.active(), &text));
                     all
                 })
-                .on_context_menu(move |event: &EditorContextMenuEvent| editor.press_text(event.position))
+                .on_context_menu(move |event: &EditorContextMenuEvent| editor.press_text(event))
                 .read_only(move || !has_part.get())
                 .on_focus(move || {
                     focused.set(true);

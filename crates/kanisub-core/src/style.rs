@@ -96,6 +96,11 @@ impl Default for Style {
     }
 }
 
+/// A name as a file can hold it: a comma would start the next column.
+pub fn clean(name: &str) -> String {
+    name.replace(',', ";").replace(['\r', '\n'], " ").trim().to_owned()
+}
+
 /// SSA counts 1 to 3 from the left, plus 4 at the top and 8 in the middle.
 const SSA_ALIGNMENTS: [i32; 9] = [1, 2, 3, 9, 10, 11, 5, 6, 7];
 
@@ -194,13 +199,11 @@ impl Layout {
 
     /// `None` for a column KaniSub does not know.
     fn get(&self, style: &Style, column: &str) -> Option<String> {
-        // A comma would start the next column.
-        let name = |name: &str| name.replace(',', ";").replace(['\r', '\n'], " ").trim().to_owned();
         let flag = |on: bool| if on { "-1" } else { "0" }.to_owned();
         let colour = |colour: Colour| if self.ssa { (colour.0 as i32).to_string() } else { colour.to_string() };
         Some(match column {
-            "name" => name(&style.name),
-            "fontname" => name(&style.font),
+            "name" => clean(&style.name),
+            "fontname" => clean(&style.font),
             "fontsize" => style.size.to_string(),
             "primarycolour" => colour(style.primary),
             "secondarycolour" => colour(style.secondary),

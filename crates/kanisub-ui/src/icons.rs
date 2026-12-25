@@ -55,6 +55,8 @@ icons! {
     Translate = "book-a", ArrowDown = "arrow-down", ArrowUp = "arrow-up", ToDo = "list-todo",
     FileInput = "file-input", Flag = "flag",
     Spelling = "spell-check", AddWord = "book-plus", RemoveWord = "book-minus",
+    Styles = "swatch-book", Edit = "pencil", Pick = "pipette", ToTop = "arrow-up-to-line", ToBottom = "arrow-down-to-line",
+    Import = "import",
     Break = "wrap-text", Space = "space", Keyframes = "key-round", Timecodes = "timer", TimecodesClose = "timer-off", Scene = "clapperboard",
     Visible = "scan-eye",
     CloseGaps = "unfold-horizontal", Tags = "braces", Eye = "eye", EyeOff = "eye-off",

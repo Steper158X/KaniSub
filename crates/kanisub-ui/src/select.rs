@@ -142,7 +142,7 @@ pub fn panel(editor: Editor) -> AnyElement {
         width: 270.0,
         more: None,
         contents: contents.into_element(),
-        enter: Box::new(ok),
+        enter: Some(Box::new(ok)),
         actions: vec![
             Action::new(|| t!("dialog.ok"), ok),
             Action::new(|| t!("dialog.apply"), move || editor.choose_lines(|_| {})),

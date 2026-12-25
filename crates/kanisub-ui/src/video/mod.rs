@@ -405,7 +405,7 @@ impl Video {
         effect(move || {
             self.loaded.with(|loaded| {
                 if let Some(loaded) = loaded {
-                    loaded.video.set_script(editor.with_document(Clone::clone));
+                    loaded.video.set_script(editor.shown_script());
                 }
             });
         });

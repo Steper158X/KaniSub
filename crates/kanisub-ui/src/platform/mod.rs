@@ -6,6 +6,7 @@
 //! |---|---|---|
 //! | [`files`] | the system's dialogs and paths | the browser's picker and a download |
 //! | [`recovery`] | a folder in the app's data | none: a page may not write files |
+//! | [`preview`] | libass, through `kanisub-media` | none |
 //! | [`settings`] | nsh's `storage.json` | the browser's local storage, through nsh |
 //! | [`clipboard`] | nsh | nsh |
 //! | [`fonts`] | installed fonts by name | the same names where the browser finds them |
@@ -26,6 +27,7 @@ pub mod files;
 pub mod fonts;
 pub mod keys;
 pub mod media;
+pub mod preview;
 pub mod recovery;
 pub mod settings;
 pub mod sound;

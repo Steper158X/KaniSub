@@ -221,7 +221,7 @@ fn text_box(editor: Editor) -> impl IntoElement {
                     }
                     all
                 })
-                .on_context_menu(move |event: &EditorContextMenuEvent| editor.press_text(event.position))
+                .on_context_menu(move |event: &EditorContextMenuEvent| editor.press_text(event))
                 .on_focus(move || {
                     focused.set(true);
                     editor.has_keyboard(Place::Text, true);
@@ -342,6 +342,12 @@ pub fn edit_box(editor: Editor, settings: Settings) -> impl IntoElement {
                     || t!("grid.style"),
                     px(170.0),
                     move |style| editor.change_lines(Edit::Lines, |line| line.style = style.into()),
+                ))
+                .child(icon_button(
+                    || Icon::Edit,
+                    || t!("styles.edit_line"),
+                    move || editor.has_line_style(),
+                    move || editor.edit_line_style(),
                 ))
                 .child(name_field(
                     editor,
