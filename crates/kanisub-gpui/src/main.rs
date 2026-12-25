@@ -19,7 +19,7 @@ use nsh_platform_gpui::{AppOptions, AppSource, ComponentContext, Components, Nat
 /// no way to fill one again.
 struct Picture {
     screen: &'static Screen,
-    shown: Option<(Arc<RenderImage>, i32)>,
+    shown: Option<(Arc<RenderImage>, i64)>,
 }
 
 impl NativeComponent for Picture {
