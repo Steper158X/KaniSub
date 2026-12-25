@@ -35,7 +35,6 @@ colours! {
     ON_ACCENT = 0xffffff, 0x101010;
     /// Selected text in a field.
     TEXT_SELECTED = 0xb9d7f2, 0x2b557b;
-    WARNING = 0x7a5000, 0xf0bf62;
     ERROR = 0xa82018, 0xffaaa0;
 
     // The grid. Each state also changes something other than its colour:
@@ -48,6 +47,9 @@ colours! {
     ROW_SELECTED_COMMENT = 0xbdd3e8, 0x2e4e6a;
     /// Rows showing at the time of the picture.
     ROW_IN_FRAME = 0xdedede, 0x404040;
+
+    /// Behind reading speeds that are too fast; paler for those less so.
+    CPS_FAST = 0xf4a59c, 0x8c2f28;
 
     // The parts of override tags in the edit box, Aegisub's hues.
     TAG = 0x5a5a5a, 0xb8b8b8;
@@ -176,8 +178,13 @@ mod tests {
     #[test]
     fn text_is_readable_on_what_it_is_drawn_on() {
         let rows = ["PAPER", "ROW_SELECTED", "ROW_COMMENT", "ROW_SELECTED_COMMENT", "ROW_IN_FRAME"];
-        let mut pairs =
-            vec![("ON_ACCENT", "ACCENT"), ("TEXT", "TEXT_SELECTED"), ("ERROR", "ERROR_BACK"), ("TEXT", "GRID_HEADER")];
+        let mut pairs = vec![
+            ("ON_ACCENT", "ACCENT"),
+            ("TEXT", "TEXT_SELECTED"),
+            ("ERROR", "ERROR_BACK"),
+            ("TEXT", "CPS_FAST"),
+            ("TEXT", "GRID_HEADER"),
+        ];
         for surface in ["WINDOW", "PAPER", "RAISED", "HOVER", "PRESSED"] {
             pairs.push(("TEXT", surface));
         }
@@ -188,7 +195,7 @@ mod tests {
             pairs.push((tag, "PAPER"));
         }
         for row in rows {
-            pairs.extend([("TEXT", row), ("WARNING", row), ("ERROR", row)]);
+            pairs.extend([("TEXT", row), ("ERROR", row)]);
         }
         for (text, surface) in pairs {
             for (theme, (t, s)) in ["light", "dark"].iter().zip(both(text).into_iter().zip(both(surface))) {

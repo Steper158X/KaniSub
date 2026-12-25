@@ -159,6 +159,11 @@ impl Document {
         self.chunks.iter().flat_map(|c| c.spans.iter().copied().zip(c.lines.iter()))
     }
 
+    /// The times and the lines of each chunk.
+    pub(crate) fn parts(&self) -> impl Iterator<Item = (&Arc<Vec<Span>>, &Arc<Vec<Line>>)> {
+        self.chunks.iter().map(|chunk| (&chunk.spans, &chunk.lines))
+    }
+
     /// Changes a line in place. Nothing happens when there is no such line.
     pub fn update(&mut self, index: usize, change: impl FnOnce(&mut Line)) {
         if let Some((chunk, at)) = self.find(index) {

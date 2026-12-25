@@ -22,6 +22,7 @@ use crate::{
     platform::{clipboard, media, work},
     recovery::{Copy, Keeper},
     scripts::{self, Discard, File, Lossy},
+    settings::Settings,
 };
 
 /// A command on more lines than this runs away from the interface, which
@@ -102,6 +103,7 @@ pub enum Dock {
 
 #[derive(Clone, Copy, PartialEq)]
 pub struct Editor {
+    pub settings: Settings,
     pub(crate) history: Signal<History>,
     pub(crate) file: Signal<File>,
     /// Grows with every opened script: what is measured per file is
@@ -173,9 +175,10 @@ pub enum Place {
 }
 
 impl Editor {
-    pub fn new() -> Self {
+    pub fn new(settings: Settings) -> Self {
         let never = || SignalEquals::Never;
         let editor = Editor {
+            settings,
             history: signal_with(History::default(), never()),
             file: signal_with(File::default(), never()),
             opened: signal(0),
@@ -435,6 +438,12 @@ impl Editor {
     pub fn shift(&self, by: i32, all: bool) {
         let rows = if all { vec![0..self.document().len()] } else { self.rows() };
         self.edit(Edit::Times, |d| d.shift(&rows, by));
+    }
+
+    /// Does one of [`edit`]'s commands to the times of the selected lines.
+    pub fn run_times(&self, command: impl FnOnce(&mut Document, &Selection)) {
+        let selection = self.chosen();
+        self.edit(Edit::Times, |document| command(document, &selection));
     }
 
     pub fn undo(&self) {

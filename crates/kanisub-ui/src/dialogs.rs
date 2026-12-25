@@ -18,7 +18,7 @@ use crate::{
     editor::{Editor, Modal},
     recovery,
     scripts::{Discard, Lossy},
-    settings::{LANGUAGES, Settings, choose_language, language},
+    settings::{LANGUAGES, Settings, Tags, choose_language, language},
     theme::{self, *},
     widgets::{self, choice, field, one_of, text_field, tick},
 };
@@ -281,7 +281,22 @@ fn preferences(editor: Editor, settings: Settings) -> impl IntoElement {
         .child(whole(settings.grid_text, || t!("preferences.grid_text"), 9, 20))
         .child(whole(settings.cps_warning, || t!("preferences.cps_warning"), 1, 99))
         .child(whole(settings.cps_error, || t!("preferences.cps_error"), 1, 99))
-        .child(flag(|| t!("preferences.hide_tags"), settings.hide_tags))
+        .child(setting(
+            || t!("preferences.tags"),
+            choice(
+                || {
+                    vec![
+                        ("show".to_owned(), t!("command.show_tags")),
+                        ("sign".to_owned(), t!("command.simplify_tags")),
+                        ("hide".to_owned(), t!("command.hide_tags")),
+                    ]
+                },
+                move || settings.tags.get().to_string(),
+                || t!("preferences.tags"),
+                px(180.0),
+                move |name| settings.tags.set(name.parse().unwrap_or(Tags::Sign)),
+            ),
+        ))
         .child(section(|| t!("preferences.editing")))
         .child(whole(settings.row_limit, || t!("preferences.row_limit"), 1, 999))
         .child(flag(|| t!("preferences.next_on_commit"), settings.next_on_commit));

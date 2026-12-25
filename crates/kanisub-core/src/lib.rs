@@ -19,6 +19,7 @@ pub mod tags;
 mod thai;
 pub mod time;
 pub mod timecodes;
+pub mod widest;
 
 pub use document::{ChangeSet, Document, Line, Span};
 pub use format::Format;

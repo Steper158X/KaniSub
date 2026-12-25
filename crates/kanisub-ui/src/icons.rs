@@ -29,6 +29,7 @@ icons! {
     SortStart = "arrow-down-narrow-wide", SortEnd = "arrow-down-wide-narrow", SortName = "arrow-down-a-z",
     Layers = "layers", InsertAfter = "between-horizontal-end", InsertBefore = "between-horizontal-start",
     SaveAs = "save-all", Recent = "history", Recover = "file-clock", Charset = "file-type", FindNext = "text-search", SelectAll = "list-checks",
+    CloseGaps = "unfold-horizontal", Tags = "braces", Eye = "eye", EyeOff = "eye-off",
 }
 
 pub fn icon(icon: Icon) -> impl IntoElement {

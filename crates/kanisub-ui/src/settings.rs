@@ -7,11 +7,50 @@ use crate::{platform, theme::Theme};
 /// The languages of the interface, each with its own name for itself.
 pub const LANGUAGES: [(&str, &str); 2] = [("th", "ไทย"), ("en", "English")];
 
+/// How the grid shows override tags.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tags {
+    Show,
+    /// One sign for each block.
+    Sign,
+    Hide,
+}
+
+impl Tags {
+    const ALL: [(Tags, &str); 3] = [(Tags::Show, "show"), (Tags::Sign, "sign"), (Tags::Hide, "hide")];
+
+    /// In the order Aegisub goes through them.
+    pub fn next(self) -> Self {
+        match self {
+            Tags::Show => Tags::Sign,
+            Tags::Sign => Tags::Hide,
+            Tags::Hide => Tags::Show,
+        }
+    }
+}
+
+impl std::fmt::Display for Tags {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(Tags::ALL.iter().find(|(tags, _)| tags == self).map_or("", |(_, name)| name))
+    }
+}
+
+impl std::str::FromStr for Tags {
+    type Err = ();
+
+    fn from_str(text: &str) -> Result<Self, ()> {
+        Tags::ALL.iter().find(|(_, name)| *name == text).map(|(tags, _)| *tags).ok_or(())
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub struct Settings {
     pub theme: Signal<Theme>,
     pub next_on_commit: Signal<bool>,
-    pub hide_tags: Signal<bool>,
+    /// How the grid shows override tags.
+    pub tags: Signal<Tags>,
+    /// The columns of the grid the user hid, a bit for each.
+    pub hidden_columns: Signal<u32>,
     /// Shows the text a line had before it was edited.
     pub show_original: Signal<bool>,
     /// Rows with more characters are too long.
@@ -53,7 +92,8 @@ impl Settings {
         Settings {
             theme,
             next_on_commit: kept("next_on_commit", true),
-            hide_tags: kept("hide_tags", true),
+            tags: kept("grid_tags", Tags::Sign),
+            hidden_columns: kept("hidden_columns", 0),
             show_original: kept("show_original", false),
             row_limit: kept("row_limit", 40),
             global_play_key: kept("global_play_key", false),
