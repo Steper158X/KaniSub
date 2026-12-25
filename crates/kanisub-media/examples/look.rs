@@ -18,6 +18,7 @@ fn main() {
         index: Box::new(move |index| {
             let _ = tell_index.send((index.whole, start.elapsed()));
         }),
+        lacking: Box::new(|_| {}),
     };
     let video = match Video::open(arguments[1].as_ref(), arguments[0] == "card", None, tellers) {
         Ok(video) => video,

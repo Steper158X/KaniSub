@@ -1,5 +1,5 @@
 //! KaniSub's sound and pictures: decoding any part of a file to the exact sample
-//! and any picture of a video, what a waveform and a spectrum are drawn from,
+//! and any picture of a video, drawing subtitles, what a waveform and a spectrum are drawn from,
 //! and playing.
 //!
 //! Nothing here knows the interface, and nothing here may run on its thread
@@ -10,6 +10,8 @@
 mod cache;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ffmpeg;
+#[cfg(not(target_arch = "wasm32"))]
+mod library;
 mod missing;
 #[cfg(not(target_arch = "wasm32"))]
 mod mp3;
@@ -19,6 +21,7 @@ mod native;
 mod player;
 mod sound;
 pub mod spectrum;
+pub mod subtitles;
 pub mod video;
 mod wave;
 

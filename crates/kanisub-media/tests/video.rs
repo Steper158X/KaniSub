@@ -6,24 +6,35 @@ mod common;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
+use kanisub_core::ass;
+use kanisub_core::document::{Line, Span};
 use kanisub_core::timecodes::Rounding;
+use kanisub_media::Missing;
+use kanisub_media::subtitles::Lacking;
 use kanisub_media::video::index::{Index, Indexes};
-use kanisub_media::video::{Error, Shown, Tellers, Video, Want};
+use kanisub_media::video::{Blank, Error, Shown, Tellers, Video, Want};
 
 struct Open {
     video: Video,
     pictures: mpsc::Receiver<Shown>,
     indexes: mpsc::Receiver<Arc<Index>>,
+    lacking: mpsc::Receiver<Result<Lacking, Missing>>,
 }
 
-fn try_open(name: &str, hardware: bool, kept: Option<Indexes>) -> Result<Open, Error> {
+fn listen(open: impl FnOnce(Tellers) -> Result<Video, Error>) -> Result<Open, Error> {
     let ((tell, pictures), (tell_index, indexes)) = (mpsc::channel(), mpsc::channel());
+    let (tell_lacking, lacking) = mpsc::channel();
     let tellers = Tellers {
         picture: Box::new(move |shown| drop(tell.send(shown))),
         index: Box::new(move |index| drop(tell_index.send(index))),
+        lacking: Box::new(move |lacking| drop(tell_lacking.send(lacking))),
     };
-    let video = Video::open(&common::data(name), hardware, kept, tellers)?;
-    Ok(Open { video, pictures, indexes })
+    let video = open(tellers)?;
+    Ok(Open { video, pictures, indexes, lacking })
+}
+
+fn try_open(name: &str, hardware: bool, kept: Option<Indexes>) -> Result<Open, Error> {
+    listen(|tellers| Video::open(&common::data(name), hardware, kept, tellers))
 }
 
 fn open(name: &str, hardware: bool) -> Open {
@@ -147,4 +158,43 @@ fn files_without_pictures_say_so() {
     assert!(matches!(try_open("opus.opus", true, None), Err(Error::NoPicture)));
     assert!(matches!(try_open("make_video.py", true, None), Err(Error::Unknown(_))));
     assert!(matches!(try_open("not there", true, None), Err(Error::File(_))));
+}
+
+#[test]
+fn a_blank_video_has_the_times_of_its_rate() {
+    let blank = Blank { width: 64, height: 32, rate: (24000, 1001), count: 100, colour: [10, 20, 30], squares: true };
+    let open = listen(|tellers| Ok(Video::blank(blank, tellers))).unwrap();
+    let index = open.whole();
+    let rate = index.framerate().unwrap();
+    assert_eq!((index.times.len(), rate.time_at(24, Rounding::Exact)), (100, 1001));
+    let first = open.at(0);
+    assert_eq!((&first.pixels[..4], &first.pixels[8 * 4..8 * 4 + 4]), (&[10, 20, 30, 255][..], &[34, 44, 54, 255][..]));
+    open.video.want(Want::At(1001));
+    let next = open.at(1001);
+    assert!(Arc::ptr_eq(&next.pixels, &first.pixels));
+    open.video.want(Want::Number(5000));
+    assert_eq!(open.pictures.recv_timeout(Duration::from_secs(20)).unwrap().ticks, 99);
+}
+
+#[test]
+fn subtitles_come_with_their_picture_and_an_edit_with_the_same() {
+    let open = open("h264.mp4", false);
+    let mut script = ass::template();
+    script.remove(0..script.len());
+    let text = "{\\fnThere is no such font}ภาพนี้".into();
+    script.insert(0, [(Span { start: 200, end: 5000 }, Line { style: "Default".into(), text, ..Line::default() })]);
+    open.video.set_script(script.clone());
+    assert!(open.at(0).subtitles.is_empty());
+    let info = open.video.info();
+    let late = info.milliseconds(open.whole().times[12]);
+    open.video.want(Want::At(late));
+    let shown = open.at(late);
+    assert!(late > 200 && !shown.subtitles.is_empty());
+    let lacking = open.lacking.recv_timeout(Duration::from_secs(20)).unwrap().unwrap();
+    assert_eq!(lacking.fonts, ["There is no such font"]);
+    script.update(0, |line| line.text = "ภาพนี้เป็นภาพเดิม".into());
+    open.video.set_script(script);
+    let again = open.at(late);
+    assert!(Arc::ptr_eq(&again.pixels, &shown.pixels) && again.subtitles.width > shown.subtitles.width / 2);
+    assert_eq!(open.lacking.recv_timeout(Duration::from_secs(20)).unwrap().unwrap(), Lacking::default());
 }

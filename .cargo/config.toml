@@ -1,4 +1,6 @@
-# Where `cargo run` and `cargo test` find FFmpeg's DLLs, put there by
-# tools/ffmpeg/fetch.ps1. An installed KaniSub has them beside it.
+# Where `cargo run` and `cargo test` find the DLLs of FFmpeg and libass, put
+# there by the fetch.ps1 of tools/ffmpeg and tools/libass. An installed KaniSub
+# has them beside it.
 [env]
 KANISUB_FFMPEG = { value = ".tools/ffmpeg/bin", relative = true }
+KANISUB_LIBASS = { value = ".tools/libass/bin", relative = true }

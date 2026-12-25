@@ -5,13 +5,17 @@ use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use kanisub_core::document::Document;
+
 use super::convert::{Colours, Turn, convert};
-use super::index::{Index, Indexes};
-use super::{Error, Info, Shown, Want};
+use super::index::{Clock, Index, Indexes, Key};
+use super::{Blank, Error, Info, Shown, Want};
 use crate::ffmpeg::{
     self, Ffmpeg,
     pictures::{Pictures, Still, scan},
 };
+use crate::missing::Missing;
+use crate::subtitles::{Lacking, Libass, Stage};
 
 /// How much memory decoded pictures may take, and how many there are at
 /// least, for videos whose pictures are huge.
@@ -25,6 +29,8 @@ pub struct Tellers {
     pub picture: Box<dyn FnMut(Shown) + Send>,
     /// More is known about which pictures there are.
     pub index: Box<dyn FnMut(Arc<Index>) + Send>,
+    /// What the subtitles ask for and is not here, or why there are none.
+    pub lacking: Box<dyn FnMut(Result<Lacking, Missing>) + Send>,
 }
 
 /// An open video. Closes when dropped.
@@ -54,6 +60,8 @@ struct State {
     /// No picture could be decoded for this place.
     given_up: Option<i64>,
     index: Arc<Index>,
+    /// The subtitles, if they changed since they were taken.
+    script: Option<Document>,
 }
 
 impl State {
@@ -130,6 +138,21 @@ enum Job {
 }
 
 impl Shared {
+    fn new(info: Info, index: Arc<Index>) -> Arc<Self> {
+        let state = Mutex::new(State {
+            closed: false,
+            want: Want::At(0),
+            before: info.first,
+            colours: info.colours(),
+            near: VecDeque::new(),
+            reached: None,
+            given_up: None,
+            index,
+            script: None,
+        });
+        Arc::new(Shared { info, state, changed: Condvar::new() })
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -166,28 +189,15 @@ impl Video {
         let index = index.filter(|index| index.clock == info.clock && index.times[0] == info.first);
         let known = index.is_some();
         let index = Arc::new(index.unwrap_or_else(|| Index::new(info.clock, &[], info.first, false)));
-        let shared = Arc::new(Shared {
-            info: info.clone(),
-            state: Mutex::new(State {
-                closed: false,
-                want: Want::At(0),
-                before: info.first,
-                colours: info.colours(),
-                near: VecDeque::new(),
-                reached: None,
-                given_up: None,
-                index: index.clone(),
-            }),
-            changed: Condvar::new(),
-        });
+        let shared = Shared::new(info.clone(), index.clone());
         let next = first.until;
         shared.lock().keep(Arc::new(first), info.first);
-        let Tellers { picture, index: mut tell_index } = tell;
+        let Tellers { picture, index: mut tell_index, lacking } = tell;
         let video = Video { info, shared: shared.clone() };
         let of = shared.clone();
         thread("video-decode", move || decode(&of, pictures, next));
         let of = shared.clone();
-        thread("video-show", move || show(&of, picture));
+        thread("video-show", move || Show::new(&of, picture, lacking).run());
         let path = path.to_owned();
         thread("video-index", move || {
             if known {
@@ -198,8 +208,54 @@ impl Video {
         Ok(video)
     }
 
+    /// A video that is made up. It has no thread but the one that shows it.
+    pub fn blank(blank: Blank, tell: Tellers) -> Self {
+        let (num, den) = blank.rate;
+        // A picture is a tick.
+        let clock = Clock { num: den.max(1), den: num.max(1) };
+        let times: Vec<i64> = (0..blank.count.max(1) as i64).collect();
+        let info = Info {
+            width: blank.width.max(1),
+            height: blank.height.max(1),
+            shape: 1.0,
+            turn: Turn::NONE,
+            clock,
+            first: 0,
+            rate: Some(blank.rate),
+            seconds: clock.seconds(times.len() as i64),
+            codec: String::new(),
+            hardware: false,
+            matrix: None,
+            full: None,
+            wide: false,
+        };
+        let keys = vec![Key { number: 0, time: 0, decode: 0, byte: 0 }];
+        let index = Arc::new(Index { clock, times, keys, whole: true });
+        let shared = Shared::new(info.clone(), index.clone());
+        let video = Video { info, shared: shared.clone() };
+        let Tellers { picture, index: mut tell_index, lacking } = tell;
+        thread("video-show", move || {
+            tell_index(index);
+            let mut show = Show::new(&shared, picture, lacking);
+            show.blank = Some(Arc::new(blank.pixels()));
+            show.run();
+        });
+        video
+    }
+
     pub fn info(&self) -> &Info {
         &self.info
+    }
+
+    /// Draws these subtitles on the picture from now on.
+    pub fn set_script(&self, script: Document) {
+        let old = {
+            let mut state = self.shared.lock();
+            state.script.replace(script)
+        };
+        self.shared.changed.notify_all();
+        // Outside of the lock.
+        drop(old);
     }
 
     /// Asks for a picture. It goes to the teller unless another one is asked
@@ -370,47 +426,197 @@ fn get(shared: &Shared, pictures: &mut Pictures, ticks: i64, next: &mut Option<i
     }
 }
 
-/// Turns decoded pictures into colours, one for each that is wanted.
-fn show(shared: &Shared, mut tell: Box<dyn FnMut(Shown) + Send>) {
-    let info = &shared.info;
-    let mut buffers = Buffers::default();
-    let mut shown = None;
-    let mut upright = Vec::new();
-    loop {
-        let found = shared.wait(|state| {
-            let ticks = state.ticks(info)?;
+/// What there is to do for the thread that shows pictures.
+enum Task {
+    Picture(Arc<Still>, Colours),
+    /// The blank picture, at this time.
+    Blank(i64),
+    /// The same picture with other subtitles.
+    Edit(Document),
+    /// Nothing is waiting: time to look for fonts.
+    Rest,
+}
+
+/// Turns decoded pictures into colours, one for each that is wanted, and
+/// draws the subtitles that go with them.
+struct Show<'a> {
+    shared: &'a Shared,
+    tell: Box<dyn FnMut(Shown) + Send>,
+    tell_lacking: Box<dyn FnMut(Result<Lacking, Missing>) + Send>,
+    blank: Option<Arc<Vec<u8>>>,
+    /// The picture taken last, also when there was something wrong with it.
+    last: Option<(i64, Colours)>,
+    /// What is on the screen.
+    shown: Option<Shown>,
+    buffers: Buffers,
+    upright: Vec<u8>,
+    /// None before there is a script, and when libass is not there.
+    stage: Option<Stage>,
+    failed: bool,
+    /// The fonts are to be looked for, and what was said about them.
+    unsure: bool,
+    lacking: Option<Lacking>,
+}
+
+impl<'a> Show<'a> {
+    fn new(
+        shared: &'a Shared,
+        tell: Box<dyn FnMut(Shown) + Send>,
+        tell_lacking: Box<dyn FnMut(Result<Lacking, Missing>) + Send>,
+    ) -> Self {
+        Show {
+            shared,
+            tell,
+            tell_lacking,
+            blank: None,
+            last: None,
+            shown: None,
+            buffers: Buffers::default(),
+            upright: Vec::new(),
+            stage: None,
+            failed: false,
+            unsure: false,
+            lacking: None,
+        }
+    }
+
+    fn run(&mut self) {
+        while let Some(task) = self.shared.wait(|state| self.task(state)) {
+            match task {
+                Task::Picture(still, colours) => self.picture(&still, colours),
+                Task::Blank(ticks) => {
+                    let info = &self.shared.info;
+                    let pixels = self.blank.clone().unwrap_or_default();
+                    self.last = Some((ticks, info.colours()));
+                    self.show(pixels, (info.width, info.height), ticks);
+                }
+                Task::Edit(script) => self.edit(script),
+                Task::Rest => self.look_for_fonts(),
+            }
+        }
+    }
+
+    /// First the picture: the subtitles that are drawn on it are those of the
+    /// moment, whatever was edited in between.
+    fn task(&self, state: &mut State) -> Option<Task> {
+        let info = &self.shared.info;
+        // The first picture does not wait for the fonts.
+        if (self.shown.is_some() || self.stage.is_some())
+            && let Some(script) = state.script.take()
+        {
+            return Some(Task::Edit(script));
+        }
+        let ticks = state.ticks(info)?;
+        if self.blank.is_some() {
+            let time = state.index.times[state.index.number(ticks).unwrap_or(0) as usize];
+            if self.last.is_none_or(|last| last.0 != time) {
+                return Some(Task::Blank(time));
+            }
+        } else {
             let still = match state.find(ticks) {
-                Some(at) => state.near[at].clone(),
-                None => state.reached.take()?,
+                Some(at) => Some(state.near[at].clone()),
+                None => state.reached.take(),
             };
             state.reached = None;
-            (shown != Some((still.time, state.colours))).then_some((still, state.colours))
-        });
-        let Some((still, colours)) = found else { return };
-        shown = Some((still.time, colours));
-        let Some((image, fixed)) = still.image() else { continue };
+            if let Some(still) = still.filter(|still| self.last != Some((still.time, state.colours))) {
+                return Some(Task::Picture(still, state.colours));
+            }
+        }
+        (self.unsure && self.stage.is_some()).then_some(Task::Rest)
+    }
+
+    fn picture(&mut self, still: &Still, colours: Colours) {
+        let info = &self.shared.info;
+        self.last = Some((still.time, colours));
+        let Some((image, fixed)) = still.image() else { return };
         // The size can change on the way; then the picture is as large as it
         // is, and the window fits it into the same place.
         let bytes = image.width * image.height * 4;
-        let mut pixels = buffers.take(bytes);
-        let Some(out) = Arc::get_mut(&mut pixels) else { continue };
+        let mut pixels = self.buffers.take(bytes);
+        let Some(out) = Arc::get_mut(&mut pixels) else { return };
         let colours = fixed.unwrap_or(colours);
-        let (mut width, mut height) = (image.width, image.height);
+        let mut size = (image.width, image.height);
         // SAFETY: the still keeps the planes, and `image` describes them.
         unsafe {
             if info.turn == Turn::NONE {
                 convert(&image, colours, out);
             } else {
-                upright.resize(bytes, 0);
-                convert(&image, colours, &mut upright);
-                info.turn.apply(&upright, image.width, out);
+                self.upright.resize(bytes, 0);
+                convert(&image, colours, &mut self.upright);
+                info.turn.apply(&self.upright, image.width, out);
             }
         }
         if info.turn.swaps_sides() {
-            std::mem::swap(&mut width, &mut height);
+            size = (size.1, size.0);
         }
-        buffers.0.push(pixels.clone());
-        tell(Shown { width, height, pixels, milliseconds: info.milliseconds(still.time), ticks: still.time });
+        self.buffers.0.push(pixels.clone());
+        self.show(pixels, size, still.time);
+    }
+
+    fn show(&mut self, pixels: Arc<Vec<u8>>, size: (usize, usize), ticks: i64) {
+        let milliseconds = self.shared.info.milliseconds(ticks);
+        let subtitles = self.stage.as_mut().map(|stage| stage.draw(milliseconds, size)).unwrap_or_default();
+        let shown = Shown { width: size.0, height: size.1, pixels, milliseconds, ticks, subtitles };
+        self.shown = Some(shown.clone());
+        (self.tell)(shown);
+    }
+
+    fn edit(&mut self, script: Document) {
+        if self.stage.is_none() && !self.failed {
+            match Libass::new() {
+                Ok(libass) => self.stage = Some(Stage::new(Box::new(libass))),
+                Err(missing) => {
+                    self.failed = true;
+                    (self.tell_lacking)(Err(missing));
+                }
+            }
+        }
+        let Some(stage) = &mut self.stage else { return };
+        stage.set_script(script);
+        self.unsure = true;
+        let Some(shown) = &mut self.shown else { return };
+        let layer = stage.draw(shown.milliseconds, (shown.width, shown.height));
+        if !Arc::ptr_eq(&layer, &shown.subtitles) && layer != shown.subtitles {
+            shown.subtitles = layer;
+            (self.tell)(shown.clone());
+        }
+    }
+
+    fn look_for_fonts(&mut self) {
+        let Some(stage) = &mut self.stage else { return };
+        let shared = self.shared;
+        let started = Instant::now();
+        // A little at a time, so that a video that plays goes on.
+        let fonts =
+            stage.missing_fonts(|| started.elapsed() < Duration::from_millis(5) && shared.lock().script.is_none());
+        let Some(fonts) = fonts else { return };
+        self.unsure = false;
+        let lacking = Lacking { fonts, characters: stage.without_glyph() };
+        if self.lacking.as_ref() != Some(&lacking) {
+            self.lacking = Some(lacking.clone());
+            (self.tell_lacking)(Ok(lacking));
+        }
+    }
+}
+
+impl Blank {
+    fn pixels(&self) -> Vec<u8> {
+        let [red, green, blue] = self.colour;
+        let plain = [red, green, blue, 255];
+        // As much lighter as Aegisub's squares are, or darker where that is
+        // no longer to be seen.
+        let light = self.colour.iter().map(|&part| u32::from(part)).sum::<u32>() > 600;
+        let other = self.colour.map(|part| if light { part.saturating_sub(24) } else { part.saturating_add(24) });
+        let other = [other[0], other[1], other[2], 255];
+        let (width, height) = (self.width.max(1), self.height.max(1));
+        let mut pixels = Vec::with_capacity(width * height * 4);
+        for y in 0..height {
+            for x in 0..width {
+                let odd = self.squares && (x / 8 + y / 8) % 2 == 1;
+                pixels.extend_from_slice(if odd { &other } else { &plain });
+            }
+        }
+        pixels
     }
 }
 

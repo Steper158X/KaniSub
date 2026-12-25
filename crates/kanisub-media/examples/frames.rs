@@ -130,6 +130,7 @@ fn check(path: &Path, hardware: bool, reference: &[(i64, bool, u32)], wrong: &mu
         index: Box::new(move |index: Arc<Index>| {
             let _ = tell_index.send(index.whole);
         }),
+        lacking: Box::new(|_| {}),
     };
     let video = Video::open(path, hardware, None, tellers).unwrap();
     let get = |want: Want, ticks: i64| {

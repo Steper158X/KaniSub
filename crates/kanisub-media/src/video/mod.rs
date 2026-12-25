@@ -19,6 +19,7 @@ use convert::{Colours, Matrix, Turn};
 use index::Clock;
 
 use crate::missing::Missing;
+use crate::subtitles::Layer;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::ffmpeg::pictures::{Pictures, Still, scan};
@@ -131,4 +132,20 @@ pub struct Shown {
     pub milliseconds: i32,
     /// In ticks of the file: the same for the same picture.
     pub ticks: i64,
+    /// What goes over it. An edit brings the same picture with another one.
+    pub subtitles: Arc<Layer>,
+}
+
+/// A video of one colour, to make subtitles without one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Blank {
+    pub width: usize,
+    pub height: usize,
+    /// Pictures a second, as a fraction.
+    pub rate: (i64, i64),
+    pub count: usize,
+    /// Red, green and blue.
+    pub colour: [u8; 3],
+    /// Squares of the colour and one near it.
+    pub squares: bool,
 }

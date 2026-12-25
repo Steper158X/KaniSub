@@ -16,14 +16,21 @@ The first build takes a few minutes. A script and a sound can be given on the co
 
 Theme and language are in the View menu.
 
-AAC, Opus, AC-3 and the sound of video files need FFmpeg, which is not in the repository. This puts an LGPL build of it in `.tools`:
+Videos, their sound, AAC, Opus and AC-3 need FFmpeg, which is not in the repository. This puts an LGPL build of it in `.tools`:
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\ffmpeg\fetch.ps1
 ```
 
-From the source tree KaniSub finds it when `KANISUB_FFMPEG` names the folder `.tools\ffmpeg\bin`; an installed one looks in `ffmpeg` beside the
-program. Without it KaniSub starts and says what is missing when such a file is opened.
+Subtitles are drawn by libass. This builds it there from its source, which needs Visual Studio's C++ tools, ninja and Python and takes a few
+minutes:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\libass\fetch.ps1
+```
+
+`cargo run` finds both. A program started otherwise finds them when `KANISUB_FFMPEG` and `KANISUB_LIBASS` name the folders `.tools\ffmpeg\bin` and
+`.tools\libass\bin`; an installed one looks in `ffmpeg` and `libass` beside itself. Without them KaniSub starts and says what is missing.
 
 ## Check
 
@@ -31,7 +38,7 @@ program. Without it KaniSub starts and says what is missing when such a file is 
 powershell -ExecutionPolicy Bypass -File tools\check.ps1
 ```
 
-Gets FFmpeg if it is not there, then runs formatting, lints, tests, the licence rules (needs `cargo install cargo-deny --locked`) and builds the core and
+Gets FFmpeg and libass if they are not there, then runs formatting, lints, tests, the licence rules (needs `cargo install cargo-deny --locked`) and builds the core and
 the sound for the web.
 
 ## Measure
@@ -44,7 +51,7 @@ results and what they mean. With `--audio FILE` it opens a sound too, played now
 | Path | |
 |---|---|
 | `crates/kanisub-core` | Scripts, editing, undo, search, times, waveform peaks. No interface, no operating system. |
-| `crates/kanisub-media` | Sound: decoding with Symphonia and FFmpeg, peaks, spectrum, playing. Video: exact pictures by number or time. No interface. |
+| `crates/kanisub-media` | Sound: decoding with Symphonia and FFmpeg, peaks, spectrum, playing. Video: exact pictures by number or time, with the subtitles libass draws. No interface. |
 | `crates/kanisub-ui` | The interface. `src/platform` holds everything that differs between machines. |
 | `crates/kanisub` | The Windows program, on nsh's own Direct2D backend. |
 | `crates/kanisub-gpui` | The same interface on nsh's GPUI backend, for comparison. |
