@@ -56,7 +56,7 @@ def cases():
         # From 1.00 to 5.00, and each later one a little later.
         rows = [text if text.startswith(("Dialogue", "Comment")) else line(100 + 13 * n, 500 + 13 * n, text, style) for n, text in enumerate(texts)]
         panel = lambda x, y: (round(x * SIZE[0] / res[0]), round(y * SIZE[1] / res[1]))
-        done = [[a[0], *panel(a[1], a[2]), *(a[3:] or [keys])] if len(a) > 1 else [a[0]] for a in actions]
+        done = [list(a) if a[0] == "pan" else [a[0], *panel(a[1], a[2]), *(a[3:] or [keys])] if len(a) > 1 else [a[0]] for a in actions]
         out.append(dict(name=f"{tool}: {name}", tool=tool, rows=rows, actions=done, res=res, all=all, active=active, frame=FRAME))
 
     def drag(x0, y0, x1, y1, keys=""):
@@ -159,6 +159,13 @@ def cases():
     add("two shapes, a point", "vector_clip", "{\\clip(m 300 200 l 900 200 900 500 m 200 100 l 260 100 260 160)}Text", ("drag",), *drag(260, 160, 280, 240))
     add("several lines", "vector_clip", [V, "{\\pos(3,4)}Two"], ("drag",), ("press", 900, 200, "a"), ("move", 950, 250, "a"), ("release", 950, 250, "a"), all=True)
 
+    # The middle button moves the picture, though all of it shows, by so many
+    # pixels, as far as it goes: 576 and 324 from the middle.
+    for by, (x, y) in {(60, 30): (633, 241), (-200, 0): (733, 301), (5000, 5000): (60, 30), (-5000, -5000): (1220, 690), (5000, -40): (60, 200)}.items():
+        x, y = x + 2 * max(-576, min(576, by[0])), y + 2 * max(-324, min(324, by[1]))
+        add(f"moved by {by}", "clip", C["none"], ("pan", *by), *drag(x, y, x + 24, y + 20))
+    add("moved, then dragged", "drag", P["pos"], ("pan", 60, 30), *drag(760, 420, 853, 361))
+
     # The same with scripts that are not as large as the video, or not as wide.
     for res in ((640, 480), (384, 288), (1920, 1080), (640, 360)):
         x = lambda v: v * res[0] / 1280
@@ -230,6 +237,13 @@ def theirs(exe, case):
                 app.choose(f"video/tool/vclip/{name}")
             elif name == "toggle":
                 app.toggle()
+            elif name == "pan":
+                # The pointer is not really there, and Windows says that it left after each move,
+                # which loses the way of the next. In one burst they come before that.
+                moves = [(wc.WM_MOUSEMOVE, 0, 0, 0), (wc.WM_MBUTTONDOWN, wc.MK_MBUTTON, 0, 0), (wc.WM_MOUSEMOVE, wc.MK_MBUTTON, *rest), (wc.WM_MBUTTONUP, 0, *rest)]
+                for message, held, x, y in moves:
+                    ctypes.windll.user32.SendNotifyMessageW(canvas, message, held, ctypes.c_int32((180 + y & 0xFFFF) << 16 | 320 + x & 0xFFFF).value)
+                send(canvas, 0)
             else:
                 x, y, keys = rest
                 held = (wc.MK_SHIFT if "s" in keys else 0) | (wc.MK_CONTROL if "c" in keys else 0)

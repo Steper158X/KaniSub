@@ -46,13 +46,19 @@ fn main() {
         let rate = Framerate::rational(23976, 1000, false).unwrap();
         let number_of = case["frame"].as_i64().unwrap() as i32;
         let pair = |name: &str| at(number(&case[name][0]), number(&case[name][1]));
-        let frame =
+        let mut frame =
             Frame { start: at(0.0, 0.0), size: pair("shown"), script: pair("res"), panel: pair("shown"), density: 1.0 };
         assert!(rate.time_at(number_of, Rounding::Exact) >= 0);
         let kind = KINDS.iter().find(|(name, _)| *name == text("tool")).unwrap().1;
         let mut tool = Tool::new(kind);
         let mut is_first = true;
         for action in case["actions"].as_array().unwrap() {
+            if action[0] == "pan" {
+                // As far as crates/kanisub-ui/src/video/zoom.rs lets it go.
+                let by = |n: usize, size: f32| number(&action[n]).clamp(-0.9 * size, 0.9 * size);
+                frame.start = at(by(1, frame.size.x), by(2, frame.size.y));
+                continue;
+            }
             let change;
             {
                 let scene = Scene { document: &document, selection: &selection, rate: &rate, number: number_of, frame };

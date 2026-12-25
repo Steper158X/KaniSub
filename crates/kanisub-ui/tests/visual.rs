@@ -216,3 +216,16 @@ fn each_tool_has_its_own_buttons() {
         assert_eq!(there(&desk, "Draw Freehand"), clip, "{key}");
     }
 }
+
+#[test]
+fn the_menu_says_what_a_tool_needs() {
+    // SAFETY: every test sets the same, before anything reads it.
+    unsafe { std::env::set_var("KANISUB_AUDIO", "nowhere") };
+    let mut app = english();
+    choose(&mut app, &["Video", "Visual Tools"]);
+    app.settle();
+    for tool in ["Coordinates and Position", "Drag", "Rotate Z", "Rotate XY", "Scale", "Clip to a Rectangle"] {
+        assert!(app.shows(&format!("{tool} – open a video first")), "{tool}: {:?}", app.screen().texts());
+    }
+    assert!(app.shows("Show the Tools Beside the Picture"));
+}

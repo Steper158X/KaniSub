@@ -160,17 +160,39 @@ def escape():
         hand = Hand(app, (1600, 900), 2)
         app.key("escape", wait=.3)
         app.mouse(0x202, *hand.at(960, 480))
-        # The middle button moves the picture; the right one opens a menu.
-        x, y = hand.at(300, 200)
-        for message, held, dx in ((0x207, 16, 0), (0x200, 16, 60), (0x208, 0, 60)):
-            app.mouse(message, x + dx, y, held)
-        app.shot("v/panned.png", .3)
         hand.click(300, 200, button="right")
         app.shot("v/menu.png", .4)
         app.key("escape", wait=.3)
         app.key("ctrl+s", wait=.5)
         is_good = before == path.read_bytes()
     print("good" if is_good else "BAD ", "a drag that is given up")
+    return is_good
+
+
+def pan():
+    """The middle button moves the picture, though it fits, and the handles with
+    it; what is dragged then goes where the pointer does."""
+    app, path = use("drag", look="-pan", let_go=False)
+    with app:
+        hand = Hand(app, (1600, 900), 2)
+        app.key("escape", wait=.3)
+        app.mouse(0x202, *hand.at(960, 480))
+        app.shot("v/pan-before.png", .3)
+        (x, y), (dx, dy) = hand.at(300, 200), (140, 70)
+        app.mouse(0x207, x, y, 16)
+        for n in range(11):
+            app.mouse(0x200, x + dx * n / 10, y + dy * n / 10, 16)
+            time.sleep(.016)
+        app.mouse(0x208, x + dx, y + dy)
+        hand.left, hand.top = hand.left + dx, hand.top + dy
+        app.shot("v/panned.png", .4)
+        hand.drag((900, 420), (700, 300))
+        app.key("ctrl+s", wait=.5)
+        tag = path.read_text("utf-8-sig").splitlines()[-2].split(",,")[-1]
+        app.shot("v/pan-dragged.png", .3)
+    end = [float(part) for part in tag.split("(")[1].split(",")[2:4]]
+    is_good = abs(end[0] - 700) < 2.5 and abs(end[1] - 300) < 2.5
+    print("good" if is_good else "BAD ", "a drag after the picture was moved", tag)
     return is_good
 
 
@@ -194,7 +216,7 @@ if __name__ == "__main__":
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         jobs = []
         if "undo" in wanted:
-            jobs += [pool.submit(undo, name) for name in TOOLS] + [pool.submit(escape)]
+            jobs += [pool.submit(undo, name) for name in TOOLS] + [pool.submit(escape), pool.submit(pan)]
         if "shots" in wanted:
             for name in TOOLS:
                 jobs += [pool.submit(shots, name, (1600, 900), f"-{language}-{theme}", {"language": language, "theme": theme}) for language, theme in (("en", "light"), ("th", "dark"))]

@@ -372,19 +372,23 @@ fn nothing() -> AnyElement {
 }
 
 fn item(editor: Editor, command: Command) -> AnyElement {
+    let enabled = computed(move || command.enabled(editor));
+    // What is off says why, where that is known.
+    let label = move || match command.reason(editor) {
+        Some(why) => format!("{} – {why}", command.label()),
+        None => command.label(),
+    };
     if untracked(|| command.is_on(editor)).is_some() {
         let is_on = move || command.is_on(editor) == Some(true);
-        return option(move || command.label(), is_on, printed(editor, command), move || command.run(editor))
-            .into_element();
+        return option_if(enabled, label, is_on, printed(editor, command), move || command.run(editor)).into_element();
     }
-    let enabled = computed(move || command.enabled(editor));
     let before = icon(command.icon()).into_element();
     let keys = printed(editor, command);
     menu_item()
         .disabled(move || !enabled.get())
         .on_select(move || command.run(editor))
         .focus(|s| s.bg(HOVER))
-        .child(row(before, move || command.label(), keys, enabled))
+        .child(row(before, label, keys, enabled))
         .into_element()
 }
 
@@ -395,13 +399,23 @@ fn option(
     keys: AnyElement,
     choose: impl Fn() + 'static,
 ) -> impl IntoElement {
-    let always = computed(|| true);
+    option_if(computed(|| true), label, chosen, keys, choose)
+}
+
+fn option_if(
+    enabled: Memo<bool>,
+    label: impl IntoReactive<SharedString>,
+    chosen: impl Fn() -> bool + Clone + 'static,
+    keys: AnyElement,
+    choose: impl Fn() + 'static,
+) -> impl IntoElement {
     let mark = when(chosen.clone(), || icon(Icon::Check)).into_element();
     menu_item()
+        .disabled(move || !enabled.get())
         .checked(move || Some(chosen()))
         .on_select(choose)
         .focus(|s| s.bg(HOVER))
-        .child(row(mark, label, keys, always))
+        .child(row(mark, label, keys, enabled))
 }
 
 pub fn separator() -> impl IntoElement {
