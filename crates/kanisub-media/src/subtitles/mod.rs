@@ -7,6 +7,8 @@
 mod fonts;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod libass;
+#[cfg(not(target_arch = "wasm32"))]
+mod ruler;
 mod stage;
 
 use std::sync::Arc;
@@ -17,6 +19,8 @@ use kanisub_core::document::{Line, Span};
 pub use fonts::families;
 #[cfg(not(target_arch = "wasm32"))]
 pub use libass::Libass;
+#[cfg(not(target_arch = "wasm32"))]
+pub use ruler::{Reach, Ruler};
 pub use stage::Stage;
 
 /// Draws subtitles.

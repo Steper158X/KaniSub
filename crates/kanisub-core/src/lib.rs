@@ -31,6 +31,7 @@ pub mod time;
 pub mod timecodes;
 pub mod timing;
 pub mod widest;
+pub mod width;
 
 pub use document::{ChangeSet, Document, Line, Span};
 pub use format::Format;

@@ -1,0 +1,106 @@
+//! How far lines reach, against the picture itself.
+#![cfg(not(target_arch = "wasm32"))]
+
+use std::sync::Arc;
+
+use kanisub_core::ass;
+use kanisub_core::attachment::Font;
+use kanisub_core::document::{Document, Line, Span};
+use kanisub_media::subtitles::{Libass, Ruler, Stage};
+
+const SIZE: (usize, usize) = (640, 360);
+/// The name of the font in `tests/data`.
+const FONT: &str = "KaniSub Box";
+
+fn script() -> Document {
+    let mut script = ass::template();
+    script.set_value("Script Info", "PlayResX", Some("640"));
+    script.set_value("Script Info", "PlayResY", Some("360"));
+    script.remove(0..script.len());
+    script
+}
+
+fn line(text: &str) -> Line {
+    Line { style: "Default".into(), text: text.into(), ..Line::default() }
+}
+
+fn ruler(script: &Document, fonts: &Arc<Vec<Font>>) -> Ruler {
+    let mut ruler = Ruler::new().unwrap_or_else(|e| panic!("{e}. Run tools/libass/fetch.ps1 first."));
+    assert!(ruler.set(script, fonts, SIZE));
+    ruler
+}
+
+#[test]
+fn as_far_as_on_the_picture() {
+    let script = script();
+    let none = Arc::default();
+    let mut ruler = ruler(&script, &none);
+    let mut stage = Stage::new(Box::new(Libass::new().unwrap()));
+    for text in
+        ["short", "{\\an1}left", "{\\an9\\fs20}right\\Ntwo rows", "one two three four five six seven eight nine ten"]
+    {
+        let line = line(text);
+        let reach = ruler.reach(&line).unwrap();
+        assert!(!reach.is_outside(), "{text}");
+        let mut drawn = script.clone();
+        // Only the letters are drawn.
+        drawn.insert(
+            0,
+            [(Span { start: 0, end: 1000 }, Line { text: format!("{{\\bord0\\shad0}}{text}").into(), ..line })],
+        );
+        stage.set_script(drawn);
+        let layer = stage.draw(500, SIZE);
+        let seen = |column: &usize| {
+            let mut rows = layer.pixels.chunks_exact(layer.width * 4);
+            rows.any(|row| row[column * 4 + 3] >= 64)
+        };
+        let first = layer.x + (0..layer.width).find(seen).unwrap();
+        let last = layer.x + (0..layer.width).rfind(seen).unwrap() + 1;
+        let (left, right) = (reach.left * 640.0, reach.right * 640.0);
+        assert!((left - first as f64).abs() <= 1.5, "{text}: {left} and {first}");
+        assert!((right - last as f64).abs() <= 1.5, "{text}: {right} and {last}");
+    }
+    // Nothing of it was new.
+    assert!(!ruler.set(&script, &none, SIZE));
+}
+
+#[test]
+fn only_what_cannot_be_broken_is_outside() {
+    let mut script = script();
+    let mut style = script.styles().remove(0);
+    style.size = 24.0;
+    script.set_style(0, &style);
+    let mut ruler = ruler(&script, &Arc::default());
+    let long = "เมื่อวานนี้ฉันไปเดินเล่นที่ตลาดกับเพื่อนแล้วเจอร้านขายขนมที่อร่อยมาก".repeat(2);
+    let reach = ruler.reach(&line(&long)).unwrap();
+    assert!(reach.left < -0.1 && reach.right > 1.1, "{reach:?}");
+    // The same row at one side leaves the picture at the other.
+    let reach = ruler.reach(&line(&format!("{{\\an1}}{long}"))).unwrap();
+    assert!(reach.left > 0.0 && reach.right > 1.3, "{reach:?}");
+    let spaced = long.replace("ที่", " ที่");
+    assert!(!ruler.reach(&line(&spaced)).unwrap().is_outside());
+    assert!(ruler.reach(&line(&format!("{{\\q2}}{spaced}"))).unwrap().is_outside());
+    // Signs, and what does not show.
+    assert_eq!(ruler.reach(&line(&format!("{{\\pos(320,100)}}{long}"))), None);
+    assert_eq!(ruler.reach(&line("{\\alpha&HFF&\\3a&HFF&}gone")), None);
+    // The style, and the resolution.
+    style.size = 8.0;
+    script.set_style(0, &style);
+    assert!(ruler.set(&script, &Arc::default(), SIZE));
+    assert!(!ruler.reach(&line(&long)).unwrap().is_outside());
+    script.set_value("Script Info", "PlayResX", Some("160"));
+    script.set_value("Script Info", "PlayResY", Some("90"));
+    assert!(ruler.set(&script, &Arc::default(), SIZE));
+    assert!(ruler.reach(&line(&long)).unwrap().is_outside());
+}
+
+#[test]
+fn a_font_that_is_not_here_is_not_judged() {
+    let script = script();
+    let mut ruler = ruler(&script, &Arc::default());
+    let text = line(&format!("{{\\fn{FONT}}}{}", "a".repeat(200)));
+    assert_eq!(ruler.reach(&text), None);
+    let font = Font { name: "box.ttf".into(), data: Arc::new(include_bytes!("data/box.ttf").to_vec()) };
+    assert!(ruler.set(&script, &Arc::new(vec![font]), SIZE));
+    assert!(ruler.reach(&text).unwrap().is_outside());
+}
