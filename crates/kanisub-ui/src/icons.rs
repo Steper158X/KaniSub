@@ -32,7 +32,7 @@ icons! {
     SortStart = "arrow-down-narrow-wide", SortEnd = "arrow-down-wide-narrow", SortName = "arrow-down-a-z",
     Layers = "layers", InsertAfter = "between-horizontal-end", InsertBefore = "between-horizontal-start",
     SaveAs = "save-all", Recover = "file-clock", Charset = "file-type", FindNext = "text-search", Replace = "replace", Filter = "list-filter",
-    Shift = "clock-plus", Wand = "wand-sparkles", Menu = "menu", SelectAll = "list-checks",
+    Shift = "clock-plus", Wand = "wand-sparkles", Menu = "menu", Properties = "file-cog", SelectAll = "list-checks",
     FrameNext = "step-forward", FrameBack = "step-back", EdgeNext = "chevron-last",
     EdgeBack = "chevron-first", Forward = "fast-forward", Rewind = "rewind", Locate = "locate", Slider = "text-cursor-input",
     ToFrame = "clock-arrow-right", History = "history", Erase = "eraser", Quote = "text-quote", Quit = "log-out", Info = "info",

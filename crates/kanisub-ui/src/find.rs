@@ -14,7 +14,7 @@ use crate::{
     editor::{Caret, Editor, Status, Why},
     icons::{Icon, icon},
     platform::{settings as store, work},
-    settings::kept,
+    settings::{Kept, Settings, kept},
     theme::*,
     tool::{self, Action, Dock, Panel, Tool, choices, group, one, switch},
     widgets::{field, icon_button, one_line, popup},
@@ -23,20 +23,19 @@ use crate::{
 /// How long looking may take. A browser stands still meanwhile.
 const LIMIT: Duration = Duration::from_secs(if cfg!(target_arch = "wasm32") { 2 } else { 10 });
 
-/// Texts that are kept to look for again, as many as Aegisub keeps.
-const MOST_KEPT: usize = 16;
-
 /// Texts used before, the last one first.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Recent {
     key: &'static str,
     all: Signal<Vec<String>>,
+    /// How many are kept.
+    most: Kept<u32>,
 }
 
 impl Recent {
-    pub fn load(key: &'static str) -> Self {
+    pub fn load(key: &'static str, most: Kept<u32>) -> Self {
         let kept = store::read(key).and_then(|kept| serde_json::from_str(&kept).ok());
-        Recent { key, all: signal(kept.unwrap_or_default()) }
+        Recent { key, all: signal(kept.unwrap_or_default()), most }
     }
 
     pub fn add(&self, text: &str) {
@@ -46,7 +45,7 @@ impl Recent {
         self.all.update(|all| {
             all.retain(|other| other != text);
             all.insert(0, text.to_owned());
-            all.truncate(MOST_KEPT);
+            all.truncate(self.most.get_untracked() as usize);
         });
         store::write(self.key, serde_json::json!(self.all.get_untracked()).to_string());
     }
@@ -79,7 +78,7 @@ pub struct Finding {
 }
 
 impl Finding {
-    pub fn load() -> Self {
+    pub fn load(settings: Settings) -> Self {
         Finding {
             find: signal(String::new()),
             with: signal(String::new()),
@@ -91,8 +90,8 @@ impl Finding {
             skip_tags: *kept("find_skip_tags", false),
             part: *kept("find_part", 0),
             limit: *kept("find_limit", 0),
-            finds: Recent::load("find_recent"),
-            withs: Recent::load("replace_recent"),
+            finds: Recent::load("find_recent", settings.recent_texts),
+            withs: Recent::load("replace_recent", settings.recent_texts),
             found: signal(None),
             is_busy: signal(false),
         }
@@ -290,7 +289,15 @@ pub fn recent_field(value: Signal<String>, recent: Recent, name: fn() -> String,
         .auto_focus(is_first)
         .text_size(px(12.0));
     let list = select()
-        .items(move || recent.all.get().into_iter().map(|text| SelectItem::new(text.clone(), text)).collect::<Vec<_>>())
+        .items(move || {
+            recent
+                .all
+                .get()
+                .into_iter()
+                .take(recent.most.get() as usize)
+                .map(|text| SelectItem::new(text.clone(), text))
+                .collect::<Vec<_>>()
+        })
         .value(|| None::<SharedString>)
         .on_change(move |next: &Option<SharedString>| {
             if let Some(next) = next {
@@ -313,7 +320,7 @@ pub fn recent_field(value: Signal<String>, recent: Recent, name: fn() -> String,
         .render_item(|item: &SelectEntry| {
             text(item.title.clone()).text_size(SMALL).text_color(TEXT).px(px(8.0)).py(px(4.0))
         });
-    let has_any = move || recent.all.with(|all| !all.is_empty());
+    let has_any = move || recent.most.get() > 0 && recent.all.with(|all| !all.is_empty());
     let list = view().h_full().style_when(move || !has_any(), |s| s.hidden()).child(list);
     group(name, field().h(px(26.0)).child(input).child(list))
 }

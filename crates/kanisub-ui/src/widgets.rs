@@ -161,8 +161,19 @@ pub fn small_button(
     enabled: impl Fn() -> bool + 'static,
     on_press: impl Fn() + 'static,
 ) -> impl IntoElement {
+    named_button(label.clone(), label, enabled, on_press)
+}
+
+/// The same, called `name` where the word on it is not enough.
+pub fn named_button(
+    label: impl Fn() -> String + 'static,
+    name: impl Fn() -> String + 'static,
+    enabled: impl Fn() -> bool + 'static,
+    on_press: impl Fn() + 'static,
+) -> impl IntoElement {
     let enabled = computed(enabled);
     button()
+        .accessibility_label(move || Some(SharedString::from(name())))
         .on_press(on_press)
         .disabled(move || !enabled.get())
         .h(FIELD)

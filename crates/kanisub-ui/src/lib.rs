@@ -23,6 +23,7 @@ mod menu;
 pub mod platform;
 mod post;
 mod preferences;
+mod properties;
 mod recovery;
 mod scripts;
 mod select;

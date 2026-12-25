@@ -157,6 +157,17 @@ fn what_was_chosen_is_in_effect_after_a_start() {
         ["C:/a.ass", "C:/b.ass", "C:/c.ass"].into_iter().filter(|file| app.shows(file)).count()
     };
     assert_eq!([recent("2"), recent("16")], [2, 3]);
+    // What was looked for.
+    let recent = |most: &str| {
+        let mut app = with(&[("recent_texts", most), ("find_recent", r#"["looked-a","looked-b","looked-c"]"#)]);
+        key(&mut app, "ctrl+f");
+        if app.press("label:Used before").is_err() {
+            return 0;
+        }
+        app.settle();
+        ["looked-a", "looked-b", "looked-c"].into_iter().filter(|text| app.shows(text)).count()
+    };
+    assert_eq!([recent("0"), recent("2"), recent("16")], [0, 2, 3]);
 }
 
 /// The file is there, whatever is in it.

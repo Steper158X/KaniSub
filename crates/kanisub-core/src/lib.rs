@@ -12,6 +12,7 @@ pub mod original;
 pub mod peaks;
 pub mod plain;
 pub mod post;
+pub mod properties;
 pub mod recovery;
 pub mod scenes;
 pub mod script;

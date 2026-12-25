@@ -22,7 +22,7 @@
 | General | Automatically load linked files | มี | ถาม เปิด หรือไม่เปิด |
 | General | Undo levels | ไม่มี | จำกัดด้วยหน่วยความจำ 256 MB แทนจำนวนขั้น |
 | General | Files (recently used) | มี | |
-| General | Find/Replace (recently used) | ไม่ทำ | จำ 16 รายการเท่าค่าเริ่มต้นของ Aegisub เสมอ |
+| General | Find/Replace (recently used) | มี | ใช้กับช่องค้นหา แทนที่ และเลือกบรรทัด |
 | Default styles | คลัง style ต่อรูปแบบไฟล์ | ภายหลัง | มากับงาน style |
 | Audio | Default mouse wheel to zoom | มี | |
 | Audio | Lock scroll on cursor | ภายหลัง | จอเสียงยังไม่เลื่อนตามขณะเล่น |
@@ -48,7 +48,7 @@
 | Video | Default zoom | ไม่มี | ภาพพอดีกับแผงและจำขนาดแผง |
 | Video | Fast jump step | มี | |
 | Video | Screenshot save path | ภายหลัง | ยังไม่มีการบันทึกภาพ |
-| Video | Script/Layout resolution, match video resolution, matrix | ภายหลัง | ตั้งต่อไฟล์ในคุณสมบัติสคริปต์ และเอาจากวิดีโอได้เมื่อกด ยังไม่ถามเองเมื่อไม่ตรงกับวิดีโอ |
+| Video | Script/Layout resolution, match video resolution, matrix | ภายหลัง | ตั้งต่อไฟล์ใน[คุณสมบัติสคริปต์](script-properties.md) และเอาจากวิดีโอได้เมื่อกด ยังไม่ถามเองเมื่อไม่ตรงกับวิดีโอ |
 | Interface | Enable call tips | ภายหลัง | ยังไม่มีคำใบ้ของแท็ก |
 | Interface | Overwrite in time boxes | ไม่มี | พิมพ์ทับเสมอ ตามค่าเริ่มต้น |
 | Interface | Shift+Enter adds \n | มี | |

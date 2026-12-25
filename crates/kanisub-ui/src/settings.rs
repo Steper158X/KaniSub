@@ -67,8 +67,9 @@ impl Tags {
 const VERSION: u32 = 1;
 
 /// The least and the most of the numbers.
-const LIMITS: [(&str, i64, i64); 14] = [
+const LIMITS: [(&str, i64, i64); 15] = [
     ("recent_files", 0, 50),
+    ("recent_texts", 0, 50),
     ("row_limit", 1, 999),
     ("cps_warning", 1, 99),
     ("cps_error", 1, 99),
@@ -216,6 +217,8 @@ pub struct Settings {
     pub linked_files: Kept<LinkedFiles>,
     /// How many files the menu remembers.
     pub recent_files: Kept<u32>,
+    /// How many texts each field for searching remembers.
+    pub recent_texts: Kept<u32>,
     /// The picture and the sound of each line come with it while translating.
     pub see_line: Kept<bool>,
     pub hear_line: Kept<bool>,
@@ -289,6 +292,7 @@ impl Settings {
             page: kept("preferences_page", Page::General),
             linked_files: kept("linked_files", LinkedFiles::Ask),
             recent_files: kept("recent_files", 16),
+            recent_texts: kept("recent_texts", 16),
             see_line: kept("see_line", true),
             hear_line: kept("hear_line", false),
             next_on_commit: kept("next_on_commit", true),

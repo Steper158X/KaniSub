@@ -11,7 +11,7 @@ use nsh_core::prelude::*;
 use crate::{
     editor::{Editor, Status},
     find::{Recent, mistake, part, recent_field, wrong},
-    settings::kept,
+    settings::{Settings, kept},
     tool::{self, Action, Dock, Panel, choices, group, one, switch},
     widgets,
 };
@@ -34,10 +34,10 @@ pub struct Choosing {
 const WAYS: [Way; 3] = [Way::Exact, Way::Contains, Way::Regex];
 
 impl Choosing {
-    pub fn load() -> Self {
+    pub fn load(settings: Settings) -> Self {
         Choosing {
             text: *kept("select_text", String::new()),
-            recent: Recent::load("select_recent"),
+            recent: Recent::load("select_recent", settings.recent_texts),
             lacks: *kept("select_lacks", 0),
             match_case: *kept("select_match_case", false),
             way: *kept("select_way", 1),
