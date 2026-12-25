@@ -46,7 +46,7 @@ fn open(app: &mut Headless, file: &Path, says: &str) {
 
 /// To the translation view, with the keyboard in its field.
 fn translate(app: &mut Headless) {
-    app.press("label:Translation").unwrap();
+    app.press_key("mod+f5").unwrap();
     see(app, "Show each line's picture");
     // It gives its field the keyboard a moment later.
     if app.run_for(Duration::from_millis(40)).is_err() {

@@ -470,6 +470,9 @@ impl Command {
             SnapEnd => &[("mod+4", Everywhere)],
             MoveToFrame => &[("mod+6", Everywhere)],
             Preferences => &[("alt+o", Everywhere)],
+            // Aegisub has no keys for these.
+            Arrange(Layout::Full) => &[("mod+f4", Everywhere)],
+            Arrange(Layout::Translation) => &[("mod+f5", Everywhere)],
             Translate(what) => match what {
                 Translate::Commit => &[("enter", Translation)],
                 Translate::Preview => &[("f8", Translation)],
