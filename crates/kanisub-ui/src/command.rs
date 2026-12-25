@@ -712,6 +712,14 @@ impl Command {
         }
     }
 
+    /// Why it is off, for one that says so.
+    pub fn reason(self, editor: Editor) -> Option<String> {
+        match self {
+            Video(Picture::Visual(what)) => what.reason(editor),
+            _ => None,
+        }
+    }
+
     /// Whether it is on, for one that is switched.
     pub fn is_on(self, editor: Editor) -> Option<bool> {
         match self {

@@ -26,6 +26,18 @@ pub struct Area {
     pub height: f64,
 }
 
+/// How far a picture goes from the middle and still leaves no gap at a side
+/// that it can fill.
+fn filling(panel: f64, size: f64) -> f64 {
+    ((size - panel) / 2.0).max(0.0)
+}
+
+/// How far it can be moved: a tenth of the panel always shows some of it, as
+/// in Aegisub, so that handles beside it can be reached at any size.
+fn farthest(panel: f64, size: f64) -> f64 {
+    0.5 * size + 0.4 * panel
+}
+
 impl Zoom {
     /// How much larger than it is the `picture` shows in the `panel`.
     pub fn scale(self, picture: Size, panel: Size) -> f64 {
@@ -39,8 +51,7 @@ impl Zoom {
         let scale = self.scale(picture, panel);
         let (width, height) = ((picture.0 * scale).round(), (picture.1 * scale).round());
         let place = |panel: f64, size: f64, away: f64| {
-            // What is larger than the panel leaves no gap at its side.
-            let most = ((size - panel) / 2.0).max(0.0);
+            let most = farthest(panel, size);
             ((panel - size) / 2.0 + away.clamp(-most, most)).round()
         };
         Area { left: place(panel.0, width, self.away.0), top: place(panel.1, height, self.away.1), width, height }
@@ -50,14 +61,15 @@ impl Zoom {
     pub fn moved(self, by: Size, picture: Size, panel: Size) -> Self {
         let from = self.area(picture, panel);
         let away = |panel: f64, start: f64, size: f64, by: f64| {
-            let most = ((size - panel) / 2.0).max(0.0);
+            let most = farthest(panel, size);
             (start + by - (panel - size) / 2.0).clamp(-most, most)
         };
         let away = (away(panel.0, from.left, from.width, by.0), away(panel.1, from.top, from.height, by.1));
         Zoom { away, ..self }
     }
 
-    /// Another size, with what is at `point` of the panel still there.
+    /// Another size, with what is at `point` of the panel still there. One
+    /// that left no gap leaves none now either; one moved farther stays so.
     pub fn at(self, percent: Option<f64>, point: Size, picture: Size, panel: Size) -> Self {
         let from = self.area(picture, panel);
         let percent = percent.map(|percent| percent.clamp(LEAST, MOST));
@@ -74,7 +86,16 @@ impl Zoom {
             shift(point.0, from.left, from.width, to.left, to.width),
             shift(point.1, from.top, from.height, to.top, to.height),
         );
-        new.moved(by, picture, panel)
+        let new = new.moved(by, picture, panel);
+        let held = |away: f64, before: f64, panel: f64, old: f64, size: f64| {
+            let most = if before.abs() <= filling(panel, old) + 1.0 { filling(panel, size) } else { f64::MAX };
+            away.clamp(-most, most)
+        };
+        let away = (
+            held(new.away.0, self.away.0, panel.0, from.width, to.width),
+            held(new.away.1, self.away.1, panel.1, from.height, to.height),
+        );
+        Zoom { away, ..new }
     }
 
     /// The size `by` steps on from this one.
@@ -132,12 +153,25 @@ mod tests {
     }
 
     #[test]
-    fn a_picture_leaves_no_gap() {
-        let zoom = Zoom { percent: Some(100.0), ..Zoom::default() }.moved((5000.0, -5000.0), PICTURE, PANEL);
-        let area = zoom.area(PICTURE, PANEL);
-        assert_eq!((area.left, area.top), (0.0, 700.0 - 1080.0));
-        // One that is smaller than the panel stays in its middle.
-        let small = Zoom { percent: Some(25.0), ..Zoom::default() }.moved((50.0, 50.0), PICTURE, PANEL);
-        assert_eq!(small.away, (0.0, 0.0));
+    fn a_picture_that_fits_can_be_moved_too() {
+        let moved = Zoom::default().moved((60.0, -30.0), PICTURE, PANEL);
+        assert_eq!(moved.area(PICTURE, PANEL), Area { left: 60.0, top: 50.0, width: 960.0, height: 540.0 });
+        // A tenth of the panel keeps some of it.
+        let far = Zoom::default().moved((5000.0, -5000.0), PICTURE, PANEL).area(PICTURE, PANEL);
+        assert_eq!((far.left, far.top + far.height), (960.0 * 0.9, 70.0));
+        // As large as the panel lets it be is in the middle again.
+        assert_eq!(moved.at(None, (1.0, 1.0), PICTURE, PANEL), Zoom::default());
+    }
+
+    #[test]
+    fn zooming_leaves_no_gap_where_there_was_none() {
+        let corner = (0.0, 80.0);
+        let large = Zoom::default().at(Some(100.0), corner, PICTURE, PANEL);
+        let area = large.area(PICTURE, PANEL);
+        assert_eq!((area.left, area.top), (0.0, 0.0));
+        assert_eq!(large.at(Some(25.0), corner, PICTURE, PANEL).away, (0.0, 0.0));
+        // One that was moved aside stays under the pointer.
+        let aside = Zoom::default().moved((200.0, 0.0), PICTURE, PANEL).at(Some(100.0), (200.0, 80.0), PICTURE, PANEL);
+        assert_eq!(aside.area(PICTURE, PANEL).left, 200.0);
     }
 }
