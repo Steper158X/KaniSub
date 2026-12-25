@@ -32,7 +32,7 @@ fn name(sound: &Sound) -> Option<String> {
 }
 
 /// FNV-1a: the same in every version of KaniSub.
-fn hash(name: &str) -> u64 {
+pub(crate) fn hash(name: &str) -> u64 {
     name.bytes().fold(0xCBF2_9CE4_8422_2325, |hash, b| (hash ^ u64::from(b)).wrapping_mul(0x100_0000_01B3))
 }
 

@@ -44,7 +44,7 @@ results and what they mean. With `--audio FILE` it opens a sound too, played now
 | Path | |
 |---|---|
 | `crates/kanisub-core` | Scripts, editing, undo, search, times, waveform peaks. No interface, no operating system. |
-| `crates/kanisub-media` | Sound: decoding with Symphonia and FFmpeg, peaks, spectrum, playing. No interface. |
+| `crates/kanisub-media` | Sound: decoding with Symphonia and FFmpeg, peaks, spectrum, playing. Video: exact pictures by number or time. No interface. |
 | `crates/kanisub-ui` | The interface. `src/platform` holds everything that differs between machines. |
 | `crates/kanisub` | The Windows program, on nsh's own Direct2D backend. |
 | `crates/kanisub-gpui` | The same interface on nsh's GPUI backend, for comparison. |

@@ -5,6 +5,8 @@
 //! one that happens to be on `PATH`.
 
 pub mod abi;
+mod input;
+pub(crate) mod pictures;
 mod source;
 
 use std::ffi::{CStr, c_char, c_int};
