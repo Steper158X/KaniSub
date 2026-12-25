@@ -606,6 +606,20 @@ pub(crate) async fn start(editor: Editor) {
             }
             spread(taken)
         }
+        // How wide all lines are, each time for another picture.
+        "wide" => {
+            let mut taken = Vec::new();
+            for n in 0..3 {
+                let start = nsh_core::time::now();
+                editor.wide.check_anew((1920, 1080 + n));
+                nsh_core::element::timer(Duration::from_millis(50)).await;
+                while !editor.wide.is_over() {
+                    nsh_core::element::timer(Duration::from_millis(5)).await;
+                }
+                taken.push(ms(nsh_core::time::now() - start));
+            }
+            spread(taken)
+        }
         "shift_frames" => tool(editor, 20, |n| editor.shift_by_frames(n as i32 + 1)).await,
         "post" => tool(editor, 20, |_| crate::post::process(editor, Default::default())).await,
         "drag" | "drag_waits" => until_drawn(100, nothing, drag).await,

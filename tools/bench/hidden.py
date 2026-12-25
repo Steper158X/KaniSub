@@ -50,7 +50,10 @@ class App(measure_aegisub.App):
             if win32gui.IsWindowVisible(window) and win32process.GetWindowThreadProcessId(window)[1] == self.p.pid:
                 out.append(window)
             return True
-        win32gui.EnumWindows(look, None)  # those of this thread's desktop
+        try:
+            win32gui.EnumWindows(look, None)  # those of this thread's desktop
+        except win32gui.error:
+            pass  # there are none yet
         return out
 
     def close(self):

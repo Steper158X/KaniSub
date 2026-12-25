@@ -109,7 +109,7 @@ pub fn picture(script: &Document) -> Option<(usize, usize)> {
 
 /// A script for a file that has no styles, as SRT, with the smallest letters
 /// that players are known to show such a file in at first: mpv's 38 of 720.
-/// FFmpeg has 40, VLC 45, and mpv had 55 until 2024. A line that is too wide
+/// FFmpeg has 40, and mpv had 55 until 2024. A line that is too wide
 /// even so is too wide for everybody.
 pub fn smallest(script: &Document) -> Document {
     let mut script = script.without_lines();

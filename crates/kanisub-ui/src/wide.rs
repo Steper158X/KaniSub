@@ -173,6 +173,11 @@ impl Wide {
             && self.widths.with_untracked(|widths| widths.as_ref().is_some_and(|widths| widths.left() == 0))
     }
 
+    /// Forgets what is known, for the measurements.
+    pub fn check_anew(self, size: (usize, usize)) {
+        self.picture.set(Some((size, false)));
+    }
+
     /// Breaks these lines, or all that are too wide, away from the interface.
     async fn fit(self, editor: Editor, only: bool, stop: Arc<AtomicBool>) -> Option<Found> {
         let speller = editor.spelling.ready().await?;
