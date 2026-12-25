@@ -5,6 +5,7 @@ use std::{cell::Cell, collections::HashMap, rc::Rc, time::Duration};
 use nsh_core::{AccessibilityValue, TouchEvent, TouchPhase, prelude::*};
 
 use crate::{
+    command::Command,
     dialogs::label,
     editor::Editor,
     hotkeys::{Hotkey, Refused, Stroke, Where, recorder, refused},
@@ -182,15 +183,24 @@ pub fn hotkey_list(editor: Editor, words: Vec<String>) -> View {
             view_ref.focus();
         });
     };
+    // Its first row, one without a key too.
+    let own = move |command: Command| {
+        items.with_untracked(|items| {
+            let of = |item: &Item| match item {
+                Item::One(one) if one.command == command => Some(one.clone()),
+                _ => None,
+            };
+            items.iter().find_map(of)
+        })
+    };
     let remove = move || {
         let Some(Hotkey { command, place, stroke: Some(stroke) }) = chosen.get_untracked() else { return };
         let row = untracked(|| at.get()).unwrap_or(0);
         keys.take(command, place, &stroke);
-        let bare = Hotkey { command, place, stroke: None };
-        if items.with_untracked(|items| items.contains(&Item::One(bare.clone()))) {
-            choose(Some(bare));
-        } else {
-            go(row, true);
+        // It stays with the command, so that this can be taken back.
+        match own(command) {
+            Some(one) => choose(Some(one)),
+            None => go(row, true),
         }
         back();
     };
@@ -359,14 +369,7 @@ pub fn hotkey_list(editor: Editor, words: Vec<String>) -> View {
                     move || {
                         let Some(one) = chosen.get_untracked() else { return };
                         keys.reset(one.command);
-                        let own = items.with_untracked(|items| {
-                            let of = |item: &Item| match item {
-                                Item::One(own) if own.command == one.command => Some(own.clone()),
-                                _ => None,
-                            };
-                            items.iter().find_map(of)
-                        });
-                        choose(own);
+                        choose(own(one.command));
                         back();
                     },
                 )),
