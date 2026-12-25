@@ -46,13 +46,13 @@ def enter():
 class Hidden:
     """A program there, with what `subprocess.Popen` offers of it. That one knows no desktops."""
 
-    def __init__(self, line, env, log):
+    def __init__(self, line, env, log, folder=None):
         start, out = win32process.STARTUPINFO(), msvcrt.get_osfhandle(log.fileno())
         os.set_handle_inheritable(out, True)
         start.lpDesktop, start.dwFlags = DESKTOP, win32con.STARTF_USESTDHANDLES
         start.hStdInput, start.hStdOutput, start.hStdError = 0, out, out
         self.handle, _, self.pid, _ = win32process.CreateProcess(
-            None, subprocess.list2cmdline(line), None, None, True, win32con.CREATE_UNICODE_ENVIRONMENT, env, None, start)
+            None, subprocess.list2cmdline(line), None, None, True, win32con.CREATE_UNICODE_ENVIRONMENT, env, folder, start)
 
     def poll(self):
         code = win32process.GetExitCodeProcess(self.handle)
@@ -67,17 +67,24 @@ class Hidden:
 
 
 class App:
-    def __init__(self, name, *files, exe=ROOT / "target/quick/kanisub.exe", size=(1600, 900), **settings):
+    def __init__(self, name, *files, exe=ROOT / "target/quick/kanisub.exe", size=(1600, 900), bare=False, first=False, **settings):
+        """`bare` starts it in its own folder with nothing in the environment but Windows, `first` without any settings."""
         enter()
         data = OUT / f"data-{name}"
         shutil.rmtree(data, ignore_errors=True)
         data.mkdir(parents=True)
         kept = {"language": "en", "theme": "light"} | {k: v if isinstance(v, str) else json.dumps(v) for k, v in settings.items()}
-        (data / "storage.json").write_text(json.dumps(kept, ensure_ascii=False), "utf-8")
+        if not first:
+            (data / "storage.json").write_text(json.dumps(kept, ensure_ascii=False), "utf-8")
         env = dict(os.environ) | {"KANISUB_DATA": str(data), "KANISUB_BACKGROUND": "1", "KANISUB_AUDIO": "nowhere", "RUST_LOG": "info",
                             "KANISUB_FFMPEG": str(ROOT / ".tools/ffmpeg/bin"), "KANISUB_LIBASS": str(ROOT / ".tools/libass/bin")}
+        if bare:
+            windows = os.environ["SystemRoot"]
+            env = {"SystemRoot": windows, "windir": windows, "SystemDrive": windows[:2], "PATH": f"{windows}\\system32;{windows}",
+                   **{name: str(data) for name in ("APPDATA", "LOCALAPPDATA", "USERPROFILE", "TEMP", "TMP")},
+                   **{name: env[name] for name in ("KANISUB_DATA", "KANISUB_BACKGROUND", "KANISUB_AUDIO", "RUST_LOG")}}
         self.data, self.log = data, open(OUT / f"{name}.log", "wb")
-        self.p = Hidden([str(exe), *map(str, files)], env, self.log)
+        self.p = Hidden([str(exe), *map(str, files)], env, self.log, str(pathlib.Path(exe).parent) if bare else None)
         end = time.time() + 20
         # Windows can lay one of its own for the input language over a program.
         while not (found := [h for h in self.windows() if win32gui.GetWindowText(h).endswith("KaniSub")]):

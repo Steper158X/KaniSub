@@ -33,6 +33,15 @@ powershell -ExecutionPolicy Bypass -File tools\libass\fetch.ps1
 `cargo run` finds both. A program started otherwise finds them when `KANISUB_FFMPEG` and `KANISUB_LIBASS` name the folders `.tools\ffmpeg\bin` and
 `.tools\libass\bin`; an installed one looks in `ffmpeg` and `libass` beside itself. Without them KaniSub starts and says what is missing.
 
+## A folder to open with a double click
+
+```
+powershell -ExecutionPolicy Bypass -File tools\win\portable.ps1
+```
+
+Builds what is checked out and fills `dist\KaniSub` with the program, FFmpeg, libass and the licences. The folder works anywhere, on a Windows without
+Rust or the Visual C++ runtime. Run it again after changes, with KaniSub closed.
+
 ## Check
 
 ```

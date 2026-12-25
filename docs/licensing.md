@@ -139,6 +139,8 @@ FriBidi build จาก source ที่ไม่แก้ด้วย `tools/li
 
 บนเว็บ FriBidi อยู่ใน WASM ของ libass ให้ทำเป็นไฟล์ `.wasm` แยก และแจก source กับวิธี build เพื่อให้เปลี่ยนไฟล์นั้นได้
 
+โฟลเดอร์จาก `tools/win/portable.ps1` แนบทั้งหมดนี้ไว้ใน `licences` แล้ว รวม `THIRD-PARTY-NOTICES.txt` ที่ `tools/win/notices.py` สร้างจาก crate ที่อยู่ในโปรแกรมจริง **ยังขาด** ข้อความสัญญาของไลบรารีที่ BtbN รวมไว้ใน DLL ของ FFmpeg (เช่น dav1d, libvpx, Opus) ตอนนี้มีเพียงรายชื่อและที่อยู่ของ source ต้องแนบให้ครบ หรือ build FFmpeg เองให้เล็กลง ก่อนแจกให้คนอื่น
+
 ## เงื่อนไข MPL-2.0
 
 ใช้กับ `symphonia` และ `spellbook` (และ `imbl` ถ้าเลือก):

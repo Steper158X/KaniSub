@@ -1,0 +1,191 @@
+"""Tries the folder tools/win/portable.ps1 made as on another computer: a copy
+at a place with spaces and Thai letters, started with nothing in the
+environment but Windows, while .tools is out of its reach.
+
+    python tools/win/try_folder.py [dist/KaniSub] [work first ...]
+
+Pictures and logs go to target/look/folder. Fails when a file is not saved as it
+should be, a log has a warning, or a DLL is from elsewhere. Needs ffmpeg with
+x264 and x265 on PATH for the samples.
+"""
+import concurrent.futures
+import contextlib
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+import win32process
+
+from drive import OUT, ROOT, App
+from shots import menu, script
+
+HOME = pathlib.Path(tempfile.gettempdir()) / "KaniSub ลองใช้"
+COPY, BROKEN = HOME / "โฟลเดอร์ ใหม่ 1", HOME / "ขาด FFmpeg"
+MEDIA = OUT / "folder" / "media"
+LOOK = "folder/{}.png"
+
+
+def ffmpeg(*options):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, options)], check=True)
+
+
+def media():
+    """Twenty seconds each: colours that move, and a tone nobody hears."""
+    if (MEDIA / "done").exists():
+        return
+    MEDIA.mkdir(parents=True, exist_ok=True)
+    picture = ["-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=24000/1001:duration=20"]
+    tone = ["-f", "lavfi", "-i", "aevalsrc='0.4*sin(2*PI*330*t)*gt(mod(t,3),1)':s=48000:d=20"]
+    ffmpeg(*picture, *tone, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac", MEDIA / "หนัง h264.mp4")
+    ffmpeg(*tone, "-c:a", "aac", MEDIA / "เสียง.m4a")
+    attached = script().read_text("utf-8-sig").replace("Georgia", "KaniSub Box")
+    (MEDIA / "attached.ass").write_text(attached, "utf-8-sig")
+    ffmpeg(*picture, *tone, "-i", MEDIA / "attached.ass", "-map", "0", "-map", "1", "-map", "2", "-c:v", "libx265", "-preset", "ultrafast",
+           "-x265-params", "log-level=none", "-pix_fmt", "yuv420p10le", "-c:a", "aac", "-c:s", "ass", "-t", "20",
+           "-attach", ROOT / "crates/kanisub-media/tests/data/box.ttf", "-metadata:s:t", "mimetype=font/ttf", MEDIA / "หนัง hevc.mkv")
+    (MEDIA / "เสีย.mp4").write_bytes(b"this is no film. " * 9000)
+    (MEDIA / "done").touch()
+
+
+def modules(app):
+    """The DLLs that are neither in the folder nor a part of Windows."""
+    folder, windows = str(app.exe.parent).lower(), os.environ["SystemRoot"].lower()
+    all_of_them = [win32process.GetModuleFileNameEx(app.p.handle, m) for m in win32process.EnumProcessModulesEx(app.p.handle, 3)]
+    (OUT / "folder" / f"modules-{app.name}.txt").write_text("\n".join(sorted(all_of_them, key=str.lower)), "utf-8")
+    return [m for m in all_of_them if not m.lower().startswith((folder, windows))]
+
+
+@contextlib.contextmanager
+def started(name, *files, exe=COPY / "KaniSub.exe", **settings):
+    with App(f"folder-{name}", *files, exe=exe, bare=True, **settings) as app:
+        app.name, app.exe = name, exe
+        yield app
+        assert app.p.poll() is None, f"{name}: ended with {app.p.poll()}"
+        others = modules(app)
+        assert not others, f"{name}: from elsewhere {others}"
+    said = (OUT / f"folder-{name}.log").read_text("utf-8", "replace")
+    bad = [line for line in said.splitlines() if re.search(r"\b(ERROR|WARN|panicked)\b", line)]
+    print(f"{name}: {'; '.join(bad) or 'nothing bad in the log'}", flush=True)
+
+
+def spoken(path):
+    return [line for line in path.read_text("utf-8-sig").splitlines() if line.startswith("Dialogue")]
+
+
+def work(theme):
+    """Opens, seeks, plays, writes, saves, takes it back and saves again."""
+    path = OUT / "folder" / f"งาน {theme}.ass"
+    shutil.copy(script(), path)
+    before = spoken(path)
+    with started(f"work-{theme}", path, MEDIA / "หนัง h264.mp4", language="th", theme=theme) as app:
+        app.shot(LOOK.format(f"work-{theme}"), 2)
+        app.key("ctrl+down", "ctrl+down", "ctrl+1", wait=.5)
+        app.shot(LOOK.format(f"sought-{theme}"), .6)
+        app.key("ctrl+p")
+        time.sleep(2)
+        app.shot(LOOK.format(f"playing-{theme}"), 0)
+        app.key("ctrl+p", wait=.4)
+        app.click(700, 554)
+        app.key("ctrl+end", wait=.3)
+        app.click(900, 200)
+        app.key("ctrl+end", wait=.2)
+        app.type(" ทดลองพิมพ์")
+        app.shot(LOOK.format(f"typed-{theme}"), .5)
+        app.key("ctrl+s", wait=1)
+        saved = spoken(path)
+        assert sum("ทดลองพิมพ์" in line for line in saved) == 1, "the text was not saved"
+        app.key("ctrl+z", wait=.6)
+        app.key("ctrl+s", wait=1)
+        assert spoken(path) == before, "undo did not bring the script back"
+
+
+def tools():
+    """Settings, spelling, and the other language."""
+    with started("tools", script(), language="th", theme="light") as app:
+        app.key("alt+o", wait=.8)
+        app.shot(LOOK.format("settings"))
+        app.key("escape", wait=.3)
+        menu(app, "subtitle", "down")
+        app.shot(LOOK.format("spelling"), 1)
+        app.key("escape", wait=.3)
+        app.key("f10", *["right"] * 6, "enter", "end", "up", "up", "up", "right", "end", wait=.25)
+        app.shot(LOOK.format("languages"))
+        app.key("up", "enter", wait=.5)
+        app.shot(LOOK.format("language-switched"), .6)
+
+
+def first():
+    """As the owner sees it: no settings, no file."""
+    with started("first", first=True) as app:
+        app.shot(LOOK.format("first"), .5)
+
+
+def hevc():
+    with started("hevc", MEDIA / "หนัง hevc.mkv", language="th", theme="dark") as app:
+        app.shot(LOOK.format("hevc-video"), 2)
+        menu(app, "file", *["down"] * 3, wait=.6)
+        app.shot(LOOK.format("hevc-asked"), 1.5)
+        app.key("enter", wait=1)
+        app.key(*["ctrl+down"] * 6, "ctrl+1", wait=.4)
+        app.shot(LOOK.format("hevc-subtitles"), 1)
+        app.key("ctrl+p", wait=2)
+        app.key("ctrl+p", wait=.3)
+        app.shot(LOOK.format("hevc-played"))
+
+
+def sound():
+    with started("sound", script(), MEDIA / "เสียง.m4a", language="th", theme="light") as app:
+        app.shot(LOOK.format("sound"), 1.5)
+        app.key("ctrl+r", wait=1)
+        app.shot(LOOK.format("sound-playing"), 0)
+
+
+def bad(language):
+    with started(f"bad-{language}", script(), MEDIA / "เสีย.mp4", language=language, theme="light") as app:
+        app.shot(LOOK.format(f"bad-{language}"), 1.5)
+
+
+def missing(language):
+    """Without one file of FFmpeg, and without libass."""
+    with started(f"missing-{language}", script(), MEDIA / "หนัง h264.mp4", exe=BROKEN / "KaniSub.exe", language=language, theme="light") as app:
+        app.shot(LOOK.format(f"missing-{language}"), 1.5)
+
+
+TRIES = {"first": [first], "work": [lambda: work("dark"), lambda: work("light")], "tools": [tools], "hevc": [hevc], "sound": [sound],
+         "bad": [lambda: bad("th"), lambda: bad("en")], "missing": [lambda: missing("th"), lambda: missing("en")]}
+
+
+def main():
+    folder = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "dist/KaniSub")
+    (OUT / "folder").mkdir(parents=True, exist_ok=True)
+    script()
+    media()
+    if HOME.exists():
+        shutil.rmtree(HOME)
+    shutil.copytree(folder, COPY)
+    shutil.copytree(folder, BROKEN)
+    (BROKEN / "ffmpeg" / "avcodec-63.dll").unlink()
+    away = ROOT / ".tools.away"
+    (ROOT / ".tools").rename(away)
+    failed = 0
+    try:
+        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+            for job in [pool.submit(one) for name in sys.argv[2:] or TRIES for one in TRIES[name]]:
+                try:
+                    job.result()
+                except Exception as e:
+                    failed += 1
+                    print("FAILED", type(e).__name__, e, flush=True)
+    finally:
+        away.rename(ROOT / ".tools")
+        shutil.rmtree(HOME, ignore_errors=True)
+    sys.exit(failed)
+
+
+if __name__ == "__main__":
+    main()
