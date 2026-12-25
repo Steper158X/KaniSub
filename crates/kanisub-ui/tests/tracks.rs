@@ -36,8 +36,11 @@ fn a_track_becomes_the_script() {
     for text in ["ไทย (tha)", "ไทยเต็ม", "ASS", "English (eng)", "SRT"] {
         assert!(app.shows(text), "{text}");
     }
-    app.press("English (eng)").unwrap();
-    app.press("Open").unwrap();
+    // By the keyboard alone; there is no third.
+    for key in ["ArrowDown", "ArrowDown", "ArrowUp", "ArrowDown", "Enter"] {
+        app.press_key(key).unwrap();
+        app.settle();
+    }
     see(&mut app, "Opened film.eng.srt, lines: 12");
     assert!(app.shows("◦เอียง◦\\Nแถวสอง"), "{:?}", app.screen().texts());
     assert!(std::fs::read_dir(&folder.0).unwrap().count() == 1, "nothing is written without being asked");

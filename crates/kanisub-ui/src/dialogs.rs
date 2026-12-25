@@ -893,6 +893,24 @@ fn tracks(
 ) -> impl IntoElement {
     let first = tracks.iter().position(|track| track.format.is_some());
     let chosen = signal(first);
+    let rows: Vec<ElementRef> = tracks.iter().map(|_| element_ref()).collect();
+    let can: Vec<usize> = (0..tracks.len()).filter(|n| tracks[*n].format.is_some()).collect();
+    let places = rows.clone();
+    let step = move |down: bool| {
+        let now = chosen.get_untracked();
+        let mut usable = can.iter().copied();
+        let next = if down { usable.find(|n| Some(*n) > now) } else { usable.rfind(|n| Some(*n) < now) };
+        if let Some(next) = next {
+            chosen.set(Some(next));
+            places[next].focus();
+        }
+    };
+    for (key, down) in [("up", false), ("down", true)] {
+        let step = step.clone();
+        on_key_with(key, KeyOptions { when: When::Always, for_focus: true, ..KeyOptions::default() }, move |_| {
+            step(down)
+        });
+    }
     let mut list = view().border_1().border_color(FIELD_LINE).rounded(px(2.0)).bg(PAPER);
     for (n, track) in tracks.iter().enumerate() {
         let on = move || chosen.get() == Some(n);
@@ -911,6 +929,7 @@ fn tracks(
         let spoken = format!("{} {title}", crate::tracks::language(&code));
         list = list.child(
             radio()
+                .element_ref(&rows[n])
                 .checked(on)
                 .disabled(!can)
                 .on_change(move |_: &bool| chosen.set(Some(n)))
