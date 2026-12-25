@@ -176,7 +176,7 @@ impl Drop for Spectrum {
 /// Makes tiles until the spectrum is gone.
 #[cfg(not(target_arch = "wasm32"))]
 fn make(shared: &Shared) {
-    crate::wave::step_back();
+    crate::priority::step_back();
     let mut maker: Option<Maker> = None;
     let mut age = 0;
     loop {

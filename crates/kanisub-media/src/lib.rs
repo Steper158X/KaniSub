@@ -19,6 +19,8 @@ mod mp3;
 mod native;
 #[cfg(not(target_arch = "wasm32"))]
 mod player;
+#[cfg(not(target_arch = "wasm32"))]
+mod priority;
 mod sound;
 pub mod spectrum;
 pub mod subtitles;
@@ -29,6 +31,8 @@ pub use cache::Cache;
 pub use missing::Missing;
 #[cfg(not(target_arch = "wasm32"))]
 pub use player::{Output, Player, Start};
+#[cfg(not(target_arch = "wasm32"))]
+pub use priority::step_up;
 pub use sound::{Error, Made, Reader, Sound, Track};
 pub use spectrum::Spectrum;
 #[cfg(not(target_arch = "wasm32"))]

@@ -172,7 +172,10 @@ impl Player {
         let (commands, inbox) = channel();
         let rate = sound.rate();
         let shared = line.clone();
-        let run = move || Feeder { sound, line: shared, output, stream: None, reader: None, next: 0 }.run(&inbox);
+        let run = move || {
+            crate::priority::step_up();
+            Feeder { sound, line: shared, output, stream: None, reader: None, next: 0 }.run(&inbox);
+        };
         if let Err(e) = std::thread::Builder::new().name("player".into()).spawn(run) {
             log::error!("no thread to play on: {e}");
         }

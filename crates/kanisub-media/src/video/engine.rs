@@ -18,11 +18,12 @@ use crate::ffmpeg::{
     pictures::{Pictures, Still, scan},
 };
 use crate::missing::Missing;
+use crate::priority::step_up;
 use crate::subtitles::{Lacking, Libass, Stage};
 
 /// How much memory decoded pictures may take, and how many there are at
 /// least, for videos whose pictures are huge.
-const MEMORY: usize = 128 * 1024 * 1024;
+const MEMORY: usize = 64 * 1024 * 1024;
 const FEWEST: usize = 6;
 const MOST: usize = 64;
 
@@ -204,9 +205,15 @@ impl Video {
         let Tellers { picture, index: mut tell_index, lacking } = tell;
         let video = Video { info, shared: shared.clone() };
         let of = shared.clone();
-        thread("video-decode", move || decode(&of, pictures, next));
+        thread("video-decode", move || {
+            step_up();
+            decode(&of, pictures, next);
+        });
         let of = shared.clone();
-        thread("video-show", move || Show::new(&of, picture, lacking).run());
+        thread("video-show", move || {
+            step_up();
+            Show::new(&of, picture, lacking).run();
+        });
         let path = path.to_owned();
         thread("video-index", move || {
             if known {
@@ -244,6 +251,7 @@ impl Video {
         let video = Video { info, shared: shared.clone() };
         let Tellers { picture, index: mut tell_index, lacking } = tell;
         thread("video-show", move || {
+            step_up();
             tell_index(index);
             let mut show = Show::new(&shared, picture, lacking);
             show.blank = Some(Arc::new(blank.pixels()));

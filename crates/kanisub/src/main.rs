@@ -11,6 +11,8 @@ use nsh_platform_windows::{AppOptions, AppSource, run_app, set_ui_sets};
 
 fn main() -> impl std::process::Termination {
     env_logger::init();
+    // The window's thread mostly waits; what it does is seen.
+    kanisub_ui::platform::work::step_up();
     set_ui_sets(vec![nsh_base::registry()]);
     // Test runs keep their settings apart and leave the user's window alone.
     let set = |name| std::env::var_os(name);
