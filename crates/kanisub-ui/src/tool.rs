@@ -22,6 +22,11 @@ pub enum Tool {
     Post,
 }
 
+impl Tool {
+    #[cfg(test)]
+    pub const ALL: [Tool; 4] = [Tool::Find, Tool::Select, Tool::Shift, Tool::Post];
+}
+
 /// Where a tool sits.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Dock {

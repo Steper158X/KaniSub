@@ -672,6 +672,8 @@ impl Command {
         let time = editor.time.get_untracked();
         let (rate, frame) = untracked(|| (editor.video.rate(), editor.video.frame_at(time)));
         let here = untracked(|| editor.video.span_of(frame));
+        let length = editor.settings.line_length.get_untracked();
+        let long = editor.video.step.get_untracked() as i32;
         match self {
             New => editor.start_new(),
             Open => editor.open(),
@@ -683,10 +685,10 @@ impl Command {
             Quit => editor.quit(),
             Undo => editor.undo(),
             Redo => editor.redo(),
-            Insert => editor.run(|d, s| edit::insert(d, s, Side::After, edit::DURATION)),
-            InsertBefore => editor.run(|d, s| edit::insert(d, s, Side::Before, edit::DURATION)),
-            InsertAtTime => editor.run(move |d, s| edit::insert_at(d, s, Side::After, time, edit::DURATION)),
-            InsertBeforeAtTime => editor.run(move |d, s| edit::insert_at(d, s, Side::Before, time, edit::DURATION)),
+            Insert => editor.run(move |d, s| edit::insert(d, s, Side::After, length)),
+            InsertBefore => editor.run(move |d, s| edit::insert(d, s, Side::Before, length)),
+            InsertAtTime => editor.run(move |d, s| edit::insert_at(d, s, Side::After, time, length)),
+            InsertBeforeAtTime => editor.run(move |d, s| edit::insert_at(d, s, Side::Before, time, length)),
             Duplicate => editor.run(edit::duplicate),
             Delete => editor.run(edit::delete),
             Cut => {
@@ -753,7 +755,9 @@ impl Command {
             }
             // As in Aegisub, single frames are for a picture that stands.
             Step(1 | -1) if editor.playing.get_untracked() => {}
-            Step(by) => editor.seek_frame(frame.saturating_add(by)),
+            Step(LONG) => editor.seek_frame(frame.saturating_add(long)),
+            Step(by @ (1 | -1)) => editor.seek_frame(frame.saturating_add(by)),
+            Step(_) => editor.seek_frame(frame.saturating_sub(long)),
             NextEdge => editor.seek_edge(Side::After),
             PreviousEdge => editor.seek_edge(Side::Before),
             Jump => editor.modal.set(Some(Modal::Jump)),

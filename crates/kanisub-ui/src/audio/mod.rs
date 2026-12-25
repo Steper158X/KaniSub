@@ -20,9 +20,10 @@ pub use self::{
     panel::audio,
 };
 use crate::{
-    editor::{Editor, Status},
+    editor::{Editor, Status, Why},
     platform::{files::Place, sound, work},
-    settings::kept,
+    settings::{Kept, kept},
+    theme::Scheme,
 };
 
 /// What the user chose about sound, kept for the next launch. The values at
@@ -30,29 +31,35 @@ use crate::{
 #[derive(Clone, Copy, PartialEq)]
 pub struct Options {
     /// What is moved goes into the script at once.
-    pub commit: Signal<bool>,
+    pub commit: Kept<bool>,
     /// A commit goes on to the next line.
-    pub next: Signal<bool>,
+    pub next: Kept<bool>,
     /// The display goes where the active line is.
-    pub scroll: Signal<bool>,
-    pub spectrum: Signal<bool>,
+    pub scroll: Kept<bool>,
+    pub spectrum: Kept<bool>,
     /// The volume follows the height of the wave.
-    pub link: Signal<bool>,
+    pub link: Kept<bool>,
     /// The display takes the keyboard when the pointer comes over it.
-    pub focus: Signal<bool>,
+    pub focus: Kept<bool>,
     /// The wheel zooms, and scrolls with Ctrl.
-    pub wheel_zooms: Signal<bool>,
+    pub wheel_zooms: Kept<bool>,
     /// Marks stop at others; with Shift the other way around.
-    pub snap: Signal<bool>,
-    pub others: Signal<u32>,
+    pub snap: Kept<bool>,
+    pub others: Kept<u32>,
+    /// How near the pointer has to be, in points: to a mark to take it, and a
+    /// mark to another one to stop there.
+    pub near: Kept<u32>,
+    /// The colours of the two displays.
+    pub spectrum_colours: Kept<Scheme>,
+    pub waveform_colours: Kept<Scheme>,
     /// Scenes of the video begin with a mark, and marks of lines stop there.
-    pub keyframes: Signal<bool>,
-    pub zoom: Signal<i32>,
+    pub keyframes: Kept<bool>,
+    pub zoom: Kept<i32>,
     /// Both from 1 to 100; 50 is as it is.
-    pub tall: Signal<u32>,
-    pub loud: Signal<u32>,
-    pub lead_in: Signal<i32>,
-    pub lead_out: Signal<i32>,
+    pub tall: Kept<u32>,
+    pub loud: Kept<u32>,
+    pub lead_in: Kept<i32>,
+    pub lead_out: Kept<i32>,
 }
 
 impl Options {
@@ -67,6 +74,9 @@ impl Options {
             wheel_zooms: kept("audio_wheel_zooms", false),
             snap: kept("audio_snap", true),
             others: kept("audio_others", 3),
+            near: kept("audio_near", 8),
+            spectrum_colours: kept("audio_spectrum_colours", Scheme::Blue),
+            waveform_colours: kept("audio_waveform_colours", Scheme::Green),
             keyframes: kept("audio_keyframes", true),
             zoom: kept("audio_zoom", 0),
             tall: kept("audio_height", 50),
@@ -80,15 +90,17 @@ impl Options {
         Others::EACH.get(self.others.get() as usize).copied().unwrap_or_default()
     }
 
+    /// The colours of what shows.
+    fn colours(&self) -> Scheme {
+        if self.spectrum.get() { self.spectrum_colours.get() } else { self.waveform_colours.get() }
+    }
+
     /// How much a slider's value makes of the sound.
     fn strength(value: u32) -> f32 {
         (value.clamp(1, 100) as f32 / 50.0).powi(3)
     }
 }
 
-/// How near the pointer has to be, in points: to a mark to take it, and a
-/// mark to another one to stop there.
-const NEAR: f64 = 8.0;
 /// What is played beside a line's ends, in milliseconds.
 const BESIDE: i32 = 500;
 
@@ -129,7 +141,7 @@ pub enum Stage {
     NeedsFfmpeg(String, Missing),
     /// It has no sound.
     Silent(String),
-    Failed(String, String),
+    Failed(String, Why),
     /// The machine cannot play it now.
     NoOutput(String),
 }
@@ -144,7 +156,7 @@ impl Stage {
                 t!("audio.needs_ffmpeg", name = name, missing = crate::video::missing(missing))
             }
             Stage::Silent(name) => t!("audio.silent", name = name),
-            Stage::Failed(name, error) => t!("audio.failed", name = name, error = error),
+            Stage::Failed(name, why) => t!("audio.failed", name = name, error = why.text()),
             Stage::NoOutput(error) => t!("audio.no_output", error = error),
         }
     }
@@ -281,8 +293,8 @@ impl Audio {
                 Some(Ok(sound)) => return self.take(Some(place), None, sound),
                 Some(Err(Error::NeedsFfmpeg(missing))) => Stage::NeedsFfmpeg(name, missing),
                 Some(Err(Error::Silent)) => Stage::Silent(name),
-                Some(Err(error)) => Stage::Failed(name, error.to_string()),
-                None => Stage::Failed(name, "it stopped halfway".to_owned()),
+                Some(Err(error)) => Stage::Failed(name, error.to_string().into()),
+                None => Stage::Failed(name, Why::Halfway),
             };
             log::warn!("{stage:?}");
             if !(may_be_silent && matches!(stage, Stage::Silent(_))) {
@@ -489,7 +501,7 @@ impl Audio {
     /// from it.
     fn mark(self, editor: Editor, snap: bool, change: impl FnOnce(&mut Timing, Around)) {
         let sight = self.sight.get_untracked();
-        let near = (NEAR * sight.density * sight.per_pixel()) as i32;
+        let near = (f64::from(self.options.near.get_untracked()) * sight.density * sight.per_pixel()) as i32;
         // The edges of the shown picture, and the keyframes in sight.
         let stops = untracked(|| {
             let mut stops = self.keyframes.with(|times| within(times, &sight).to_vec());
@@ -582,7 +594,7 @@ impl Audio {
             self.put(editor, true);
             let Some((row, span)) = self.timing.with_untracked(Timing::active).filter(|_| to_next) else { return };
             let has_next = row + 1 < editor.document().len();
-            let after = Span { start: span.end, end: span.end + kanisub_core::edit::DURATION };
+            let after = Span { start: span.end, end: span.end + editor.settings.line_length.get_untracked() };
             let is_untimed = editor.document().span(row + 1).is_some_and(|next| next.end == 0);
             editor.commit(true);
             if has_next && (anew || is_untimed) {

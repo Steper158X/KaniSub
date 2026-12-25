@@ -195,7 +195,7 @@ impl AudioCommand {
         }
         let audio = editor.audio;
         let options = audio.options;
-        let toggle = |option: Signal<bool>| option.update(|on| *on = !*on);
+        let toggle = |option: crate::settings::Kept<bool>| option.update(|on| *on = !*on);
         let line = audio.timing.with_untracked(|timing| timing.active()).map(|(_, span)| span);
         let play = |part: fn(kanisub_core::Span) -> std::ops::Range<i32>, follows| {
             if let Some(span) = line {
@@ -213,7 +213,7 @@ impl AudioCommand {
                 match files::pick(kinds).await {
                     Ok(Some(place)) => audio.open(editor, place, None),
                     Ok(None) => {}
-                    Err(error) => editor.status.set(Status::Failed(error)),
+                    Err(error) => editor.status.set(Status::Failed(error.into())),
                 }
             }),
             Blank => audio.open_made(editor, Made::Blank),

@@ -91,12 +91,12 @@ impl Shifting {
     pub fn load() -> Self {
         let past = store::read(HISTORY).and_then(|kept| serde_json::from_str::<Vec<Value>>(&kept).ok());
         Shifting {
-            is_by_time: kept("shift_by_time", true),
-            time: kept("shift_time", 0),
-            frames: kept("shift_frames", 0),
-            is_backward: kept("shift_backward", true),
-            which: kept("shift_which", 0),
-            ends: kept("shift_ends", 0),
+            is_by_time: *kept("shift_by_time", true),
+            time: *kept("shift_time", 0),
+            frames: *kept("shift_frames", 0),
+            is_backward: *kept("shift_backward", true),
+            which: *kept("shift_which", 0),
+            ends: *kept("shift_ends", 0),
             history: signal(past.unwrap_or_default().into_iter().filter_map(Past::read).collect()),
         }
     }

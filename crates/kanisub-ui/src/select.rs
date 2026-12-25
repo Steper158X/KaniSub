@@ -36,15 +36,15 @@ const WAYS: [Way; 3] = [Way::Exact, Way::Contains, Way::Regex];
 impl Choosing {
     pub fn load() -> Self {
         Choosing {
-            text: kept("select_text", String::new()),
+            text: *kept("select_text", String::new()),
             recent: Recent::load("select_recent"),
-            lacks: kept("select_lacks", 0),
-            match_case: kept("select_match_case", false),
-            way: kept("select_way", 1),
-            part: kept("select_part", 0),
-            dialogues: kept("select_dialogues", true),
-            comments: kept("select_comments", false),
-            action: kept("select_action", 0),
+            lacks: *kept("select_lacks", 0),
+            match_case: *kept("select_match_case", false),
+            way: *kept("select_way", 1),
+            part: *kept("select_part", 0),
+            dialogues: *kept("select_dialogues", true),
+            comments: *kept("select_comments", false),
+            action: *kept("select_action", 0),
         }
     }
 }

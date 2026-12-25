@@ -18,7 +18,7 @@ use nsh_core::prelude::*;
 
 use crate::{
     ask::question,
-    editor::{Editor, Modal, Status},
+    editor::{Editor, Modal, Status, Why},
     layout::Layout,
     platform::{
         files::{self, Opened, Picked, Place},
@@ -36,9 +36,6 @@ const EXTENSIONS: [&str; 4] = ["ass", "ssa", "srt", "txt"];
 fn with_videos() -> Vec<&'static str> {
     [&EXTENSIONS[..], &tracks::EXTENSIONS].concat()
 }
-
-/// As many as Aegisub remembers.
-const MOST_RECENT: usize = 16;
 
 /// The file the open script is in.
 #[derive(Clone, Default)]
@@ -233,7 +230,7 @@ impl Editor {
                 Ok(Some(Picked::Read(file))) => self.load(Ok(file)).await,
                 Ok(Some(Picked::Large(place))) => self.take_from(place, Purpose::Script, true).await,
                 Ok(None) => {}
-                Err(error) => self.status.set(Status::Failed(error)),
+                Err(error) => self.status.set(Status::Failed(error.into())),
             }
         });
     }
@@ -358,7 +355,7 @@ impl Editor {
         let before = self.state();
         let Opened { name, bytes, place } = match opened {
             Ok(opened) => opened,
-            Err(error) => return self.status.set(Status::Failed(error)),
+            Err(error) => return self.status.set(Status::Failed(error.into())),
         };
         self.status.set(Status::Loading(name.clone()));
         let stored = match (&copy, &place) {
@@ -454,7 +451,7 @@ impl Editor {
                 }
                 Some(Read::NotText) => break Status::NotText(name.to_owned()),
                 Some(Read::Unreadable) => break Status::Unreadable(name.to_owned()),
-                None => break Status::Failed("the file could not be read".to_owned()),
+                None => break Status::Failed(Why::Reading),
             }
         };
         self.status.set(status);
@@ -515,7 +512,7 @@ impl Editor {
         self.recent.update(|recent| {
             recent.retain(|other| *other != key);
             recent.insert(0, key);
-            recent.truncate(MOST_RECENT);
+            recent.truncate(self.settings.recent_files.get_untracked() as usize);
         });
         self.keep_recent();
     }
@@ -549,7 +546,7 @@ impl Editor {
         let done = self.write_now(ask).await;
         self.saving.set(false);
         done.unwrap_or_else(|error| {
-            self.status.set(Status::Failed(error));
+            self.status.set(Status::Failed(error.into()));
             false
         })
     }
@@ -707,7 +704,7 @@ impl Editor {
                     }
                 }
                 Ok(None) => {}
-                Err(error) => self.status.set(Status::Failed(error)),
+                Err(error) => self.status.set(Status::Failed(error.into())),
             }
         });
     }
@@ -724,7 +721,7 @@ impl Editor {
                 (script, found)
             });
             let Some((script, found)) = matched.await else {
-                return self.status.set(Status::Failed("the original could not be read".to_owned()));
+                return self.status.set(Status::Failed(Why::Original));
             };
             // Once more when the user went on meanwhile.
             if self.state() == before {
@@ -756,7 +753,7 @@ impl Editor {
             if let Some(place) = file.original_place().filter(|_| file.has_original) {
                 self.keeper.keep_original(&place.name(), place.clone()).await;
                 if let Err(error) = files::delete(place).await {
-                    return self.status.set(Status::Failed(error));
+                    return self.status.set(Status::Failed(error.into()));
                 }
             }
             self.file.update(|file| (file.is_translation, file.has_original) = (false, false));

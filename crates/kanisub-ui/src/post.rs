@@ -44,20 +44,20 @@ impl Posting {
         let Post { lead_in, lead_out, adjacent, snap } = Post::default();
         let (adjacent, snap) = (adjacent.expect("on at first"), snap.expect("on at first"));
         Posting {
-            leads_in: kept("post_lead_in_on", true),
-            lead_in: kept("post_lead_in", lead_in.unwrap_or_default()),
-            leads_out: kept("post_lead_out_on", true),
-            lead_out: kept("post_lead_out", lead_out.unwrap_or_default()),
-            joins: kept("post_adjacent_on", true),
-            gap: kept("post_gap", adjacent.gap),
-            overlap: kept("post_overlap", adjacent.overlap),
-            bias: kept("post_bias", (adjacent.bias * 100.0).round() as i32),
-            snaps: kept("post_snap_on", true),
-            start_before: kept("post_start_before", snap.start_before),
-            start_after: kept("post_start_after", snap.start_after),
-            end_before: kept("post_end_before", snap.end_before),
-            end_after: kept("post_end_after", snap.end_after),
-            only_selected: kept("post_only_selected", false),
+            leads_in: *kept("post_lead_in_on", true),
+            lead_in: *kept("post_lead_in", lead_in.unwrap_or_default()),
+            leads_out: *kept("post_lead_out_on", true),
+            lead_out: *kept("post_lead_out", lead_out.unwrap_or_default()),
+            joins: *kept("post_adjacent_on", true),
+            gap: *kept("post_gap", adjacent.gap),
+            overlap: *kept("post_overlap", adjacent.overlap),
+            bias: *kept("post_bias", (adjacent.bias * 100.0).round() as i32),
+            snaps: *kept("post_snap_on", true),
+            start_before: *kept("post_start_before", snap.start_before),
+            start_after: *kept("post_start_after", snap.start_after),
+            end_before: *kept("post_end_before", snap.end_before),
+            end_after: *kept("post_end_after", snap.end_after),
+            only_selected: *kept("post_only_selected", false),
         }
     }
 

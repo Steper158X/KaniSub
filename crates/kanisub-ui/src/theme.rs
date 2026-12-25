@@ -3,6 +3,8 @@
 
 use nsh_core::{platform::Appearance, prelude::*};
 
+use crate::settings::by_name;
+
 macro_rules! colours {
     ($($(#[$doc:meta])* $name:ident = $light:literal, $dark:literal;)*) => {
         $($(#[$doc])* pub const $name: AdaptiveColor = AdaptiveColor::rgb($light, $dark);)*
@@ -91,8 +93,9 @@ const fn ramp(hue: (f32, f32), saturation: (f32, f32), lightness: (f32, f32)) ->
 }
 
 /// The sound under no line, under others, under selected ones and under the
-/// active one. First the waveform and then the spectrum, each in the light
-/// and in the dark theme. The dark ones are Aegisub's Green and Icy Blue; in
+/// active one, by [`Scheme`] and in the light and the dark theme. The dark
+/// ones are Aegisub's Green and Icy Blue, which the waveform and the spectrum
+/// have at first; in
 /// the light ones a loud sound is dark instead.
 pub const RAMPS: [[[Ramp; 4]; 2]; 2] = [
     [
@@ -162,6 +165,20 @@ pub const SMALL: Points = px(11.0);
 /// Height of a one-line field or a button beside it.
 pub const FIELD: Points = px(23.0);
 
+/// The colours of a sound: the place of its ramps in [`RAMPS`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scheme {
+    Green,
+    Blue,
+}
+
+impl Scheme {
+    pub const ALL: [(Scheme, &str); 2] = [(Scheme::Green, "green"), (Scheme::Blue, "blue")];
+}
+
+by_name!(Scheme);
+by_name!(Theme);
+
 /// The user's choice of theme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Theme {
@@ -172,14 +189,6 @@ pub enum Theme {
 
 impl Theme {
     pub const ALL: [(Theme, &str); 3] = [(Theme::System, "system"), (Theme::Light, "light"), (Theme::Dark, "dark")];
-
-    pub fn name(self) -> &'static str {
-        Self::ALL.iter().find(|(t, _)| *t == self).map_or("system", |(_, name)| name)
-    }
-
-    pub fn parse(name: &str) -> Option<Self> {
-        Self::ALL.iter().find(|(_, n)| *n == name).map(|(t, _)| *t)
-    }
 
     pub fn show(self) {
         set_color_scheme(match self {

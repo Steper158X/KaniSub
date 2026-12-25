@@ -68,7 +68,7 @@ impl Video {
                     }
                 }
                 Ok(None) => {}
-                Err(error) => editor.status.set(Status::Failed(error)),
+                Err(error) => editor.status.set(Status::Failed(error.into())),
             }
         });
     }

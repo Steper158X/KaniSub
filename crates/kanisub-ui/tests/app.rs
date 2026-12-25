@@ -33,6 +33,18 @@ fn the_language_changes_at_once_and_is_remembered() {
     choose(&mut app, &[&said("th", "menu.view"), &said("th", "menu.language"), "English"]);
     app.wait_for("File").unwrap();
     assert_eq!(storage.entries()["language"], "en");
+    // The system speaks English here; its language is followed as it changes.
+    choose(&mut app, &["View", "Language", "ไทย"]);
+    app.settle();
+    choose(&mut app, &[&said("th", "menu.view"), &said("th", "menu.language"), &said("th", "language.system")]);
+    app.wait_for("File").unwrap();
+    app.set_environment("Thai", |environment| {
+        let thai = nsh_core::platform::Locale::parse("th").unwrap();
+        environment.locale = thai;
+        environment.locale_settings.languages = nsh_core::platform::Languages::one(thai);
+    })
+    .unwrap();
+    app.wait_for(&said("th", "menu.file")).unwrap();
 }
 
 #[test]

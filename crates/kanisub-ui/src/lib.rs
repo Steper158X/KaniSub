@@ -13,11 +13,14 @@ mod fields;
 mod find;
 mod grid;
 mod icons;
+#[cfg(test)]
+mod language;
 mod layout;
 mod linked;
 mod menu;
 pub mod platform;
 mod post;
+mod preferences;
 mod recovery;
 mod scripts;
 mod select;
@@ -44,8 +47,8 @@ fn native(registry: &mut Registry) {
     registry.register::<App>();
 }
 
-const LOCALES: [(&str, &str); 2] =
-    [("en", include_str!("../locales/en.json")), ("th", include_str!("../locales/th.json"))];
+/// The files of `locales` by their names, gathered by `build.rs`.
+const LOCALES: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/locales.rs"));
 
 /// The interface's texts, for hosts built by Cargo. (`nsh` reads the same
 /// files itself for the ones it builds.)
@@ -56,20 +59,76 @@ pub fn translations() -> Translations {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::{BTreeMap, BTreeSet};
+    use std::{
+        collections::{BTreeMap, BTreeSet},
+        fs,
+        path::Path,
+    };
 
     use super::*;
+
+    type Texts = BTreeMap<String, String>;
+
+    fn texts() -> Vec<(&'static str, Texts)> {
+        LOCALES.iter().map(|(tag, json)| (*tag, serde_json::from_str(json).unwrap())).collect()
+    }
 
     fn patterns(text: &str) -> BTreeSet<&str> {
         text.split("%{").skip(1).filter_map(|t| t.split('}').next()).collect()
     }
 
+    /// What stands in quotes in the sources, tests left out, and which of it
+    /// `t!` is asked for.
+    fn quoted(folder: &Path, found: &mut BTreeSet<String>, asked: &mut BTreeSet<String>) {
+        for path in fs::read_dir(folder).unwrap().map(|file| file.unwrap().path()) {
+            if path.ends_with("language.rs") {
+                continue;
+            } else if path.is_dir() {
+                quoted(&path, found, asked);
+            } else {
+                let source = fs::read_to_string(path).unwrap().replace("\r\n", "\n").replace("(t!(", "( t!(");
+                let source = source.split("#[cfg(test)]\nmod tests").next().unwrap_or_default();
+                found.extend(source.split('"').map(str::to_owned));
+                let after = source.split(" t!(").skip(1).filter_map(|after| after.trim_start().strip_prefix('"'));
+                asked.extend(after.filter_map(|key| key.split('"').next()).map(str::to_owned));
+            }
+        }
+    }
+
     #[test]
     fn every_language_has_every_text_and_its_arguments() {
-        let [en, th] = LOCALES.map(|(_, json)| serde_json::from_str::<BTreeMap<String, String>>(json).unwrap());
-        assert_eq!(en.keys().collect::<Vec<_>>(), th.keys().collect::<Vec<_>>());
-        for (key, text) in &en {
-            assert_eq!(patterns(text), patterns(&th[key]), "{key}");
+        let texts = texts();
+        let (_, english) = texts.iter().find(|(tag, _)| *tag == "en").expect("English is what others fall back to");
+        for (tag, own) in &texts {
+            let missing: Vec<_> = english.keys().filter(|key| !own.contains_key(*key)).collect();
+            let unknown: Vec<_> = own.keys().filter(|key| !english.contains_key(*key)).collect();
+            assert!(missing.is_empty() && unknown.is_empty(), "{tag} lacks {missing:?} and alone has {unknown:?}");
+            for (key, text) in english {
+                assert_eq!(patterns(text), patterns(&own[key]), "{key} in {tag}");
+                assert!(!own[key].trim().is_empty(), "{key} in {tag} is empty");
+            }
+        }
+    }
+
+    /// A key is always written out in the sources, never put together, so
+    /// that this can tell.
+    #[test]
+    fn every_text_is_used_and_every_used_one_is_there() {
+        let (mut found, mut asked) = (BTreeSet::new(), BTreeSet::new());
+        quoted(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut found, &mut asked);
+        let known = texts().remove(0).1;
+        let unused: Vec<_> = known.keys().filter(|key| !found.contains(*key)).collect();
+        assert!(unused.is_empty(), "nothing shows {unused:?}");
+        let lost: Vec<_> = asked.iter().filter(|key| !known.contains_key(*key)).collect();
+        assert!(lost.is_empty(), "no language has {lost:?}");
+    }
+
+    /// The same key twice in a file: the later one wins without a word.
+    #[test]
+    fn no_text_is_there_twice() {
+        for (tag, json) in LOCALES {
+            let keys = json.split("\": \"").count() - 1;
+            assert_eq!(keys, serde_json::from_str::<Texts>(json).unwrap().len(), "{tag}");
         }
     }
 }

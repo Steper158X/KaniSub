@@ -14,7 +14,7 @@ use crate::{
     layout::panels,
     menu::{menu_bar, toolbar},
     platform::{self, files, sound, work},
-    settings::Settings,
+    settings::{Settings, look_after},
     theme::*,
     tool::{Dock, tools},
     video::{Size, TableKind},
@@ -32,7 +32,7 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::Restored(name, lines) => t!("status.restored", name = name, lines = lines),
         Status::Damaged(name, places) => t!("status.damaged", name = name, places = places),
         Status::Saved(name) => t!("status.saved", name = name),
-        Status::Failed(error) => t!("status.failed", error = error),
+        Status::Failed(why) => t!("status.failed", error = why.text()),
         Status::Replaced(lines) => t!("status.replaced", lines = lines),
         Status::MatchesReplaced(count) => t!("status.matches_replaced", count = count),
         Status::Chosen(Choose::Set, lines) => t!("status.chosen_set", lines = lines),
@@ -64,6 +64,7 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::TracksNotHere => t!("tracks.not_here"),
         Status::TakenInPart(name, lines) => t!("tracks.in_part", name = name, lines = lines),
         Status::AllTranslated => t!("status.all_translated"),
+        Status::SettingsUnread => t!("status.settings_unread"),
         Status::Finished => t!("status.finished"),
     };
     let selected = move || {
@@ -93,13 +94,22 @@ fn title(editor: Editor) -> String {
 
 fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
     command::bind(editor);
+    #[cfg(test)]
+    {
+        crate::language::probe(editor);
+        crate::preferences::probe(editor);
+    }
     let size = editor.video.size;
     let bars = move || view().flex_none().style_when(move || size.get() == Size::Whole, |s| s.hidden());
     view()
         .flex_1()
         .bg(WINDOW)
         .on_file_drop(move |files: &FileDropEvent| editor.open_dropped(files))
-        .child(bars().child(menu_bar(editor, settings)).child(toolbar(editor)))
+        .child(
+            bars()
+                .child(menu_bar(editor, settings))
+                .child(when(move || settings.toolbar.get(), move || toolbar(editor))),
+        )
         .child(
             view()
                 .flex_1()
@@ -124,6 +134,9 @@ pub fn App() -> impl IntoElement {
     crate::edit_box::teach_words();
     let settings = Settings::load();
     let editor = Editor::new(settings);
+    if look_after() {
+        editor.status.set(Status::SettingsUnread);
+    }
     editor.run_clock();
     editor.follow_line();
     command::bind_everywhere(editor, settings);

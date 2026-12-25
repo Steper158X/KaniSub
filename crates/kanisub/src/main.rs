@@ -2,6 +2,7 @@
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod fonts;
 mod keys;
 mod numpad;
 mod screen;
@@ -13,6 +14,7 @@ fn main() -> impl std::process::Termination {
     env_logger::init();
     // The window's thread mostly waits; what it does is seen.
     kanisub_ui::platform::work::step_up();
+    kanisub_ui::platform::fonts::find_with(fonts::installed);
     set_ui_sets(vec![nsh_base::registry()]);
     // Test runs keep their settings apart and leave the user's window alone.
     let set = |name| std::env::var_os(name);

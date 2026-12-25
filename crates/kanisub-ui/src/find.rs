@@ -11,7 +11,7 @@ use nsh_base::{SelectEntry, SelectItem, select};
 use nsh_core::{prelude::*, time};
 
 use crate::{
-    editor::{Caret, Editor, Status},
+    editor::{Caret, Editor, Status, Why},
     icons::{Icon, icon},
     platform::{settings as store, work},
     settings::kept,
@@ -84,13 +84,13 @@ impl Finding {
             find: signal(String::new()),
             with: signal(String::new()),
             replaces: signal(true),
-            at_bottom: kept("find_at_bottom", false),
-            match_case: kept("find_match_case", false),
-            regex: kept("find_regex", false),
-            skip_comments: kept("find_skip_comments", false),
-            skip_tags: kept("find_skip_tags", false),
-            part: kept("find_part", 0),
-            limit: kept("find_limit", 0),
+            at_bottom: *kept("find_at_bottom", false),
+            match_case: *kept("find_match_case", false),
+            regex: *kept("find_regex", false),
+            skip_comments: *kept("find_skip_comments", false),
+            skip_tags: *kept("find_skip_tags", false),
+            part: *kept("find_part", 0),
+            limit: *kept("find_limit", 0),
             finds: Recent::load("find_recent"),
             withs: Recent::load("replace_recent"),
             found: signal(None),
@@ -154,7 +154,7 @@ impl Editor {
                     Some(Ok(_)) if time::now() < end => continue,
                     Some(Ok(_)) => self.status.set(Status::TooSlow),
                     Some(Err(error)) => self.status.set(wrong(error)),
-                    None => self.status.set(Status::Failed("the search failed".to_owned())),
+                    None => self.status.set(Status::Failed(Why::Command)),
                 }
                 break;
             }

@@ -20,7 +20,7 @@ use crate::{
     grid::Column,
     icons::{Icon, icon},
     layout::Layout,
-    settings::{LANGUAGES, Settings, Tags, choose_language, language},
+    settings::{Kept, Settings, Tags, languages as languages_there},
     theme::{self, *},
     translation::Translate,
     video::{TableKind, VideoCommand as Picture},
@@ -40,7 +40,7 @@ enum Entry {
     /// How many of the other lines show over the sound.
     Others,
     /// Something kept on or off.
-    Switch(fn() -> String, fn(Editor) -> Signal<bool>),
+    Switch(fn() -> String, fn(Editor) -> Kept<bool>),
 }
 
 use Entry::{Do, Line, More, Others, Recents, Switch, Tracks};
@@ -370,7 +370,8 @@ fn tracks(editor: Editor) -> impl IntoElement {
     submenu().trigger(nested(None, || t!("audio.track"))).child(dynamic(move || {
         let mut items = view();
         for (at, track) in audio.tracks().0.into_iter().enumerate() {
-            let name = t!("audio.track_name", number = at + 1, name = track.to_string());
+            let track = track.to_string();
+            let name = move || t!("audio.track_name", number = at + 1, name = track);
             items = items.child(option(name, move || audio.tracks().1 == at, move || audio.choose(editor, at)));
         }
         items
@@ -395,7 +396,7 @@ fn others(editor: Editor) -> impl IntoElement {
 fn recents(editor: Editor) -> impl IntoElement {
     let always = computed(|| true);
     let any = computed(move || editor.recent.with(|recent| !recent.is_empty()));
-    let plain = move |label: String, enabled: Memo<bool>, choose: Box<dyn Fn()>| {
+    let plain = move |label: Reactive<SharedString>, enabled: Memo<bool>, choose: Box<dyn Fn()>| {
         menu_item().disabled(move || !enabled.get()).on_select(choose).focus(|s| s.bg(HOVER)).child(row(
             view().into_element(),
             label,
@@ -407,14 +408,18 @@ fn recents(editor: Editor) -> impl IntoElement {
         .trigger(nested(Some(Icon::History), || t!("menu.recent")))
         .child(dynamic(move || {
             let mut files = view();
-            for key in editor.recent.get() {
+            for key in editor.recent.get().into_iter().take(editor.settings.recent_files.get() as usize) {
                 let shown = short(&key);
-                files = files.child(plain(shown, always, Box::new(move || editor.open_recent(key.clone()))));
+                files = files.child(plain(
+                    shown.into_reactive(),
+                    always,
+                    Box::new(move || editor.open_recent(key.clone())),
+                ));
             }
             files
         }))
         .child(separator())
-        .child(plain(t!("menu.forget_recent"), any, Box::new(move || editor.forget_recent())))
+        .child(plain((|| t!("menu.forget_recent")).into_reactive(), any, Box::new(move || editor.forget_recent())))
 }
 
 /// A path with its middle left out when it is long: the name tells most.
@@ -546,12 +551,18 @@ fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
             Theme::Light => t!("theme.light"),
             Theme::Dark => t!("theme.dark"),
         };
-        themes =
-            themes.child(option(label, move || settings.theme.get() == theme, move || settings.choose_theme(theme)));
+        themes = themes.child(option(label, move || settings.theme.get() == theme, move || settings.theme.set(theme)));
     }
-    let mut languages = submenu().trigger(nested(None, move || t!("menu.language")));
-    for (tag, name) in LANGUAGES {
-        languages = languages.child(option(name.to_owned(), move || language() == tag, move || choose_language(tag)));
+    let language = move |label: Reactive<SharedString>, tag: String| {
+        let of = tag.clone();
+        let is_on = move || settings.language.with(|chosen| *chosen == of);
+        option(label, is_on, move || settings.language.set(tag.clone()))
+    };
+    let mut languages = submenu()
+        .trigger(nested(None, move || t!("menu.language")))
+        .child(language((|| t!("language.system")).into_reactive(), String::new()));
+    for (tag, name) in untracked(languages_there) {
+        languages = languages.child(language(name.into_reactive(), tag));
     }
     let show = move |tags: Tags| {
         let label = move || Show(tags).label();

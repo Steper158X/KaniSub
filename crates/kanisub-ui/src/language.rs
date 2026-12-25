@@ -1,0 +1,285 @@
+//! That switching the language leaves nothing on the screen in the old one,
+//! with everything open that can be.
+
+use std::{
+    cell::Cell,
+    collections::{BTreeMap, BTreeSet},
+    io::Cursor,
+    sync::Arc,
+};
+
+use kanisub_core::{
+    charset,
+    format::{Loss, LossKind as Kind},
+    matroska,
+    recovery::Kind as CopyKind,
+};
+use kanisub_media::{Made, Missing};
+use nsh_core::{
+    keymap::When,
+    platform::{Languages, Locale},
+    prelude::*,
+};
+use nsh_testing::{Headless, MemoryStorage};
+
+use crate::{
+    LOCALES,
+    ask::question,
+    audio,
+    editor::{Editor, Modal, Status, Why},
+    linked::{Linked, Source},
+    platform::files::Place,
+    recovery::Copy,
+    tool::Tool,
+    tracks::Purpose,
+    video,
+};
+
+/// Every dialog there is, one after another. [`number`] has to know them all.
+fn every() -> Vec<Modal> {
+    let place = |name: &str| Place::of(name).unwrap();
+    let copy = |name: &str, kind| Copy {
+        file: String::new(),
+        name: name.to_owned(),
+        origin: String::new(),
+        kind,
+        time: "1".to_owned(),
+        lines: 7,
+    };
+    let text: Vec<u8> = "1\n00:00:01,000 --> 00:00:02,000\n\u{a0}\u{b4}\u{e9}\n".chars().map(|c| c as u8).collect();
+    let film = include_bytes!("../../kanisub-core/tests/data/subtitles.mks");
+    let tracks = || Arc::new(matroska::tracks(Cursor::new(&film[..])).unwrap());
+    let losses = [
+        Kind::Times,
+        Kind::Comments,
+        Kind::EmptyLines,
+        Kind::Tags,
+        Kind::Drawings,
+        Kind::Styles,
+        Kind::Actors,
+        Kind::Layers,
+        Kind::Margins,
+        Kind::Effects,
+        Kind::Attachments,
+        Kind::Extradata,
+        Kind::Script,
+    ];
+    let mut linked = Linked::default();
+    linked.video = Some(Source::Made(video::blank::FIRST));
+    linked.audio = Some(Source::Made(Made::Noise));
+    (linked.timecodes, linked.keyframes) = (Some(place("times.txt")), Some(place("keys.txt")));
+    linked.is_far = true;
+    vec![
+        Modal::Jump,
+        Modal::PasteOver,
+        Modal::Preferences,
+        Modal::About,
+        Modal::BlankVideo,
+        Modal::Details,
+        Modal::Discard(question().0),
+        Modal::Charset {
+            file: ("a.srt".to_owned(), Arc::new(text.clone())),
+            found: charset::detect(&text).unwrap(),
+            answer: question().0,
+        },
+        Modal::Import(question().0),
+        Modal::Losses {
+            name: "a.srt".to_owned(),
+            losses: losses.map(|kind| Loss { kind, lines: 3, first: 4 }).to_vec(),
+            answer: question().0,
+        },
+        Modal::Copies {
+            crashed: true,
+            copies: vec![copy("a", CopyKind::Autosave), copy("b", CopyKind::Original)],
+            answer: question().0,
+        },
+        Modal::Linked { linked, missing: vec!["c.txt".to_owned()], answer: question().0 },
+        Modal::Finish(question().0),
+        Modal::Tracks { name: "a.mks".to_owned(), tracks: tracks(), purpose: Purpose::Script, answer: question().0 },
+        Modal::Taking { name: "a.mks".to_owned(), share: signal(40), answer: question().0 },
+    ]
+}
+
+/// A new dialog belongs into [`every`] too.
+fn number(modal: &Modal) -> usize {
+    match modal {
+        Modal::Jump => 0,
+        Modal::PasteOver => 1,
+        Modal::Preferences => 2,
+        Modal::About => 3,
+        Modal::BlankVideo => 4,
+        Modal::Details => 5,
+        Modal::Discard(_) => 6,
+        Modal::Charset { .. } => 7,
+        Modal::Import(_) => 8,
+        Modal::Losses { .. } => 9,
+        Modal::Copies { .. } => 10,
+        Modal::Linked { .. } => 11,
+        Modal::Finish(_) => 12,
+        Modal::Tracks { .. } => 13,
+        Modal::Taking { .. } => 14,
+    }
+}
+const DIALOGS: usize = 15;
+
+/// Something of each kind that says more than its own words.
+fn statuses() -> Vec<Status> {
+    let name = || "a.ass".to_owned();
+    let missing = || Missing::Files("b".into());
+    vec![
+        Status::Failed(Why::Command),
+        Status::Failed(Why::Reading),
+        Status::Failed(Why::Original),
+        Status::Sound(audio::Stage::Failed(name(), Why::Halfway)),
+        Status::Sound(audio::Stage::NeedsFfmpeg(name(), missing())),
+        Status::Video(video::Stage::Failed(name(), Why::Halfway)),
+        Status::Video(video::Stage::NoSubtitles(missing())),
+    ]
+}
+
+/// In tests, F24 opens the next dialog and the next tool.
+pub fn probe(editor: Editor) {
+    let next = Cell::new(0);
+    on_key_with(
+        "f24",
+        KeyOptions { when: When::Always, over_focused: true.into(), ..KeyOptions::default() },
+        move |_| {
+            let at = next.replace(next.get() + 1);
+            let modal = every().into_iter().nth(at);
+            assert!(modal.as_ref().is_none_or(|modal| number(modal) == at));
+            editor.modal.set(modal);
+            editor.status.set(statuses().swap_remove(at % statuses().len()));
+            // Behind the dialogs, and after the last one, one tool after another.
+            editor.open_tool(Tool::ALL[at % Tool::ALL.len()]);
+        },
+    );
+}
+
+fn speak(app: &mut Headless, language: &str) {
+    let locale = Locale::parse(language).unwrap();
+    app.set_environment(language, |environment| {
+        environment.locale = locale;
+        environment.locale_settings.languages = Languages::one(locale);
+    })
+    .unwrap();
+    app.settle();
+}
+
+/// What is on the screen, to see and to hear.
+fn all(app: &Headless) -> BTreeSet<String> {
+    let mut said: BTreeSet<String> = app.screen().texts().into_iter().map(str::to_owned).collect();
+    let mut nodes = vec![app.screen().accessibility(None).unwrap().unwrap()];
+    while let Some(node) = nodes.pop() {
+        said.extend([node.label, node.value, node.description].into_iter().flatten());
+        nodes.extend(node.children);
+    }
+    said
+}
+
+type Texts = BTreeMap<String, String>;
+
+fn texts(of: &str) -> Texts {
+    let (_, json) = LOCALES.iter().find(|(tag, _)| *tag == of).unwrap();
+    serde_json::from_str(json).unwrap()
+}
+
+/// Whether `said` is `text` with something in the place of its arguments.
+fn is_of(said: &str, text: &str) -> bool {
+    let mut parts = text.split("%{").enumerate().map(|(n, part)| match n {
+        0 => part,
+        _ => part.split_once('}').map_or("", |(_, rest)| rest),
+    });
+    let Some(mut left) = said.strip_prefix(parts.next().unwrap_or_default()) else { return false };
+    let parts: Vec<&str> = parts.collect();
+    if parts.is_empty() {
+        return left.is_empty();
+    }
+    for part in &parts {
+        let Some(at) = left.find(part) else { return false };
+        left = &left[at + part.len()..];
+    }
+    left.is_empty() || parts.last().is_some_and(|last| last.is_empty())
+}
+
+/// Texts of `old` on the screen that are said another way now.
+fn left_over(app: &Headless, old: &Texts, now: &Texts) -> Vec<String> {
+    let has_words =
+        |text: &str| text.split("%{").any(|p| p.rsplit('}').next().unwrap_or(p).chars().any(char::is_alphabetic));
+    let same = |said: &str| now.values().any(|text| has_words(text) && is_of(said, text));
+    let is_old = |said: &str| {
+        let differ = |(key, text): (&String, &String)| {
+            key != "language.name" && now[key] != *text && has_words(text) && is_of(said, text)
+        };
+        old.iter().any(differ)
+    };
+    all(app).into_iter().filter(|said| is_old(said) && !same(said)).collect()
+}
+
+/// Goes to the other language and back, and looks for what stays behind.
+fn switch(app: &mut Headless, what: &str) {
+    let (thai, english) = (texts("th"), texts("en"));
+    let before = all(app);
+    speak(app, "en");
+    assert_eq!(left_over(app, &thai, &english), [""; 0], "{what} in English");
+    // Nothing put together from Thai pieces either. Languages keep their names,
+    // and files what is in them.
+    let is_thai = |said: &&String| said.chars().any(|c| ('\u{e00}'..'\u{e80}').contains(&c));
+    let is_own = |said: &&String| !["ไทย", "ไทยเต็ม", "ไทย (tha)", "ไทย (tha) ไทยเต็ม", "ด้"].contains(&said.as_str());
+    let shown = all(app);
+    let left: Vec<_> = shown.iter().filter(is_thai).filter(is_own).collect();
+    assert!(left.is_empty(), "{what} in English still says {left:?}");
+    speak(app, "th");
+    assert_eq!(left_over(app, &english, &thai), [""; 0], "{what} in Thai");
+    assert_eq!(all(app), before, "{what} there and back");
+}
+
+#[test]
+fn nothing_stays_in_the_old_language() {
+    let blank = ("blank_video".to_owned(), "?dummy:60:36000:320:180:0:0:0:".to_owned());
+    let mut config =
+        nsh_engine::EngineConfig::new(nsh_engine::Root::of::<crate::App>().translations(crate::translations()));
+    config.ui_sets = vec![nsh_base::registry()];
+    config.viewport = nsh_core::Size { width: px(1586.0), height: px(862.0) };
+    config.environment.os = nsh_core::platform::Os::Windows;
+    config.storage = Some(MemoryStorage::new([blank]));
+    let mut app = Headless::start(config).unwrap();
+    app.first_render().unwrap();
+    speak(&mut app, "th");
+    let thai = texts("th");
+    let say = |key: &str| thai[key].clone();
+    assert!(app.shows(&say("menu.file")));
+    switch(&mut app, "the empty window");
+
+    // With a picture and a sound, and both of a line's texts.
+    for (key, empty) in [("video.blank", "video.empty"), ("audio.blank", "audio.empty")] {
+        app.press(&say(key)).unwrap();
+        app.settle();
+        app.press_key("enter").unwrap();
+        for _ in 0..500 {
+            app.settle();
+            if !app.shows(&say(empty)) && !app.shows(&say("blank.rate")) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(!app.shows(&say(empty)), "{:?}", app.screen().texts());
+    }
+    switch(&mut app, "every panel");
+    for keys in ["mod+shift+1", "mod+shift+2", "mod+shift+3", "mod+shift+5", "mod+shift+4"] {
+        app.press_key(keys).unwrap();
+        app.settle();
+        switch(&mut app, keys);
+    }
+    for key in ["file", "edit", "subtitle", "timing", "video", "audio", "view", "tools", "help"] {
+        app.press(&say(&format!("menu.{key}"))).unwrap();
+        app.settle();
+        switch(&mut app, key);
+        app.press_key("escape").unwrap();
+        app.settle();
+    }
+    for dialog in 0..=DIALOGS + Tool::ALL.len() {
+        app.press_key("f24").unwrap();
+        app.settle();
+        switch(&mut app, &format!("dialog {dialog}"));
+    }
+}

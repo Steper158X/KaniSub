@@ -6,7 +6,7 @@ use std::{ops::Range, sync::Arc};
 use kanisub_core::{Sight, Span, peaks::Peak};
 use kanisub_media::spectrum::{ONE, TILE, Tile};
 
-use crate::theme::{RAMPS, Ramp};
+use crate::theme::{RAMPS, Ramp, Scheme};
 
 /// What a line is, in the order they are drawn over each other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
@@ -35,8 +35,8 @@ const STEPS: usize = 1024;
 pub struct Palette([Vec<Pixel>; 4]);
 
 impl Palette {
-    pub fn new(is_spectrum: bool, is_dark: bool) -> Self {
-        let ramps = RAMPS[usize::from(is_spectrum)][usize::from(is_dark)];
+    pub fn new(scheme: Scheme, is_dark: bool) -> Self {
+        let ramps = RAMPS[scheme as usize][usize::from(is_dark)];
         Palette(ramps.map(|ramp| (0..=STEPS).map(|step| colour(ramp, step as f32 / STEPS as f32)).collect()))
     }
 
@@ -301,7 +301,7 @@ mod tests {
         assert_eq!(marks.others.0, [(0, true), (10, true), (20, false), (50, false)]);
         assert_eq!(marks.seconds.0, [0, 50, 100]);
         let wave = waveform(&[(0, 0); 100], 10, 1.0);
-        let pixels = pixels(&wave, &Palette::new(false, true), Some(&kinds), &marks);
+        let pixels = pixels(&wave, &Palette::new(Scheme::Green, true), Some(&kinds), &marks);
         assert_eq!(pixels.len(), 100 * 10 * 4);
         assert_eq!(pixels[(2 * 100 + 20) * 4], 2);
         assert_eq!([0, 9].map(|y| pixels[(y * 100 + 75) * 4]), [3, 3]);
