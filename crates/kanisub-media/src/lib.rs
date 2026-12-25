@@ -4,12 +4,22 @@
 //! Nothing here knows the interface, and nothing here may run on its thread
 //! except what says it is quick.
 
+mod cache;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ffmpeg;
 #[cfg(not(target_arch = "wasm32"))]
 mod mp3;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
+#[cfg(not(target_arch = "wasm32"))]
+mod player;
 mod sound;
+pub mod spectrum;
+mod wave;
 
+pub use cache::Cache;
+#[cfg(not(target_arch = "wasm32"))]
+pub use player::{Output, Player, Start};
 pub use sound::{Error, Made, Reader, Sound, Track};
+pub use spectrum::Spectrum;
+pub use wave::Wave;
