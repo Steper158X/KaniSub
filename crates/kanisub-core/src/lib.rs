@@ -34,6 +34,7 @@ pub mod timecodes;
 pub mod timing;
 pub mod visual;
 pub mod widest;
+pub mod width;
 pub mod zip;
 
 pub use document::{ChangeSet, Document, Line, Span};

@@ -165,6 +165,11 @@ impl Video {
         self.loaded.with(Option::is_some)
     }
 
+    /// Of its pictures, as they are in the file.
+    pub fn size(&self) -> Option<(usize, usize)> {
+        self.loaded.with(|loaded| loaded.as_ref().map(|loaded| (loaded.info.width, loaded.info.height)))
+    }
+
     pub(crate) fn is_open_now(&self) -> bool {
         self.loaded.with_untracked(Option::is_some)
     }

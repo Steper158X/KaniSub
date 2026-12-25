@@ -26,6 +26,7 @@ use crate::{
     menu::{with_column_menu, with_line_menu},
     settings::{Settings, Tags},
     theme::*,
+    wide::badge,
 };
 
 /// The columns, in their order. The text is not one of them: it is always there
@@ -360,14 +361,21 @@ fn row(
         .px(px(5.0))
         .truncate()
         .whitespace_nowrap();
+    let is_wide = editor.wide.watch(move || {
+        let index = at.index();
+        own.with(|own| own.as_ref().map(|(_, line)| (index, line.clone())))
+    });
+    let sign = when(move || is_wide.get(), badge);
     // Asked once for all rows: in other layouts they have nothing of this.
     let row = if let Some(source) = source {
         let beside = beside(source, own, settings);
         let waits = computed(move || beside.with(|beside| beside.1 == Some(false)));
         // What still says the same as the original is no translation.
-        row.child(original(beside, height)).child(text.text_color(move || if waits.get() { FAINT } else { TEXT }))
+        let text = text.text_color(move || if waits.get() { FAINT } else { TEXT });
+        let half = view().flex_1().min_w(px(0.0)).flex_row().items_center();
+        row.child(original(beside, height)).child(half.child(text).child(sign))
     } else {
-        row.child(text)
+        row.child(text).child(sign)
     };
     row.child(when(
         move || state.with(|s| s.active),
@@ -505,10 +513,15 @@ pub fn go(selection: &mut Selection, row: usize, keys: Modifiers) {
 }
 
 /// The active line as a screen reader says it.
-fn spoken(editor: Editor) -> String {
+fn spoken(editor: Editor, is_wide: bool) -> String {
     let Some((span, line)) = editor.active_line() else { return String::new() };
     let row = editor.active() + 1;
-    format!("{row}, {} – {}, {}", time::format(span.start), time::format(span.end), without_tags(&line.text, " "))
+    let mut said = format!("{row}, {} – {}, ", time::format(span.start), time::format(span.end));
+    if is_wide {
+        said.push_str(&t!("wide.name"));
+        said.push_str(", ");
+    }
+    said + &without_tags(&line.text, " ")
 }
 
 pub fn grid(editor: Editor, settings: Settings, is_translating: bool) -> impl IntoElement {
@@ -617,6 +630,7 @@ pub fn grid(editor: Editor, settings: Settings, is_translating: bool) -> impl In
     .on_scroll(move |event: &ScrollEvent| seen.set((event.offset.y, event.size.height)))
     .flex_1();
 
+    let active_is_wide = editor.wide.watch(move || Some((editor.active(), editor.active_line()?.1)));
     let moves = ["up", "down", "pageup", "pagedown", "home", "end"];
     let keys =
         moves.iter().flat_map(|k| ["", "shift+", "ctrl+", "alt+", "ctrl+shift+"].map(|held| format!("{held}{k}")));
@@ -650,7 +664,7 @@ pub fn grid(editor: Editor, settings: Settings, is_translating: bool) -> impl In
         // cells would each tell every listening program that they changed, which
         // took longer than drawing them: 7 of 12 ms for a page.
         .accessibility_value(move || AccessibilityValue {
-            text: Some(spoken(editor).into()),
+            text: Some(spoken(editor, active_is_wide.get()).into()),
             ..AccessibilityValue::default()
         })
         .flex_1()

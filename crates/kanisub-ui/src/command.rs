@@ -89,6 +89,11 @@ pub enum Command {
     /// The timing post-processor.
     PostProcess,
     Spelling,
+    /// Breaks the selected lines that are wider than the picture, or all of
+    /// them.
+    FitLines,
+    FitAll,
+    NextWide,
     Styles,
     /// Each selected line starts where the one before it ends, or ends where
     /// the next one starts.
@@ -210,6 +215,9 @@ impl Command {
         (Shift, "time/shift"),
         (PostProcess, "tool/time/postprocess"),
         (Spelling, "subtitle/spellcheck"),
+        (FitLines, "edit/line/fit"),
+        (FitAll, "subtitle/fit"),
+        (NextWide, "subtitle/wide/next"),
         (Styles, "tool/style/manager"),
         (MoveToFrame, "time/frame/current"),
         (SnapStart, "time/snap/start_video"),
@@ -393,6 +401,9 @@ impl Command {
             Shift => t!("command.shift"),
             PostProcess => t!("command.post"),
             Spelling => t!("command.spelling"),
+            FitLines => t!("command.fit_lines"),
+            FitAll => t!("command.fit_all"),
+            NextWide => t!("command.next_wide"),
             Styles => t!("command.styles"),
             CloseBefore => t!("command.close_before"),
             CloseAfter => t!("command.close_after"),
@@ -480,6 +491,8 @@ impl Command {
             Shift => Icon::Shift,
             PostProcess => Icon::Wand,
             Spelling => Icon::Spelling,
+            FitLines | FitAll => Icon::Break,
+            NextWide => Icon::Warning,
             Styles => Icon::Styles,
             Properties => Icon::Properties,
             Attachments => Icon::Attachments,
@@ -588,6 +601,8 @@ impl Command {
             BreakRow => &[("shift+enter", Text)],
             HardSpace => &[("mod+shift+space", Text)],
             // Aegisub has no keys for these.
+            FitLines => &[("mod+shift+enter", Everywhere)],
+            NextWide => &[("f4", Everywhere)],
             Arrange(Layout::Subtitles) => &[("mod+shift+1", Everywhere)],
             Arrange(Layout::Video) => &[("mod+shift+2", Everywhere)],
             Arrange(Layout::Audio) => &[("mod+shift+3", Everywhere)],
@@ -636,6 +651,7 @@ impl Command {
                 | MoveUp
                 | MoveDown
                 | FindNext
+                | NextWide
                 | Step(_)
                 | NextEdge
                 | PreviousEdge
@@ -681,6 +697,8 @@ impl Command {
                     .selection
                     .with(|s| editor.with_document(|d| s.ranges().iter().any(|rows| d.rows(rows.clone()).any(is_sung))))
             }
+            FitLines => editor.wide.can_tell(),
+            FitAll | NextWide => editor.wide.warns.get() && editor.wide.can_tell(),
             Command::Slider => editor.video.is_open() && editor.settings.panels.layout.get().has_video(),
             // As in Aegisub, frames are a video's.
             InsertAtTime | InsertBeforeAtTime | SplitAtFrame | SplitBefore | SplitAfter | PlayPause | PlayLine
@@ -779,6 +797,9 @@ impl Command {
             Shift => editor.open_tool(Tool::Shift),
             PostProcess => editor.open_tool(Tool::Post),
             Spelling => editor.check_spelling(),
+            FitLines => editor.fit_lines(),
+            FitAll => editor.modal.set(Some(Modal::Fit)),
+            NextWide => editor.next_wide(),
             Styles => editor.open_tool(Tool::Styles),
             Properties => editor.modal.set(Some(Modal::Properties)),
             Attachments => editor.show_attachments(),

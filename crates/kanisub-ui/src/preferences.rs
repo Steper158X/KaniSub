@@ -216,6 +216,7 @@ pub fn table(editor: Editor) -> Vec<Setting> {
         "preferences.tags", Choice(ways_of_tags), settings.tags;
         "preferences.cps_warning", Number, settings.cps_warning;
         "preferences.cps_error", Number, settings.cps_error;
+        "preferences.warn_wide", Tick, editor.wide.warns, more "preferences.wide_more";
         "preferences.mark_in_frame", Tick, settings.mark_in_frame;
         "preferences.grid_takes_keyboard", Tick, settings.grid_takes_keyboard;
         "preferences.detailed_grid", Tick, settings.detailed_grid, more "preferences.detailed_more";

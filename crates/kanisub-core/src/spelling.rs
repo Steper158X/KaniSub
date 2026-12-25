@@ -20,7 +20,9 @@ use crate::{
     charset::Charset,
     search::{TURN, Wrong},
     tags::{
-        Token, TokenKind, split_words_with, tokenize,
+        Token, TokenKind,
+        breaks::Breaks,
+        split_words_with, tokenize,
         words::{Piece, split_with},
     },
     thai::{self, UserWords},
@@ -442,6 +444,11 @@ impl Speller {
             self.thai.remove(&key);
         }
         self.user.remove(word)
+    }
+
+    /// Where a line may be broken, with the user's words kept whole.
+    pub fn breaks<'a>(&self, text: &'a str) -> Breaks<'a> {
+        Breaks::new(text, &self.thai)
     }
 
     /// Whether a word is on the user's list, and so can be taken off it.

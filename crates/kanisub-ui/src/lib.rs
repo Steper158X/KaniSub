@@ -42,6 +42,7 @@ mod tool;
 mod tracks;
 mod translation;
 mod video;
+mod wide;
 mod widgets;
 
 use nsh_core::{i18n::Translations, prelude::*};

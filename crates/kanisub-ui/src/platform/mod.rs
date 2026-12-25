@@ -32,4 +32,5 @@ pub mod recovery;
 pub mod settings;
 pub mod sound;
 pub mod video;
+pub mod widths;
 pub mod work;

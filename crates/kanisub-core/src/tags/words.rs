@@ -20,6 +20,8 @@ pub struct Piece {
     pub end: usize,
     /// Letters, as opposed to spaces, punctuation and numbers.
     pub is_word: bool,
+    /// Not a word of Thai that no dictionary has.
+    pub is_known: bool,
 }
 
 /// Splits text into words and what is between them, without a gap.
@@ -48,13 +50,13 @@ pub(crate) fn split_with(text: &str, user: &UserWords) -> Vec<Piece> {
                 if at == 0 && marked {
                     out[last].end = end;
                 } else {
-                    out.push(Piece { start, end, is_word: key[word.start] != 0x46 });
+                    out.push(Piece { start, end, is_word: key[word.start] != 0x46, is_known: word.known });
                 }
             }
         } else {
             let mut start = run_start;
             for (end, kind) in segmenter.segment_str(run).iter_with_word_type().skip(1) {
-                out.push(Piece { start, end: run_start + end, is_word: kind == WordType::Letter });
+                out.push(Piece { start, end: run_start + end, is_word: kind == WordType::Letter, is_known: true });
                 start = run_start + end;
             }
         }
@@ -79,7 +81,7 @@ pub fn previous(text: &str, at: usize) -> usize {
 
 /// Whether a row may end between two letters: between words, but never before
 /// a sign that belongs to the word before it.
-fn row_may_end(before: &str, after: &str) -> bool {
+pub(super) fn row_may_end(before: &str, after: &str) -> bool {
     let (Some(last), Some(first)) = (before.chars().next_back(), after.chars().next()) else { return false };
     if first.is_whitespace() || matches!(first, 'ๆ' | 'ฯ') || is_mark(first) {
         return false;

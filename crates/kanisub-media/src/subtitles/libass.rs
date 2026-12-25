@@ -36,6 +36,21 @@ struct Image {
     x: c_int,
     y: c_int,
     next: *const Image,
+    /// [`LETTERS`], [`OUTLINE`] or a shadow.
+    kind: c_int,
+}
+
+const LETTERS: c_int = 0;
+const OUTLINE: c_int = 1;
+
+/// Where letters of one colour are, from the left of the frame in pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Ink {
+    /// Red, green and blue.
+    pub colour: u32,
+    pub left: i32,
+    /// The column after the last.
+    pub right: i32,
 }
 
 /// How a message comes, with C's own list of arguments.
@@ -75,6 +90,7 @@ functions! {
     ass_free_track: fn(*mut c_void);
     ass_process_codec_private: fn(*mut c_void, *const c_char, c_int);
     ass_process_data: fn(*mut c_void, *const c_char, c_int);
+    ass_flush_events: fn(*mut c_void);
     ass_process_chunk: fn(*mut c_void, *const c_char, c_int, c_longlong, c_longlong);
     ass_set_check_readorder: fn(*mut c_void, c_int);
     ass_render_frame: fn(*mut c_void, *mut c_void, c_longlong, *mut c_int) -> *const Image;
@@ -254,6 +270,40 @@ impl Libass {
         (said.defaulted, said.chosen.take())
     }
 
+    /// Draws one line alone, in the middle of a long time, and gives where its
+    /// letters are; the outline's place when they have no colour of their own.
+    /// Nothing outside the frame is found.
+    pub(super) fn ink(&mut self, line: &Line, size: (usize, usize)) -> Vec<Ink> {
+        if self.track.is_null() || self.renderer.is_null() {
+            return Vec::new();
+        }
+        // SAFETY: the track is there.
+        unsafe { (self.call.ass_flush_events)(self.track) };
+        self.add(0, Span { start: 0, end: HOUR }, line);
+        self.resize(size);
+        // SAFETY: the images hold until the next call.
+        unsafe {
+            let first = (self.call.ass_render_frame)(self.renderer, self.track, c_longlong::from(HOUR / 2), null_mut());
+            let images = Images(first);
+            let of = |kind| images.iter().filter(move |image| image.kind == kind && image.colour & 0xFF != 0xFF);
+            let ink = |kind| of(kind).filter_map(|image| image.ink()).collect::<Vec<_>>();
+            let letters = ink(LETTERS);
+            if letters.is_empty() { ink(OUTLINE) } else { letters }
+        }
+    }
+
+    fn resize(&mut self, size: (usize, usize)) {
+        if self.size != size {
+            self.size = size;
+            let (width, height) = (size.0 as c_int, size.1 as c_int);
+            // SAFETY: the renderer is there.
+            unsafe {
+                (self.call.ass_set_frame_size)(self.renderer, width, height);
+                (self.call.ass_set_storage_size)(self.renderer, width, height);
+            }
+        }
+    }
+
     fn drop_track(&mut self) {
         if !self.track.is_null() {
             // SAFETY: made by libass, and not used after this.
@@ -347,15 +397,7 @@ impl SubtitleRenderer for Libass {
         if self.track.is_null() || self.renderer.is_null() {
             return Arc::default();
         }
-        if self.size != size {
-            self.size = size;
-            let (width, height) = (size.0 as c_int, size.1 as c_int);
-            // SAFETY: the renderer is there.
-            unsafe {
-                (self.call.ass_set_frame_size)(self.renderer, width, height);
-                (self.call.ass_set_storage_size)(self.renderer, width, height);
-            }
-        }
+        self.resize(size);
         let mut changed = 0;
         // SAFETY: the images hold until the next call.
         unsafe {
@@ -396,6 +438,37 @@ impl SubtitleRenderer for Libass {
 
     fn without_glyph(&self) -> Vec<char> {
         self.said().characters.iter().copied().collect()
+    }
+}
+
+/// In milliseconds.
+const HOUR: i32 = 3_600_000;
+
+impl Image {
+    /// Its first and last column that can be seen.
+    ///
+    /// # Safety
+    /// libass still has it.
+    unsafe fn ink(&self) -> Option<Ink> {
+        /// Of 255. A column with less is the soft edge of a letter.
+        const SEEN: u8 = 64;
+        if self.width <= 0 || self.height <= 0 {
+            return None;
+        }
+        let (mut left, mut right) = (usize::MAX, 0);
+        for row in 0..self.height as usize {
+            // SAFETY: a row has `width` bytes, also the last.
+            let row =
+                unsafe { std::slice::from_raw_parts(self.bitmap.add(row * self.stride as usize), self.width as usize) };
+            // Only what is beyond those already found.
+            if let Some(at) = row[..left.min(row.len())].iter().position(|&cover| cover >= SEEN) {
+                left = at;
+            }
+            if let Some(at) = row[right..].iter().rposition(|&cover| cover >= SEEN) {
+                right += at + 1;
+            }
+        }
+        (right > 0).then(|| Ink { colour: self.colour >> 8, left: self.x + left as i32, right: self.x + right as i32 })
     }
 }
 

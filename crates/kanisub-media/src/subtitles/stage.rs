@@ -139,17 +139,17 @@ impl Stage {
     }
 }
 
-fn fonts_of(script: &Document) -> impl Iterator<Item = &Text> {
+pub(super) fn fonts_of(script: &Document) -> impl Iterator<Item = &Text> {
     script.sections().filter(|section| section.is("Fonts")).map(|section| &section.text)
 }
 
 /// The fonts in a script, as it has them.
-fn carried(script: &Document) -> String {
+pub(super) fn carried(script: &Document) -> String {
     fonts_of(script).map(|text| text.as_str()).collect()
 }
 
 /// The script without its lines, and as ASS.
-fn header(script: &Document) -> String {
+pub(super) fn header(script: &Document) -> String {
     let script = script.without_lines();
     let script = if script.is_ssa() { script.to_ass() } else { script };
     let mut text = String::new();

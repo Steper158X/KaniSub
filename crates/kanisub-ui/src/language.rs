@@ -101,6 +101,7 @@ fn every() -> Vec<Modal> {
         Modal::Taking { name: "a.mks".to_owned(), share: signal(40), answer: question().0 },
         Modal::Properties,
         Modal::Attachments,
+        Modal::Fit,
         Modal::Fonts,
         Modal::Replace { folder: "b".to_owned(), names: vec!["c.ttf".to_owned()], answer: question().0 },
         Modal::Style(Editing { list: List::Script, at: Some(0), style: Style::default() }),
@@ -139,11 +140,12 @@ fn number(modal: &Modal) -> usize {
         Modal::ImportStyles { .. } => 19,
         Modal::Replace { .. } => 20,
         Modal::Attachments => 21,
-        Modal::Fonts => 22,
-        Modal::VisualHelp => 23,
+        Modal::Fit => 22,
+        Modal::Fonts => 23,
+        Modal::VisualHelp => 24,
     }
 }
-const DIALOGS: usize = 24;
+const DIALOGS: usize = 25;
 
 /// Something of each kind that says more than its own words.
 fn statuses() -> Vec<Status> {

@@ -7,7 +7,11 @@
 mod fonts;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod libass;
+#[cfg(not(target_arch = "wasm32"))]
+mod ruler;
 mod stage;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod widths;
 
 use std::sync::Arc;
 
@@ -17,6 +21,8 @@ use kanisub_core::document::{Line, Span};
 pub use fonts::families;
 #[cfg(not(target_arch = "wasm32"))]
 pub use libass::Libass;
+#[cfg(not(target_arch = "wasm32"))]
+pub use ruler::{Reach, Ruler};
 pub use stage::Stage;
 
 /// Draws subtitles.
@@ -46,6 +52,17 @@ pub struct Lacking {
     pub fonts: Vec<String>,
     /// Characters that no font has, of those that were on a picture.
     pub characters: Vec<char>,
+}
+
+/// What came of breaking a line that is wider than the picture.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Fitted {
+    /// It is inside, or nobody can tell.
+    AsItWas,
+    /// Its text, and how many rows that has.
+    Broken(String, usize),
+    /// A word of it alone is too wide.
+    Impossible,
 }
 
 /// Subtitles to put over a picture.

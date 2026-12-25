@@ -151,9 +151,10 @@ def run(exe, bench, rows, extra, pump=False, media=(), fresh=False, layout=None)
     if fresh:
         for kept in ("audio-cache", "video-index"):
             shutil.rmtree(data / kept, ignore_errors=True)
+    # The lines are measured with libass while everything else is.
+    extra = {"KANISUB_LIBASS": str(ROOT / ".tools/libass/bin")} | extra
     if media:
-        extra = {"KANISUB_AUDIO": "nowhere", "KANISUB_FFMPEG": str(ROOT / ".tools/ffmpeg/bin"),
-                 "KANISUB_LIBASS": str(ROOT / ".tools/libass/bin")} | extra
+        extra = {"KANISUB_AUDIO": "nowhere", "KANISUB_FFMPEG": str(ROOT / ".tools/ffmpeg/bin")} | extra
     env = os.environ | extra | {
         "KANISUB_BENCH": bench, "KANISUB_BENCH_OUT": str(out), "KANISUB_DATA": str(data),
         "KANISUB_BACKGROUND": "1", "RUST_LOG": "nsh::fps=info,kanisub_ui=info",

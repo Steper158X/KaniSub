@@ -26,6 +26,7 @@ use crate::{
     platform::fonts,
     settings::Settings,
     theme::*,
+    wide,
     widgets::{choice, divider, hint, icon_button, one_of, small_button, tick},
 };
 
@@ -367,7 +368,8 @@ pub fn edit_box(editor: Editor, settings: Settings) -> impl IntoElement {
                     |line| &line.effect,
                     |line, name| line.effect = name,
                 ))
-                .child(row_length(editor, settings)),
+                .child(row_length(editor, settings))
+                .child(wide::note(editor, px(21.0))),
         )
         .child(
             bar()
