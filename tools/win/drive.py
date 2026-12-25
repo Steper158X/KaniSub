@@ -94,6 +94,10 @@ class App:
             if mods:
                 self.hold(mods, False)
 
+    def press(self, tabs):
+        """The button so many stops on."""
+        self.key(*["tab"] * tabs, "space", wait=.06)
+
     def type(self, text):
         for c in text:
             win32gui.PostMessage(self.h, win32con.WM_CHAR, ord(c), 1)
