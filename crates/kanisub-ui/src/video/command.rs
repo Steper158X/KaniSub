@@ -20,6 +20,8 @@ pub enum VideoCommand {
     Blank,
     Close,
     Details,
+    /// The fonts attached to it, into a folder.
+    SaveFonts,
     /// Its sound, in the audio display.
     OpenSound,
     Stop,
@@ -50,6 +52,7 @@ impl VideoCommand {
             Blank => t!("video.blank"),
             Close => t!("video.close"),
             Details => t!("video.details"),
+            SaveFonts => t!("video.save_fonts"),
             OpenSound => t!("video.open_sound"),
             Stop => t!("video.stop"),
             ZoomIn => t!("video.zoom_in"),
@@ -74,6 +77,7 @@ impl VideoCommand {
             Blank => Icon::Monitor,
             Close => Icon::AudioClose,
             Details => Icon::VideoFile,
+            SaveFonts => Icon::FolderDown,
             Stop | ZoomTo(_) => Icon::Stop,
             ZoomIn => Icon::ZoomIn,
             ZoomOut => Icon::ZoomOut,
@@ -113,6 +117,7 @@ impl VideoCommand {
         match self {
             Open | Blank => video::HERE,
             AutoScroll | OpenTable(_) => true,
+            SaveFonts => editor.has_carried_fonts(),
             CloseTable(Timecodes) => editor.video.timecodes.with(Option::is_some),
             CloseTable(Keyframes) => editor.video.keyframe_file.with(Option::is_some),
             Stop => editor.playing.get(),
@@ -145,6 +150,7 @@ impl VideoCommand {
             Blank => editor.modal.set(Some(Modal::BlankVideo)),
             Close => video.close(editor),
             Details => editor.modal.set(Some(Modal::Details)),
+            SaveFonts => editor.save_carried_fonts(),
             OpenSound => {
                 if let Some(place) = video.loaded.with_untracked(|l| l.as_ref()?.place.clone()) {
                     editor.audio.open(editor, place, None);

@@ -178,6 +178,9 @@ impl Editor {
         } else {
             Status::Opened(script, lines)
         });
+        if purpose == Purpose::Script {
+            self.carried.follow_script(self, Some(&place));
+        }
     }
 
     /// Reads a track away from the interface. When that takes a while a

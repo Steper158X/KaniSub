@@ -6,6 +6,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use kanisub_core::{
+    attachment::Font,
     document::Document,
     timecodes::{Framerate, Rounding},
 };
@@ -66,6 +67,10 @@ struct State {
     index: Arc<Index>,
     /// The subtitles, if they changed since they were taken.
     script: Option<Document>,
+    /// Fonts that came with them, if there are others than before.
+    fonts: Option<Arc<Vec<Font>>>,
+    /// There may be some: which are missing is not known until then.
+    awaits_fonts: bool,
     /// When the pictures are shown, where that is not what the file says.
     rate: Option<Arc<Framerate>>,
     /// That changed since a picture was shown.
@@ -157,6 +162,8 @@ impl Shared {
             given_up: None,
             index,
             script: None,
+            fonts: None,
+            awaits_fonts: false,
             rate: None,
             retimed: false,
         });
@@ -273,6 +280,18 @@ impl Video {
         self.shared.changed.notify_all();
         // Outside of the lock.
         drop(old);
+    }
+
+    /// Fonts for the subtitles are being read: until they are given nobody
+    /// is told that any are missing.
+    pub fn await_fonts(&self) {
+        self.shared.change(|state| state.awaits_fonts = true);
+    }
+
+    /// Draws the subtitles with these fonts besides those of the computer and
+    /// of the script.
+    pub fn set_fonts(&self, fonts: Arc<Vec<Font>>) {
+        self.shared.change(|state| (state.fonts, state.awaits_fonts) = (Some(fonts), false));
     }
 
     /// Subtitles are drawn as if the pictures were shown at these times, or
@@ -460,6 +479,8 @@ enum Task {
     Blank(i64),
     /// The same picture with other subtitles.
     Edit(Document),
+    /// The same with other fonts.
+    Fonts(Arc<Vec<Font>>),
     /// The same picture at another time.
     Retime,
     /// Nothing is waiting: time to look for fonts.
@@ -520,6 +541,7 @@ impl<'a> Show<'a> {
                     self.show(pixels, (info.width, info.height), ticks);
                 }
                 Task::Edit(script) => self.edit(script),
+                Task::Fonts(fonts) => self.set_fonts(fonts),
                 Task::Retime => self.retime(),
                 Task::Rest => self.look_for_fonts(),
             }
@@ -535,6 +557,11 @@ impl<'a> Show<'a> {
             && let Some(script) = state.script.take()
         {
             return Some(Task::Edit(script));
+        }
+        if self.stage.is_some()
+            && let Some(fonts) = state.fonts.take()
+        {
+            return Some(Task::Fonts(fonts));
         }
         if std::mem::take(&mut state.retimed) && self.shown.is_some() {
             return Some(Task::Retime);
@@ -555,7 +582,7 @@ impl<'a> Show<'a> {
                 return Some(Task::Picture(still, state.colours));
             }
         }
-        (self.unsure && self.stage.is_some()).then_some(Task::Rest)
+        (self.unsure && self.stage.is_some() && !state.awaits_fonts).then_some(Task::Rest)
     }
 
     fn picture(&mut self, still: &Still, colours: Colours) {
@@ -627,7 +654,19 @@ impl<'a> Show<'a> {
         }
         let Some(stage) = &mut self.stage else { return };
         stage.set_script(script);
+        self.draw_again();
+    }
+
+    fn set_fonts(&mut self, fonts: Arc<Vec<Font>>) {
+        let Some(stage) = &mut self.stage else { return };
+        stage.set_fonts(fonts);
+        self.draw_again();
+    }
+
+    /// The same picture with what the subtitles are now.
+    fn draw_again(&mut self) {
         self.unsure = true;
+        let Some(stage) = &mut self.stage else { return };
         let Some(shown) = &mut self.shown else { return };
         let layer = stage.draw(shown.milliseconds, (shown.width, shown.height));
         if !Arc::ptr_eq(&layer, &shown.subtitles) && layer != shown.subtitles {

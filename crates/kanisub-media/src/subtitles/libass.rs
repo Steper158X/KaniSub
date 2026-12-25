@@ -4,11 +4,12 @@
 //! shows with its own settings.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::{CStr, c_char, c_double, c_int, c_longlong, c_void};
+use std::ffi::{CStr, CString, c_char, c_double, c_int, c_longlong, c_void};
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use kanisub_core::attachment::Font;
 use kanisub_core::document::{Line, Span};
 use libloading::Library;
 
@@ -62,6 +63,7 @@ functions! {
     ass_set_message_cb: fn(*mut c_void, Tell, *mut c_void);
     ass_set_extract_fonts: fn(*mut c_void, c_int);
     ass_clear_fonts: fn(*mut c_void);
+    ass_add_font: fn(*mut c_void, *const c_char, *const c_char, c_int);
     ass_renderer_init: fn(*mut c_void) -> *mut c_void;
     ass_renderer_done: fn(*mut c_void);
     ass_set_frame_size: fn(*mut c_void, c_int, c_int);
@@ -275,7 +277,7 @@ impl Drop for Libass {
 }
 
 impl SubtitleRenderer for Libass {
-    fn set_fonts(&mut self, fonts: &str) {
+    fn set_fonts(&mut self, fonts: &str, attached: &[Font]) {
         let call = self.call;
         self.drop_track();
         // Before the fonts they have open.
@@ -294,6 +296,12 @@ impl SubtitleRenderer for Libass {
                     (call.ass_free_track)(track);
                 }
                 (call.ass_set_extract_fonts)(self.library, 0);
+            }
+            for font in attached {
+                let Ok(size) = c_int::try_from(font.data.len()) else { continue };
+                let name = CString::new(font.name.replace('\0', "")).unwrap_or_default();
+                // It takes a copy of both.
+                (call.ass_add_font)(self.library, name.as_ptr(), font.data.as_ptr().cast(), size);
             }
         }
         self.renew();

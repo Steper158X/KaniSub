@@ -1,7 +1,7 @@
 // Copyright 2026 KaniSub contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! The text subtitles in a Matroska file (RFC 9559, inside EBML, RFC 8794).
+//! The text subtitles and the attached files in a Matroska file (RFC 9559, inside EBML, RFC 8794).
 //! Only the headers of what is not asked for are read, and the rest is
 //! stepped over, so the size of a video costs no memory.
 
@@ -46,6 +46,15 @@ mod id {
     pub const GROUP: u32 = 0xA0;
     pub const BLOCK: u32 = 0xA1;
     pub const DURATION: u32 = 0x9B;
+    pub const SEEK_HEAD: u32 = 0x114D_9B74;
+    pub const SEEK: u32 = 0x4DBB;
+    pub const SEEK_ID: u32 = 0x53AB;
+    pub const SEEK_POSITION: u32 = 0x53AC;
+    pub const ATTACHMENTS: u32 = 0x1941_A469;
+    pub const ATTACHED_FILE: u32 = 0x61A7;
+    pub const FILE_NAME: u32 = 0x466E;
+    pub const FILE_KIND: u32 = 0x4660;
+    pub const FILE_DATA: u32 = 0x465C;
 }
 
 /// No track description and no subtitle is as large as this; a number that
@@ -177,6 +186,23 @@ impl<R: Read + Seek> Walk<R> {
         self.from.seek_relative(i64::try_from(by).map_err(|_| broken())?)?;
         self.at += by;
         Ok(())
+    }
+
+    /// Goes to a place anywhere in the file.
+    fn go(&mut self, to: u64) -> io::Result<()> {
+        if to > self.len {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        self.from.seek(SeekFrom::Start(to))?;
+        self.at = to;
+        Ok(())
+    }
+
+    /// The next element, which has to end by `end`.
+    fn element_until(&mut self, end: u64) -> io::Result<(u32, u64)> {
+        let element = self.element()?;
+        let size = element.size.filter(|size| self.at.checked_add(*size).is_some_and(|stop| stop <= end));
+        Ok((element.id, size.ok_or_else(broken)?))
     }
 
     fn bytes(&mut self, count: u64) -> io::Result<Vec<u8>> {
@@ -414,12 +440,7 @@ fn frames(
         match at_cluster(&mut walk, &mut frames, &mut count) {
             Ok(true) => {}
             Ok(false) => return Ok((frames, false)),
-            // A download that stopped, or damage.
-            Err(Error::Io(error))
-                if matches!(error.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::InvalidData) =>
-            {
-                return Ok((frames, true));
-            }
+            Err(Error::Io(error)) if is_damage(&error) => return Ok((frames, true)),
             Err(error) => return Err(error),
         }
     }
@@ -507,6 +528,218 @@ fn of_script(private: &[u8], cues: Vec<(Span, String)>) -> Loaded {
     let document: &mut Document = &mut loaded.document;
     document.insert(document.len(), lines.into_iter().map(|(_, line)| line));
     loaded
+}
+
+/// A file attached to a Matroska file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Attachment {
+    /// As the file says it. It comes from a stranger: see
+    /// [`crate::attachment::safe_name`].
+    pub name: String,
+    /// The kind it says it is, like `font/ttf`.
+    pub kind: String,
+    pub size: u64,
+    /// Where its bytes are.
+    at: u64,
+}
+
+/// What is attached to a file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Attached {
+    pub files: Vec<Attachment>,
+    /// The file breaks off or is damaged, or has more than anyone attaches:
+    /// there may be others.
+    pub is_cut: bool,
+}
+
+/// Nobody attaches more files. One that says so is there to take memory.
+const MOST_FILES: usize = 4096;
+/// The same for a name, in bytes, and for a table of contents.
+const LONGEST_NAME: u64 = 4096;
+const LARGEST_CONTENTS: u64 = 1 << 20;
+
+/// The files attached to a file. The table of contents tells where they are;
+/// only where there is none, or it is wrong, is the whole file gone through.
+/// None of them is read.
+pub fn attachments(file: impl Read + Seek, mut go_on: impl FnMut() -> bool) -> Result<Attached, Error> {
+    let mut walk = Walk::new(file)?;
+    let first = walk.element().map_err(|_| Error::Other)?;
+    if first.id != id::EBML {
+        return Err(Error::Other);
+    }
+    walk.skip(first.size.ok_or(Error::Other)?).map_err(|_| Error::Other)?;
+    let mut search = Search::default();
+    let until_pictures = search.walk(&mut walk, true, &mut go_on)?;
+    let mut at = 0;
+    while let Some(&place) = search.places.get(at) {
+        at += 1;
+        if search.visited.contains(&place) {
+            continue;
+        }
+        match walk.go(place).and_then(|()| Ok((place, walk.element()?))) {
+            Ok((_, Element { id: id::ATTACHMENTS | id::SEEK_HEAD, size: Some(_) })) => {
+                walk.go(place)?;
+                search.one(&mut walk)?;
+            }
+            _ => search.is_wrong = true,
+        }
+    }
+    if let Some(pictures) = until_pictures
+        && (search.is_wrong || !search.has_contents)
+        && search.found.files.is_empty()
+    {
+        walk.go(pictures)?;
+        search.walk(&mut walk, false, &mut go_on)?;
+    }
+    Ok(search.found)
+}
+
+/// A search for attachments.
+#[derive(Default)]
+struct Search {
+    found: Attached,
+    /// Where the inside of the segment starts, which places are counted from.
+    base: u64,
+    /// Where the table of contents says there is more, and where this was.
+    places: Vec<u64>,
+    visited: Vec<u64>,
+    has_contents: bool,
+    is_wrong: bool,
+}
+
+impl Search {
+    /// Goes on from here to the end, or to the first pictures, whose place is
+    /// returned.
+    fn walk(
+        &mut self,
+        walk: &mut Walk<impl Read + Seek>,
+        to_pictures: bool,
+        go_on: &mut dyn FnMut() -> bool,
+    ) -> Result<Option<u64>, Error> {
+        loop {
+            if !go_on() {
+                return Err(Error::Stopped);
+            }
+            if walk.is_at_end()? {
+                return Ok(None);
+            }
+            let start = walk.at;
+            match self.one(walk) {
+                Ok(id::CLUSTER) if to_pictures => return Ok(Some(start)),
+                Ok(_) => {}
+                Err(error) if is_damage(&error) => {
+                    self.found.is_cut = true;
+                    return Ok(None);
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+    }
+
+    /// Reads or steps over the element that starts here, and says which it
+    /// was.
+    fn one(&mut self, walk: &mut Walk<impl Read + Seek>) -> io::Result<u32> {
+        let start = walk.at;
+        let element = walk.element()?;
+        match (element.id, element.size) {
+            (id::SEGMENT, _) => self.base = walk.at,
+            (id::CLUSTER, None) => {}
+            (id::SEEK_HEAD, Some(size @ 0..=LARGEST_CONTENTS)) => {
+                self.visited.push(start);
+                let data = walk.bytes(size)?;
+                self.contents(&data);
+            }
+            (id::ATTACHMENTS, Some(size)) => {
+                self.visited.push(start);
+                let end = walk.at.checked_add(size).ok_or_else(broken)?;
+                self.files(walk, end)?;
+            }
+            (_, Some(size)) => walk.skip(size)?,
+            (_, None) => return Err(broken()),
+        }
+        Ok(element.id)
+    }
+
+    fn contents(&mut self, data: &[u8]) {
+        for (_, seek) in elements(data).filter(|(id, _)| *id == id::SEEK) {
+            self.has_contents = true;
+            let part = |wanted| elements(seek).find(|(id, _)| *id == wanted).map(|(_, data)| unsigned(data));
+            let (Some(what), Some(position)) = (part(id::SEEK_ID), part(id::SEEK_POSITION)) else { continue };
+            if [id::ATTACHMENTS, id::SEEK_HEAD].map(u64::from).contains(&what) && self.places.len() < 64 {
+                self.places.push(self.base.saturating_add(position));
+            }
+        }
+    }
+
+    /// The attached files up to `end`.
+    fn files(&mut self, walk: &mut Walk<impl Read + Seek>, end: u64) -> io::Result<()> {
+        while walk.at < end {
+            let (id, size) = walk.element_until(end)?;
+            if id != id::ATTACHED_FILE {
+                walk.skip(size)?;
+                continue;
+            }
+            if self.found.files.len() == MOST_FILES {
+                self.found.is_cut = true;
+                return walk.skip(end - walk.at);
+            }
+            let end = walk.at + size;
+            let (mut name, mut kind, mut data) = (String::new(), String::new(), None);
+            while walk.at < end {
+                let (id, size) = walk.element_until(end)?;
+                match id {
+                    id::FILE_NAME if size <= LONGEST_NAME => name = string(&walk.bytes(size)?),
+                    id::FILE_KIND if size <= LONGEST_NAME => kind = string(&walk.bytes(size)?),
+                    id::FILE_DATA => {
+                        data = Some((walk.at, size));
+                        walk.skip(size)?;
+                    }
+                    _ => walk.skip(size)?,
+                }
+            }
+            if let Some((at, size)) = data {
+                self.found.files.push(Attachment { name, kind, size, at });
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A download that stopped, or damage: what came before it is good.
+fn is_damage(error: &io::Error) -> bool {
+    matches!(error.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::InvalidData)
+}
+
+impl Attachment {
+    /// Whether it says it is a font.
+    pub fn is_font(&self) -> bool {
+        const KINDS: [&str; 8] = [
+            "application/x-truetype-font",
+            "application/x-truetype-collection",
+            "application/x-font-ttf",
+            "application/x-font-otf",
+            "application/x-font",
+            "application/vnd.ms-opentype",
+            "application/font-sfnt",
+            "application/font",
+        ];
+        let kind = self.kind.to_ascii_lowercase();
+        kind.starts_with("font/") || KINDS.contains(&kind.as_str()) || crate::attachment::has_name_of_font(&self.name)
+    }
+
+    /// Its bytes one after another, from the file it was found in.
+    pub fn open<R: Read + Seek>(&self, mut file: R) -> io::Result<io::Take<R>> {
+        file.seek(SeekFrom::Start(self.at))?;
+        Ok(file.take(self.size))
+    }
+
+    /// All of them.
+    pub fn read(&self, file: impl Read + Seek) -> io::Result<Vec<u8>> {
+        // Memory is taken as the bytes come, not as the file says.
+        let mut bytes = Vec::new();
+        self.open(file)?.read_to_end(&mut bytes)?;
+        if bytes.len() as u64 == self.size { Ok(bytes) } else { Err(io::ErrorKind::UnexpectedEof.into()) }
+    }
 }
 
 #[cfg(test)]
@@ -699,5 +932,120 @@ mod tests {
             done < 0.5
         });
         assert!(matches!(stopped, Err(Error::Stopped)));
+    }
+
+    fn attached(name: &str, kind: &str, data: &[u8]) -> Vec<u8> {
+        element(
+            id::ATTACHED_FILE,
+            &all(&[
+                element(id::FILE_NAME, name.as_bytes()),
+                element(id::FILE_KIND, kind.as_bytes()),
+                element(id::FILE_DATA, data),
+            ]),
+        )
+    }
+
+    fn contents(what: u32, position: u64) -> Vec<u8> {
+        let seek =
+            all(&[element(id::SEEK_ID, &what.to_be_bytes()), element(id::SEEK_POSITION, &position.to_be_bytes())]);
+        element(id::SEEK_HEAD, &element(id::SEEK, &seek))
+    }
+
+    /// The parts of a segment, in one file.
+    fn segment(parts: &[Vec<u8>]) -> Vec<u8> {
+        all(&[element(id::EBML, &element(0x4282, b"matroska")), element(id::SEGMENT, &all(parts))])
+    }
+
+    fn names(file: &[u8]) -> Vec<String> {
+        let found = attachments(Cursor::new(file), || true).unwrap();
+        found.files.into_iter().map(|file| file.name).collect()
+    }
+
+    fn cluster(blocks: u8) -> Vec<u8> {
+        element(id::CLUSTER, &all(&(0..blocks).map(|_| block(1, 0, None, &[7; 100])).collect::<Vec<_>>()))
+    }
+
+    #[test]
+    fn attached_files_wherever_they_are() {
+        let fonts = || {
+            element(id::ATTACHMENTS, &all(&[attached("a.ttf", "font/ttf", b"one"), attached("b.txt", "text/x", b"")]))
+        };
+        let (head, clusters) = (contents(id::ATTACHMENTS, 0).len(), cluster(9));
+        let before = segment(&[fonts(), clusters.clone()]);
+        let after = segment(&[contents(id::ATTACHMENTS, (head + clusters.len()) as u64), clusters.clone(), fonts()]);
+        let unsaid = segment(&[clusters.clone(), fonts()]);
+        let wrong = segment(&[contents(id::ATTACHMENTS, 3), clusters.clone(), fonts()]);
+        // One table of contents leads to the next.
+        let far = (2 * head + clusters.len()) as u64;
+        let chained = segment(&[
+            contents(id::SEEK_HEAD, (head + clusters.len()) as u64),
+            clusters.clone(),
+            contents(id::ATTACHMENTS, far),
+            fonts(),
+        ]);
+        for file in [before, after, unsaid, wrong, chained] {
+            let found = attachments(Cursor::new(&file), || true).unwrap();
+            assert!(!found.is_cut);
+            let said: Vec<_> = found.files.iter().map(|f| (f.name.as_str(), f.size, f.is_font())).collect();
+            assert_eq!(said, [("a.ttf", 3, true), ("b.txt", 0, false)]);
+            assert_eq!(found.files[0].read(Cursor::new(&file)).unwrap(), b"one");
+        }
+        assert!(names(&segment(&[contents(id::TRACKS, 0), clusters])).is_empty());
+    }
+
+    #[test]
+    fn contents_that_lead_in_a_circle() {
+        let head = contents(id::SEEK_HEAD, 0);
+        let more = contents(id::SEEK_HEAD, 0).len() as u64;
+        assert!(names(&segment(&[contents(id::SEEK_HEAD, more), head, cluster(1)])).is_empty());
+        assert!(names(&segment(&[contents(id::ATTACHMENTS, u64::MAX), cluster(1)])).is_empty());
+    }
+
+    #[test]
+    fn attached_files_that_are_cut_or_lie() {
+        let whole = segment(&[
+            element(id::ATTACHMENTS, &all(&[attached("a", "", b"one"), attached("b", "", b"two")])),
+            cluster(1),
+        ]);
+        for end in 0..whole.len() {
+            if let Ok(found) = attachments(Cursor::new(&whole[..end]), || true) {
+                for file in &found.files {
+                    assert_eq!(file.read(Cursor::new(&whole[..end])).unwrap().len(), 3);
+                }
+            }
+        }
+        for at in 0..whole.len() {
+            for value in [0, 1, 0x7f, 0x80, 0xff] {
+                let mut bytes = whole.clone();
+                bytes[at] = value;
+                if let Ok(found) = attachments(Cursor::new(&bytes), || true) {
+                    for file in &found.files {
+                        assert!(file.size <= bytes.len() as u64);
+                        let _ = file.read(Cursor::new(&bytes));
+                    }
+                }
+            }
+        }
+        // A size far beyond the file.
+        let mut inside = vec![0x46, 0x5C, 0x01];
+        inside.extend([0xff, 0xff, 0xff, 0xff, 0xff, 0xfe, 0xff]);
+        let lie = segment(&[element(id::ATTACHMENTS, &element(id::ATTACHED_FILE, &inside))]);
+        assert_eq!(attachments(Cursor::new(&lie), || true).unwrap(), Attached { files: Vec::new(), is_cut: true });
+        // So many that the list alone would fill the memory.
+        let many = segment(&[element(id::ATTACHMENTS, &attached("", "", b"").repeat(MOST_FILES + 5))]);
+        let found = attachments(Cursor::new(&many), || true).unwrap();
+        assert!(found.is_cut && found.files.len() == MOST_FILES);
+    }
+
+    #[test]
+    fn a_search_for_attached_files_stops() {
+        let file = segment(&vec![cluster(1); 50]);
+        let mut left = 10;
+        let stopped = attachments(Cursor::new(&file), || {
+            left -= 1;
+            left > 0
+        });
+        assert!(matches!(stopped, Err(Error::Stopped)));
+        assert!(matches!(attachments(Cursor::new(b"RIFF....AVI "), || true), Err(Error::Other)));
     }
 }

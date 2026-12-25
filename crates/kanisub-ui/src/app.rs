@@ -62,6 +62,11 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::NotMatroska(name) => t!("tracks.not_matroska", name = name),
         Status::TrackPacked(name) => t!("tracks.packed", name = name),
         Status::NoTracks(name) => t!("tracks.none", name = name),
+        Status::Carried { name, used, left_out: 0 } => t!("fonts.used", name = name, count = used),
+        Status::Carried { name, used, left_out } => {
+            t!("fonts.used_in_part", name = name, count = used, left = left_out)
+        }
+        Status::Exported(folder, written) => crate::carried::told(&folder, &written),
         Status::TracksNotHere => t!("tracks.not_here"),
         Status::TakenInPart(name, lines) => t!("tracks.in_part", name = name, lines = lines),
         Status::AllTranslated => t!("status.all_translated"),

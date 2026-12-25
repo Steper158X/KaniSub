@@ -1,22 +1,32 @@
 //! How quickly an edit shows on the picture, in a release build:
 //! `draw [lines]` types into the line on a 1080p picture of a script this
 //! long and prints how long each letter takes from the document to the layer.
-//! `draw <script> <milliseconds> <width> <height> <file>` writes the
-//! subtitles over grey as rows of red, green, blue and 255.
-use std::sync::mpsc;
+//! `draw <script> <milliseconds> <width> <height> <file> [video.mkv]` writes
+//! the subtitles over grey as rows of red, green, blue and 255, with the
+//! fonts attached to the video.
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use kanisub_core::ass;
+use kanisub_core::attachment::Font;
 use kanisub_core::document::{Line, Span};
+use kanisub_core::matroska;
 use kanisub_media::subtitles::{Libass, Stage};
 use kanisub_media::video::{Blank, Tellers, Video, Want};
 
 fn main() {
     env_logger::init();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    if let [script, ms, width, height, out] = &arguments[..] {
+    if let [script, ms, width, height, out, video @ ..] = &arguments[..] {
         let mut stage = Stage::new(Box::new(Libass::new().unwrap()));
         stage.set_script(ass::read(&std::fs::read_to_string(script).unwrap()).unwrap().document);
+        if let [video] = video {
+            let file = || std::fs::File::open(video).unwrap();
+            let found = matroska::attachments(file(), || true).unwrap().files;
+            let fonts = found.iter().filter(|found| found.is_font());
+            let fonts = fonts.map(|font| Font { name: font.name.clone(), data: Arc::new(font.read(file()).unwrap()) });
+            stage.set_fonts(Arc::new(fonts.collect()));
+        }
         let size = (width.parse().unwrap(), height.parse().unwrap());
         let mut pixels = [128, 128, 128, 255].repeat(size.0 * size.1);
         stage.draw(ms.parse().unwrap(), size).over(&mut pixels, size.0);

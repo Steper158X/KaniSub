@@ -196,6 +196,15 @@ mod here {
         Ok(dialog(kinds).open_file().await?.map(Place))
     }
 
+    /// Asks for a folder, starting `near` a file.
+    pub async fn pick_folder(near: Option<&Place>) -> Result<Option<Place>, String> {
+        let mut dialog = file_dialog();
+        if let Some(folder) = near.and_then(|place| place.0.parent()) {
+            dialog = dialog.directory(folder);
+        }
+        Ok(dialog.open_folder().await?.map(Place))
+    }
+
     /// Aegisub's own file of keys, only to be read: the one it has for this
     /// user, or where the user says it is.
     pub async fn aegisubs_hotkeys() -> Result<Option<Vec<u8>>, String> {
@@ -409,6 +418,10 @@ mod here {
         Ok(None)
     }
 
+    pub async fn pick_folder(_: Option<&Place>) -> Result<Option<Place>, String> {
+        Ok(None)
+    }
+
     pub fn dropped_place(_: &FileDropEvent, _: &[&str]) -> Option<Place> {
         None
     }
@@ -451,7 +464,7 @@ mod here {
 
 pub use here::{
     HAVE_PLACES, aegisubs_hotkeys, ask_where, at_start, delete, dropped, dropped_place, find, open_or_find, pick,
-    place_at_start, read, read_if_there, with_file, write,
+    pick_folder, place_at_start, read, read_if_there, with_file, write,
 };
 
 /// Asks for a file and reads it.

@@ -1,6 +1,7 @@
 //! KaniSub's subtitle logic. No interface code and no dependency on one.
 
 pub mod ass;
+pub mod attachment;
 pub mod charset;
 pub mod document;
 pub mod edit;

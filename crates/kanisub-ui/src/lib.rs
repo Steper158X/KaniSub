@@ -5,6 +5,7 @@ mod app;
 mod ask;
 mod audio;
 pub mod bench;
+mod carried;
 mod command;
 mod dialogs;
 mod edit_box;

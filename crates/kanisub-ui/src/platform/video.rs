@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use kanisub_core::{
     Document,
+    attachment::Font,
     timecodes::{Framerate, Rounding},
 };
 use kanisub_media::{
@@ -170,6 +171,16 @@ mod here {
             self.0.set_script(script);
         }
 
+        /// Fonts besides those of the computer and of the script.
+        pub fn set_fonts(&self, fonts: Arc<Vec<Font>>) {
+            self.0.set_fonts(fonts);
+        }
+
+        /// They are being read.
+        pub fn await_fonts(&self) {
+            self.0.await_fonts();
+        }
+
         /// Other times for its pictures than those of the file.
         pub fn set_rate(&self, rate: Option<Arc<Framerate>>) {
             self.0.set_rate(rate);
@@ -205,6 +216,10 @@ mod here {
         pub fn want(&self, _: Want) {}
 
         pub fn set_script(&self, _: Document) {}
+
+        pub fn set_fonts(&self, _: Arc<Vec<Font>>) {}
+
+        pub fn await_fonts(&self) {}
 
         pub fn set_rate(&self, _: Option<Arc<Framerate>>) {}
     }

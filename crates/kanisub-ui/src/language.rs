@@ -28,7 +28,7 @@ use crate::{
     audio,
     editor::{Editor, Modal, Status, Why},
     linked::{Linked, Source},
-    platform::files::Place,
+    platform::{export::Written, files::Place},
     recovery::Copy,
     tool::Tool,
     tracks::Purpose,
@@ -98,6 +98,7 @@ fn every() -> Vec<Modal> {
         Modal::Tracks { name: "a.mks".to_owned(), tracks: tracks(), purpose: Purpose::Script, answer: question().0 },
         Modal::Taking { name: "a.mks".to_owned(), share: signal(40), answer: question().0 },
         Modal::Properties,
+        Modal::Replace { folder: "b".to_owned(), names: vec!["c.ttf".to_owned()], answer: question().0 },
     ]
 }
 
@@ -120,9 +121,10 @@ fn number(modal: &Modal) -> usize {
         Modal::Tracks { .. } => 13,
         Modal::Taking { .. } => 14,
         Modal::Properties => 15,
+        Modal::Replace { .. } => 16,
     }
 }
-const DIALOGS: usize = 16;
+const DIALOGS: usize = 17;
 
 /// Something of each kind that says more than its own words.
 fn statuses() -> Vec<Status> {
@@ -132,6 +134,8 @@ fn statuses() -> Vec<Status> {
         Status::Failed(Why::Command),
         Status::Failed(Why::Reading),
         Status::Failed(Why::Original),
+        Status::Carried { name: name(), used: 2, left_out: 1 },
+        Status::Exported(name(), Written { written: 1, kept: 0, failed: vec![("c.ttf".to_owned(), "d".to_owned())] }),
         Status::Sound(audio::Stage::Failed(name(), Why::Halfway)),
         Status::Sound(audio::Stage::NeedsFfmpeg(name(), missing())),
         Status::Video(video::Stage::Failed(name(), Why::Halfway)),
