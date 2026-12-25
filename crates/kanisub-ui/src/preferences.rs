@@ -374,7 +374,12 @@ pub fn preferences(editor: Editor) -> impl IntoElement {
                 place.flex_1().min_h(px(0.0))
             });
         }
-        if has_keys { both.child(hotkey_list(editor, words)) } else { both }
+        if !has_keys {
+            return both;
+        }
+        // The list keeps some rows in a low window, and all of it scrolls.
+        let both = both.h_full().min_h(px(330.0)).child(hotkey_list(editor, words));
+        view().flex_1().min_h(px(0.0)).child(scroll().flex_1().min_h(px(0.0)).child(both))
     });
     let search = field().mx(px(14.0)).mt(px(12.0)).child(
         one_line(|| t!("preferences.search"))

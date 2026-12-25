@@ -124,6 +124,7 @@ pub fn shell(
             view()
                 .m(auto())
                 .w(px(width))
+                .max_w(relative(0.98))
                 .max_h(relative(0.94))
                 .flex_shrink(1.0)
                 .bg(theme::WINDOW)

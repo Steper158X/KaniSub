@@ -41,7 +41,8 @@ class App:
         self.data, self.log = data, open(OUT / f"{name}.log", "wb")
         self.p = subprocess.Popen([str(exe), *map(str, files)], env=env, stdout=self.log, stderr=self.log)
         end = time.time() + 20
-        while not (found := self.windows()):
+        # Windows can lay one of its own for the input language over a program.
+        while not (found := [h for h in self.windows() if win32gui.GetWindowText(h).endswith("KaniSub")]):
             assert time.time() < end and self.p.poll() is None, "no window"
             time.sleep(.05)
         self.h = max(found, key=lambda h: self.area(h))

@@ -111,6 +111,21 @@ fn a_key_is_changed_taken_away_and_put_back_by_the_keyboard() {
     assert!(!app.shows("Close"));
 }
 
+/// Save has two keys. Without one of them it is still the chosen command.
+#[test]
+fn the_choice_stays_with_the_command() {
+    let _alone = alone();
+    let (_, mut app) = begin(&[]);
+    find(&mut app, "save subtitles");
+    key(&mut app, "home");
+    assert_eq!(chosen(&app), "Save subtitles, Ctrl+S, Everywhere");
+    key(&mut app, "delete");
+    assert_eq!(chosen(&app), "Save subtitles, F2, Everywhere");
+    app.press("label:Back to the default").unwrap();
+    rest(&mut app);
+    assert_eq!(chosen(&app), "Save subtitles, Ctrl+S, Everywhere");
+}
+
 #[test]
 fn a_key_that_is_used_already_names_the_other_command() {
     let _alone = alone();
