@@ -506,6 +506,12 @@ pub(crate) async fn start(editor: Editor) {
         "split_karaoke" => command(editor, false, || editor.run(edit::split_karaoke)).await,
         "duplicate_every_other" => command(editor, true, || editor.run(edit::duplicate)).await,
         "type" => until_drawn(100, nothing, type_one).await,
+        // The line is not on the picture, which stays as it is.
+        "type_away" => {
+            editor.seek(600_000);
+            nsh_core::element::timer(Duration::from_millis(1000)).await;
+            until_drawn(100, nothing, type_one).await
+        }
         "undo_type" => {
             let before = |n| {
                 editor.seal();

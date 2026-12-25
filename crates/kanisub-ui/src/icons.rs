@@ -52,6 +52,8 @@ icons! {
     ZoomIn = "zoom-in", ZoomOut = "zoom-out", Expand = "expand", Fullscreen = "fullscreen", Warning = "triangle-alert",
     Translate = "book-a", ArrowDown = "arrow-down", ArrowUp = "arrow-up", ToDo = "list-todo",
     FileInput = "file-input", Flag = "flag",
+    Keyframes = "key-round", Timecodes = "timer", TimecodesClose = "timer-off", Scene = "clapperboard",
+    Visible = "scan-eye",
     CloseGaps = "unfold-horizontal", Tags = "braces", Eye = "eye", EyeOff = "eye-off",
 }
 

@@ -25,6 +25,7 @@ use crate::{
     },
     recovery::Copy,
     settings::Layout,
+    video::TABLES,
 };
 
 /// The extensions of the scripts KaniSub reads.
@@ -176,7 +177,7 @@ impl Editor {
     }
 
     /// Puts a dialog up and waits for its answer; `None` when it was closed.
-    async fn ask<A: 'static>(self, modal: impl FnOnce(crate::ask::Answer<A>) -> Modal) -> Option<A> {
+    pub(crate) async fn ask<A: 'static>(self, modal: impl FnOnce(crate::ask::Answer<A>) -> Modal) -> Option<A> {
         let (answer, question) = question();
         self.modal.set(Some(modal(answer)));
         question.await
@@ -245,20 +246,27 @@ impl Editor {
         let video = files::dropped_place(event, &video::EXTENSIONS);
         let sound = files::dropped_place(event, &sound::EXTENSIONS).filter(|_| video.is_none());
         let has_script = files::dropped_place(event, &EXTENSIONS).is_some();
-        let is_media = video.is_some() || sound.is_some();
+        let has_media = video.is_some() || sound.is_some();
         if let Some(place) = video {
             self.video.open(self, place);
         }
         if let Some(place) = sound {
             self.audio.open(self, place, None);
         }
-        if is_media && !has_script {
+        if has_media && !has_script {
             return;
         }
         let Some(file) = files::dropped(event, &EXTENSIONS) else { return };
+        let may_be_table = files::dropped_place(event, &TABLES).is_some();
         work::start(async move {
-            if self.may_lose().await {
-                self.load(file.await).await;
+            if may_be_table {
+                // Times of frames are no script, and take the place of none.
+                let Some(file) = self.but_a_table(file.await).await else { return };
+                if self.may_lose().await {
+                    self.load_script(file, has_media).await;
+                }
+            } else if self.may_lose().await {
+                self.load_beside(file.await, has_media).await;
             }
         });
     }
@@ -279,13 +287,39 @@ impl Editor {
                 (None, Some(bytes)) => Ok(Opened { name: file.name, bytes: bytes.to_vec(), place: None }),
                 (None, None) => return,
             };
-            self.take(opened, true, None).await;
+            self.take(opened, true, None, true).await;
         });
     }
 
     /// Shows what the user opened.
     pub async fn load(self, opened: Result<Opened, String>) {
-        self.take(opened, false, None).await;
+        self.load_beside(opened, false).await;
+    }
+
+    /// The same, with a video or a sound the user opens with it if
+    /// `has_media`: then those the script names stay closed.
+    pub async fn load_beside(self, opened: Result<Opened, String>, has_media: bool) {
+        if let Some(opened) = self.but_a_table(opened).await {
+            self.load_script(opened, has_media).await;
+        }
+    }
+
+    async fn load_script(self, opened: Result<Opened, String>, has_media: bool) {
+        self.take(opened, false, None, has_media).await;
+        if has_media {
+            self.join_media();
+        }
+    }
+
+    /// Uses a file that says when frames are, or where scenes begin. Any
+    /// other is given back: both look like texts.
+    async fn but_a_table(self, opened: Result<Opened, String>) -> Option<Result<Opened, String>> {
+        match opened {
+            Ok(file) if TABLES.iter().any(|kind| file.name.to_lowercase().ends_with(&format!(".{kind}"))) => {
+                self.video.use_table(self, file, None).await.map(Ok)
+            }
+            opened => Some(opened),
+        }
     }
 
     /// Opens a recovery copy as unsaved work.
@@ -293,13 +327,13 @@ impl Editor {
         if self.may_lose().await {
             let bytes = self.keeper.read(copy.file.clone()).await;
             let opened = bytes.map(|bytes| Opened { name: copy.name.clone(), bytes, place: None });
-            self.take(opened, false, Some(copy)).await;
+            self.take(opened, false, Some(copy), false).await;
         }
     }
 
     /// Reads away from the interface, asks what the file does not tell, and
     /// shows it.
-    async fn take(self, opened: Result<Opened, String>, ask_charset: bool, copy: Option<Copy>) {
+    async fn take(self, opened: Result<Opened, String>, ask_charset: bool, copy: Option<Copy>, has_media: bool) {
         let before = self.state();
         let Opened { name, bytes, place } = match opened {
             Ok(opened) => opened,
@@ -317,7 +351,7 @@ impl Editor {
             Some(Vec::new())
         });
         let bytes = Arc::new(bytes);
-        let Some((loaded, damaged, charset, original)) =
+        let Some((loaded, damaged, charset, original, has_asked)) =
             self.understand(&name, bytes.clone(), ask_charset, stored).await
         else {
             return;
@@ -355,10 +389,13 @@ impl Editor {
             Status::OpenedIn(name, lines, charset.name())
         });
         self.remember();
+        if !has_media {
+            self.follow_links(has_asked || is_copy).await;
+        }
     }
 
     /// Makes a script of what is in a file, and asks what the file does not
-    /// tell. `None` when it is none, or the user would not say; the status
+    /// tell; whether it did comes last. `None` when it is none, or the user would not say; the status
     /// tells which.
     async fn understand(
         self,
@@ -366,8 +403,8 @@ impl Editor {
         bytes: Arc<Vec<u8>>,
         ask_charset: bool,
         stored: Option<Vec<u8>>,
-    ) -> Option<(Loaded, usize, Charset, Original)> {
-        let (mut charset, mut import) = (None, None);
+    ) -> Option<(Loaded, usize, Charset, Original, bool)> {
+        let (mut charset, mut import, mut has_asked) = (None, None, false);
         let stored = Arc::new(stored);
         let status = loop {
             let (of, from, how, stored) = (name.to_owned(), bytes.clone(), import.clone(), stored.clone());
@@ -377,9 +414,10 @@ impl Editor {
             });
             match read.await {
                 Some(Read::Script { loaded, damaged, charset, original }) => {
-                    return Some((loaded, damaged, charset, original));
+                    return Some((loaded, damaged, charset, original, has_asked));
                 }
                 Some(Read::Which(found)) => {
+                    has_asked = true;
                     let file = (name.to_owned(), bytes.clone());
                     charset = self.ask(|answer| Modal::Charset { file, found, answer }).await;
                     if charset.is_none() {
@@ -387,6 +425,7 @@ impl Editor {
                     }
                 }
                 Some(Read::HowText) => {
+                    has_asked = true;
                     import = self.ask(Modal::Import).await;
                     if import.is_none() {
                         break Status::Ready;
@@ -411,6 +450,13 @@ impl Editor {
     fn show(self, mut script: Document, mut file: File, copy: Option<Copy>) {
         if let Some(copy) = &copy {
             file.origin.clone_from(&copy.origin);
+        }
+        // What was opened on its own belongs to the script that comes; what
+        // was opened for another one does not.
+        let is_first = self.file.with_untracked(|old| old.name.is_empty() && old.origin.is_empty())
+            && !self.history.with_untracked(History::can_undo);
+        if !is_first {
+            self.part_from_media();
         }
         file.is_translation |= self.settings.layout.get_untracked() == Layout::Translation;
         batch(|| {
@@ -515,7 +561,9 @@ impl Editor {
                     (format, accepted) = (now, Vec::new());
                 }
             }
-            let (state, script, agreed) = (self.state(), self.document(), accepted.clone());
+            let (state, mut script, agreed) = (self.state(), self.document(), accepted.clone());
+            // Only this format has a place for them.
+            let links = place.as_ref().filter(|_| format == Format::Ass).map(|place| self.links_at(place));
             let is_translation = self.file.with_untracked(|file| file.is_translation);
             let text = work::run(move || {
                 let losses: Vec<Loss> =
@@ -524,6 +572,9 @@ impl Editor {
                     return Err(losses);
                 }
                 let original = if is_translation { original::write(&script, format) } else { None };
+                if let Some(links) = links {
+                    links.write(&mut script);
+                }
                 Ok((format.write(&script), original))
             });
             match text.await.ok_or("the script could not be written")? {

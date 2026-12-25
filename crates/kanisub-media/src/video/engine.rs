@@ -5,7 +5,10 @@ use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use kanisub_core::document::Document;
+use kanisub_core::{
+    document::Document,
+    timecodes::{Framerate, Rounding},
+};
 
 use super::convert::{Colours, Turn, convert};
 use super::index::{Clock, Index, Indexes, Key};
@@ -62,6 +65,10 @@ struct State {
     index: Arc<Index>,
     /// The subtitles, if they changed since they were taken.
     script: Option<Document>,
+    /// When the pictures are shown, where that is not what the file says.
+    rate: Option<Arc<Framerate>>,
+    /// That changed since a picture was shown.
+    retimed: bool,
 }
 
 impl State {
@@ -149,6 +156,8 @@ impl Shared {
             given_up: None,
             index,
             script: None,
+            rate: None,
+            retimed: false,
         });
         Arc::new(Shared { info, state, changed: Condvar::new() })
     }
@@ -258,6 +267,12 @@ impl Video {
         drop(old);
     }
 
+    /// Subtitles are drawn as if the pictures were shown at these times, or
+    /// at those of the file.
+    pub fn set_rate(&self, rate: Option<Arc<Framerate>>) {
+        self.shared.change(|state| (state.rate, state.retimed) = (rate, true));
+    }
+
     /// Asks for a picture. It goes to the teller unless another one is asked
     /// for before it is ready.
     pub fn want(&self, want: Want) {
@@ -306,7 +321,11 @@ fn learn(
 ) {
     let result = scan(ffmpeg, path, shared.info.first, |index| {
         let index = Arc::new(index);
-        shared.change(|state| state.index = index.clone());
+        shared.change(|state| {
+            state.index = index.clone();
+            // By now it is known which picture has which number.
+            state.retimed |= index.whole && state.rate.is_some();
+        });
         if index.whole
             && let Some(kept) = &kept
             && let Err(error) = kept.save(path, &index)
@@ -433,6 +452,8 @@ enum Task {
     Blank(i64),
     /// The same picture with other subtitles.
     Edit(Document),
+    /// The same picture at another time.
+    Retime,
     /// Nothing is waiting: time to look for fonts.
     Rest,
 }
@@ -491,6 +512,7 @@ impl<'a> Show<'a> {
                     self.show(pixels, (info.width, info.height), ticks);
                 }
                 Task::Edit(script) => self.edit(script),
+                Task::Retime => self.retime(),
                 Task::Rest => self.look_for_fonts(),
             }
         }
@@ -505,6 +527,9 @@ impl<'a> Show<'a> {
             && let Some(script) = state.script.take()
         {
             return Some(Task::Edit(script));
+        }
+        if std::mem::take(&mut state.retimed) && self.shown.is_some() {
+            return Some(Task::Retime);
         }
         let ticks = state.ticks(info)?;
         if self.blank.is_some() {
@@ -554,11 +579,32 @@ impl<'a> Show<'a> {
     }
 
     fn show(&mut self, pixels: Arc<Vec<u8>>, size: (usize, usize), ticks: i64) {
-        let milliseconds = self.shared.info.milliseconds(ticks);
+        let milliseconds = self.milliseconds(ticks);
         let subtitles = self.stage.as_mut().map(|stage| stage.draw(milliseconds, size)).unwrap_or_default();
         let shown = Shown { width: size.0, height: size.1, pixels, milliseconds, ticks, subtitles };
         self.shown = Some(shown.clone());
         (self.tell)(shown);
+    }
+
+    fn milliseconds(&self, ticks: i64) -> i32 {
+        let state = self.shared.lock();
+        let other = state.rate.as_ref().zip(state.index.number(ticks));
+        other.map_or_else(
+            || self.shared.info.milliseconds(ticks),
+            |(rate, number)| rate.time_at(number as i32, Rounding::Exact).max(0),
+        )
+    }
+
+    fn retime(&mut self) {
+        let Some(ticks) = self.shown.as_ref().map(|shown| shown.ticks) else { return };
+        let milliseconds = self.milliseconds(ticks);
+        if let Some(shown) = &mut self.shown {
+            shown.milliseconds = milliseconds;
+            if let Some(stage) = &mut self.stage {
+                shown.subtitles = stage.draw(milliseconds, (shown.width, shown.height));
+            }
+            (self.tell)(shown.clone());
+        }
     }
 
     fn edit(&mut self, script: Document) {

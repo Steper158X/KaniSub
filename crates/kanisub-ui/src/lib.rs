@@ -13,6 +13,7 @@ mod fields;
 mod find;
 mod grid;
 mod icons;
+mod linked;
 mod menu;
 pub mod platform;
 mod recovery;

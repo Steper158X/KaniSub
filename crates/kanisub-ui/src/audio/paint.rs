@@ -138,6 +138,8 @@ pub struct Marks {
     pub seconds: (Vec<i64>, Pixel),
     /// Where other lines start (`true`) and end.
     pub others: (Vec<(i64, bool)>, Pixel),
+    /// Where scenes begin.
+    pub keys: (Vec<i64>, Pixel),
     /// How wide those are, and how far their feet reach into the line.
     pub thick: i64,
     pub foot: i64,
@@ -160,9 +162,18 @@ impl Marks {
         Marks {
             seconds: (seconds.map(|second| sight.x(second * 1000)).collect(), second),
             others: (others, other),
+            keys: (Vec::new(), other),
             thick: (2.0 * sight.density).round() as i64,
             foot: (6.0 * sight.density).round() as i64,
         }
+    }
+
+    /// With lines at these times too, one for each pixel at most.
+    pub fn and(mut self, sight: &Sight, keys: &[i32], colour: Pixel) -> Self {
+        let mut places: Vec<i64> = keys.iter().map(|time| sight.x(*time)).collect();
+        places.dedup();
+        self.keys = (places, colour);
+        self
     }
 
     fn draw(&self, pixels: &mut [Pixel], width: usize) {
@@ -175,6 +186,11 @@ impl Marks {
                     if let Some(pixel) = usize::try_from(*x).ok().and_then(|x| row.get_mut(x)) {
                         *pixel = self.seconds.1;
                     }
+                }
+            }
+            for x in &self.keys.0 {
+                if let Some(pixel) = usize::try_from(*x).ok().and_then(|x| row.get_mut(x)) {
+                    *pixel = self.keys.1;
                 }
             }
             for (x, is_start) in &self.others.0 {
@@ -280,13 +296,15 @@ mod tests {
             (kinds[5], kinds[15], kinds[49], kinds[50]),
             (Kind::Inactive, Kind::Selected, Kind::Selected, Kind::Nothing)
         );
-        let marks = Marks::of(&sight, &lines, [1; 4], [2; 4]);
+        let marks = Marks::of(&sight, &lines, [1; 4], [2; 4]).and(&sight, &[1500, 1510], [3; 4]);
+        assert_eq!(marks.keys.0, [75]);
         assert_eq!(marks.others.0, [(0, true), (10, true), (20, false), (50, false)]);
         assert_eq!(marks.seconds.0, [0, 50, 100]);
         let wave = waveform(&[(0, 0); 100], 10, 1.0);
         let pixels = pixels(&wave, &Palette::new(false, true), Some(&kinds), &marks);
         assert_eq!(pixels.len(), 100 * 10 * 4);
         assert_eq!(pixels[(2 * 100 + 20) * 4], 2);
+        assert_eq!([0, 9].map(|y| pixels[(y * 100 + 75) * 4]), [3, 3]);
         // The feet are inside their line: after a start, before an end.
         assert_eq!((pixels[13 * 4], pixels[(4 * 100 + 13) * 4]), (2, 2));
         assert_eq!((pixels[46 * 4], pixels[53 * 4]), (2, 0));

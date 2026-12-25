@@ -136,17 +136,16 @@ fn nothing(editor: Editor) -> impl IntoElement {
 fn draw_keyframes(video: Video, width: Points) -> Painter {
     let mut p = Painter::new().fill_color(now(FAINT));
     let width = f32::from(width);
-    video.known.with(|known| {
-        let last = (known.count - 1).max(1) as f32;
-        let mut before = -1.0;
-        for frame in known.keyframes.iter() {
-            let x = (*frame as f32 / last * width).floor();
-            if x > before {
-                p = std::mem::take(&mut p).fill_rect(px(x), px(0.0), px(1.0), px(5.0));
-                before = x;
-            }
+    let last = video.last_frame();
+    let mut before = -1.0;
+    // A file of keyframes can go on after the video ends.
+    for frame in video.keyframes().iter().take_while(|frame| **frame <= last) {
+        let x = (*frame as f32 / last.max(1) as f32 * width).floor();
+        if x > before {
+            p = std::mem::take(&mut p).fill_rect(px(x), px(0.0), px(1.0), px(5.0));
+            before = x;
         }
-    });
+    }
     p
 }
 
@@ -162,8 +161,7 @@ fn slider(editor: Editor) -> impl IntoElement {
             let part = (f32::from(point.page.x - bounds.origin.x - EDGE) / width).clamp(0.0, 1.0);
             let frame = (part * last as f32).round() as i32;
             // With Shift it stops at the nearest key frame.
-            let nearest =
-                || video.known.with_untracked(|k| k.keyframes.iter().copied().min_by_key(|k| k.abs_diff(frame)));
+            let nearest = || untracked(|| video.keyframes()).iter().copied().min_by_key(|key| key.abs_diff(frame));
             let frame = if touch.modifiers.shift { nearest().unwrap_or(frame) } else { frame };
             editor.seek_frame(frame);
         }
@@ -256,6 +254,40 @@ fn zoom_choice(video: Video) -> impl IntoElement {
     choice(items, now, || t!("video.zoom"), px(76.0), move |name| video.zoom_to(name.parse().ok(), None))
 }
 
+/// The script is written for a picture of another shape: what to do about it,
+/// without holding up the work.
+fn apart(editor: Editor) -> impl IntoElement {
+    let video = editor.video;
+    let shapes = computed(move || video.apart(editor));
+    let size = |(width, height): (i32, i32)| format!("{width} × {height}");
+    dynamic(move || {
+        shapes.get().map(|shapes| {
+            let says = move || t!("video.apart", script = size(shapes.script), video = size(shapes.video));
+            let mend = move || {
+                let (width, height) = shapes.mended();
+                let mut script = editor.document();
+                script.set_value("Script Info", "PlayResX", Some(&width.to_string()));
+                script.set_value("Script Info", "PlayResY", Some(&height.to_string()));
+                editor.replace(script);
+            };
+            view()
+                .flex_none()
+                .flex_row()
+                .flex_wrap()
+                .items_center()
+                .gap(px(6.0))
+                .px(px(8.0))
+                .py(px(4.0))
+                .border_t_1()
+                .border_color(LINE)
+                .child(text(says).flex_1().min_w(px(150.0)).text_size(SMALL).text_color(TEXT))
+                .child(text_button(move || t!("video.apart_mend", size = size(shapes.mended())), true, mend))
+                .child(text_button(|| t!("video.apart_leave"), false, move || video.left_apart.set(Some(shapes))))
+                .into_element()
+        })
+    })
+}
+
 /// The row under the slider. What matters less goes first when there is no
 /// room for all of it.
 fn controls(editor: Editor) -> impl IntoElement {
@@ -266,7 +298,7 @@ fn controls(editor: Editor) -> impl IntoElement {
     let frame = computed(move || video.frame_at(editor.time.get()));
     let is_key = computed(move || {
         let frame = frame.get();
-        video.known.with(|known| known.keyframes.binary_search(&frame).is_ok())
+        video.keyframes().binary_search(&frame).is_ok()
     });
     let from_line = computed(move || {
         let now = editor.time.get();
@@ -392,6 +424,7 @@ pub fn video(editor: Editor) -> impl IntoElement {
         .bg(WINDOW)
         .font_family(fonts::interface())
         .child(screen(editor))
+        .child(apart(editor))
         .child(slider(editor))
         .child(controls(editor))
 }

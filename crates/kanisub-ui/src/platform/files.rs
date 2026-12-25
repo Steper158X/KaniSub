@@ -15,6 +15,16 @@ pub struct Opened {
     pub place: Option<Place>,
 }
 
+/// What came of looking for a file that a script names.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Found {
+    There(Place),
+    /// On another machine than the script. It was not asked for: that alone
+    /// tells the machine who opened the script.
+    Far(Place),
+    Missing(String),
+}
+
 /// A name for files with one of these extensions.
 pub type Kind = (String, Vec<&'static str>);
 
@@ -22,13 +32,13 @@ pub type Kind = (String, Vec<&'static str>);
 mod here {
     use std::{
         fs, io,
-        path::{Path, PathBuf},
+        path::{Component, Path, PathBuf, Prefix},
         time::Duration,
     };
 
     use nsh_core::prelude::*;
 
-    use super::{Kind, Opened, Place};
+    use super::{Found, Kind, Opened, Place};
     use crate::platform::work;
 
     pub(super) type Inner = PathBuf;
@@ -58,6 +68,64 @@ mod here {
             path.push(extension);
             Place(path.into())
         }
+
+        /// The file that `text` in this script means.
+        pub fn named(&self, text: &str) -> Option<Self> {
+            let path = self.0.parent()?.join(text.trim());
+            // Without `..`, but not looked at.
+            std::path::absolute(path).ok().map(Place)
+        }
+
+        /// How it is written in `script`: from the script's folder, unless
+        /// that is on another drive. With `/`, which works everywhere.
+        pub fn written_in(&self, script: &Place) -> String {
+            let whole = || self.0.to_string_lossy().into_owned();
+            let Some(folder) = script.0.parent() else { return whole() };
+            let (own, from): (Vec<_>, Vec<_>) = (self.0.components().collect(), folder.components().collect());
+            let common = std::iter::zip(&own, &from).take_while(|(a, b)| is_same(a.as_os_str(), b.as_os_str())).count();
+            // A drive and its root are two parts.
+            let least = own.iter().take_while(|part| matches!(part, Component::Prefix(_) | Component::RootDir)).count();
+            if common < least.max(1) {
+                return whole();
+            }
+            let up = std::iter::repeat_n("..".to_owned(), from.len() - common);
+            let down = own[common..].iter().map(|part| part.as_os_str().to_string_lossy().into_owned());
+            up.chain(down).collect::<Vec<_>>().join("/")
+        }
+
+        pub fn is_same(&self, other: &Place) -> bool {
+            is_same(self.0.as_os_str(), other.0.as_os_str())
+        }
+    }
+
+    fn is_same(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
+        if cfg!(windows) { a.eq_ignore_ascii_case(b) } else { a == b }
+    }
+
+    /// Looks for the files that `script` names. One that moved with the
+    /// script is found beside it.
+    pub async fn find(texts: Vec<String>, script: Place) -> Vec<Found> {
+        let machine = |path: &Path| match path.components().next() {
+            Some(Component::Prefix(prefix)) => match prefix.kind() {
+                Prefix::UNC(server, _) | Prefix::VerbatimUNC(server, _) => Some(server.to_ascii_lowercase()),
+                _ => None,
+            },
+            _ => None,
+        };
+        let is_device = |path: &Path| matches!(path.components().next(), Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::DeviceNS(_)));
+        let look = move |text: String| {
+            let Some(place) = script.named(&text) else { return Found::Missing(text) };
+            if is_device(&place.0) {
+                return Found::Missing(text);
+            }
+            if machine(&place.0).is_some_and(|server| machine(&script.0) != Some(server)) {
+                return Found::Far(place);
+            }
+            let beside = place.0.file_name().and_then(|name| Some(Place(script.0.parent()?.join(name))));
+            let there = [Some(place), beside].into_iter().flatten().find(|place| place.0.is_file());
+            there.map_or(Found::Missing(text), Found::There)
+        };
+        work::run(move || texts.into_iter().map(look).collect()).await.unwrap_or_default()
     }
 
     pub(crate) fn failed(error: impl ToString) -> String {
@@ -215,7 +283,7 @@ mod here {
         prelude::*,
     };
 
-    use super::{Kind, Opened, Place};
+    use super::{Found, Kind, Opened, Place};
 
     /// There are none.
     pub(super) type Inner = std::convert::Infallible;
@@ -236,6 +304,22 @@ mod here {
         pub fn beside(&self, _: &str) -> Self {
             match self.0 {}
         }
+
+        pub fn named(&self, _: &str) -> Option<Self> {
+            match self.0 {}
+        }
+
+        pub fn written_in(&self, _: &Place) -> String {
+            match self.0 {}
+        }
+
+        pub fn is_same(&self, _: &Place) -> bool {
+            match self.0 {}
+        }
+    }
+
+    pub async fn find(_: Vec<String>, script: Place) -> Vec<Found> {
+        match script.0 {}
     }
 
     fn opened(file: &PickedFile) -> Opened {
@@ -305,7 +389,26 @@ mod here {
 }
 
 pub use here::{
-    ask_where, at_start, delete, dropped, dropped_place, open, pick, place_at_start, read, read_if_there, write,
+    ask_where, at_start, delete, dropped, dropped_place, find, open, pick, place_at_start, read, read_if_there, write,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use here::{part_of, real, write_whole};
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_script_names_files_from_its_own_folder() {
+        let place = |path: &str| Place::of(path).unwrap();
+        let script = place("D:\\subs\\ep 1\\a.ass");
+        let written = |path: &str| place(path).written_in(&script);
+        assert_eq!(written("D:\\subs\\ep 1\\a.mkv"), "a.mkv");
+        assert_eq!(written("d:\\Subs\\video\\a.mkv"), "../video/a.mkv");
+        assert_eq!(written("E:\\a.mkv"), "E:\\a.mkv");
+        assert_eq!(written("\\\\nas\\share\\a.mkv"), "\\\\nas\\share\\a.mkv");
+        for path in ["D:\\subs\\ep 1\\a.mkv", "D:\\a.mkv", "E:\\x\\a.mkv"] {
+            assert_eq!(script.named(&written(path)), Some(place(path)));
+        }
+    }
+}

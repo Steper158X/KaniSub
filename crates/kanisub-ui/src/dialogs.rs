@@ -11,16 +11,18 @@ use kanisub_core::{
     plain::Import,
     time,
 };
-use kanisub_media::video::Blank;
+use kanisub_media::{Made, video::Blank};
 use nsh_base::{dialog, radio};
 use nsh_core::{keymap::When, prelude::*};
 
 use crate::{
     ask::Answer,
     editor::{Editor, Modal},
+    linked::{Linked, Source},
+    platform::files::Place,
     recovery,
     scripts::{Discard, Lossy},
-    settings::{LANGUAGES, Settings, Tags, choose_language, language},
+    settings::{LANGUAGES, LinkedFiles, Settings, Tags, choose_language, language},
     theme::{self, *},
     video::blank,
     widgets::{self, choice, field, one_of, text_field, tick},
@@ -395,7 +397,20 @@ fn details(editor: Editor) -> impl IntoElement {
                 || t!("details.length"),
                 t!("details.length_is", time = time::format(length), frames = known.count),
             ))
-            .child(row(|| t!("details.keyframes"), known.keyframes.len().to_string()));
+            .child(row(|| t!("details.keyframes"), untracked(|| video.keyframes()).len().to_string()));
+        for (name, file) in [
+            (
+                (|| t!("linked.timecodes")) as fn() -> String,
+                video.timecodes.with_untracked(|f| f.as_ref().map(|f| f.name.clone())),
+            ),
+            (|| t!("linked.keyframes"), video.keyframe_file.with_untracked(|f| f.as_ref().map(|f| f.name.clone()))),
+        ] {
+            if let Some(file) = file {
+                contents = contents.child(row(name, file));
+            }
+        }
+        let script = untracked(|| video.script_size(editor));
+        contents = contents.child(row(|| t!("details.script"), format!("{} × {}", script.0, script.1)));
         if loaded.place.is_some() {
             let decoder = if info.hardware { t!("details.hardware") } else { t!("details.software") };
             let colours = info.colours();
@@ -538,6 +553,18 @@ fn preferences(editor: Editor, settings: Settings) -> impl IntoElement {
         .child(section(|| t!("preferences.editing")))
         .child(whole(settings.row_limit, || t!("preferences.row_limit"), 1, 999))
         .child(flag(|| t!("preferences.next_on_commit"), settings.next_on_commit));
+    if !cfg!(target_arch = "wasm32") {
+        contents = contents.child(setting(
+            || t!("preferences.linked"),
+            choice(
+                || LinkedFiles::ALL.map(|(what, name)| (name.to_owned(), links_name(what))).into(),
+                move || settings.linked_files.get().to_string(),
+                || t!("preferences.linked"),
+                px(180.0),
+                move |name| settings.linked_files.set(name.parse().unwrap_or(LinkedFiles::Ask)),
+            ),
+        ));
+    }
     if nsh_core::element::is_desktop() && !cfg!(target_arch = "wasm32") {
         contents = contents.child(flag(|| t!("preferences.global_play_key"), settings.global_play_key));
     }
@@ -776,6 +803,69 @@ fn copies(
     frame(editor, title, 640.0, contents, (|| t!("copies.ok"), ok), others)
 }
 
+fn links_name(what: LinkedFiles) -> String {
+    match what {
+        LinkedFiles::Ask => t!("linked.ask"),
+        LinkedFiles::Always => t!("linked.always"),
+        LinkedFiles::Never => t!("linked.never"),
+    }
+}
+
+/// What a script names, all of it in one question.
+fn linked_files(
+    editor: Editor,
+    settings: Settings,
+    linked: Linked,
+    missing: Vec<String>,
+    answer: Answer<()>,
+) -> impl IntoElement {
+    let every_time = signal(false);
+    let place = |place: Place| place.key().unwrap_or_else(|| place.name());
+    let row = |name: fn() -> String, value: String, colour: AdaptiveColor| {
+        let name = label(name).w(px(90.0)).flex_none().text_color(FAINT);
+        view().flex_row().gap(px(12.0)).child(name).child(label(value).flex_1().text_color(colour))
+    };
+    let mut rows = view().gap(px(6.0));
+    let video = linked.video.map(|video| match video {
+        Source::File(file) => place(file),
+        Source::Made(_) => t!("video.blank_name"),
+    });
+    let audio = linked.audio.map(|audio| match audio {
+        Source::File(file) => place(file),
+        Source::Made(Made::Blank) => t!("audio.blank"),
+        Source::Made(Made::Noise) => t!("audio.noise"),
+    });
+    let names: [fn() -> String; 4] =
+        [|| t!("linked.video"), || t!("linked.audio"), || t!("linked.timecodes"), || t!("linked.keyframes")];
+    for (name, value) in names.into_iter().zip([video, audio, linked.timecodes.map(place), linked.keyframes.map(place)])
+    {
+        if let Some(value) = value {
+            rows = rows.child(row(name, value, TEXT));
+        }
+    }
+    for name in missing {
+        rows = rows.child(row(|| t!("linked.missing"), name, ERROR));
+    }
+    let mut contents = view().gap(px(12.0)).child(label(|| t!("linked.what"))).child(rows);
+    if linked.is_far {
+        contents = contents.child(label(|| t!("linked.far")).text_color(ERROR));
+    }
+    let contents =
+        contents.child(tick(|| t!("linked.every_time"), move || every_time.get(), move |on| every_time.set(on)));
+    let done = move |chosen: LinkedFiles| {
+        if every_time.get_untracked() {
+            settings.linked_files.set(chosen);
+        }
+        editor.modal.set(None);
+    };
+    let ok = move || {
+        answer.give(());
+        done(LinkedFiles::Always);
+    };
+    let not_now: Choice = (|| t!("linked.not_now"), Box::new(move || done(LinkedFiles::Never)));
+    frame(editor, || t!("linked.title"), 520.0, contents, (|| t!("linked.ok"), ok), vec![not_now])
+}
+
 fn finish(editor: Editor, answer: Answer<()>) -> impl IntoElement {
     let (done, all) = Tally::default().of(&editor.document());
     let place = editor.file.with_untracked(|file| file.original_place().filter(|_| file.has_original));
@@ -817,6 +907,9 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::Import(answer) => import(editor, settings, answer).into_element(),
             Modal::Losses { name, losses: lost, answer } => losses(editor, name, lost, answer).into_element(),
             Modal::Finish(answer) => finish(editor, answer).into_element(),
+            Modal::Linked { linked, missing, answer } => {
+                linked_files(editor, settings, linked, missing, answer).into_element()
+            }
             Modal::Copies { crashed, copies: found, answer } => copies(editor, crashed, found, answer).into_element(),
         })
     })
