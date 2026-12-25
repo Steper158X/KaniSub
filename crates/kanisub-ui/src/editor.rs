@@ -182,6 +182,8 @@ pub struct Editor {
     pub status: Signal<Status>,
     /// A button of the open dialog has the keyboard.
     pub on_button: Signal<bool>,
+    /// What opens now came with the script, unasked: the layout stays.
+    pub keeps_layout: Signal<bool>,
     pub modal: Signal<Option<Modal>>,
     pub find: Signal<Option<Dock>>,
     pub needle: Needle,
@@ -274,6 +276,7 @@ impl Editor {
             styles: signal(Vec::new()),
             status: signal(Status::Ready),
             on_button: signal(false),
+            keeps_layout: signal(false),
             modal: signal(None),
             find: signal(None),
             needle: Needle { find: signal(String::new()), with: signal(String::new()), match_case: signal(false) },

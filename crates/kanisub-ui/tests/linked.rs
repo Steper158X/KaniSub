@@ -81,6 +81,35 @@ fn a_project_opens_with_one_question() {
 }
 
 #[test]
+fn what_opens_unasked_leaves_the_window_as_the_file_was_left() {
+    let (folder, script) = project("left", "Video File: ep 1.mkv\n", "PlayResX: 320\nPlayResY: 180\n");
+    let other = folder.file("ep 2.ass", format!("[Script Info]\n\n{EVENTS}"));
+    let has_panel = |app: &Headless| app.screen().layout("label:Position in the video").unwrap().is_some();
+    let mut app = english();
+    key(&mut app, "mod+shift+1");
+    drop(&mut app, &[&script]);
+    soon(&mut app, "the question", |app| app.shows(TITLE));
+    app.press("Do this every time").unwrap();
+    app.press("Open").unwrap();
+    // It is open once its size can be compared.
+    soon(&mut app, "the video", |app| has_panel(app) && app.shows("Leave It"));
+    key(&mut app, "mod+shift+1");
+    drop(&mut app, &[&other]);
+    soon(&mut app, "the other", |app| app.shows("Opened ep 2.ass, lines: 1"));
+    choose(&mut app, &["Video", "Close Video"]);
+    app.settle();
+    drop(&mut app, &[&script]);
+    soon(&mut app, "the script", |app| app.shows("one"));
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    app.settle();
+    assert!(!has_panel(&app));
+    // It is open all the same.
+    key(&mut app, "mod+shift+2");
+    soon(&mut app, "the video", |app| app.shows("Leave It"));
+    assert!(has_panel(&app) && !app.shows("No video is open. Open one, or time against a blank video."));
+}
+
+#[test]
 fn a_script_keeps_what_it_names_when_nothing_was_opened() {
     let (_folder, script) = project("kept", "Video File: ep 1.mkv\nKeyframes File: k.txt\n", "");
     let before = std::fs::read_to_string(&script).unwrap();

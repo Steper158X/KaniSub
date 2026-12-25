@@ -141,7 +141,11 @@ impl Editor {
                     return;
                 }
             }
+            // Who says yes wants to see it. What comes unasked leaves the
+            // window as this file was left.
+            self.keeps_layout.set(!(asks && !has_asked) && self.has_view());
             self.open_linked(linked).await;
+            self.keeps_layout.set(false);
         }
         if !missing.is_empty() && is_here() {
             self.status.set(Status::LinksMissing(missing.join(", ")));

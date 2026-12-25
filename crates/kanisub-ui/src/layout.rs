@@ -198,6 +198,9 @@ impl Editor {
     /// Shows the panel of the video, or that of the sound, when one is opened
     /// in a layout without it.
     pub(crate) fn make_room(&self, for_video: bool) {
+        if self.keeps_layout.get_untracked() {
+            return;
+        }
         let layout = self.settings.panels.layout;
         let to = match (layout.get_untracked(), for_video) {
             (Layout::Subtitles, true) => Layout::Video,
@@ -244,6 +247,11 @@ impl Editor {
             }
         });
         row
+    }
+
+    /// The open file was laid out before.
+    pub(crate) fn has_view(&self) -> bool {
+        self.file.with_untracked(key).is_some_and(|key| seen().iter().any(|seen| seen.0 == key))
     }
 
     pub(crate) fn forget_views() {
