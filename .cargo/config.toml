@@ -1,0 +1,4 @@
+# Where `cargo run` and `cargo test` find FFmpeg's DLLs, put there by
+# tools/ffmpeg/fetch.ps1. An installed KaniSub has them beside it.
+[env]
+KANISUB_FFMPEG = { value = ".tools/ffmpeg/bin", relative = true }

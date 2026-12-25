@@ -16,13 +16,22 @@ The first build takes a few minutes. A script can be given on the command line: 
 
 Theme and language are in the View menu.
 
+AAC, Opus, AC-3 and the sound of video files need FFmpeg, which is not in the repository. This puts an LGPL build of it in `.tools`:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\ffmpeg\fetch.ps1
+```
+
+Without it KaniSub starts and says what is missing when such a file is opened.
+
 ## Check
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\check.ps1
 ```
 
-Runs formatting, lints, tests, the licence rules (needs `cargo install cargo-deny --locked`) and builds the core for the web.
+Gets FFmpeg if it is not there, then runs formatting, lints, tests, the licence rules (needs `cargo install cargo-deny --locked`) and builds the core and
+the sound for the web.
 
 ## Measure
 
@@ -34,6 +43,7 @@ results and what they mean.
 | Path | |
 |---|---|
 | `crates/kanisub-core` | Scripts, editing, undo, search, times, waveform peaks. No interface, no operating system. |
+| `crates/kanisub-media` | Sound: decoding with Symphonia and FFmpeg, peaks, spectrum, playing. No interface. |
 | `crates/kanisub-ui` | The interface. `src/platform` holds everything that differs between machines. |
 | `crates/kanisub` | The Windows program, on nsh's own Direct2D backend. |
 | `crates/kanisub-gpui` | The same interface on nsh's GPUI backend, for comparison. |

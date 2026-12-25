@@ -1,9 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/kanisub-core", "crates/kanisub-ui", "crates/kanisub", "crates/kanisub-gpui"]
+members = ["crates/kanisub-core", "crates/kanisub-media", "crates/kanisub-ui", "crates/kanisub", "crates/kanisub-gpui"]
 # The GPUI host is built only when named (`-p kanisub-gpui`): GPUI and its
 # native dependencies stay out of everyday builds.
-default-members = ["crates/kanisub-core", "crates/kanisub-ui", "crates/kanisub"]
+default-members = ["crates/kanisub-core", "crates/kanisub-media", "crates/kanisub-ui", "crates/kanisub"]
 
 [workspace.package]
 version = "0.1.0"
@@ -17,6 +17,7 @@ single_range_in_vec_init = "allow"
 
 [workspace.dependencies]
 kanisub-core = { path = "crates/kanisub-core" }
+kanisub-media = { path = "crates/kanisub-media" }
 kanisub-ui = { path = "crates/kanisub-ui" }
 
 # Native Shell, pinned exactly: upgrade every line together.
@@ -38,7 +39,10 @@ env_logger = "0.11"
 image = { version = "0.25", default-features = false }
 # Only the user's own time zone.
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform"] }
+libloading = "0.9"
 log = "0.4"
+# Only what it decodes to the sample; FFmpeg does the rest.
+symphonia = { version = "0.6.1", default-features = false, features = ["flac", "mp3", "ogg", "pcm", "vorbis", "wav", "opt-simd"] }
 serde_json = "1"
 
 [profile.release]
@@ -59,4 +63,7 @@ debug = false
 
 # So are its tests on whole files.
 [profile.dev.package.kanisub-core]
+opt-level = 1
+
+[profile.dev.package.kanisub-media]
 opt-level = 1

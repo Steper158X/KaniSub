@@ -69,7 +69,7 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 |---|---|---|---|---|---|
 | wxWidgets | 3.2 | wxWindows Licence † | `nsh` 0.11.0 | Apache-2.0 | ได้ |
 | FFMS2 | git HEAD | source MIT, **binary GPL** | ทำ index เองบน FFmpeg | - | ได้ |
-| FFmpeg | meson-8.1 | LGPL-2.1+; GPL ถ้าเปิด `--enable-gpl` | FFmpeg shared build แบบ LGPL ผ่าน `rsmpeg` 0.18.0 | LGPL-2.1+ / MIT | ได้ มีเงื่อนไข |
+| FFmpeg | meson-8.1 | LGPL-2.1+; GPL ถ้าเปิด `--enable-gpl` | FFmpeg shared build แบบ LGPL เปิดผ่าน `libloading` 0.9.1 | LGPL-3.0+ (ดูด้านล่าง) / ISC | ได้ มีเงื่อนไข |
 | dav1d | 1.5.5 | BSD-2-Clause | ผ่าน FFmpeg | BSD-2-Clause | ได้ |
 | libass | 0.17.5 | ISC | ตัวเดิม | ISC | ได้ |
 | FriBidi | 1.0.17 | **LGPL-2.1** | ตัวเดิม (libass บังคับใช้) | LGPL-2.1 | ได้ มีเงื่อนไข |
@@ -97,7 +97,7 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 | งาน | ไลบรารี | สัญญา (จากแพ็กเกจ) | บนเว็บ | ตัวเดียวทั้งสองแบบ |
 |---|---|---|---|---|
 | หน้าจอ | `nsh` 0.11.0 | Apache-2.0 | ได้ มี target `web` (`website/docs/web.md` ใน repo ของ nsh) | ใช่ |
-| ถอดวิดีโอ เดสก์ท็อป | FFmpeg ผ่าน `rsmpeg` | LGPL-2.1+ / MIT | ไม่ใช้ | ไม่ |
+| ถอดวิดีโอ เดสก์ท็อป | FFmpeg ผ่าน `libloading` | LGPL-3.0+ / ISC | ไม่ใช้ | ไม่ |
 | ถอดวิดีโอ เว็บ | WebCodecs ผ่าน `web-sys` | API ของเบราว์เซอร์ | ได้ตาม codec ที่เบราว์เซอร์มี | ไม่ |
 | แยก container บนเว็บ | `matroska-demuxer` 0.8.3, `re_mp4` 0.6.0 | Zlib/MIT/Apache-2.0, MIT | build ผ่าน | ใช้ `matroska-demuxer` ดึงซับจาก MKV ทั้งสองแบบ |
 | ถอดเสียง | `symphonia` 0.6.1 | MPL-2.0 | build ผ่าน | ใช่; codec ที่ไม่มี (AC-3, DTS, Opus) ใช้ FFmpeg บนเดสก์ท็อป |
@@ -130,6 +130,8 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 3. แนบข้อความ LGPL และบอกในหน้า About ว่าใช้ FFmpeg และ FriBidi
 4. แจกหรือชี้ไปยัง source ของรุ่นที่ใช้จริง พร้อม patch ถ้ามี
 5. ห้ามมีข้อกำหนดที่ห้ามผู้ใช้เปลี่ยน DLL หรือ reverse engineer เพื่อแก้การเปลี่ยนนั้น
+
+FFmpeg ที่ใช้อยู่เปิด `--enable-version3` จึงเป็น LGPL รุ่น 3 ขึ้นไป เงื่อนไขข้างบนยังเหมือนเดิม แต่ต้องแนบข้อความ LGPL-3.0 และ GPL-3.0 ที่มันอ้างถึง คำสั่ง configure และที่อยู่ของ source อยู่ใน `tools/ffmpeg/configure.txt` KaniSub ไม่ยอมใช้ FFmpeg ที่บอกว่าตัวเองเป็นสัญญาอื่น
 
 บนเว็บ FriBidi อยู่ใน WASM ของ libass ให้ทำเป็นไฟล์ `.wasm` แยก และแจก source กับวิธี build เพื่อให้เปลี่ยนไฟล์นั้นได้
 

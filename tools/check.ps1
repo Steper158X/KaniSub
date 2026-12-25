@@ -10,6 +10,8 @@ function Invoke-Check([string]$Name, [string[]]$Cargo) {
 }
 Push-Location (Split-Path $PSScriptRoot)
 try {
+    # The tests need FFmpeg's DLLs; nothing happens when they are there.
+    & "$PSScriptRoot\ffmpeg\fetch.ps1"
     Invoke-Check 'format' @('fmt', '--all', '--check')
     Invoke-Check 'lints' @('clippy', '--all-targets', '--', '-D', 'warnings')
     Invoke-Check 'tests' @('test')
@@ -23,8 +25,8 @@ try {
     } else {
         $failed += 'licences (run: cargo install cargo-deny --locked)'
     }
-    # The core has to run in a browser too. rust-toolchain.toml installs the target.
-    Invoke-Check 'core for the web' @('build', '-p', 'kanisub-core', '--target', 'wasm32-unknown-unknown')
+    # These have to run in a browser too. rust-toolchain.toml installs the target.
+    Invoke-Check 'core for the web' @('build', '-p', 'kanisub-core', '-p', 'kanisub-media', '--target', 'wasm32-unknown-unknown')
     if ($Gpui) { Invoke-Check 'GPUI host' @('clippy', '-p', 'kanisub-gpui', '--', '-D', 'warnings') }
 } finally { Pop-Location }
 if ($failed) { Write-Host "Failed: $($failed -join ', ')"; exit 1 }
