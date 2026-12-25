@@ -1,5 +1,4 @@
-//! What the user can ask of sounds and of the times of lines, and the keys
-//! for it while the audio display has the keyboard.
+//! What the user can ask of sounds and of the times of lines.
 
 use kanisub_core::timing::End;
 use kanisub_media::Made;
@@ -8,6 +7,7 @@ use nsh_core::prelude::*;
 use super::BESIDE;
 use crate::{
     editor::{Editor, Status},
+    hotkeys::Where,
     icons::Icon,
     platform::{files, sound, work},
 };
@@ -135,30 +135,31 @@ impl AudioCommand {
         }
     }
 
-    /// Aegisub's key for it while the audio display has the keyboard.
-    pub fn keys(self) -> Option<&'static str> {
-        Some(match self {
-            Commit => "G",
-            CommitDefault => "Shift+G",
-            PlayLine => "R",
-            PlaySelection => "S",
-            PlayAfter => "W",
-            PlayBefore => "Q",
-            PlayFirst => "E",
-            PlayLast => "D",
-            PlayToEnd => "T",
-            PlayOrStop => "B",
-            ScrollLeft => "A",
-            ScrollRight => "F",
-            Stop => "H",
-            LeadIn => "C",
-            LeadOut => "V",
-            Shorter => "Num -",
-            Longer => "Num +",
-            StartEarlier => "Num 4",
-            StartLater => "Num 6",
-            _ => return None,
-        })
+    /// Aegisub's keys. Those of the number pad work wherever the keyboard is.
+    pub fn shortcuts(self) -> &'static [(&'static str, Where)] {
+        use Where::{Always, Audio, Translation};
+        match self {
+            Commit => &[("g", Audio), ("enter", Audio), ("numenter", Always)],
+            CommitDefault => &[("shift+g", Audio)],
+            PlayLine => &[("r", Audio)],
+            PlaySelection => &[("s", Audio), ("space", Audio), ("num5", Always), ("end", Translation)],
+            PlayAfter => &[("w", Audio), ("num3", Always)],
+            PlayBefore => &[("q", Audio), ("num1", Always)],
+            PlayFirst => &[("e", Audio)],
+            PlayLast => &[("d", Audio)],
+            PlayToEnd => &[("t", Audio)],
+            PlayOrStop => &[("b", Audio)],
+            ScrollLeft => &[("a", Audio)],
+            ScrollRight => &[("f", Audio)],
+            Stop => &[("h", Audio), ("num8", Always)],
+            LeadIn => &[("c", Audio)],
+            LeadOut => &[("v", Audio)],
+            Shorter => &[("numsubtract", Audio), ("num7", Always)],
+            Longer => &[("numadd", Audio), ("num9", Always)],
+            StartEarlier => &[("num4", Always)],
+            StartLater => &[("num6", Always)],
+            _ => &[],
+        }
     }
 
     /// Whether it is on, for one that is switched.
@@ -182,11 +183,6 @@ impl AudioCommand {
             Stop => editor.audio.played.with(Option::is_some) || editor.playing.get(),
             _ => editor.audio.is_open(),
         }
-    }
-
-    /// Whether holding its key down goes on with it.
-    fn repeats(self) -> bool {
-        matches!(self, ScrollLeft | ScrollRight | Longer | Shorter | StartLater | StartEarlier)
     }
 
     pub fn run(self, editor: Editor) {
@@ -261,146 +257,5 @@ impl AudioCommand {
             StartLater => audio.nudge(editor, End::Start, 10),
             StartEarlier => audio.nudge(editor, End::Start, -10),
         }
-    }
-}
-
-/// What a key does.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Does {
-    Audio(AudioCommand),
-    Next,
-    Previous,
-}
-
-impl Does {
-    fn run(self, editor: Editor, is_repeat: bool) {
-        use crate::command::Command;
-        match self {
-            Does::Audio(command) if is_repeat && !command.repeats() => {}
-            Does::Audio(command) => command.run(editor),
-            Does::Next => Command::NextLine.run(editor),
-            Does::Previous => Command::PreviousLine.run(editor),
-        }
-    }
-}
-
-/// Aegisub's keys on the number pad, which work wherever the keyboard is.
-fn on_number_pad(code: &str) -> Option<Does> {
-    Some(match code {
-        "NumpadEnter" => Does::Audio(Commit),
-        "Numpad5" => Does::Audio(PlaySelection),
-        "Numpad3" => Does::Audio(PlayAfter),
-        "Numpad1" => Does::Audio(PlayBefore),
-        "Numpad8" => Does::Audio(Stop),
-        "Numpad7" => Does::Audio(Shorter),
-        "Numpad9" => Does::Audio(Longer),
-        "Numpad4" => Does::Audio(StartEarlier),
-        "Numpad6" => Does::Audio(StartLater),
-        "Numpad2" => Does::Next,
-        "Numpad0" => Does::Previous,
-        _ => return None,
-    })
-}
-
-/// Aegisub's keys while the audio display has the keyboard. A letter is the
-/// key it is printed on when the keyboard types another script: with Thai on
-/// they are the same keys.
-fn on_display(key: &KeyEvent) -> Option<Does> {
-    let modifiers = key.modifiers;
-    if modifiers.ctrl || modifiers.alt || modifiers.cmd {
-        return None;
-    }
-    let mut letters = key.key.chars();
-    let letter = match (letters.next(), letters.next()) {
-        (Some(letter), None) if letter.is_ascii_alphabetic() => Some(letter),
-        _ => key.code.strip_prefix("Key").and_then(|name| name.chars().next()),
-    };
-    let does = match (letter.map(|l| l.to_ascii_lowercase()), &*key.code, &*key.key) {
-        (Some('g'), ..) if modifiers.shift => Does::Audio(CommitDefault),
-        (None, "NumpadAdd", _) => Does::Audio(Longer),
-        (None, "NumpadSubtract", _) => Does::Audio(Shorter),
-        _ if modifiers.shift => return None,
-        (Some(letter), ..) => match letter {
-            'g' => Does::Audio(Commit),
-            'r' => Does::Audio(PlayLine),
-            's' => Does::Audio(PlaySelection),
-            'w' => Does::Audio(PlayAfter),
-            'q' => Does::Audio(PlayBefore),
-            'e' => Does::Audio(PlayFirst),
-            'd' => Does::Audio(PlayLast),
-            't' => Does::Audio(PlayToEnd),
-            'b' => Does::Audio(PlayOrStop),
-            'a' => Does::Audio(ScrollLeft),
-            'f' => Does::Audio(ScrollRight),
-            'h' => Does::Audio(Stop),
-            'c' => Does::Audio(LeadIn),
-            'v' => Does::Audio(LeadOut),
-            'x' => Does::Next,
-            'z' => Does::Previous,
-            _ => return None,
-        },
-        (None, code, name) => match (on_number_pad(code), name) {
-            (Some(does), _) => does,
-            (None, "Enter") => Does::Audio(Commit),
-            (None, " ") => Does::Audio(PlaySelection),
-            (None, "ArrowRight") => Does::Next,
-            (None, "ArrowLeft") => Does::Previous,
-            _ => return None,
-        },
-    };
-    Some(does)
-}
-
-/// A key went down while the audio display has the keyboard.
-pub(super) fn key_down(editor: Editor, key: &KeyEvent) {
-    if editor.modal.with_untracked(Option::is_none)
-        && let Some(does) = on_display(key)
-    {
-        does.run(editor, key.repeat);
-    }
-}
-
-/// Does what the number pad asks for wherever the keyboard is, where the host
-/// can tell its keys from the digits above the letters.
-pub fn listen(editor: Editor) {
-    use crate::platform::keys;
-    // Digits are typed in dialogs and in the find panel.
-    effect(move || {
-        keys::take(editor.audio.is_open() && editor.modal.with(Option::is_none) && editor.find.get().is_none());
-    });
-    spawn(async move {
-        loop {
-            let (code, is_repeat) = keys::next().await;
-            if let Some(does) = on_number_pad(code) {
-                does.run(editor, is_repeat);
-            }
-        }
-    });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn pressed(key: &str, code: &str, shift: bool) -> Option<Does> {
-        let mut event = KeyEvent::default();
-        (event.key, event.code) = (key.to_owned().into(), code.to_owned().into());
-        event.modifiers.shift = shift;
-        on_display(&event)
-    }
-
-    #[test]
-    fn keys_are_aegisubs_on_any_keyboard() {
-        assert_eq!(pressed("s", "KeyS", false), Some(Does::Audio(PlaySelection)));
-        assert_eq!(pressed("ห", "KeyS", false), Some(Does::Audio(PlaySelection)));
-        // Where a French keyboard has its A.
-        assert_eq!(pressed("a", "KeyQ", false), Some(Does::Audio(ScrollLeft)));
-        assert_eq!(pressed("G", "KeyG", true), Some(Does::Audio(CommitDefault)));
-        assert_eq!(pressed("S", "KeyS", true), None);
-        assert_eq!(pressed("Enter", "NumpadEnter", false), Some(Does::Audio(Commit)));
-        assert_eq!(pressed("5", "Numpad5", false), Some(Does::Audio(PlaySelection)));
-        assert_eq!(pressed("5", "Digit5", false), None);
-        assert_eq!(pressed("+", "NumpadAdd", true), Some(Does::Audio(Longer)));
-        assert_eq!(pressed("ArrowRight", "ArrowRight", false), Some(Does::Next));
     }
 }

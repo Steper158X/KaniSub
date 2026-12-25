@@ -196,6 +196,21 @@ mod here {
         Ok(dialog(kinds).open_file().await?.map(Place))
     }
 
+    /// Aegisub's own file of keys, only to be read: the one it has for this
+    /// user, or where the user says it is.
+    pub async fn aegisubs_hotkeys() -> Result<Option<Vec<u8>>, String> {
+        let kept = std::env::var_os("APPDATA").map(|folder| Path::new(&folder).join("Aegisub").join("hotkey.json"));
+        if let Some(kept) = kept
+            && let Some(found) = read_if_there(Place(kept)).await?
+        {
+            return Ok(Some(found));
+        }
+        match pick(vec![("hotkey.json".to_owned(), vec!["json"])]).await? {
+            Some(place) => Ok(Some(read(place).await?.bytes)),
+            None => Ok(None),
+        }
+    }
+
     /// Asks where to save, next to `near`. The first of `kinds` is what a
     /// name without an extension gets.
     pub async fn ask_where(
@@ -386,6 +401,10 @@ mod here {
         Ok(pick_files(request).await.first().map(|file| Picked::Read(opened(file))))
     }
 
+    pub async fn aegisubs_hotkeys() -> Result<Option<Vec<u8>>, String> {
+        Ok(None)
+    }
+
     pub async fn pick(_: Vec<Kind>) -> Result<Option<Place>, String> {
         Ok(None)
     }
@@ -431,8 +450,8 @@ mod here {
 }
 
 pub use here::{
-    HAVE_PLACES, ask_where, at_start, delete, dropped, dropped_place, find, open_or_find, pick, place_at_start, read,
-    read_if_there, with_file, write,
+    HAVE_PLACES, aegisubs_hotkeys, ask_where, at_start, delete, dropped, dropped_place, find, open_or_find, pick,
+    place_at_start, read, read_if_there, with_file, write,
 };
 
 /// Asks for a file and reads it.

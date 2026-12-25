@@ -103,10 +103,10 @@ fn the_video_goes_to_the_chosen_line_until_told_not_to() {
     ));
     choose(&mut app, &["Edit", "Paste lines"]);
     soon(&mut app, "the lines", |app| app.shows("two"));
-    key(&mut app, "ctrl+f13");
+    key(&mut app, "ctrl+down");
     assert_eq!(field(&app, FRAME), "300");
     choose(&mut app, &["Video", "Go to the Selected Line Automatically"]);
-    key(&mut app, "ctrl+f14");
+    key(&mut app, "ctrl+up");
     assert_eq!(field(&app, FRAME), "300");
 }
 

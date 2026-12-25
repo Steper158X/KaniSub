@@ -22,6 +22,7 @@ use nsh_core::{element::SignalEquals, prelude::*};
 use crate::{
     ask::Answer,
     audio::{Audio, Stage},
+    hotkeys::{Keys, Stroke},
     linked::Linked,
     platform::{clipboard, work},
     recovery::{Copy, Keeper},
@@ -54,7 +55,7 @@ pub enum Status {
     Failed(Why),
     Replaced(usize),
     NotFound,
-    KeyTaken,
+    KeyTaken(Stroke),
     /// It is not a text file at all, or not one of its format.
     NotText(String),
     Unreadable(String),
@@ -215,6 +216,8 @@ pub struct Editor {
     pub status: Signal<Status>,
     /// A button of the open dialog has the keyboard.
     pub on_button: Signal<bool>,
+    /// Something in it that has a use for Enter has the keyboard.
+    pub keeps_enter: Signal<bool>,
     /// What opens now came with the script, unasked: the layout stays.
     pub keeps_layout: Signal<bool>,
     pub modal: Signal<Option<Modal>>,
@@ -235,6 +238,7 @@ pub struct Editor {
     before_slider: Signal<Place>,
     /// The video's slider.
     pub slider: ElementRef,
+    pub keys: Keys,
     /// How many menus are open.
     pub menus: Signal<u32>,
     pub text_box: ComponentRef<TextEditor>,
@@ -309,6 +313,7 @@ impl Editor {
             styles: signal(Vec::new()),
             status: signal(Status::Ready),
             on_button: signal(false),
+            keeps_enter: signal(false),
             keeps_layout: signal(false),
             modal: signal(None),
             find: signal(None),
@@ -322,6 +327,7 @@ impl Editor {
             keyboard: signal(None),
             before_slider: signal(Place::Text),
             slider: element_ref(),
+            keys: Keys::new(settings),
             menus: signal(0),
             text_box: component_ref::<TextEditor>(),
             translation: Translation::new(),

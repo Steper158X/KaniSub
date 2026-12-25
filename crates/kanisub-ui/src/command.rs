@@ -5,15 +5,15 @@ use kanisub_core::{
     edit::{self, Join, Side, SortBy, Times},
     scenes,
 };
-use nsh_core::{keymap::When, prelude::*};
+use nsh_core::prelude::*;
 
 use crate::{
     audio::AudioCommand as Sound,
-    editor::{Dock, Editor, Modal, Place},
+    editor::{Dock, Editor, Modal},
+    hotkeys::{Stroke, Where},
     icons::Icon,
     layout::Layout,
-    platform::keypad,
-    settings::{Settings, Tags},
+    settings::Tags,
     translation::Translate,
     video::{TableKind, VideoCommand as Picture},
 };
@@ -52,6 +52,12 @@ pub enum Command {
     /// Leaves the tags.
     ClearWords,
     InsertOriginal,
+    /// Of the text being typed: on to the next line, or not.
+    CommitLine,
+    CommitHere,
+    /// What Shift+Enter and Ctrl+Shift+Space type in Aegisub.
+    BreakRow,
+    HardSpace,
     Bold,
     Italic,
     Underline,
@@ -112,43 +118,8 @@ pub enum Command {
 /// How many frames a long step goes, as in Aegisub.
 pub const LONG: i32 = 10;
 
-/// Where the keyboard has to be for a keystroke.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Where {
-    Everywhere,
-    /// Not while a text is typed, which has a use for these keys itself.
-    NotTyping,
-    /// These come before [`NotTyping`](Self::NotTyping): the same key can do
-    /// another thing in each panel.
-    Grid,
-    Slider,
-    /// While a line is translated beside its original.
-    Translation,
-    /// The grid has these keys for itself.
-    NotGrid,
-}
-
-use Where::{Everywhere, Grid, NotGrid, NotTyping, Translation};
-
-impl Where {
-    fn holds(self, place: Option<Place>) -> bool {
-        match self {
-            Everywhere => true,
-            NotTyping => place != Some(Place::Translation),
-            Translation => place == Some(Place::Translation),
-            Grid => place == Some(Place::Grid),
-            Where::Slider => place == Some(Place::Video),
-            NotGrid => place != Some(Place::Grid),
-        }
-    }
-
-    /// Whether it depends on the panel.
-    fn is_of_panel(self) -> bool {
-        !matches!(self, Everywhere | NotTyping)
-    }
-}
-
 use Command::*;
+use Where::{Always, Everywhere, Grid, System, Text, Translation};
 
 impl Command {
     /// Each with the name Aegisub has for it, in the order of the menus.
@@ -208,6 +179,10 @@ impl Command {
         (Clear, "edit/clear"),
         (ClearWords, "edit/clear/text"),
         (InsertOriginal, "edit/insert_original"),
+        (CommitLine, "grid/line/next/create"),
+        (CommitHere, "edit/commit/stay"),
+        (BreakRow, "edit/insert/break"),
+        (HardSpace, "edit/insert/hard_space"),
         (Bold, "edit/style/bold"),
         (Italic, "edit/style/italic"),
         (Underline, "edit/style/underline"),
@@ -339,6 +314,10 @@ impl Command {
             Clear => t!("command.clear"),
             ClearWords => t!("command.clear_words"),
             InsertOriginal => t!("command.insert_original"),
+            CommitLine => t!("command.commit_line"),
+            CommitHere => t!("command.commit_here"),
+            BreakRow => t!("command.break_row"),
+            HardSpace => t!("command.hard_space"),
             Bold => t!("edit.bold"),
             Italic => t!("edit.italic"),
             Underline => t!("edit.underline"),
@@ -432,6 +411,10 @@ impl Command {
             Sort(SortBy::End, _) => Icon::SortEnd,
             Sort(SortBy::Layer, _) => Icon::Layers,
             Sort(..) => Icon::SortName,
+            CommitLine => Icon::CommitNext,
+            CommitHere => Icon::CommitStay,
+            BreakRow => Icon::Break,
+            HardSpace => Icon::Space,
             Bold => Icon::Bold,
             Italic => Icon::Italic,
             Underline => Icon::Underline,
@@ -490,13 +473,13 @@ impl Command {
             Quit => &[("mod+q", Everywhere)],
             Undo => &[("mod+z", Everywhere)],
             Redo => &[("mod+y", Everywhere)],
-            Insert => &[("insert", NotTyping)],
-            Delete => &[("mod+delete", Everywhere), ("delete", NotTyping)],
-            Cut => &[("mod+x", NotTyping)],
-            Copy => &[("mod+c", NotTyping)],
-            Paste => &[("mod+v", NotTyping)],
+            Insert => &[("insert", Everywhere)],
+            Delete => &[("mod+delete", Everywhere), ("delete", Everywhere)],
+            Cut => &[("mod+x", Everywhere)],
+            Copy => &[("mod+c", Everywhere)],
+            Paste => &[("mod+v", Everywhere)],
             PasteOver => &[("mod+shift+v", Everywhere)],
-            SelectAll => &[("mod+a", NotTyping)],
+            SelectAll => &[("mod+a", Everywhere)],
             MoveUp => &[("alt+up", Everywhere)],
             MoveDown => &[("alt+down", Everywhere)],
             SplitBefore => &[("mod+d", Everywhere)],
@@ -504,11 +487,22 @@ impl Command {
             Find => &[("mod+f", Everywhere), ("mod+h", Everywhere)],
             FindNext => &[("f3", Everywhere)],
             Shift => &[("mod+i", Everywhere)],
-            PlayPause => &[("mod+p", Everywhere)],
+            PlayPause => &[("mod+p", Everywhere), ("mod+alt+p", System)],
             PlayLine => &[("mod+r", Everywhere), ("home", Translation)],
-            // In the grid Ctrl with an arrow leaves the selection as it is.
-            PreviousLine => &[("mod+num8", Everywhere), ("mod+up", NotGrid), ("z", Grid)],
-            NextLine => &[("mod+num2", Everywhere), ("mod+down", NotGrid), ("x", Grid)],
+            PreviousLine => &[
+                ("mod+num8", Everywhere),
+                ("mod+up", Everywhere),
+                ("num0", Always),
+                ("z", Where::Audio),
+                ("left", Where::Audio),
+            ],
+            NextLine => &[
+                ("mod+num2", Everywhere),
+                ("mod+down", Everywhere),
+                ("num2", Always),
+                ("x", Where::Audio),
+                ("right", Where::Audio),
+            ],
             ToStart => &[("mod+1", Everywhere)],
             ToEnd => &[("mod+2", Everywhere)],
             Step(1) => &[("mod+num6", Everywhere), ("right", Grid), ("right", Where::Slider)],
@@ -524,6 +518,10 @@ impl Command {
             SnapScene => &[("mod+5", Everywhere)],
             MoveToFrame => &[("mod+6", Everywhere)],
             Preferences => &[("alt+o", Everywhere)],
+            CommitLine => &[("enter", Text), ("numenter", Text)],
+            CommitHere => &[("mod+enter", Text)],
+            BreakRow => &[("shift+enter", Text)],
+            HardSpace => &[("mod+shift+space", Text)],
             // Aegisub has no keys for these.
             Arrange(Layout::Subtitles) => &[("mod+shift+1", Everywhere)],
             Arrange(Layout::Video) => &[("mod+shift+2", Everywhere)],
@@ -531,7 +529,7 @@ impl Command {
             Arrange(Layout::Full) => &[("mod+shift+4", Everywhere)],
             Arrange(Layout::Translation) => &[("mod+shift+5", Everywhere)],
             Translate(what) => match what {
-                Translate::Commit => &[("enter", Translation)],
+                Translate::Commit => &[("enter", Translation), ("numenter", Translation)],
                 Translate::Preview => &[("f8", Translation)],
                 Translate::Next => &[("pagedown", Translation)],
                 Translate::Previous => &[("pageup", Translation)],
@@ -539,48 +537,32 @@ impl Command {
                 Translate::NextWaiting => &[("mod+pagedown", Translation)],
                 Translate::FromFile | Translate::FromText | Translate::Finish => &[],
             },
-            // The audio display reads its keys itself. As in Aegisub, the grid
-            // passes on those it has no use for.
-            Audio(sound) => match sound {
-                Sound::Commit => &[("g", Grid)],
-                Sound::CommitDefault => &[("shift+g", Grid)],
-                Sound::PlayLine => &[("r", Grid)],
-                Sound::PlaySelection => &[("s", Grid), ("space", Grid), ("end", Translation)],
-                Sound::PlayBefore => &[("q", Grid)],
-                Sound::PlayAfter => &[("w", Grid)],
-                Sound::PlayFirst => &[("e", Grid)],
-                Sound::PlayLast => &[("d", Grid)],
-                Sound::PlayToEnd => &[("t", Grid)],
-                Sound::PlayOrStop => &[("b", Grid)],
-                Sound::Stop => &[("h", Grid)],
-                Sound::ScrollLeft => &[("a", Grid)],
-                Sound::ScrollRight => &[("f", Grid)],
-                Sound::LeadIn => &[("c", Grid)],
-                Sound::LeadOut => &[("v", Grid)],
-                _ => &[],
-            },
+            Audio(command) => command.shortcuts(),
             Video(command) => command.shortcuts(),
             _ => &[],
         }
     }
 
     /// The keystroke as it is printed in a menu.
-    pub fn keys(self) -> Option<String> {
-        if let Audio(command) = self {
-            return command.keys().map(str::to_owned);
-        }
-        Some(printed(self.shortcuts().first()?.0))
+    pub fn keys(self, editor: Editor) -> Option<String> {
+        const ORDER: [Where; 8] = [Everywhere, Where::Audio, Grid, Where::Slider, Text, Translation, Always, System];
+        editor.keys.table().main(self, &ORDER).map(Stroke::label)
     }
 
     /// The same while a line is translated, where some have a key of their
     /// own.
-    pub fn keys_in_translation(self) -> Option<String> {
-        let own = self.shortcuts().iter().find(|(_, place)| *place == Translation);
-        own.map(|(keys, _)| printed(keys)).or_else(|| self.keys())
+    pub fn keys_in_translation(self, editor: Editor) -> Option<String> {
+        let own = editor.keys.table().main(self, &[Translation]).map(Stroke::label);
+        own.or_else(|| self.keys(editor))
+    }
+
+    /// Its name with the keystroke, for tooltips.
+    pub fn hint(self, editor: Editor) -> String {
+        with_keys(self.label(), self.keys(editor))
     }
 
     /// Whether holding its key down goes on with it.
-    fn repeats(self) -> bool {
+    pub fn repeats(self) -> bool {
         matches!(
             self,
             Undo | Redo
@@ -593,7 +575,14 @@ impl Command {
                 | NextEdge
                 | PreviousEdge
                 | Video(Picture::ZoomIn | Picture::ZoomOut | Picture::NextKey | Picture::PreviousKey)
-                | Audio(Sound::ScrollLeft | Sound::ScrollRight)
+                | Audio(
+                    Sound::ScrollLeft
+                        | Sound::ScrollRight
+                        | Sound::Longer
+                        | Sound::Shorter
+                        | Sound::StartLater
+                        | Sound::StartEarlier
+                )
                 | Translate(Translate::Next | Translate::Previous)
         )
     }
@@ -761,6 +750,10 @@ impl Command {
                     editor.shift(here.start - span.start, false);
                 }
             }
+            CommitLine => editor.commit(editor.settings.next_on_commit.get_untracked()),
+            CommitHere => editor.commit(false),
+            BreakRow => editor.insert_text(if editor.settings.soft_break.get_untracked() { "\\n" } else { "\\N" }),
+            HardSpace => editor.insert_text("\\h"),
             Preferences => editor.modal.set(Some(Modal::Preferences)),
             About => editor.modal.set(Some(Modal::About)),
             Audio(command) => command.run(editor),
@@ -771,84 +764,17 @@ impl Command {
     }
 }
 
-/// A keystroke of the table as menus print it.
-fn printed(keys: &str) -> String {
-    let names = keys.split('+').map(|key| match key.strip_prefix("num") {
-        Some(digit) => format!("Num {digit}"),
-        None => match key {
-            "mod" => "Ctrl".to_owned(),
-            "pagedown" => "PageDown".to_owned(),
-            "pageup" => "PageUp".to_owned(),
-            key => key[..1].to_uppercase() + &key[1..],
-        },
-    });
-    names.collect::<Vec<_>>().join("+")
-}
-
-/// Binds the keyboard. Keys do nothing behind an open dialog.
-pub fn bind(editor: Editor) {
-    // nsh keeps Ctrl+Q for itself; it asks `on_quit_request` first.
-    let keys = || {
-        let commands = Command::ALL.iter().map(|(command, _)| *command).filter(|command| *command != Quit);
-        commands.flat_map(|command| command.shortcuts().iter().map(move |(keys, place)| (command, *keys, *place)))
-    };
-    let bind = move |command: Command, keys: &str, place: Where| {
-        let options = KeyOptions {
-            when: if matches!(place, Everywhere | NotGrid | Translation) { When::Always } else { When::NotEditing },
-            repeat: command.repeats(),
-            // The text field has an undo of its own; the script's includes it.
-            over_focused: true.into(),
-            ..KeyOptions::default()
-        };
-        on_key_with(&keypad::stroke(keys), options, move |_| {
-            if editor.modal.with_untracked(Option::is_none) {
-                command.run(editor);
-            }
-        });
-    };
-    for (command, keys, place) in keys().filter(|(.., place)| !place.is_of_panel()) {
-        bind(command, keys, place);
+/// `label` with the keys for it, if there are some.
+pub fn with_keys(label: String, keys: Option<String>) -> String {
+    match keys {
+        Some(keys) => format!("{label} ({keys})"),
+        None => label,
     }
-    let at = computed(move || editor.keyboard.get());
-    effect(move || {
-        let at = at.get();
-        for (command, keys, place) in keys().filter(|(.., place)| place.is_of_panel() && place.holds(at)) {
-            bind(command, keys, place);
-        }
-    });
-}
-
-/// Plays and pauses from any program, while the user wants that.
-pub fn bind_everywhere(editor: Editor, settings: Settings) {
-    effect(move || {
-        if settings.global_play_key.get() {
-            let free = nsh_core::element::desktop::register_global_shortcut("ctrl+alt+p", move || editor.play_pause());
-            spawn(async move {
-                let free = free.await;
-                log::info!("global play key registered: {free}");
-                if !free {
-                    editor.status.set(crate::editor::Status::KeyTaken);
-                }
-            });
-        }
-    });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn no_keystroke_does_two_things() {
-        let keys: Vec<_> = Command::ALL.iter().flat_map(|(command, _)| command.shortcuts()).collect();
-        for place in [Place::Grid, Place::Text, Place::Video, Place::Audio, Place::Translation] {
-            let mut here: Vec<_> = keys.iter().filter(|(_, at)| at.holds(Some(place))).map(|(keys, _)| keys).collect();
-            let count = here.len();
-            here.sort();
-            here.dedup();
-            assert_eq!(here.len(), count, "{place:?}");
-        }
-    }
 
     #[test]
     fn no_name_is_used_twice() {

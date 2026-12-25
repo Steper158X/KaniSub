@@ -10,13 +10,12 @@ use nsh_core::{
     TouchEvent, TouchPhase,
     canvas::CanvasTextBaseline,
     element::{ImageSrc, SignalEquals},
-    keymap::{Keystroke, Modifiers},
+    keymap::Modifiers,
     prelude::*,
 };
 
 use super::{
     Audio, AudioCommand, Loaded, Options, Stage,
-    command::key_down,
     paint::{self, Kind, Lines, Marks, Palette},
 };
 use crate::{
@@ -516,10 +515,7 @@ fn toolbar(editor: Editor) -> impl IntoElement {
             bar = bar.child(divider());
             continue;
         };
-        let label = move || match command.keys() {
-            Some(keys) => format!("{} ({keys})", command.label()),
-            None => command.label(),
-        };
+        let label = move || Command::Audio(command).hint(editor);
         let run = then(Box::new(move || command.run(editor)));
         let button = icon_button(move || command.icon(), label, move || command.enabled(editor), run);
         bar = match untracked(|| command.is_on(editor)) {
@@ -563,7 +559,6 @@ fn nothing(editor: Editor) -> impl IntoElement {
 pub fn audio(editor: Editor) -> impl IntoElement {
     let audio = editor.audio;
     audio.follow(editor);
-    super::listen(editor);
 
     let height = signal(0_usize);
     let has_focus = signal(false);
@@ -616,7 +611,6 @@ pub fn audio(editor: Editor) -> impl IntoElement {
         }
     };
     // These would do something else besides.
-    let keys = ["enter", "space", "left", "right"].iter().filter_map(|key| Keystroke::parse(key, os()).ok());
     let ruler_from = signal(None::<(Points, i64)>);
 
     let display = view()
@@ -740,12 +734,13 @@ pub fn audio(editor: Editor) -> impl IntoElement {
                         .element_ref(&audio.view)
                         .focusable(true)
                         .on_focus(move || {
-                            editor.last_place.set(Place::Audio);
+                            editor.has_keyboard(Place::Audio, true);
                             has_focus.set(true);
                         })
-                        .on_blur(move || has_focus.set(false))
-                        .capture_keys(KeyCapture::keys(keys))
-                        .on_key_down(move |key: &KeyEvent| key_down(editor, key))
+                        .on_blur(move || {
+                            editor.has_keyboard(Place::Audio, false);
+                            has_focus.set(false);
+                        })
                         .flex_1()
                         .min_w(px(0.0))
                         .child(ruler)

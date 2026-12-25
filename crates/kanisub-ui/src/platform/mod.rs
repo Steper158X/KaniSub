@@ -9,8 +9,7 @@
 //! | [`settings`] | nsh's `storage.json` | the browser's local storage, through nsh |
 //! | [`clipboard`] | nsh | nsh |
 //! | [`fonts`] | installed fonts by name | the same names where the browser finds them |
-//! | [`keypad`] | the number pad told from the digits, on Windows | the same keys |
-//! | [`keys`] | the number pad from the host | what nsh tells |
+//! | [`keys`] | the number pad told from the digits, on Windows | no number pad |
 //! | [`media`] | pixels for the host's own component | pixels for an image |
 //! | [`sound`] | `kanisub-media` | nothing yet: sounds cannot be opened |
 //! | [`video`] | `kanisub-media` | nothing yet: videos cannot be opened |
@@ -24,7 +23,6 @@ pub fn media_extensions() -> Vec<&'static str> {
 pub mod clipboard;
 pub mod files;
 pub mod fonts;
-pub mod keypad;
 pub mod keys;
 pub mod media;
 pub mod recovery;

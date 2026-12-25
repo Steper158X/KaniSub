@@ -12,6 +12,8 @@ mod editor;
 mod fields;
 mod find;
 mod grid;
+mod hotkey_list;
+mod hotkeys;
 mod icons;
 #[cfg(test)]
 mod language;

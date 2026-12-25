@@ -289,14 +289,24 @@ fn row(before: AnyElement, label: impl IntoReactive<SharedString>, after: AnyEle
         .child(after)
 }
 
+/// The keys of `command`, at the end of its item.
+fn printed(editor: Editor, command: Command) -> AnyElement {
+    text(move || command.keys(editor).unwrap_or_default()).text_size(SMALL).text_color(FAINT).into_element()
+}
+
+fn nothing() -> AnyElement {
+    view().into_element()
+}
+
 fn item(editor: Editor, command: Command) -> AnyElement {
     if untracked(|| command.is_on(editor)).is_some() {
         let is_on = move || command.is_on(editor) == Some(true);
-        return option(move || command.label(), is_on, move || command.run(editor)).into_element();
+        return option(move || command.label(), is_on, printed(editor, command), move || command.run(editor))
+            .into_element();
     }
     let enabled = computed(move || command.enabled(editor));
     let before = icon(command.icon()).into_element();
-    let keys = text(command.keys().unwrap_or_default()).text_size(SMALL).text_color(FAINT).into_element();
+    let keys = printed(editor, command);
     menu_item()
         .disabled(move || !enabled.get())
         .on_select(move || command.run(editor))
@@ -309,16 +319,16 @@ fn item(editor: Editor, command: Command) -> AnyElement {
 fn option(
     label: impl IntoReactive<SharedString>,
     chosen: impl Fn() -> bool + Clone + 'static,
+    keys: AnyElement,
     choose: impl Fn() + 'static,
 ) -> impl IntoElement {
     let always = computed(|| true);
     let mark = when(chosen.clone(), || icon(Icon::Check)).into_element();
-    menu_item().checked(move || Some(chosen())).on_select(choose).focus(|s| s.bg(HOVER)).child(row(
-        mark,
-        label,
-        view().into_element(),
-        always,
-    ))
+    menu_item()
+        .checked(move || Some(chosen()))
+        .on_select(choose)
+        .focus(|s| s.bg(HOVER))
+        .child(row(mark, label, keys, always))
 }
 
 fn separator() -> impl IntoElement {
@@ -345,7 +355,7 @@ fn entry(editor: Editor, what: &'static Entry) -> AnyElement {
         Others => others(editor).into_element(),
         Switch(label, value) => {
             let value = value(editor);
-            option(*label, move || value.get(), move || value.update(|on| *on = !*on)).into_element()
+            option(*label, move || value.get(), nothing(), move || value.update(|on| *on = !*on)).into_element()
         }
         Recents => when(!cfg!(target_arch = "wasm32"), move || recents(editor)).into_element(),
         More(label, entries) => {
@@ -365,7 +375,8 @@ fn tracks(editor: Editor) -> impl IntoElement {
         for (at, track) in audio.tracks().0.into_iter().enumerate() {
             let track = track.to_string();
             let name = move || t!("audio.track_name", number = at + 1, name = track);
-            items = items.child(option(name, move || audio.tracks().1 == at, move || audio.choose(editor, at)));
+            items =
+                items.child(option(name, move || audio.tracks().1 == at, nothing(), move || audio.choose(editor, at)));
         }
         items
     }))
@@ -381,7 +392,7 @@ fn others(editor: Editor) -> impl IntoElement {
         || t!("audio.others_all"),
     ];
     for (at, label) in (0..).zip(labels) {
-        menu = menu.child(option(label, move || shown.get() == at, move || shown.set(at)));
+        menu = menu.child(option(label, move || shown.get() == at, nothing(), move || shown.set(at)));
     }
     menu
 }
@@ -474,7 +485,7 @@ pub fn with_column_menu(editor: Editor, hidden: Signal<u32>, about: impl IntoEle
     for column in Column::ALL {
         let is_shown = move || hidden.get() & column.bit() == 0;
         let switch = move || hidden.update(|hidden| *hidden ^= column.bit());
-        menu = menu.child(option(move || column.name(), is_shown, switch));
+        menu = menu.child(option(move || column.name(), is_shown, nothing(), switch));
     }
     menu
 }
@@ -544,12 +555,17 @@ fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
             Theme::Light => t!("theme.light"),
             Theme::Dark => t!("theme.dark"),
         };
-        themes = themes.child(option(label, move || settings.theme.get() == theme, move || settings.theme.set(theme)));
+        themes = themes.child(option(
+            label,
+            move || settings.theme.get() == theme,
+            nothing(),
+            move || settings.theme.set(theme),
+        ));
     }
     let language = move |label: Reactive<SharedString>, tag: String| {
         let of = tag.clone();
         let is_on = move || settings.language.with(|chosen| *chosen == of);
-        option(label, is_on, move || settings.language.set(tag.clone()))
+        option(label, is_on, nothing(), move || settings.language.set(tag.clone()))
     };
     let mut languages = submenu()
         .trigger(nested(None, move || t!("menu.language")))
@@ -559,7 +575,7 @@ fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
     }
     let show = move |tags: Tags| {
         let label = move || Show(tags).label();
-        option(label, move || settings.tags.get() == tags, move || settings.tags.set(tags))
+        option(label, move || settings.tags.get() == tags, printed(editor, Show(tags)), move || settings.tags.set(tags))
     };
     let follow = follow_menu(editor);
     let mut menu = menu()
@@ -573,7 +589,7 @@ fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
     for (layout, _) in Layout::ALL {
         let choose = Arrange(layout);
         let is_on = move || settings.panels.layout.get() == layout;
-        menu = menu.child(option(move || choose.label(), is_on, move || choose.run(editor)));
+        menu = menu.child(option(move || choose.label(), is_on, printed(editor, choose), move || choose.run(editor)));
     }
     menu.child(separator())
         .child(themes)
@@ -618,13 +634,9 @@ pub fn toolbar(editor: Editor) -> impl IntoElement {
         bar = match command {
             Some(command) => {
                 let command = *command;
-                let label = move || match command.keys() {
-                    Some(keys) => format!("{} ({keys})", command.label()),
-                    None => command.label(),
-                };
                 bar.child(icon_button(
                     move || command.icon(),
-                    label,
+                    move || command.hint(editor),
                     move || command.enabled(editor),
                     move || {
                         let find = editor.find.get_untracked();
