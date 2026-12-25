@@ -20,6 +20,7 @@
 //! words, each with its place in the text.
 
 mod blocks;
+pub mod breaks;
 mod count;
 mod problems;
 mod toggle;
