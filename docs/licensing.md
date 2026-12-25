@@ -133,6 +133,8 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 
 FFmpeg ที่ใช้อยู่เปิด `--enable-version3` จึงเป็น LGPL รุ่น 3 ขึ้นไป เงื่อนไขข้างบนยังเหมือนเดิม แต่ต้องแนบข้อความ LGPL-3.0 และ GPL-3.0 ที่มันอ้างถึง คำสั่ง configure และที่อยู่ของ source อยู่ใน `tools/ffmpeg/configure.txt` KaniSub ไม่ยอมใช้ FFmpeg ที่บอกว่าตัวเองเป็นสัญญาอื่น
 
+FriBidi build จาก source ที่ไม่แก้ด้วย `tools/libass/fetch.ps1` เป็น `fribidi-0.dll` แยก ข้อความสัญญาของ libass, FriBidi, HarfBuzz และ FreeType ถูกเก็บไว้ใน `.tools/libass/licences` เพื่อแนบตอนแจก Meson และ NASM ใช้ตอน build เท่านั้น ไม่ได้แจก
+
 บนเว็บ FriBidi อยู่ใน WASM ของ libass ให้ทำเป็นไฟล์ `.wasm` แยก และแจก source กับวิธี build เพื่อให้เปลี่ยนไฟล์นั้นได้
 
 ## เงื่อนไข MPL-2.0

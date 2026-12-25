@@ -10,8 +10,9 @@ function Invoke-Check([string]$Name, [string[]]$Cargo) {
 }
 Push-Location (Split-Path $PSScriptRoot)
 try {
-    # The tests need FFmpeg's DLLs; nothing happens when they are there.
+    # The tests need these DLLs; nothing happens when they are there.
     & "$PSScriptRoot\ffmpeg\fetch.ps1"
+    & "$PSScriptRoot\libass\fetch.ps1"
     Invoke-Check 'format' @('fmt', '--all', '--check')
     Invoke-Check 'lints' @('clippy', '--all-targets', '--', '-D', 'warnings')
     Invoke-Check 'tests' @('test')

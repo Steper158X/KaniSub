@@ -1,6 +1,6 @@
 [package]
 name = "kanisub-media"
-description = "KaniSub's sound: decoding any part of a file, what a waveform and a spectrum are drawn from, and playing."
+description = "KaniSub's sound and pictures: decoding any part of a file, what a waveform and a spectrum are drawn from, and playing."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

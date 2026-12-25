@@ -5,3 +5,5 @@ crates/kanisub-core/data/* -text
 crates/kanisub-core/tests/data/** -text
 # As published, byte for byte: vendor/nsh-base.patch applies to it.
 vendor/** -text
+# Their hash says whether libass is to be built again.
+tools/libass/** text eol=lf

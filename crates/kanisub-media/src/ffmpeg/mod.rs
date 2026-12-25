@@ -5,6 +5,8 @@
 //! one that happens to be on `PATH`.
 
 pub mod abi;
+mod input;
+pub(crate) mod pictures;
 mod source;
 
 use std::ffi::{CStr, c_char, c_int};
@@ -12,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 use std::sync::OnceLock;
 
+use crate::library::{self, open};
 pub use crate::missing::Missing;
 use abi::{Functions, Libraries};
 pub use source::Source;
@@ -34,12 +37,7 @@ pub fn get() -> Result<&'static Ffmpeg, &'static Missing> {
 
 /// Where the libraries are: beside the program, or where the environment says.
 pub fn folder() -> PathBuf {
-    let beside = std::env::current_exe().ok().and_then(|program| Some(program.parent()?.join("ffmpeg")));
-    match (beside, std::env::var_os(FOLDER_VARIABLE)) {
-        (Some(beside), _) if beside.is_dir() => beside,
-        (_, Some(named)) => PathBuf::from(named),
-        (beside, None) => beside.unwrap_or_default(),
-    }
+    library::folder("ffmpeg", FOLDER_VARIABLE)
 }
 
 impl Ffmpeg {
@@ -133,38 +131,4 @@ unsafe fn text(at: *const c_char) -> String {
     }
     // SAFETY: the caller's promise.
     unsafe { CStr::from_ptr(at) }.to_string_lossy().into_owned()
-}
-
-fn open(folder: &Path, name: &str, version: u32) -> Result<libloading::Library, Missing> {
-    let file = folder.join(if cfg!(windows) {
-        format!("{name}-{version}.dll")
-    } else if cfg!(target_os = "macos") {
-        format!("lib{name}.{version}.dylib")
-    } else {
-        format!("lib{name}.so.{version}")
-    });
-    if !file.is_file() {
-        return Err(Missing::Files(folder.to_owned()));
-    }
-    // SAFETY: FFmpeg's libraries only set up their own tables when loading.
-    unsafe { load(&file) }.map_err(|e| Missing::Broken(file, e.to_string()))
-}
-
-/// # Safety
-/// What the library does on loading is sound.
-#[cfg(windows)]
-unsafe fn load(file: &Path) -> Result<libloading::Library, libloading::Error> {
-    use libloading::os::windows::{LOAD_LIBRARY_SEARCH_DEFAULT_DIRS, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, Library};
-    // Its folder and the system's, so not PATH or the current one.
-    let places = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS;
-    // SAFETY: the caller's promise.
-    unsafe { Library::load_with_flags(file, places) }.map(Into::into)
-}
-
-/// # Safety
-/// What the library does on loading is sound.
-#[cfg(not(windows))]
-unsafe fn load(file: &Path) -> Result<libloading::Library, libloading::Error> {
-    // SAFETY: the caller's promise.
-    unsafe { libloading::Library::new(file) }
 }

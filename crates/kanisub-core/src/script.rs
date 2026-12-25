@@ -204,9 +204,16 @@ impl Document {
         }
     }
 
+    /// The same script with none of its lines.
+    pub fn without_lines(&self) -> Document {
+        let mut document = Document::default();
+        document.frame = self.frame.clone();
+        document
+    }
+
     /// Whether all but the lines is the same.
     pub fn same_script(&self, other: &Document) -> bool {
-        self.frame.sections().eq(other.frame.sections())
+        std::sync::Arc::ptr_eq(&self.frame, &other.frame) || self.frame.sections().eq(other.frame.sections())
     }
 
     /// Whether the file is SSA, the format before ASS.
