@@ -176,4 +176,16 @@ fn a_thread_goes_through_the_script() {
     widths.set(sheet(&script, SIZE, true));
     wait(&news);
     assert_eq!(answers(&script)[..2], [Some(false), Some(true)]);
+
+    // It waits while something else needs the machine, but not with a line
+    // that somebody sees.
+    widths.rest(true);
+    widths.set(sheet(&script, SIZE, false));
+    widths.see(script.line(0).unwrap());
+    assert!(matches!(news.recv_timeout(std::time::Duration::from_secs(20)), Ok(News::Found)));
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    assert_eq!(answers(&script), [Some(true), None, None]);
+    widths.rest(false);
+    wait(&news);
+    assert_eq!(answers(&script), [Some(true), Some(true), Some(false)]);
 }

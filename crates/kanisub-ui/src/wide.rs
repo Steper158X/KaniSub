@@ -30,6 +30,8 @@ use crate::{
     widgets::{hint, tick},
 };
 
+/// About as long as a frame takes.
+const FRAME: Duration = Duration::from_millis(16);
 /// The rows most readers take in at once.
 const ROWS: usize = 2;
 
@@ -97,15 +99,15 @@ impl Wide {
     }
 
     /// Whether a line is wider than the picture; `was` until that is known.
-    fn is_wide(self, row: usize, line: &Line, was: bool) -> bool {
+    fn is_wide(self, line: &Line, was: bool) -> bool {
         if line.comment || !self.warns.get() || !self.can_tell() {
             return false;
         }
-        let _ = self.news.get();
+        self.news.with(|_| ());
         self.widths.with(|widths| {
             let Some(widths) = widths else { return false };
             widths.answer(line).unwrap_or_else(|| {
-                widths.see(row);
+                widths.see(line);
                 was
             })
         })
@@ -118,7 +120,7 @@ impl Wide {
         computed(move || {
             let Some((row, line)) = line() else { return false };
             let (of, was) = last.get();
-            let is_wide = self.is_wide(row, &line, of == row && was);
+            let is_wide = self.is_wide(&line, of == row && was);
             last.set((row, is_wide));
             is_wide
         })
@@ -140,15 +142,35 @@ impl Wide {
             Some((size, is_plain))
         });
         effect(move || self.picture.set(picture.get()));
+        let is_sent = Rc::new(Cell::new(true));
         effect(move || {
+            editor.with_document(|_| ());
+            self.picture.with(|_| ());
+            self.widths.with(|_| ());
             // While fonts are being read the old answers stay.
-            if let (true, Some(sheet)) = (self.warns.get(), self.sheet(editor)) {
-                self.widths.with(|widths| {
-                    if let Some(widths) = widths {
+            if !self.warns.get() || editor.carried.fonts().is_none() || !is_sent.replace(false) {
+                return;
+            }
+            // What was typed is drawn first.
+            let is_sent = is_sent.clone();
+            work::start(async move {
+                timer(FRAME).await;
+                is_sent.set(true);
+                self.widths.with_untracked(|widths| {
+                    if let Some((widths, sheet)) = widths.as_ref().zip(untracked(|| self.sheet(editor))) {
                         widths.set(sheet);
                     }
                 });
-            }
+            });
+        });
+        let is_opening = computed(move || editor.status.with(|status| matches!(status, Status::Loading(_))));
+        effect(move || {
+            let rests = is_opening.get();
+            self.widths.with(|widths| {
+                if let Some(widths) = widths {
+                    widths.rest(rests);
+                }
+            });
         });
         spawn(async move {
             // The window comes first.

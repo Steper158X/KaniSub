@@ -21,6 +21,8 @@ mod here {
     use kanisub_core::{Document, Line, attachment::Font, spelling::Speller};
     use kanisub_media::{Missing, subtitles::Fitted};
 
+    type Fits = Vec<(usize, Fitted)>;
+
     pub struct Sheet {
         pub script: Document,
         pub fonts: Arc<Vec<Font>>,
@@ -33,7 +35,7 @@ mod here {
         pub rows: Option<Vec<Range<usize>>>,
         pub speller: Arc<Speller>,
         pub stop: Arc<AtomicBool>,
-        pub done: Box<dyn FnOnce(Vec<(usize, Fitted)>) + Send>,
+        pub done: Box<dyn FnOnce(Fits) + Send>,
     }
 
     pub enum News {
@@ -51,11 +53,13 @@ mod here {
 
         pub fn set(&self, _: Sheet) {}
 
+        pub fn rest(&self, _: bool) {}
+
         pub fn answer(&self, _: &Line) -> Option<bool> {
             None
         }
 
-        pub fn see(&self, _: usize) {}
+        pub fn see(&self, _: &Line) {}
 
         pub fn fit(&self, _: Fit) {}
 

@@ -23,6 +23,11 @@ use crate::priority;
 const SLICE: Duration = Duration::from_millis(5);
 /// How often it tells of lines found that nobody asked for.
 const PAUSE: Duration = Duration::from_millis(250);
+/// How long it lets the window draw what was typed before it measures it.
+const FRAME: Duration = Duration::from_millis(16);
+/// How long nothing was opened, typed or scrolled when it goes on through the
+/// script.
+const QUIET: Duration = Duration::from_millis(200);
 
 /// What lines are measured with.
 #[derive(Debug, Clone)]
@@ -64,9 +69,14 @@ pub enum News {
 #[derive(Default)]
 struct Wanted {
     sheet: Option<Sheet>,
-    /// The rows somebody sees.
-    seen: Vec<usize>,
+    /// The lines somebody sees.
+    seen: Vec<Line>,
     fits: VecDeque<Fit>,
+    /// Something is going on that has to be quick.
+    rests: bool,
+    /// When to look at what changed or is seen, and when to go on.
+    soon: Option<Instant>,
+    quiet: Option<Instant>,
     ends: bool,
 }
 
@@ -82,6 +92,18 @@ struct Shared {
 impl Shared {
     fn wanted(&self) -> MutexGuard<'_, Wanted> {
         self.wanted.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Something is new for somebody who waits for the next frame.
+    fn after_frame(&self, change: impl FnOnce(&mut Wanted)) {
+        let now = Instant::now();
+        let mut wanted = self.wanted();
+        change(&mut wanted);
+        wanted.quiet = Some(now + QUIET);
+        if wanted.soon.is_none() {
+            wanted.soon = Some(now + FRAME);
+            self.wakes.notify_one();
+        }
     }
 
     fn answer(&self, line: &Line) -> Option<bool> {
@@ -126,7 +148,16 @@ impl Widths {
 
     /// Goes on with another version of the script, the fonts or the picture.
     pub fn set(&self, sheet: Sheet) {
-        self.want(|wanted| wanted.sheet = Some(sheet));
+        self.0.after_frame(|wanted| wanted.sheet = Some(sheet));
+    }
+
+    /// Leaves the machine to something else, as a file that is opened, or goes
+    /// on.
+    pub fn rest(&self, rests: bool) {
+        self.want(|wanted| {
+            wanted.rests = rests;
+            wanted.quiet = Some(Instant::now() + QUIET);
+        });
     }
 
     /// Whether a line is wider than the picture. None until that is known.
@@ -135,8 +166,8 @@ impl Widths {
     }
 
     /// The user sees this line and there is no answer yet.
-    pub fn see(&self, row: usize) {
-        self.want(|wanted| wanted.seen.push(row));
+    pub fn see(&self, line: &Line) {
+        self.0.after_frame(|wanted| wanted.seen.push(line.clone()));
     }
 
     pub fn fit(&self, fit: Fit) {
@@ -194,20 +225,25 @@ impl Worker {
         let mut told = Instant::now();
         let mut has_news = false;
         loop {
-            let (sheet, seen, fit) = {
+            let (sheet, seen, fit, goes_on) = {
                 let mut wanted = self.shared.wanted();
-                while !wanted.ends
-                    && self.todo.is_empty()
-                    && wanted.sheet.is_none()
-                    && wanted.fits.is_empty()
-                    && wanted.seen.is_empty()
-                {
-                    wanted = self.shared.wakes.wait(wanted).unwrap_or_else(|e| e.into_inner());
-                }
-                if wanted.ends {
-                    return;
-                }
-                (wanted.sheet.take(), std::mem::take(&mut wanted.seen), wanted.fits.pop_front())
+                let goes_on = loop {
+                    if wanted.ends {
+                        return;
+                    }
+                    let now = Instant::now();
+                    let may = !self.todo.is_empty() && !wanted.rests;
+                    let on = may.then(|| wanted.quiet.unwrap_or(now));
+                    let goes_on = on.is_some_and(|on| on <= now);
+                    if goes_on || !wanted.fits.is_empty() || wanted.soon.is_some_and(|soon| soon <= now) {
+                        break goes_on;
+                    }
+                    let next = [on, wanted.soon].into_iter().flatten().min();
+                    let still = next.map_or(Duration::MAX, |next| next - now);
+                    wanted = self.shared.wakes.wait_timeout(wanted, still).unwrap_or_else(|e| e.into_inner()).0;
+                };
+                wanted.soon = None;
+                (wanted.sheet.take(), std::mem::take(&mut wanted.seen), wanted.fits.pop_front(), goes_on)
             };
             if self.ruler.is_none() {
                 match Ruler::new() {
@@ -222,14 +258,15 @@ impl Worker {
                 self.fit(fit);
             }
             if !seen.is_empty() && self.sheet.is_some() {
-                for row in seen {
-                    self.measure(row);
+                for line in seen {
+                    self.measure(&line);
                 }
-                // Also when a row is gone: whoever asked looks again.
                 (self.tell)(News::Found);
                 has_news = false;
             }
-            has_news |= self.go_on();
+            if goes_on {
+                has_news |= self.go_on();
+            }
             if self.todo.is_empty() {
                 if self.shared.left.swap(0, Relaxed) > 0 || has_news {
                     (self.tell)(News::Over);
@@ -278,11 +315,10 @@ impl Worker {
         self.shared.left.store(self.todo.iter().map(Range::len).sum(), Relaxed);
     }
 
-    /// Finds the answer for a row, if there was none. True when it is one to
+    /// Finds the answer for a line, if there was none. True when it is one to
     /// show.
-    fn measure(&mut self, row: usize) -> bool {
-        let (Some(sheet), Some(ruler)) = (&self.sheet, &mut self.ruler) else { return false };
-        let Some(line) = sheet.script.line(row) else { return false };
+    fn measure(&mut self, line: &Line) -> bool {
+        let Some(ruler) = &mut self.ruler else { return false };
         if self.shared.answer(line).is_some() {
             return false;
         }
@@ -303,7 +339,8 @@ impl Worker {
             if rows.start >= rows.end {
                 self.todo.remove(0);
             }
-            found |= self.measure(row);
+            let line = self.sheet.as_ref().and_then(|sheet| sheet.script.line(row)).cloned();
+            found |= line.is_some_and(|line| self.measure(&line));
             if start.elapsed() > SLICE {
                 break;
             }
@@ -337,7 +374,7 @@ impl Worker {
             if only_told {
                 if self.shared.answer(line).is_none() {
                     self.take_up();
-                    self.measure(row);
+                    self.measure(line);
                 }
                 if self.shared.answer(line) != Some(true) {
                     continue;
