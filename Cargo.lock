@@ -3351,6 +3351,7 @@ dependencies = [
  "fst",
  "icu_properties",
  "icu_segmenter",
+ "miniz_oxide 0.8.9",
  "proptest",
  "spellbook",
 ]

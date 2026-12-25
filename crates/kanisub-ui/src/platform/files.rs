@@ -15,6 +15,13 @@ pub struct Opened {
     pub place: Option<Place>,
 }
 
+/// A file the user picked: read, or only its place where it is of a kind that
+/// may be too large to read whole.
+pub enum Picked {
+    Read(Opened),
+    Large(Place),
+}
+
 /// What came of looking for a file that a script names.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Found {
@@ -38,8 +45,11 @@ mod here {
 
     use nsh_core::prelude::*;
 
-    use super::{Found, Kind, Opened, Place};
+    use super::{Found, Kind, Opened, Picked, Place};
     use crate::platform::work;
+
+    /// Files have a place, and can be read bit by bit.
+    pub const HAVE_PLACES: bool = true;
 
     pub(super) type Inner = PathBuf;
 
@@ -59,6 +69,10 @@ mod here {
 
         pub(crate) fn path(&self) -> &Path {
             &self.0
+        }
+
+        pub fn has_one_of(&self, extensions: &[&str]) -> bool {
+            has_one_of(&self.0, extensions)
         }
 
         /// The file beside it that has its name and `extension` after that.
@@ -158,11 +172,22 @@ mod here {
         file_dialog().filters(kinds.into_iter().map(|(name, extensions)| FileFilter::new(name, extensions)))
     }
 
-    pub async fn open(kinds: Vec<Kind>) -> Result<Option<Opened>, String> {
-        match dialog(kinds).open_file().await? {
-            Some(path) => read(Place(path)).await.map(Some),
+    /// Files with an extension of `large` are not read yet.
+    pub async fn open_or_find(kinds: Vec<Kind>, large: &[&str]) -> Result<Option<Picked>, String> {
+        match pick(kinds).await? {
+            Some(place) if place.has_one_of(large) => Ok(Some(Picked::Large(place))),
+            Some(place) => Ok(Some(Picked::Read(read(place).await?))),
             None => Ok(None),
         }
+    }
+
+    /// Runs `job` with the file, away from the interface.
+    pub async fn with_file<T: Send + 'static>(
+        place: Place,
+        job: impl FnOnce(fs::File) -> T + Send + 'static,
+    ) -> Result<T, String> {
+        let done = work::run(move || fs::File::open(place.0).map(job));
+        done.await.ok_or("the file could not be read")?.map_err(failed)
     }
 
     /// Asks for a file that is too large to be read here, or is read bit by
@@ -283,7 +308,9 @@ mod here {
         prelude::*,
     };
 
-    use super::{Found, Kind, Opened, Place};
+    use super::{Found, Kind, Opened, Picked, Place};
+
+    pub const HAVE_PLACES: bool = false;
 
     /// There are none.
     pub(super) type Inner = std::convert::Infallible;
@@ -298,6 +325,10 @@ mod here {
         }
 
         pub fn name(&self) -> String {
+            match self.0 {}
+        }
+
+        pub fn has_one_of(&self, _: &[&str]) -> bool {
             match self.0 {}
         }
 
@@ -338,10 +369,21 @@ mod here {
         match place.0 {}
     }
 
-    pub async fn open(kinds: Vec<Kind>) -> Result<Option<Opened>, String> {
-        let kinds = kinds.into_iter().map(|(name, extensions)| FileFilter::new(name, extensions));
+    pub async fn with_file<T>(place: Place, _: impl FnOnce(std::io::Empty) -> T) -> Result<T, String> {
+        match place.0 {}
+    }
+
+    pub async fn open_or_find(kinds: Vec<Kind>, large: &[&str]) -> Result<Option<Picked>, String> {
+        // The page would get such a file whole.
+        let kinds = kinds.into_iter().map(|(name, mut extensions)| {
+            extensions.retain(|extension| !large.contains(extension));
+            (name, extensions)
+        });
+        let kinds = kinds
+            .filter(|(_, extensions)| !extensions.is_empty())
+            .map(|(name, extensions)| FileFilter::new(name, extensions));
         let request = kinds.fold(FilePickRequest::new(false, 1), FilePickRequest::filter);
-        Ok(pick_files(request).await.first().map(opened))
+        Ok(pick_files(request).await.first().map(|file| Picked::Read(opened(file))))
     }
 
     pub async fn pick(_: Vec<Kind>) -> Result<Option<Place>, String> {
@@ -389,8 +431,18 @@ mod here {
 }
 
 pub use here::{
-    ask_where, at_start, delete, dropped, dropped_place, find, open, pick, place_at_start, read, read_if_there, write,
+    HAVE_PLACES, ask_where, at_start, delete, dropped, dropped_place, find, open_or_find, pick, place_at_start, read,
+    read_if_there, with_file, write,
 };
+
+/// Asks for a file and reads it.
+pub async fn open(kinds: Vec<Kind>) -> Result<Option<Opened>, String> {
+    Ok(open_or_find(kinds, &[]).await?.and_then(|picked| match picked {
+        Picked::Read(file) => Some(file),
+        Picked::Large(_) => None,
+    }))
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use here::{part_of, real, write_whole};
 

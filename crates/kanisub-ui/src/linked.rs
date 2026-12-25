@@ -236,6 +236,18 @@ impl Editor {
         }
     }
 
+    /// The script came out of the file at `place`: where that is open, it
+    /// belongs to the script.
+    pub(crate) fn join_source(&self, place: &Place) {
+        let is_it = |open: Option<&Place>| open.is_some_and(|open| open.is_same(place));
+        if self.video.loaded.with_untracked(|video| is_it(video.as_ref().and_then(|video| video.place.as_ref()))) {
+            self.video.is_linked.set(true);
+        }
+        if self.audio.loaded.with_untracked(|audio| is_it(audio.as_ref().and_then(|audio| audio.place.as_ref()))) {
+            self.audio.is_linked.set(true);
+        }
+    }
+
     /// What is open was opened for another script than the one that comes.
     pub(crate) fn part_from_media(&self) {
         let video = self.video;

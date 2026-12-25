@@ -7,6 +7,7 @@ use kanisub_core::{
     charset::{self, Candidate, Charset, Detection},
     edit::Field,
     format::{Loss, LossKind},
+    matroska::Track,
     original::Tally,
     plain::Import,
     time,
@@ -24,6 +25,7 @@ use crate::{
     scripts::{Discard, Lossy},
     settings::{LANGUAGES, LinkedFiles, Settings, Tags, choose_language, language},
     theme::{self, *},
+    tracks::{Purpose, kind},
     video::blank,
     widgets::{self, choice, field, one_of, text_field, tick},
 };
@@ -882,6 +884,121 @@ fn finish(editor: Editor, answer: Answer<()>) -> impl IntoElement {
     frame(editor, || t!("translate.finish"), 440.0, contents, (|| t!("finish.ok"), ok), vec![cancel(editor)])
 }
 
+fn tracks(
+    editor: Editor,
+    name: String,
+    tracks: Arc<Vec<Track>>,
+    purpose: Purpose,
+    answer: Answer<(usize, Purpose)>,
+) -> impl IntoElement {
+    let first = tracks.iter().position(|track| track.format.is_some());
+    let chosen = signal(first);
+    let rows: Vec<ElementRef> = tracks.iter().map(|_| element_ref()).collect();
+    let can: Vec<usize> = (0..tracks.len()).filter(|n| tracks[*n].format.is_some()).collect();
+    let places = rows.clone();
+    let step = move |down: bool| {
+        let now = chosen.get_untracked();
+        let mut usable = can.iter().copied();
+        let next = if down { usable.find(|n| Some(*n) > now) } else { usable.rfind(|n| Some(*n) < now) };
+        if let Some(next) = next {
+            chosen.set(Some(next));
+            places[next].focus();
+        }
+    };
+    for (key, down) in [("up", false), ("down", true)] {
+        let step = step.clone();
+        on_key_with(key, KeyOptions { when: When::Always, for_focus: true, ..KeyOptions::default() }, move |_| {
+            step(down)
+        });
+    }
+    let mut list = view().border_1().border_color(FIELD_LINE).rounded(px(2.0)).bg(PAPER);
+    for (n, track) in tracks.iter().enumerate() {
+        let on = move || chosen.get() == Some(n);
+        let can = track.format.is_some();
+        let colour = if can { TEXT } else { DISABLED };
+        let (code, title) = (track.language.clone(), track.name.clone());
+        let (is_default, is_forced) = (track.is_default, track.is_forced);
+        let shown = {
+            let track = track.clone();
+            move || kind(&track)
+        };
+        let marks = move || {
+            let marks = [(is_default, t!("tracks.default")), (is_forced, t!("tracks.forced"))];
+            marks.into_iter().filter(|(is, _)| *is).map(|(_, mark)| mark).collect::<Vec<_>>().join(", ")
+        };
+        let spoken = format!("{} {title}", crate::tracks::language(&code));
+        list = list.child(
+            radio()
+                .element_ref(&rows[n])
+                .checked(on)
+                .disabled(!can)
+                .on_change(move |_: &bool| chosen.set(Some(n)))
+                .accessibility_label(move || Some(SharedString::from(spoken.trim().to_owned())))
+                .flex_row()
+                .items_center()
+                .gap(px(10.0))
+                .px(px(8.0))
+                .py(px(5.0))
+                .bg(move || if on() { ROW_SELECTED } else { PAPER })
+                .child(
+                    label(move || crate::tracks::language(&code))
+                        .text_color(colour)
+                        .w(px(150.0))
+                        .flex_none()
+                        .truncate(),
+                )
+                .child(label(title).text_color(colour).flex_1().min_w(px(0.0)).truncate())
+                .child(label(marks).text_color(FAINT).w(px(110.0)).flex_none().truncate())
+                .child(label(shown).text_color(colour).w(px(90.0)).flex_none().text_right().truncate()),
+        );
+    }
+    let what = move || match first {
+        Some(_) => t!("tracks.what", name = name.clone()),
+        None => t!("tracks.only_pictures", name = name.clone()),
+    };
+    let contents = view().gap(px(12.0)).child(label(what)).child(list);
+    let give = move |purpose: Purpose| {
+        let answer = answer.clone();
+        move || {
+            if let Some(at) = chosen.get_untracked() {
+                answer.give((at, purpose));
+            }
+            editor.modal.set(None);
+        }
+    };
+    let title = || t!("command.from_video");
+    if first.is_none() {
+        let close = move || editor.modal.set(None);
+        return frame(editor, title, 600.0, contents, (|| t!("dialog.close"), close), vec![]).into_element();
+    }
+    let original: fn() -> String = || t!("tracks.as_original");
+    if purpose == Purpose::Original {
+        return frame(editor, title, 600.0, contents, (original, give(purpose)), vec![cancel(editor)]).into_element();
+    }
+    let others: Vec<Choice> = vec![(original, Box::new(give(Purpose::Original))), cancel(editor)];
+    frame(editor, title, 600.0, contents, (|| t!("tracks.open"), give(purpose)), others).into_element()
+}
+
+fn taking(editor: Editor, name: String, share: Signal<u32>, answer: Answer<()>) -> impl IntoElement {
+    let contents = view()
+        .gap(px(10.0))
+        .child(label(move || t!("tracks.taking", name = name.clone(), percent = share.get())))
+        .child(
+            view()
+                .h(px(8.0))
+                .rounded(px(2.0))
+                .border_1()
+                .border_color(FIELD_LINE)
+                .bg(PAPER)
+                .child(view().h_full().w(move || relative(share.get() as f32 / 100.0)).bg(ACCENT)),
+        );
+    let stop = move || {
+        answer.give(());
+        editor.modal.set(None);
+    };
+    frame(editor, || t!("command.from_video"), 440.0, contents, (|| t!("dialog.cancel"), stop), vec![])
+}
+
 pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
     // The keyboard goes back to where it was. nsh does this itself on macOS
     // and Linux only.
@@ -907,6 +1024,10 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::Import(answer) => import(editor, settings, answer).into_element(),
             Modal::Losses { name, losses: lost, answer } => losses(editor, name, lost, answer).into_element(),
             Modal::Finish(answer) => finish(editor, answer).into_element(),
+            Modal::Tracks { name, tracks: found, purpose, answer } => {
+                tracks(editor, name, found, purpose, answer).into_element()
+            }
+            Modal::Taking { name, share, answer } => taking(editor, name, share, answer).into_element(),
             Modal::Linked { linked, missing, answer } => {
                 linked_files(editor, settings, linked, missing, answer).into_element()
             }

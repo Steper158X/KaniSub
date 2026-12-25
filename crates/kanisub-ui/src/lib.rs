@@ -21,13 +21,14 @@ mod recovery;
 mod scripts;
 mod settings;
 mod theme;
+mod tracks;
 mod translation;
 mod video;
 mod widgets;
 
 use nsh_core::{i18n::Translations, prelude::*};
 
-pub use crate::app::App;
+pub use app::{App, app};
 
 /// The id the app keeps its data under, `nsh.json`'s.
 pub const APP_ID: &str = "app.kanisub.editor";

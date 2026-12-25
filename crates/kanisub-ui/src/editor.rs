@@ -7,6 +7,7 @@ use kanisub_core::{
     charset::{Charset, Detection},
     edit::{self, Field, Side, TimePart},
     format::Loss,
+    matroska::Track,
     original::{Origin, Source},
     plain::Import,
     search, tags,
@@ -26,6 +27,7 @@ use crate::{
     recovery::{Copy, Keeper},
     scripts::{self, Discard, File, Lossy},
     settings::Settings,
+    tracks::Purpose,
     translation::Translation,
     video::{self, TableKind, Video},
 };
@@ -80,6 +82,12 @@ pub enum Status {
     OriginalTaken(usize, usize),
     /// No line waits for its translation, or the work on it is over.
     AllTranslated,
+    NotMatroska(String),
+    TrackPacked(String),
+    NoTracks(String),
+    TracksNotHere,
+    /// The file broke off; so many lines came before that.
+    TakenInPart(String, usize),
     Finished,
 }
 
@@ -123,6 +131,19 @@ pub enum Modal {
     },
     /// The original would no longer be kept.
     Finish(Answer<()>),
+    /// Which track of subtitles in the video `name`, and what for.
+    Tracks {
+        name: String,
+        tracks: Arc<Vec<Track>>,
+        purpose: Purpose,
+        answer: Answer<(usize, Purpose)>,
+    },
+    /// How much of the video `name` was read, in percent.
+    Taking {
+        name: String,
+        share: Signal<u32>,
+        answer: Answer<()>,
+    },
 }
 
 /// What is looked for, kept while the panel is moved or closed.

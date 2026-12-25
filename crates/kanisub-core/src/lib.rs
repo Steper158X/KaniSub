@@ -7,6 +7,7 @@ pub mod edit;
 pub mod format;
 pub mod history;
 pub mod links;
+pub mod matroska;
 pub mod original;
 pub mod peaks;
 pub mod plain;

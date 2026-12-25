@@ -12,6 +12,7 @@ encoding_rs = { version = "0.8.44", default-features = false, features = ["alloc
 fst = "0.4"
 icu_properties = { version = "2.4", default-features = false, features = ["compiled_data"] }
 icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data"] }
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 spellbook = "0.4"
 
 [dev-dependencies]
