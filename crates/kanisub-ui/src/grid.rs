@@ -511,7 +511,8 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
         .element_ref(&editor.grid)
         .focusable(true)
         .capture_keys(KeyCapture::keys(keys))
-        .on_focus(move || editor.last_place.set(Place::Grid))
+        .on_focus(move || editor.has_keyboard(Place::Grid, true))
+        .on_blur(move || editor.has_keyboard(Place::Grid, false))
         .on_key_down(move |event: &KeyEvent| {
             let count = count.get_untracked();
             let row = editor.selection.with_untracked(|s| s.active());

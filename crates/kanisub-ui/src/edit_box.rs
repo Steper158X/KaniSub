@@ -202,9 +202,12 @@ fn text_box(editor: Editor, settings: Settings) -> impl IntoElement {
                 .decorations(move || decorations(&shown.get().unwrap_or_default(), karaoke.get() == Some(true)))
                 .on_focus(move || {
                     focused.set(true);
-                    editor.last_place.set(Place::Text);
+                    editor.has_keyboard(Place::Text, true);
                 })
-                .on_blur(move || focused.set(false))
+                .on_blur(move || {
+                    focused.set(false);
+                    editor.has_keyboard(Place::Text, false);
+                })
                 .accessibility_label(|| Some(SharedString::from(t!("edit.text"))))
                 .flex_1(),
         );
@@ -286,7 +289,7 @@ pub fn edit_box(editor: Editor, settings: Settings) -> impl IntoElement {
     let comment = active(editor, |_, line| line.comment);
     let style = active(editor, |_, line| line.style.to_string());
     let format = |command: Command| {
-        let shown = command.icon().unwrap_or(Icon::Check);
+        let shown = command.icon();
         icon_button(
             move || shown,
             move || command.label(),

@@ -7,7 +7,7 @@ use nsh_core::{TouchEvent, TouchPhase, element::ImageSrc, prelude::*};
 
 use crate::{
     command::Command,
-    editor::Editor,
+    editor::{Editor, Place},
     icons::Icon,
     platform::{
         fonts,
@@ -79,7 +79,7 @@ fn slider(editor: Editor) -> impl IntoElement {
         }
     };
     let part = computed(move || editor.time.get() as f32 / LENGTH as f32);
-    let area = element_ref();
+    let area = editor.slider;
     view()
         .element_ref(&area)
         .h(px(22.0))
@@ -95,9 +95,24 @@ fn slider(editor: Editor) -> impl IntoElement {
                 }
             });
         })
-        .on_touch(to)
+        .on_touch(move |touch: &TouchEvent| {
+            if touch.phase == TouchPhase::Start {
+                editor.focus(Place::Video);
+            }
+            to(touch);
+        })
+        .focusable(true)
+        .on_focus(move || editor.has_keyboard(Place::Video, true))
+        .on_blur(move || editor.has_keyboard(Place::Video, false))
         .label(|| t!("video.position"))
-        .child(view().h(px(4.0)).rounded(px(2.0)).bg(PRESSED).border_1().border_color(FIELD_LINE))
+        .child(
+            view()
+                .h(px(4.0))
+                .rounded(px(2.0))
+                .bg(PRESSED)
+                .border_1()
+                .border_color(move || if editor.keyboard.get() == Some(Place::Video) { ACCENT } else { FIELD_LINE }),
+        )
         .child(
             view()
                 .absolute()
@@ -128,18 +143,30 @@ pub fn video(editor: Editor) -> impl IntoElement {
         .bg(WINDOW)
         .font_family(fonts::interface())
         .child(
-            view().flex_1().min_h(px(0.0)).overflow_hidden().bg(VIDEO).justify_center().child(picture(editor)).child(
-                text(|| t!("video.placeholder"))
-                    .absolute()
-                    .left(px(6.0))
-                    .top(px(6.0))
-                    .px(px(6.0))
-                    .py(px(2.0))
-                    .bg(WINDOW)
-                    .text_size(SMALL)
-                    .text_color(TEXT)
-                    .pointer_events(PointerEvents::None),
-            ),
+            view()
+                .flex_1()
+                .min_h(px(0.0))
+                .overflow_hidden()
+                .bg(VIDEO)
+                .justify_center()
+                .on_touch(move |touch: &TouchEvent| {
+                    if touch.phase == TouchPhase::Start {
+                        editor.focus(Place::Video);
+                    }
+                })
+                .child(picture(editor))
+                .child(
+                    text(|| t!("video.placeholder"))
+                        .absolute()
+                        .left(px(6.0))
+                        .top(px(6.0))
+                        .px(px(6.0))
+                        .py(px(2.0))
+                        .bg(WINDOW)
+                        .text_size(SMALL)
+                        .text_color(TEXT)
+                        .pointer_events(PointerEvents::None),
+                ),
         )
         .child(slider(editor))
         .child(

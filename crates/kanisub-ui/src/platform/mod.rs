@@ -9,12 +9,14 @@
 //! | [`settings`] | nsh's `storage.json` | the browser's local storage, through nsh |
 //! | [`clipboard`] | nsh | nsh |
 //! | [`fonts`] | installed fonts by name | the same names where the browser finds them |
+//! | [`keypad`] | the number pad told from the digits, on Windows | the same keys |
 //! | [`media`] | a generated picture and sound; decoders go here | the same |
 //! | [`work`] | a thread | in place: the web build has one thread |
 
 pub mod clipboard;
 pub mod files;
 pub mod fonts;
+pub mod keypad;
 pub mod media;
 pub mod recovery;
 pub mod settings;

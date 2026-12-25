@@ -141,6 +141,20 @@ pub fn make_continuous(document: &mut Document, selection: &Selection, side: Sid
     }
 }
 
+/// Starts (or ends) the selected lines with one frame, which shows from
+/// `frame.start` to `frame.end`. A line that would end before it starts then
+/// shows in that frame only.
+pub fn snap(document: &mut Document, selection: &Selection, side: Side, frame: Span) {
+    for row in selection.ranges().iter().cloned().flatten() {
+        let Some(Span { start, end }) = document.span(row) else { continue };
+        let span = match side {
+            Side::Before => Span { start: frame.start, end: end.max(frame.end) },
+            Side::After => Span { start: start.min(frame.start), end: frame.end },
+        };
+        document.set_span(row, span);
+    }
+}
+
 /// The times of lines while they are typed. A start typed after the end takes
 /// the end along; `before` has the end it goes back to once the start is
 /// before it again. `value` is in milliseconds, or in frames of `rate`.

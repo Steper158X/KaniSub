@@ -4,7 +4,10 @@
 
 use std::sync::{Arc, Mutex, OnceLock};
 
-use kanisub_core::timecodes::{Framerate, Rounding};
+use kanisub_core::{
+    Span,
+    timecodes::{Framerate, Rounding},
+};
 
 pub const WIDTH: usize = 1920;
 pub const HEIGHT: usize = 1080;
@@ -24,6 +27,17 @@ pub fn framerate() -> Framerate {
 /// The frame shown at `ms`.
 pub fn frame_at(ms: i32) -> i32 {
     framerate().frame_at(ms, Rounding::Exact)
+}
+
+/// When `frame` comes on the screen.
+pub fn time_of(frame: i32) -> i32 {
+    framerate().time_at(frame, Rounding::Exact)
+}
+
+/// When a line has to start and end to show in `frame` alone.
+pub fn span_of(frame: i32) -> Span {
+    let rate = framerate();
+    Span { start: rate.time_at(frame, Rounding::Start).max(0), end: rate.time_at(frame, Rounding::End).max(0) }
 }
 
 /// One picture: straight RGBA, rows from the top without padding.

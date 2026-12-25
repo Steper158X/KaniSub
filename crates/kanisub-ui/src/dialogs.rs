@@ -16,6 +16,7 @@ use nsh_core::{keymap::When, prelude::*};
 use crate::{
     ask::Answer,
     editor::{Editor, Modal},
+    platform::media,
     recovery,
     scripts::{Discard, Lossy},
     settings::{LANGUAGES, Settings, Tags, choose_language, language},
@@ -198,6 +199,45 @@ fn shift(editor: Editor) -> impl IntoElement {
     frame(editor, || t!("command.shift"), 380.0, contents, (|| t!("shift.ok"), ok), vec![cancel(editor)])
 }
 
+/// To a frame of the video, by its number or its time; each follows the other.
+fn jump(editor: Editor) -> impl IntoElement {
+    let frame = signal(media::frame_at(editor.time.get_untracked()));
+    let contents = view()
+        .gap(px(12.0))
+        .child(setting(
+            || t!("jump.frame"),
+            field().w(px(110.0)).child(
+                text_field(
+                    move || frame.get().to_string(),
+                    || t!("jump.frame"),
+                    move |text| {
+                        if let Some(number) = crate::fields::number(text) {
+                            frame.set(number.max(0));
+                        }
+                    },
+                )
+                .auto_focus(true),
+            ),
+        ))
+        .child(setting(
+            || t!("jump.time"),
+            field().w(px(110.0)).child(text_field(
+                move || time::format(media::time_of(frame.get())),
+                || t!("jump.time"),
+                move |text| {
+                    if let Some(ms) = time::parse(text) {
+                        frame.set(media::frame_at(ms));
+                    }
+                },
+            )),
+        ));
+    let ok = move || {
+        editor.seek_frame(frame.get_untracked());
+        editor.modal.set(None);
+    };
+    self::frame(editor, || t!("command.jump"), 320.0, contents, (|| t!("jump.ok"), ok), vec![cancel(editor)])
+}
+
 fn paste_over(editor: Editor, settings: Settings) -> impl IntoElement {
     let chosen = settings.paste_over;
     let bits = |fields: &[Field]| {
@@ -304,7 +344,7 @@ fn preferences(editor: Editor, settings: Settings) -> impl IntoElement {
         contents = contents.child(flag(|| t!("preferences.global_play_key"), settings.global_play_key));
     }
     contents = contents.child(section(|| t!("preferences.keys")));
-    for command in crate::command::Command::WITH_KEYS.iter().copied() {
+    for (command, _) in crate::command::Command::ALL.iter().copied() {
         if let Some(keys) = command.keys() {
             contents = contents.child(
                 view()
@@ -552,6 +592,7 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
     dynamic(move || {
         editor.modal.get().map(|modal| match modal {
             Modal::Shift => shift(editor).into_element(),
+            Modal::Jump => jump(editor).into_element(),
             Modal::PasteOver => paste_over(editor, settings).into_element(),
             Modal::Preferences => preferences(editor, settings).into_element(),
             Modal::About => about(editor).into_element(),

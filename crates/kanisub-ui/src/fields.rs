@@ -39,7 +39,7 @@ fn plain_digits(text: &str) -> String {
 }
 
 /// The number typed, zero for nothing; `None` when it is none.
-fn number(text: &str) -> Option<i32> {
+pub fn number(text: &str) -> Option<i32> {
     let text = plain_digits(text.trim());
     if text.is_empty() { Some(0) } else { text.parse().ok() }
 }

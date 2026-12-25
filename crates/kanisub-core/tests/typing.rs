@@ -134,3 +134,18 @@ fn times_close_the_gaps_between_lines() {
     assert_eq!(times(1..2, Side::After), [(0, 10), (15, 20), (20, 40)]);
     assert_eq!(times(0..1, Side::Before), times(2..3, Side::After));
 }
+
+#[test]
+fn lines_snap_to_a_frame() {
+    let frame = Span { start: 100, end: 140 };
+    let snapped = |start, end, side| {
+        let mut document: Document = [(Span { start, end }, Line::default())].into_iter().collect();
+        edit::snap(&mut document, &Selection::at(0), side, frame);
+        document.span(0).unwrap()
+    };
+    assert_eq!(snapped(50, 500, Side::Before), Span { start: 100, end: 500 });
+    assert_eq!(snapped(50, 500, Side::After), Span { start: 50, end: 140 });
+    // Where the other end is on the wrong side, only this frame is left.
+    assert_eq!(snapped(50, 90, Side::Before), frame);
+    assert_eq!(snapped(300, 500, Side::After), frame);
+}

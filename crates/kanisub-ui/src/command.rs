@@ -2,15 +2,12 @@
 //! read this table.
 
 use kanisub_core::edit::{self, Join, Side, SortBy, Times};
-use nsh_core::{
-    keymap::When::{self, Always, NotEditing},
-    prelude::*,
-};
+use nsh_core::{keymap::When, prelude::*};
 
 use crate::{
-    editor::{Dock, Editor, Modal},
+    editor::{Dock, Editor, Modal, Place},
     icons::Icon,
-    platform::media,
+    platform::{keypad, media},
     settings::{Settings, Tags},
 };
 
@@ -77,42 +74,144 @@ pub enum Command {
     NextLine,
     ToStart,
     ToEnd,
+    /// In the video, by this many frames.
+    Step(i32),
+    /// To where the active line starts or ends, or on to the line beside it.
+    NextEdge,
+    PreviousEdge,
+    Jump,
+    /// The keyboard goes to the video's slider, and back.
+    Slider,
+    /// The selected lines start, or end, with the shown frame.
+    SnapStart,
+    SnapEnd,
+    /// The selected lines move, so that the active one starts there.
+    MoveToFrame,
     Preferences,
     About,
+}
+
+/// How many frames a long step goes, as in Aegisub.
+pub const LONG: i32 = 10;
+
+/// Where the keyboard has to be for a keystroke.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Where {
+    Everywhere,
+    /// Not while a text is typed, which has a use for these keys itself.
+    NotTyping,
+    /// These come before [`NotTyping`](Self::NotTyping): the same key can do
+    /// another thing in each panel.
+    Grid,
+    Video,
+    /// The grid has these keys for itself.
+    NotGrid,
+}
+
+use Where::*;
+
+impl Where {
+    fn holds(self, place: Option<Place>) -> bool {
+        match self {
+            Everywhere | NotTyping => true,
+            Grid => place == Some(Place::Grid),
+            Video => place == Some(Place::Video),
+            NotGrid => place != Some(Place::Grid),
+        }
+    }
+
+    /// Whether it depends on the panel.
+    fn is_of_panel(self) -> bool {
+        !matches!(self, Everywhere | NotTyping)
+    }
 }
 
 use Command::*;
 
 impl Command {
-    /// Those with a keystroke, in the order the preferences list them.
-    pub const WITH_KEYS: &[Command] = &[
-        New,
-        Open,
-        Save,
-        SaveAs,
-        Quit,
-        Undo,
-        Redo,
-        Cut,
-        Copy,
-        Paste,
-        PasteOver,
-        SelectAll,
-        Find,
-        FindNext,
-        Insert,
-        Delete,
-        MoveUp,
-        MoveDown,
-        SplitBefore,
-        SplitAfter,
-        PreviousLine,
-        NextLine,
-        Shift,
-        PlayPause,
-        PlayLine,
-        ToStart,
-        ToEnd,
+    /// Each with the name Aegisub has for it, in the order of the menus.
+    pub const ALL: &[(Command, &str)] = &[
+        (New, "subtitle/new"),
+        (Open, "subtitle/open"),
+        (Reopen, "subtitle/open/charset"),
+        (OpenCopy, "subtitle/open/autosave"),
+        (Save, "subtitle/save"),
+        (SaveAs, "subtitle/save/as"),
+        (Quit, "app/exit"),
+        (Undo, "edit/undo"),
+        (Redo, "edit/redo"),
+        (Cut, "edit/line/cut"),
+        (Copy, "edit/line/copy"),
+        (Paste, "edit/line/paste"),
+        (PasteOver, "edit/line/paste/over"),
+        (SelectAll, "subtitle/select/all"),
+        (Find, "edit/find_replace"),
+        (FindNext, "subtitle/find/next"),
+        (Insert, "subtitle/insert/after"),
+        (InsertBefore, "subtitle/insert/before"),
+        (InsertAtTime, "subtitle/insert/after/videotime"),
+        (InsertBeforeAtTime, "subtitle/insert/before/videotime"),
+        (Duplicate, "edit/line/duplicate"),
+        (Delete, "edit/line/delete"),
+        (MoveUp, "grid/move/up"),
+        (MoveDown, "grid/move/down"),
+        (Swap, "grid/swap"),
+        (SplitKeep, "edit/line/split/preserve"),
+        (SplitEstimate, "edit/line/split/estimate"),
+        (SplitAtFrame, "edit/line/split/video"),
+        (SplitBefore, "edit/line/split/before"),
+        (SplitAfter, "edit/line/split/after"),
+        (SplitKaraoke, "edit/line/split/by_karaoke"),
+        (Join(Join::Texts), "edit/line/join/concatenate"),
+        (Join(Join::First), "edit/line/join/keep_first"),
+        (Join(Join::Karaoke), "edit/line/join/as_karaoke"),
+        (Recombine, "edit/line/recombine"),
+        (Sort(SortBy::Start, false), "grid/sort/start"),
+        (Sort(SortBy::End, false), "grid/sort/end"),
+        (Sort(SortBy::Style, false), "grid/sort/style"),
+        (Sort(SortBy::Actor, false), "grid/sort/actor"),
+        (Sort(SortBy::Effect, false), "grid/sort/effect"),
+        (Sort(SortBy::Layer, false), "grid/sort/layer"),
+        (Sort(SortBy::Start, true), "grid/sort/start/selected"),
+        (Sort(SortBy::End, true), "grid/sort/end/selected"),
+        (Sort(SortBy::Style, true), "grid/sort/style/selected"),
+        (Sort(SortBy::Actor, true), "grid/sort/actor/selected"),
+        (Sort(SortBy::Effect, true), "grid/sort/effect/selected"),
+        (Sort(SortBy::Layer, true), "grid/sort/layer/selected"),
+        (PreviousLine, "grid/line/prev"),
+        (NextLine, "grid/line/next"),
+        (Revert, "edit/revert"),
+        (Clear, "edit/clear"),
+        (ClearWords, "edit/clear/text"),
+        (InsertOriginal, "edit/insert_original"),
+        (Bold, "edit/style/bold"),
+        (Italic, "edit/style/italic"),
+        (Underline, "edit/style/underline"),
+        (Strikeout, "edit/style/strikeout"),
+        (Shift, "time/shift"),
+        (MoveToFrame, "time/frame/current"),
+        (SnapStart, "time/snap/start_video"),
+        (SnapEnd, "time/snap/end_video"),
+        (CloseBefore, "time/continuous/start"),
+        (CloseAfter, "time/continuous/end"),
+        (PlayPause, "video/play"),
+        (PlayLine, "video/play/line"),
+        (ToStart, "video/jump/start"),
+        (ToEnd, "video/jump/end"),
+        (Jump, "video/jump"),
+        (Step(1), "video/frame/next"),
+        (Step(-1), "video/frame/prev"),
+        (Step(LONG), "video/frame/next/large"),
+        (Step(-LONG), "video/frame/prev/large"),
+        (NextEdge, "video/frame/next/boundary"),
+        (PreviousEdge, "video/frame/prev/boundary"),
+        (Slider, "video/focus_seek"),
+        (CycleTags, "grid/tag/cycle_hiding"),
+        (Show(Tags::Show), "grid/tags/show"),
+        (Show(Tags::Sign), "grid/tags/simplify"),
+        (Show(Tags::Hide), "grid/tags/hide"),
+        (Preferences, "app/options"),
+        (About, "app/about"),
     ];
 
     pub fn label(self) -> String {
@@ -179,13 +278,24 @@ impl Command {
             NextLine => t!("command.next_line"),
             ToStart => t!("command.to_start"),
             ToEnd => t!("command.to_end"),
+            Step(1) => t!("command.next_frame"),
+            Step(-1) => t!("command.previous_frame"),
+            Step(by) if by > 0 => t!("command.many_frames_on"),
+            Step(_) => t!("command.many_frames_back"),
+            NextEdge => t!("command.next_edge"),
+            PreviousEdge => t!("command.previous_edge"),
+            Jump => t!("command.jump"),
+            Slider => t!("command.slider"),
+            SnapStart => t!("command.snap_start"),
+            SnapEnd => t!("command.snap_end"),
+            MoveToFrame => t!("command.move_to_frame"),
             Preferences => t!("command.preferences"),
             About => t!("command.about"),
         }
     }
 
-    pub fn icon(self) -> Option<Icon> {
-        Some(match self {
+    pub fn icon(self) -> Icon {
+        match self {
             New => Icon::New,
             Open => Icon::Open,
             Reopen => Icon::Charset,
@@ -228,43 +338,74 @@ impl Command {
             Show(Tags::Hide) => Icon::EyeOff,
             PlayPause => Icon::Play,
             Preferences => Icon::Settings,
+            About => Icon::Info,
+            Quit => Icon::Quit,
             PreviousLine => Icon::Previous,
             NextLine => Icon::Next,
-            _ => return None,
-        })
+            Revert => Icon::History,
+            Clear | ClearWords => Icon::Erase,
+            InsertOriginal => Icon::Quote,
+            PlayLine => Icon::ListVideo,
+            ToStart => Icon::VideoToStart,
+            ToEnd => Icon::VideoToEnd,
+            Step(1) => Icon::FrameNext,
+            Step(-1) => Icon::FrameBack,
+            Step(by) if by > 0 => Icon::Forward,
+            Step(_) => Icon::Rewind,
+            NextEdge => Icon::EdgeNext,
+            PreviousEdge => Icon::EdgeBack,
+            Jump => Icon::Locate,
+            Slider => Icon::Slider,
+            SnapStart => Icon::SnapStart,
+            SnapEnd => Icon::SnapEnd,
+            MoveToFrame => Icon::ToFrame,
+        }
     }
 
-    /// Its keystrokes, Aegisub's where it has one, and whether each works
-    /// while a text is being typed. Menus show the first.
-    pub fn shortcuts(self) -> &'static [(&'static str, When)] {
+    /// Its keystrokes, Aegisub's where it has one, and where each works. Menus
+    /// show the first. `num2` is a key of the number pad.
+    pub fn shortcuts(self) -> &'static [(&'static str, Where)] {
         match self {
-            New => &[("mod+n", Always)],
-            Open => &[("mod+o", Always)],
-            Save => &[("mod+s", Always), ("f2", Always)],
-            SaveAs => &[("mod+shift+s", Always)],
-            Quit => &[("mod+q", Always)],
-            Undo => &[("mod+z", Always)],
-            Redo => &[("mod+y", Always)],
-            Insert => &[("insert", NotEditing)],
-            Delete => &[("mod+delete", Always), ("delete", NotEditing)],
-            Cut => &[("mod+x", NotEditing)],
-            Copy => &[("mod+c", NotEditing)],
-            Paste => &[("mod+v", NotEditing)],
-            PasteOver => &[("mod+shift+v", Always)],
-            SelectAll => &[("mod+a", NotEditing)],
-            MoveUp => &[("alt+up", Always)],
-            MoveDown => &[("alt+down", Always)],
-            SplitBefore => &[("mod+d", Always)],
-            SplitAfter => &[("mod+shift+d", Always)],
-            Find => &[("mod+f", Always), ("mod+h", Always)],
-            FindNext => &[("f3", Always)],
-            Shift => &[("mod+i", Always)],
-            PlayPause => &[("mod+p", Always)],
-            PlayLine => &[("mod+r", Always)],
-            PreviousLine => &[("mod+up", Always)],
-            NextLine => &[("mod+down", Always)],
-            ToStart => &[("mod+1", Always)],
-            ToEnd => &[("mod+2", Always)],
+            New => &[("mod+n", Everywhere)],
+            Open => &[("mod+o", Everywhere)],
+            Save => &[("mod+s", Everywhere), ("f2", Everywhere)],
+            SaveAs => &[("mod+shift+s", Everywhere)],
+            Quit => &[("mod+q", Everywhere)],
+            Undo => &[("mod+z", Everywhere)],
+            Redo => &[("mod+y", Everywhere)],
+            Insert => &[("insert", NotTyping)],
+            Delete => &[("mod+delete", Everywhere), ("delete", NotTyping)],
+            Cut => &[("mod+x", NotTyping)],
+            Copy => &[("mod+c", NotTyping)],
+            Paste => &[("mod+v", NotTyping)],
+            PasteOver => &[("mod+shift+v", Everywhere)],
+            SelectAll => &[("mod+a", NotTyping)],
+            MoveUp => &[("alt+up", Everywhere)],
+            MoveDown => &[("alt+down", Everywhere)],
+            SplitBefore => &[("mod+d", Everywhere)],
+            SplitAfter => &[("mod+shift+d", Everywhere)],
+            Find => &[("mod+f", Everywhere), ("mod+h", Everywhere)],
+            FindNext => &[("f3", Everywhere)],
+            Shift => &[("mod+i", Everywhere)],
+            PlayPause => &[("mod+p", Everywhere)],
+            PlayLine => &[("mod+r", Everywhere)],
+            // In the grid Ctrl with an arrow leaves the selection as it is.
+            PreviousLine => &[("mod+num8", Everywhere), ("mod+up", NotGrid)],
+            NextLine => &[("mod+num2", Everywhere), ("mod+down", NotGrid)],
+            ToStart => &[("mod+1", Everywhere)],
+            ToEnd => &[("mod+2", Everywhere)],
+            Step(1) => &[("mod+num6", Everywhere), ("right", Grid), ("right", Video)],
+            Step(-1) => &[("mod+num4", Everywhere), ("left", Grid), ("left", Video)],
+            Step(LONG) => &[("alt+right", Grid), ("alt+right", Video)],
+            Step(_) => &[("alt+left", Grid), ("alt+left", Video)],
+            NextEdge => &[("mod+right", Grid), ("mod+right", Video)],
+            PreviousEdge => &[("mod+left", Grid), ("mod+left", Video)],
+            Jump => &[("mod+g", Everywhere)],
+            Slider => &[("mod+space", Everywhere)],
+            SnapStart => &[("mod+3", Everywhere)],
+            SnapEnd => &[("mod+4", Everywhere)],
+            MoveToFrame => &[("mod+6", Everywhere)],
+            Preferences => &[("alt+o", Everywhere)],
             _ => &[],
         }
     }
@@ -272,11 +413,20 @@ impl Command {
     /// The keystroke as it is printed in a menu.
     pub fn keys(self) -> Option<String> {
         let (keys, _) = self.shortcuts().first()?;
-        let names = keys.split('+').map(|key| match key {
-            "mod" => "Ctrl".to_owned(),
-            key => key[..1].to_uppercase() + &key[1..],
+        let names = keys.split('+').map(|key| match key.strip_prefix("num") {
+            Some(digit) => format!("Num {digit}"),
+            None if key == "mod" => "Ctrl".to_owned(),
+            None => key[..1].to_uppercase() + &key[1..],
         });
         Some(names.collect::<Vec<_>>().join("+"))
+    }
+
+    /// Whether holding its key down goes on with it.
+    fn repeats(self) -> bool {
+        matches!(
+            self,
+            Undo | Redo | PreviousLine | NextLine | MoveUp | MoveDown | FindNext | Step(_) | NextEdge | PreviousEdge
+        )
     }
 
     /// Whether there is anything for it to do now.
@@ -388,8 +538,22 @@ impl Command {
             PreviousLine => editor.go_to(editor.selection.with_untracked(|s| s.active()) - 1),
             NextLine => editor.go_to(editor.selection.with_untracked(|s| s.active()) + 1),
             ToStart | ToEnd => {
+                if let Some((first, last)) = editor.active_frames() {
+                    editor.seek_frame(if self == ToStart { first } else { last });
+                }
+            }
+            // As in Aegisub, single frames are for a picture that stands.
+            Step(1 | -1) if editor.playing.get_untracked() => {}
+            Step(by) => editor.seek_frame(media::frame_at(time).saturating_add(by)),
+            NextEdge => editor.seek_edge(Side::After),
+            PreviousEdge => editor.seek_edge(Side::Before),
+            Jump => editor.modal.set(Some(Modal::Jump)),
+            Slider => editor.toggle_slider(),
+            SnapStart => editor.run_times(|d, s| edit::snap(d, s, Side::Before, media::span_of(media::frame_at(time)))),
+            SnapEnd => editor.run_times(|d, s| edit::snap(d, s, Side::After, media::span_of(media::frame_at(time)))),
+            MoveToFrame => {
                 if let Some((span, _)) = untracked(|| editor.active_line()) {
-                    editor.seek(if self == ToStart { span.start } else { span.end });
+                    editor.shift(media::span_of(media::frame_at(time)).start - span.start, false);
                 }
             }
             Preferences => editor.modal.set(Some(Modal::Preferences)),
@@ -401,22 +565,34 @@ impl Command {
 /// Binds the keyboard. Keys do nothing behind an open dialog.
 pub fn bind(editor: Editor) {
     // nsh keeps Ctrl+Q for itself; it asks `on_quit_request` first.
-    for &command in Command::WITH_KEYS.iter().filter(|command| **command != Quit) {
-        for &(keys, when) in command.shortcuts() {
-            let options = KeyOptions {
-                when,
-                repeat: matches!(command, Undo | Redo | PreviousLine | NextLine | MoveUp | MoveDown | FindNext),
-                // The text field has an undo of its own; the script's includes it.
-                over_focused: true.into(),
-                ..KeyOptions::default()
-            };
-            on_key_with(keys, options, move |_| {
-                if editor.modal.with_untracked(Option::is_none) {
-                    command.run(editor);
-                }
-            });
-        }
+    let keys = || {
+        let commands = Command::ALL.iter().map(|(command, _)| *command).filter(|command| *command != Quit);
+        commands.flat_map(|command| command.shortcuts().iter().map(move |(keys, place)| (command, *keys, *place)))
+    };
+    let bind = move |command: Command, keys: &str, place: Where| {
+        let options = KeyOptions {
+            when: if matches!(place, Everywhere | NotGrid) { When::Always } else { When::NotEditing },
+            repeat: command.repeats(),
+            // The text field has an undo of its own; the script's includes it.
+            over_focused: true.into(),
+            ..KeyOptions::default()
+        };
+        on_key_with(&keypad::stroke(keys), options, move |_| {
+            if editor.modal.with_untracked(Option::is_none) {
+                command.run(editor);
+            }
+        });
+    };
+    for (command, keys, place) in keys().filter(|(.., place)| !place.is_of_panel()) {
+        bind(command, keys, place);
     }
+    let at = computed(move || editor.keyboard.get());
+    effect(move || {
+        let at = at.get();
+        for (command, keys, place) in keys().filter(|(.., place)| place.is_of_panel() && place.holds(at)) {
+            bind(command, keys, place);
+        }
+    });
 }
 
 /// Plays and pauses from any program, while the user wants that.
@@ -441,11 +617,76 @@ mod tests {
 
     #[test]
     fn no_keystroke_does_two_things() {
-        let mut keys: Vec<_> = Command::WITH_KEYS.iter().flat_map(|c| c.shortcuts()).map(|(keys, _)| keys).collect();
-        let count = keys.len();
-        keys.sort();
-        keys.dedup();
-        assert_eq!(keys.len(), count);
-        assert!(Command::WITH_KEYS.iter().all(|command| command.keys().is_some()));
+        let keys: Vec<_> = Command::ALL.iter().flat_map(|(command, _)| command.shortcuts()).collect();
+        for place in [Place::Grid, Place::Text, Place::Video] {
+            let mut here: Vec<_> = keys.iter().filter(|(_, at)| at.holds(Some(place))).map(|(keys, _)| keys).collect();
+            let count = here.len();
+            here.sort();
+            here.dedup();
+            assert_eq!(here.len(), count, "{place:?}");
+        }
+    }
+
+    #[test]
+    fn no_name_is_used_twice() {
+        let mut names: Vec<_> = Command::ALL.iter().map(|(_, name)| name).collect();
+        let mut commands: Vec<_> = Command::ALL.iter().map(|(command, _)| format!("{command:?}")).collect();
+        let count = names.len();
+        names.sort();
+        names.dedup();
+        commands.sort();
+        commands.dedup();
+        assert_eq!((names.len(), commands.len()), (count, count));
+    }
+
+    /// Aegisub's default keys of the first release, by what they do there.
+    /// Those of the audio display are the audio display's.
+    #[test]
+    fn the_keys_are_aegisubs() {
+        for (name, keys) in [
+            ("app/exit", "mod+q"),
+            ("app/options", "alt+o"),
+            ("edit/find_replace", "mod+h"),
+            ("edit/line/copy", "mod+c"),
+            ("edit/line/cut", "mod+x"),
+            ("edit/line/delete", "mod+delete"),
+            ("edit/line/paste", "mod+v"),
+            ("edit/line/paste/over", "mod+shift+v"),
+            ("edit/line/split/after", "mod+shift+d"),
+            ("edit/line/split/before", "mod+d"),
+            ("edit/redo", "mod+y"),
+            ("edit/undo", "mod+z"),
+            ("grid/line/next", "mod+num2"),
+            ("grid/line/prev", "mod+num8"),
+            ("grid/move/down", "alt+down"),
+            ("grid/move/up", "alt+up"),
+            ("subtitle/find/next", "f3"),
+            ("subtitle/new", "mod+n"),
+            ("subtitle/open", "mod+o"),
+            ("subtitle/save", "mod+s"),
+            ("subtitle/save", "f2"),
+            ("subtitle/save/as", "mod+shift+s"),
+            ("subtitle/select/all", "mod+a"),
+            ("time/frame/current", "mod+6"),
+            ("time/shift", "mod+i"),
+            ("time/snap/end_video", "mod+4"),
+            ("time/snap/start_video", "mod+3"),
+            ("video/focus_seek", "mod+space"),
+            ("video/frame/next", "mod+num6"),
+            ("video/frame/prev", "mod+num4"),
+            ("video/frame/next", "right"),
+            ("video/frame/prev", "left"),
+            ("video/frame/next/boundary", "mod+right"),
+            ("video/frame/prev/boundary", "mod+left"),
+            ("video/frame/next/large", "alt+right"),
+            ("video/frame/prev/large", "alt+left"),
+            ("video/jump", "mod+g"),
+            ("video/jump/end", "mod+2"),
+            ("video/jump/start", "mod+1"),
+            ("video/play", "mod+p"),
+        ] {
+            let command = Command::ALL.iter().find(|(_, of)| *of == name).unwrap_or_else(|| panic!("no {name}")).0;
+            assert!(command.shortcuts().iter().any(|(of, _)| *of == keys), "{name}: {keys}");
+        }
     }
 }

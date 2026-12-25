@@ -9,6 +9,9 @@ macro_rules! icons {
         pub enum Icon { $($name),* }
 
         impl Icon {
+            #[cfg(test)]
+            pub const ALL: &[(Icon, &str)] = &[$((Icon::$name, $file)),*];
+
             pub fn markup(self) -> &'static str {
                 match self { $(Icon::$name => include_str!(concat!("../assets/icons/", $file, ".svg"))),* }
             }
@@ -28,10 +31,31 @@ icons! {
     Paste = "clipboard-paste", Copy = "copy", Cut = "scissors", Swap = "arrow-down-up",
     SortStart = "arrow-down-narrow-wide", SortEnd = "arrow-down-wide-narrow", SortName = "arrow-down-a-z",
     Layers = "layers", InsertAfter = "between-horizontal-end", InsertBefore = "between-horizontal-start",
-    SaveAs = "save-all", Recent = "history", Recover = "file-clock", Charset = "file-type", FindNext = "text-search", SelectAll = "list-checks",
+    SaveAs = "save-all", Recover = "file-clock", Charset = "file-type", FindNext = "text-search", SelectAll = "list-checks",
+    ListVideo = "list-video", FrameNext = "step-forward", FrameBack = "step-back", EdgeNext = "chevron-last",
+    EdgeBack = "chevron-first", Forward = "fast-forward", Rewind = "rewind", Locate = "locate", Slider = "text-cursor-input",
+    ToFrame = "clock-arrow-right", History = "history", Erase = "eraser", Quote = "text-quote", Quit = "log-out", Info = "info",
+    // Our own, where Lucide has none.
+    SnapStart = "snap-start", SnapEnd = "snap-end", VideoToStart = "video-to-start", VideoToEnd = "video-to-end",
     CloseGaps = "unfold-horizontal", Tags = "braces", Eye = "eye", EyeOff = "eye-off",
 }
 
 pub fn icon(icon: Icon) -> impl IntoElement {
     svg(ImageSrc::svg_markup(icon.markup())).size(px(16.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each file is the drawing it is named after: Lucide's, or one of ours.
+    #[test]
+    fn every_icon_is_what_its_name_says() {
+        for (icon, name) in Icon::ALL {
+            let markup = icon.markup();
+            let is = |maker: &str| markup.contains(&format!("class=\"{maker} {maker}-{name}\""));
+            assert!(is("lucide") || is("kanisub"), "{name}");
+            assert!(markup.contains("viewBox=\"0 0 24 24\"") && markup.contains("stroke=\"currentColor\""), "{name}");
+        }
+    }
 }

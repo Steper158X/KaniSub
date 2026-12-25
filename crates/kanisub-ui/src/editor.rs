@@ -10,6 +10,7 @@ use kanisub_core::{
     peaks::Peaks,
     plain::Import,
     search, tags,
+    timecodes::Rounding,
 };
 use nsh_base::{
     Editor as TextEditor,
@@ -59,6 +60,7 @@ pub enum Status {
 #[derive(Clone, PartialEq)]
 pub enum Modal {
     Shift,
+    Jump,
     PasteOver,
     Preferences,
     About,
@@ -133,6 +135,12 @@ pub struct Editor {
     until: Signal<Option<i32>>,
     /// What had the keyboard last, to give it back after a dialog.
     pub last_place: Signal<Place>,
+    /// The place that has the keyboard now, if one of them has.
+    pub keyboard: Signal<Option<Place>>,
+    /// Where the keyboard was before the video's slider took it.
+    before_slider: Signal<Place>,
+    /// The video's slider.
+    pub slider: ElementRef,
     /// How many menus are open.
     pub menus: Signal<u32>,
     pub text_box: ComponentRef<TextEditor>,
@@ -167,11 +175,12 @@ struct Retiming {
     before: Document,
 }
 
-/// The two places the work goes on in.
+/// The places the work goes on in.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Place {
     Grid,
     Text,
+    Video,
 }
 
 impl Editor {
@@ -199,6 +208,9 @@ impl Editor {
             peaks: signal_with(None, never()),
             until: signal(None),
             last_place: signal(Place::Text),
+            keyboard: signal(None),
+            before_slider: signal(Place::Text),
+            slider: element_ref(),
             menus: signal(0),
             text_box: component_ref::<TextEditor>(),
             caret_to: signal(None),
@@ -614,8 +626,31 @@ impl Editor {
         });
     }
 
+    /// To the video's slider, or from there back to where the keyboard was.
+    pub fn toggle_slider(&self) {
+        if self.keyboard.get_untracked() == Some(Place::Video) {
+            self.focus(self.before_slider.get_untracked());
+        } else {
+            // From a field beside the text it was not told of.
+            let last = Some(self.last_place.get_untracked()).filter(|place| *place != Place::Video);
+            self.before_slider.set(last.unwrap_or(Place::Text));
+            self.focus(Place::Video);
+        }
+    }
+
+    /// `place` got the keyboard, or lost it.
+    pub fn has_keyboard(&self, place: Place, has: bool) {
+        if has {
+            self.last_place.set(place);
+            self.keyboard.set(Some(place));
+        } else if self.keyboard.get_untracked() == Some(place) {
+            self.keyboard.set(None);
+        }
+    }
+
     pub fn focus(&self, place: Place) {
         match place {
+            Place::Video => self.slider.focus(),
             Place::Grid => self.grid.focus(),
             Place::Text => {
                 if let Some(text) = self.text_api() {
@@ -672,6 +707,41 @@ impl Editor {
 
     pub fn seek(&self, ms: i32) {
         self.time.set(ms.clamp(0, media::LENGTH));
+    }
+
+    /// Shows `frame`, or the one nearest to it that there is.
+    pub fn seek_frame(&self, frame: i32) {
+        let frame = frame.clamp(0, media::frame_at(media::LENGTH));
+        self.seek(media::time_of(frame));
+    }
+
+    /// The first and the last frame the active line shows in.
+    pub fn active_frames(&self) -> Option<(i32, i32)> {
+        let rate = media::framerate();
+        let (span, _) = untracked(|| self.active_line())?;
+        Some((rate.frame_at(span.start, Rounding::Start), rate.frame_at(span.end, Rounding::End)))
+    }
+
+    /// To the next start or end of the active line on `side` of the shown
+    /// frame; past both, to the line on that side.
+    pub fn seek_edge(&self, side: Side) {
+        let Some((first, last)) = self.active_frames() else { return };
+        let now = media::frame_at(self.time.get_untracked());
+        let edge = match side {
+            Side::After => [first, last].into_iter().find(|edge| *edge > now),
+            Side::Before => [last, first].into_iter().find(|edge| *edge < now),
+        };
+        if let Some(edge) = edge {
+            return self.seek_frame(edge);
+        }
+        let row = self.selection.with_untracked(Selection::active);
+        let to = if side == Side::After { row + 1 } else { row.wrapping_sub(1) };
+        if to < self.document().len() {
+            self.go_to(to);
+            if let Some((first, last)) = self.active_frames() {
+                self.seek_frame(if side == Side::After { first } else { last });
+            }
+        }
     }
 
     pub fn play_line(&self) {

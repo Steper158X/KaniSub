@@ -11,7 +11,10 @@ use nsh_base::{
 use nsh_core::prelude::*;
 
 use crate::{
-    command::Command::{self, *},
+    command::{
+        Command::{self, *},
+        LONG,
+    },
     editor::Editor,
     grid::Column,
     icons::{Icon, icon},
@@ -78,9 +81,26 @@ const SPLIT: &[Entry] = &[
 ];
 const JOIN: &[Entry] =
     &[Do(Command::Join(Join::Texts)), Do(Command::Join(Join::First)), Do(Command::Join(Join::Karaoke))];
-const TIMING: &[Entry] = &[Do(Shift), More(|| t!("menu.continuous"), CONTINUOUS)];
+const TIMING: &[Entry] =
+    &[Do(Shift), Line, Do(SnapStart), Do(SnapEnd), Do(MoveToFrame), More(|| t!("menu.continuous"), CONTINUOUS)];
 const CONTINUOUS: &[Entry] = &[Do(CloseBefore), Do(CloseAfter)];
-const VIDEO_MENU: &[Entry] = &[Do(PlayPause), Do(PlayLine), Line, Do(ToStart), Do(ToEnd)];
+const VIDEO_MENU: &[Entry] = &[
+    Do(PlayPause),
+    Do(PlayLine),
+    Line,
+    Do(Jump),
+    Do(ToStart),
+    Do(ToEnd),
+    Line,
+    Do(Step(-1)),
+    Do(Step(1)),
+    Do(PreviousEdge),
+    Do(NextEdge),
+    Do(Step(-LONG)),
+    Do(Step(LONG)),
+    Line,
+    Do(Slider),
+];
 const TOOLS: &[Entry] = &[Do(Preferences)];
 const HELP: &[Entry] = &[Do(About)];
 /// About the selected lines, in the order of Aegisub's.
@@ -132,6 +152,13 @@ const TOOLBAR: &[Option<Command>] = &[
     Some(Duplicate),
     Some(Delete),
     None,
+    Some(Jump),
+    Some(ToStart),
+    Some(ToEnd),
+    Some(SnapStart),
+    Some(SnapEnd),
+    Some(MoveToFrame),
+    None,
     Some(Shift),
     Some(Find),
     None,
@@ -156,7 +183,7 @@ fn row(before: AnyElement, label: impl IntoReactive<SharedString>, after: AnyEle
 
 fn item(editor: Editor, command: Command) -> impl IntoElement {
     let enabled = computed(move || command.enabled(editor));
-    let before = command.icon().map_or_else(|| view().into_element(), |i| icon(i).into_element());
+    let before = icon(command.icon()).into_element();
     let keys = text(command.keys().unwrap_or_default()).text_size(SMALL).text_color(FAINT).into_element();
     menu_item()
         .disabled(move || !enabled.get())
@@ -224,7 +251,7 @@ fn recents(editor: Editor) -> impl IntoElement {
         ))
     };
     submenu()
-        .trigger(nested(Some(Icon::Recent), || t!("menu.recent")))
+        .trigger(nested(Some(Icon::History), || t!("menu.recent")))
         .child(dynamic(move || {
             let mut files = view();
             for key in editor.recent.get() {
@@ -432,7 +459,7 @@ pub fn toolbar(editor: Editor) -> impl IntoElement {
                     None => command.label(),
                 };
                 bar.child(icon_button(
-                    move || command.icon().unwrap_or(Icon::Settings),
+                    move || command.icon(),
                     label,
                     move || command.enabled(editor),
                     move || {
@@ -446,4 +473,28 @@ pub fn toolbar(editor: Editor) -> impl IntoElement {
         };
     }
     bar
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn commands(entries: &[Entry]) -> Vec<Command> {
+        let of = |entry: &Entry| match entry {
+            Do(command) => vec![*command],
+            More(_, entries) => commands(entries),
+            Line | Recents => Vec::new(),
+        };
+        entries.iter().flat_map(of).collect()
+    }
+
+    /// The keyboard only knows of the commands in [`Command::ALL`].
+    #[test]
+    fn every_command_shown_has_a_name() {
+        let menus = [FILE, EDIT, SUBTITLE, TIMING, VIDEO_MENU, TOOLS, HELP, LINES];
+        let shown = menus.into_iter().flat_map(commands).chain(TOOLBAR.iter().copied().flatten());
+        for command in shown {
+            assert!(Command::ALL.iter().any(|(named, _)| *named == command), "{command:?}");
+        }
+    }
 }
