@@ -172,6 +172,8 @@ def run(exe, bench, rows, extra, pump=False, media=(), fresh=False, layout=None)
         finally:
             ended.set()
             program.kill()
+    if not out.exists():
+        sys.exit(f"{bench} gave no result: {program.returncode}\n{said.decode('utf-8', 'replace')[-3000:]}")
     result = json.loads(out.read_text("utf-8"))
     result["load_before"] = round(busy, 1)
     result["memory"] = taken

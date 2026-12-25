@@ -8,7 +8,7 @@ use kanisub_core::edit::{Join, SortBy};
 use nsh_base::{
     ContextMenuEvents, MenuEvent, context_menu, editor::EditorCommand, menu, menu_item, menu_separator, submenu,
 };
-use nsh_core::prelude::*;
+use nsh_core::{keymap::When, prelude::*};
 
 use crate::{
     audio::AudioCommand as Sound,
@@ -73,6 +73,8 @@ const EDIT: &[Entry] = &[
     Line,
     Do(Find),
     Do(FindNext),
+    Do(FindReplace),
+    Do(SelectLines),
 ];
 const SUBTITLE: &[Entry] = &[
     More(|| t!("menu.insert"), INSERT),
@@ -107,6 +109,8 @@ const JOIN: &[Entry] =
     &[Do(Command::Join(Join::Texts)), Do(Command::Join(Join::First)), Do(Command::Join(Join::Karaoke))];
 const TIMING: &[Entry] = &[
     Do(Shift),
+    Do(PostProcess),
+    Line,
     Do(SnapStart),
     Do(SnapEnd),
     Do(SnapScene),
@@ -281,7 +285,9 @@ const TOOLBAR: &[Option<Command>] = &[
     None,
     Some(Properties),
     Some(Shift),
-    Some(Find),
+    Some(PostProcess),
+    Some(FindReplace),
+    Some(SelectLines),
     None,
     Some(CycleTags),
     Some(Arrange(Layout::Translation)),
@@ -357,6 +363,7 @@ fn title(label: impl IntoReactive<SharedString>) -> View {
         .justify_center()
         .rounded(px(3.0))
         .hover(|s| s.bg(HOVER))
+        .focus_visible(|s| s.bg(HOVER))
         .child(text(label).text_size(px(12.0)).text_color(TEXT))
 }
 
@@ -550,13 +557,13 @@ fn nested(before: Option<Icon>, label: impl IntoReactive<SharedString>) -> View 
 /// For a menu to tell whether it opened or closed. The keyboard goes back to
 /// the work once none is open, unless what was chosen took it.
 fn follow_menu(editor: Editor) -> impl Fn(bool) + std::marker::Copy {
-    let find = signal(None);
+    let asked = signal(0);
     move |open| {
         editor.menus.update(|n| *n = if open { *n + 1 } else { n.saturating_sub(1) });
         if open {
-            find.set(editor.find.get_untracked());
+            asked.set(editor.tools.asked.get_untracked());
         } else {
-            editor.back_to_work(find.get_untracked());
+            editor.back_to_work(asked.get_untracked());
         }
     }
 }
@@ -614,23 +621,50 @@ fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
         .child(show(Tags::Hide))
 }
 
+/// The menus. F10 brings the keyboard to them, as in every Windows program;
+/// the arrows go along them and Escape goes back to the work.
 pub fn menu_bar(editor: Editor, settings: Settings) -> impl IntoElement {
-    view()
-        .h(px(22.0))
-        .flex_none()
-        .flex_row()
-        .items_center()
-        .px(px(2.0))
-        .bg(theme::WINDOW)
-        .child(commands(editor, move || t!("menu.file"), FILE))
-        .child(commands(editor, move || t!("menu.edit"), EDIT))
-        .child(commands(editor, move || t!("menu.subtitle"), SUBTITLE))
-        .child(commands(editor, move || t!("menu.timing"), TIMING))
-        .child(commands(editor, move || t!("menu.video"), VIDEO_MENU))
-        .child(commands(editor, move || t!("menu.audio"), AUDIO_MENU))
-        .child(view_menu(editor, settings))
-        .child(commands(editor, move || t!("menu.tools"), TOOLS))
-        .child(commands(editor, move || t!("menu.help"), HELP))
+    let menus = [
+        commands(editor, move || t!("menu.file"), FILE).into_element(),
+        commands(editor, move || t!("menu.edit"), EDIT).into_element(),
+        commands(editor, move || t!("menu.subtitle"), SUBTITLE).into_element(),
+        commands(editor, move || t!("menu.timing"), TIMING).into_element(),
+        commands(editor, move || t!("menu.video"), VIDEO_MENU).into_element(),
+        commands(editor, move || t!("menu.audio"), AUDIO_MENU).into_element(),
+        view_menu(editor, settings).into_element(),
+        commands(editor, move || t!("menu.tools"), TOOLS).into_element(),
+        commands(editor, move || t!("menu.help"), HELP).into_element(),
+    ];
+    let count = menus.len();
+    // What stands before each: the keyboard goes to the stop after it.
+    let before: std::rc::Rc<[ElementRef]> = menus.iter().map(|_| element_ref()).collect();
+    let at = signal(None::<usize>);
+    let mut bar = view().h(px(22.0)).flex_none().flex_row().items_center().px(px(2.0)).bg(theme::WINDOW);
+    for (n, menu) in menus.into_iter().enumerate() {
+        let place = element_ref();
+        place.on_focus_in(move || at.set(Some(n)));
+        place.on_focus_out(move || at.update(|at| *at = at.filter(|at| *at != n)));
+        bar = bar
+            .child(view().element_ref(&before[n]).flex_none())
+            .child(view().element_ref(&place).flex_none().child(menu));
+    }
+    let to = move |n: usize| before[n].focus_past(None, true);
+    let first = to.clone();
+    let options = || KeyOptions { when: When::Always, over_focused: true.into(), ..KeyOptions::default() };
+    effect(move || {
+        if editor.menus_asked.get() > 0 {
+            first(0);
+        }
+    });
+    effect(move || {
+        // An open menu has these keys itself.
+        let Some(n) = at.get().filter(|_| editor.menus.get() == 0) else { return };
+        let (left, right) = (to.clone(), to.clone());
+        on_key_with("left", options(), move |_| left((n + count - 1) % count));
+        on_key_with("right", options(), move |_| right((n + 1) % count));
+        on_key_with("escape", options(), move |_| editor.back_to_work(editor.tools.asked.get_untracked()));
+    });
+    bar
 }
 
 pub fn toolbar(editor: Editor) -> impl IntoElement {
@@ -653,9 +687,9 @@ pub fn toolbar(editor: Editor) -> impl IntoElement {
                     move || command.hint(editor),
                     move || command.enabled(editor),
                     move || {
-                        let find = editor.find.get_untracked();
+                        let asked = editor.tools.asked.get_untracked();
                         command.run(editor);
-                        editor.back_to_work(find);
+                        editor.back_to_work(asked);
                     },
                 ))
             }

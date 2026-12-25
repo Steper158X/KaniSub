@@ -1,5 +1,6 @@
 //! The main window.
 
+use kanisub_core::search::Choose;
 use nsh_core::{
     desktop::{QuitRequestOptions, WindowAttributes},
     element::desktop::{self, window as app_window},
@@ -9,14 +10,14 @@ use nsh_core::{
 use crate::{
     bench,
     dialogs::dialogs,
-    editor::{Dock, Editor, Status},
-    find::find_panel,
+    editor::{Editor, Status},
     hotkeys,
     layout::panels,
     menu::{menu_bar, toolbar},
     platform::{self, files, sound, work},
     settings::{Settings, look_after},
     theme::*,
+    tool::{Dock, tools},
     video::{Size, TableKind},
 };
 
@@ -34,6 +35,13 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::Saved(name) => t!("status.saved", name = name),
         Status::Failed(why) => t!("status.failed", error = why.text()),
         Status::Replaced(lines) => t!("status.replaced", lines = lines),
+        Status::MatchesReplaced(count) => t!("status.matches_replaced", count = count),
+        Status::Chosen(Choose::Set, lines) => t!("status.chosen_set", lines = lines),
+        Status::Chosen(Choose::Add, lines) => t!("status.chosen_added", lines = lines),
+        Status::Chosen(_, lines) => t!("status.chosen_removed", lines = lines),
+        Status::BadPattern(error) => t!("find.bad_pattern", error = error.replace('\n', " ")),
+        Status::TooSlow => t!("status.too_slow"),
+        Status::Backwards(row) => t!("post.backwards", row = row),
         Status::NotFound => t!("status.not_found"),
         Status::KeyTaken(stroke) => t!("status.key_taken", key = stroke.label()),
         Status::NotText(name) => t!("status.not_text", name = name),
@@ -92,7 +100,6 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
         crate::language::probe(editor);
         crate::preferences::probe(editor);
     }
-    let docked = move |dock: Dock| when(move || editor.find.get() == Some(dock), move || find_panel(editor, dock));
     let size = editor.video.size;
     let bars = move || view().flex_none().style_when(move || size.get() == Size::Whole, |s| s.hidden());
     view()
@@ -110,9 +117,9 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
                 .min_h(px(0.0))
                 .flex_row()
                 .child(dynamic(move || panels(editor, settings, settings.panels.layout.get())))
-                .child(docked(Dock::Right)),
+                .child(tools(editor, settings, Dock::Right)),
         )
-        .child(docked(Dock::Bottom))
+        .child(tools(editor, settings, Dock::Bottom))
         .child(bars().child(status_line(editor)))
         .child(dialogs(editor, settings))
         .child(when(platform::keys::are_here, || native(platform::keys::LISTENER).absolute().size(px(1.0))))

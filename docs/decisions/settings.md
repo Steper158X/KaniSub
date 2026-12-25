@@ -22,7 +22,7 @@
 | General | Automatically load linked files | มี | ถาม เปิด หรือไม่เปิด |
 | General | Undo levels | ไม่มี | จำกัดด้วยหน่วยความจำ 256 MB แทนจำนวนขั้น |
 | General | Files (recently used) | มี | |
-| General | Find/Replace (recently used) | ภายหลัง | มากับงานค้นหา |
+| General | Find/Replace (recently used) | มี | ใช้กับช่องค้นหา แทนที่ และเลือกบรรทัด |
 | Default styles | คลัง style ต่อรูปแบบไฟล์ | ภายหลัง | มากับงาน style |
 | Audio | Default mouse wheel to zoom | มี | |
 | Audio | Lock scroll on cursor | ภายหลัง | จอเสียงยังไม่เลื่อนตามขณะเล่น |

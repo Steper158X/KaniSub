@@ -310,9 +310,9 @@ fn controls(editor: Editor) -> impl IntoElement {
     // The keyboard stays with the work.
     let run = move |command: Command| {
         move || {
-            let find = editor.find.get_untracked();
+            let asked = editor.tools.asked.get_untracked();
             command.run(editor);
-            editor.back_to_work(find);
+            editor.back_to_work(asked);
         }
     };
     let command = move |command: Command, icon: Icon| {

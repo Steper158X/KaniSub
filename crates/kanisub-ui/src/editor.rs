@@ -10,7 +10,8 @@ use kanisub_core::{
     matroska::Track,
     original::{Origin, Source},
     plain::Import,
-    search, tags,
+    search::Choose,
+    tags,
     timecodes::Rounding,
 };
 use nsh_base::{
@@ -22,12 +23,17 @@ use nsh_core::{element::SignalEquals, prelude::*};
 use crate::{
     ask::Answer,
     audio::{Audio, Stage},
+    find::Finding,
     hotkeys::{Keys, Stroke},
     linked::Linked,
     platform::{clipboard, work},
+    post::Posting,
     recovery::{Copy, Keeper},
     scripts::{self, Discard, File, Lossy},
+    select::Choosing,
     settings::Settings,
+    shift::Shifting,
+    tool::Tools,
     tracks::Purpose,
     translation::Translation,
     video::{self, TableKind, Video},
@@ -53,8 +59,18 @@ pub enum Status {
     Damaged(String, usize),
     Saved(String),
     Failed(Why),
+    /// So many lines.
     Replaced(usize),
+    /// So many places that were found.
+    MatchesReplaced(usize),
+    /// So many lines were selected, or added to the selection, or taken out.
+    Chosen(Choose, usize),
     NotFound,
+    BadPattern(String),
+    /// Looking for something took too long.
+    TooSlow,
+    /// This line ends before it starts.
+    Backwards(usize),
     KeyTaken(Stroke),
     /// It is not a text file at all, or not one of its format.
     NotText(String),
@@ -127,7 +143,6 @@ impl Why {
 
 #[derive(Clone, PartialEq)]
 pub enum Modal {
-    Shift,
     Jump,
     PasteOver,
     Preferences,
@@ -182,21 +197,6 @@ pub enum Modal {
     },
 }
 
-/// What is looked for, kept while the panel is moved or closed.
-#[derive(Clone, Copy, PartialEq)]
-pub struct Needle {
-    pub find: Signal<String>,
-    pub with: Signal<String>,
-    pub match_case: Signal<bool>,
-}
-
-/// Where the find panel sits while it is open.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Dock {
-    Right,
-    Bottom,
-}
-
 #[derive(Clone, Copy, PartialEq)]
 pub struct Editor {
     pub settings: Settings,
@@ -223,8 +223,11 @@ pub struct Editor {
     /// What opens now came with the script, unasked: the layout stays.
     pub keeps_layout: Signal<bool>,
     pub modal: Signal<Option<Modal>>,
-    pub find: Signal<Option<Dock>>,
-    pub needle: Needle,
+    pub tools: Tools,
+    pub finding: Finding,
+    pub choosing: Choosing,
+    pub shifting: Shifting,
+    pub posting: Posting,
     /// The time of the shown picture, in milliseconds.
     pub time: Signal<i32>,
     pub playing: Signal<bool>,
@@ -243,6 +246,8 @@ pub struct Editor {
     pub keys: Keys,
     /// How many menus are open.
     pub menus: Signal<u32>,
+    /// Grows whenever the keyboard is to go to the menu bar.
+    pub menus_asked: Signal<u32>,
     pub text_box: ComponentRef<TextEditor>,
     pub translation: Translation,
     /// The lines copied last, for their originals.
@@ -318,8 +323,11 @@ impl Editor {
             keeps_enter: signal(false),
             keeps_layout: signal(false),
             modal: signal(None),
-            find: signal(None),
-            needle: Needle { find: signal(String::new()), with: signal(String::new()), match_case: signal(false) },
+            tools: Tools::new(),
+            finding: Finding::load(settings),
+            choosing: Choosing::load(settings),
+            shifting: Shifting::load(),
+            posting: Posting::load(),
             time: signal(0),
             playing: signal(false),
             audio: Audio::new(),
@@ -331,6 +339,7 @@ impl Editor {
             slider: element_ref(),
             keys: Keys::new(settings),
             menus: signal(0),
+            menus_asked: signal(0),
             text_box: component_ref::<TextEditor>(),
             translation: Translation::new(),
             copied: signal_with(Copied::default(), never()),
@@ -392,7 +401,7 @@ impl Editor {
 
     // --- Editing ---
 
-    fn edit(&self, kind: Edit, change: impl FnOnce(&mut Document)) {
+    pub(crate) fn edit(&self, kind: Edit, change: impl FnOnce(&mut Document)) {
         batch(|| {
             if matches!(kind, Edit::Lines) {
                 self.hold_caret();
@@ -461,7 +470,7 @@ impl Editor {
         self.history.with_untracked(History::revision)
     }
 
-    fn chosen(&self) -> Selection {
+    pub(crate) fn chosen(&self) -> Selection {
         self.selection.with_untracked(Clone::clone)
     }
 
@@ -747,6 +756,11 @@ impl Editor {
         }
     }
 
+    /// Puts the caret, or what is selected, once the active line shows.
+    pub(crate) fn set_caret(&self, to: Caret) {
+        self.caret_to.set(Some(to));
+    }
+
     /// Keeps the caret and the original text in step with the active line.
     pub fn follow_line(self) {
         let line = computed(move || {
@@ -792,13 +806,13 @@ impl Editor {
     }
 
     /// Gives the keyboard back to where the work was, unless a command that
-    /// was chosen opened a dialog or the find panel, which was as `find`
+    /// was chosen opened a dialog or a tool, of which `asked` were opened
     /// before: they take the keyboard themselves.
-    pub fn back_to_work(self, find: Option<Dock>) {
+    pub fn back_to_work(self, asked: u32) {
         spawn(async move {
             // Not the next frame: a display that sleeps has none.
             timer(Duration::from_millis(20)).await;
-            let is_taken = self.modal.with_untracked(Option::is_some) || self.find.get_untracked() != find;
+            let is_taken = self.modal.with_untracked(Option::is_some) || self.tools.asked.get_untracked() != asked;
             if !is_taken && self.menus.get_untracked() == 0 {
                 self.focus(self.last_place.get_untracked());
             }
@@ -850,37 +864,6 @@ impl Editor {
     /// Scrolls the grid to `top`, at once.
     pub fn scroll_grid(&self, top: Points) {
         self.rows_view.scroll_to_offset(top, false);
-    }
-
-    // --- Finding ---
-
-    pub fn find_next(&self) {
-        let (find, match_case) = (self.needle.find.get_untracked(), self.needle.match_case.get_untracked());
-        match search::next(&self.document(), self.selection.with_untracked(Selection::active), &find, match_case) {
-            Some(row) => {
-                self.go_to(row);
-                self.status.set(Status::Ready);
-            }
-            None => self.status.set(Status::NotFound),
-        }
-    }
-
-    pub fn replace_all(&self) {
-        let (find, with) = (self.needle.find.get_untracked(), self.needle.with.get_untracked());
-        let match_case = self.needle.match_case.get_untracked();
-        let rows = search::rows(&self.document(), &find, match_case);
-        self.status.set(if rows.is_empty() { Status::NotFound } else { Status::Replaced(rows.len()) });
-        if !rows.is_empty() {
-            self.edit(Edit::Lines, |d| {
-                for row in rows {
-                    d.update(row, |l| {
-                        if let Some(text) = search::replaced(&l.text, &find, &with, match_case) {
-                            l.text = text.into();
-                        }
-                    });
-                }
-            });
-        }
     }
 
     // --- Playing ---

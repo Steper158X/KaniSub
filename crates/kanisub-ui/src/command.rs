@@ -9,11 +9,12 @@ use nsh_core::prelude::*;
 
 use crate::{
     audio::AudioCommand as Sound,
-    editor::{Dock, Editor, Modal},
+    editor::{Editor, Modal},
     hotkeys::{Stroke, Where},
     icons::Icon,
     layout::Layout,
     settings::Tags,
+    tool::Tool,
     translation::Translate,
     video::{TableKind, VideoCommand as Picture},
 };
@@ -77,8 +78,13 @@ pub enum Command {
     /// All lines, or only the selected ones.
     Sort(SortBy, bool),
     Find,
+    FindReplace,
     FindNext,
+    /// By what is in them.
+    SelectLines,
     Shift,
+    /// The timing post-processor.
+    PostProcess,
     /// Each selected line starts where the one before it ends, or ends where
     /// the next one starts.
     CloseBefore,
@@ -109,6 +115,8 @@ pub enum Command {
     /// The selected lines move, so that the active one starts there.
     MoveToFrame,
     Preferences,
+    /// The keyboard goes to the menus.
+    GoToMenus,
     About,
     Audio(Sound),
     Video(Picture),
@@ -143,8 +151,10 @@ impl Command {
         (PasteOver, "edit/line/paste/over"),
         (SelectAll, "subtitle/select/all"),
         (SelectVisible, "subtitle/select/visible"),
-        (Find, "edit/find_replace"),
+        (Find, "subtitle/find"),
         (FindNext, "subtitle/find/next"),
+        (FindReplace, "edit/find_replace"),
+        (SelectLines, "tool/line/select"),
         (Insert, "subtitle/insert/after"),
         (InsertBefore, "subtitle/insert/before"),
         (InsertAtTime, "subtitle/insert/after/videotime"),
@@ -191,6 +201,7 @@ impl Command {
         (Underline, "edit/style/underline"),
         (Strikeout, "edit/style/strikeout"),
         (Shift, "time/shift"),
+        (PostProcess, "tool/time/postprocess"),
         (MoveToFrame, "time/frame/current"),
         (SnapStart, "time/snap/start_video"),
         (SnapEnd, "time/snap/end_video"),
@@ -284,6 +295,7 @@ impl Command {
         (Translate(Translate::FromText), "tool/translation_assistant/original/current"),
         (Translate(Translate::Finish), "tool/translation_assistant/finish"),
         (Preferences, "app/options"),
+        (GoToMenus, "app/menus"),
         (About, "app/about"),
     ];
 
@@ -343,8 +355,11 @@ impl Command {
             Sort(SortBy::Effect, _) => t!("sort.effect"),
             Sort(SortBy::Layer, _) => t!("sort.layer"),
             Find => t!("command.find"),
+            FindReplace => t!("command.find_replace"),
             FindNext => t!("find.next"),
+            SelectLines => t!("command.select_lines"),
             Shift => t!("command.shift"),
+            PostProcess => t!("command.post"),
             CloseBefore => t!("command.close_before"),
             CloseAfter => t!("command.close_after"),
             CycleTags => t!("command.cycle_tags"),
@@ -371,6 +386,7 @@ impl Command {
             SelectVisible => t!("command.select_visible"),
             MoveToFrame => t!("command.move_to_frame"),
             Preferences => t!("command.preferences"),
+            GoToMenus => t!("command.menus"),
             About => t!("command.about"),
             Audio(command) => command.label(),
             Arrange(Layout::Subtitles) => t!("layout.subtitles"),
@@ -424,8 +440,11 @@ impl Command {
             Underline => Icon::Underline,
             Strikeout => Icon::Strike,
             Find => Icon::Search,
+            FindReplace => Icon::Replace,
             FindNext => Icon::FindNext,
-            Shift => Icon::Clock,
+            SelectLines => Icon::Filter,
+            Shift => Icon::Shift,
+            PostProcess => Icon::Wand,
             Properties => Icon::Properties,
             CloseBefore | CloseAfter => Icon::CloseGaps,
             CycleTags | Show(Tags::Sign) => Icon::Tags,
@@ -433,6 +452,7 @@ impl Command {
             Show(Tags::Hide) => Icon::EyeOff,
             PlayPause => Icon::Play,
             Preferences => Icon::Settings,
+            GoToMenus => Icon::Menu,
             About => Icon::Info,
             Quit => Icon::Quit,
             PreviousLine => Icon::Previous,
@@ -489,7 +509,8 @@ impl Command {
             MoveDown => &[("alt+down", Everywhere)],
             SplitBefore => &[("mod+d", Everywhere)],
             SplitAfter => &[("mod+shift+d", Everywhere)],
-            Find => &[("mod+f", Everywhere), ("mod+h", Everywhere)],
+            Find => &[("mod+f", Everywhere)],
+            FindReplace => &[("mod+h", Everywhere)],
             FindNext => &[("f3", Everywhere)],
             Shift => &[("mod+i", Everywhere)],
             PlayPause => &[("mod+p", Everywhere), ("mod+alt+p", System)],
@@ -523,6 +544,7 @@ impl Command {
             SnapScene => &[("mod+5", Everywhere)],
             MoveToFrame => &[("mod+6", Everywhere)],
             Preferences => &[("alt+o", Everywhere)],
+            GoToMenus => &[("f10", Everywhere)],
             CommitLine => &[("enter", Text), ("numenter", Text)],
             CommitHere => &[("mod+enter", Text)],
             BreakRow => &[("shift+enter", Text)],
@@ -621,7 +643,6 @@ impl Command {
                     .selection
                     .with(|s| editor.with_document(|d| s.ranges().iter().any(|rows| d.rows(rows.clone()).any(is_sung))))
             }
-            FindNext => editor.needle.find.with(|text| !text.is_empty()),
             Command::Slider => editor.video.is_open() && editor.settings.panels.layout.get().has_video(),
             // As in Aegisub, frames are a video's.
             InsertAtTime | InsertBeforeAtTime | SplitAtFrame | SplitBefore | SplitAfter | PlayPause | PlayLine
@@ -711,9 +732,14 @@ impl Command {
             Join(how) => editor.run(move |d, s| edit::join(d, s, how)),
             Recombine => editor.run(edit::recombine),
             Sort(by, only_selected) => editor.run(move |d, s| edit::sort(d, s, by, only_selected)),
-            Find => editor.find.update(|f| *f = Some(f.unwrap_or(Dock::Right))),
+            Find | FindReplace => {
+                editor.finding.replaces.set(self == FindReplace);
+                editor.open_tool(Tool::Find);
+            }
             FindNext => editor.find_next(),
-            Shift => editor.modal.set(Some(Modal::Shift)),
+            SelectLines => editor.open_tool(Tool::Select),
+            Shift => editor.open_tool(Tool::Shift),
+            PostProcess => editor.open_tool(Tool::Post),
             Properties => editor.modal.set(Some(Modal::Properties)),
             CloseBefore => editor.run_times(|d, s| edit::make_continuous(d, s, Side::Before)),
             CloseAfter => editor.run_times(|d, s| edit::make_continuous(d, s, Side::After)),
@@ -761,6 +787,7 @@ impl Command {
             BreakRow => editor.insert_text(if editor.settings.soft_break.get_untracked() { "\\n" } else { "\\N" }),
             HardSpace => editor.insert_text("\\h"),
             Preferences => editor.modal.set(Some(Modal::Preferences)),
+            GoToMenus => editor.menus_asked.update(|asked| *asked += 1),
             About => editor.modal.set(Some(Modal::About)),
             Audio(command) => command.run(editor),
             Video(command) => command.run(editor),
@@ -815,6 +842,7 @@ mod tests {
             ("grid/line/prev", "mod+num8"),
             ("grid/move/down", "alt+down"),
             ("grid/move/up", "alt+up"),
+            ("subtitle/find", "mod+f"),
             ("subtitle/find/next", "f3"),
             ("subtitle/new", "mod+n"),
             ("subtitle/open", "mod+o"),

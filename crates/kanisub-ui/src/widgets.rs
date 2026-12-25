@@ -46,8 +46,21 @@ pub fn text_button(
     main: bool,
     on_press: impl Fn() + 'static,
 ) -> impl IntoElement {
+    text_button_when(label, main, || true, on_press)
+}
+
+/// The same with something to do only while it is `enabled`.
+pub fn text_button_when(
+    label: impl IntoReactive<SharedString>,
+    main: bool,
+    enabled: impl Fn() -> bool + 'static,
+    on_press: impl Fn() + 'static,
+) -> impl IntoElement {
+    let enabled = computed(enabled);
     let button = button()
         .on_press(on_press)
+        .disabled(move || !enabled.get())
+        .opacity(move || if enabled.get() { 1.0_f32 } else { 0.5 })
         .h(px(27.0))
         .min_w(px(76.0))
         .px(px(12.0))
@@ -191,6 +204,8 @@ pub fn tick(
         .flex_row()
         .items_center()
         .gap(px(5.0))
+        .rounded(px(2.0))
+        .focus_visible(|s| s.bg(HOVER))
         .indicator_style(move |s| {
             s.size(px(14.0))
                 .items_center()
@@ -226,6 +241,8 @@ pub fn one_of(
         .flex_row()
         .items_center()
         .gap(px(5.0))
+        .rounded(px(2.0))
+        .focus_visible(|s| s.bg(HOVER))
         .child(
             view()
                 .size(px(14.0))

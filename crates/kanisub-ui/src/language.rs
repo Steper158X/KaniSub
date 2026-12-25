@@ -26,10 +26,11 @@ use crate::{
     LOCALES,
     ask::question,
     audio,
-    editor::{Dock, Editor, Modal, Status, Why},
+    editor::{Editor, Modal, Status, Why},
     linked::{Linked, Source},
     platform::files::Place,
     recovery::Copy,
+    tool::Tool,
     tracks::Purpose,
     video,
 };
@@ -69,7 +70,6 @@ fn every() -> Vec<Modal> {
     (linked.timecodes, linked.keyframes) = (Some(place("times.txt")), Some(place("keys.txt")));
     linked.is_far = true;
     vec![
-        Modal::Shift,
         Modal::Jump,
         Modal::PasteOver,
         Modal::Preferences,
@@ -104,26 +104,25 @@ fn every() -> Vec<Modal> {
 /// A new dialog belongs into [`every`] too.
 fn number(modal: &Modal) -> usize {
     match modal {
-        Modal::Shift => 0,
-        Modal::Jump => 1,
-        Modal::PasteOver => 2,
-        Modal::Preferences => 3,
-        Modal::About => 4,
-        Modal::BlankVideo => 5,
-        Modal::Details => 6,
-        Modal::Discard(_) => 7,
-        Modal::Charset { .. } => 8,
-        Modal::Import(_) => 9,
-        Modal::Losses { .. } => 10,
-        Modal::Copies { .. } => 11,
-        Modal::Linked { .. } => 12,
-        Modal::Finish(_) => 13,
-        Modal::Tracks { .. } => 14,
-        Modal::Taking { .. } => 15,
-        Modal::Properties => 16,
+        Modal::Jump => 0,
+        Modal::PasteOver => 1,
+        Modal::Preferences => 2,
+        Modal::About => 3,
+        Modal::BlankVideo => 4,
+        Modal::Details => 5,
+        Modal::Discard(_) => 6,
+        Modal::Charset { .. } => 7,
+        Modal::Import(_) => 8,
+        Modal::Losses { .. } => 9,
+        Modal::Copies { .. } => 10,
+        Modal::Linked { .. } => 11,
+        Modal::Finish(_) => 12,
+        Modal::Tracks { .. } => 13,
+        Modal::Taking { .. } => 14,
+        Modal::Properties => 15,
     }
 }
-const DIALOGS: usize = 17;
+const DIALOGS: usize = 16;
 
 /// Something of each kind that says more than its own words.
 fn statuses() -> Vec<Status> {
@@ -140,7 +139,7 @@ fn statuses() -> Vec<Status> {
     ]
 }
 
-/// In tests, F24 opens the next dialog.
+/// In tests, F24 opens the next dialog and the next tool.
 pub fn probe(editor: Editor) {
     let next = Cell::new(0);
     on_key_with(
@@ -152,9 +151,8 @@ pub fn probe(editor: Editor) {
             assert!(modal.as_ref().is_none_or(|modal| number(modal) == at));
             editor.modal.set(modal);
             editor.status.set(statuses().swap_remove(at % statuses().len()));
-            if at == 0 {
-                editor.find.set(Some(Dock::Bottom));
-            }
+            // Behind the dialogs, and after the last one, one tool after another.
+            editor.open_tool(Tool::ALL[at % Tool::ALL.len()]);
         },
     );
 }
@@ -281,9 +279,17 @@ fn nothing_stays_in_the_old_language() {
         app.press_key("escape").unwrap();
         app.settle();
     }
-    for dialog in 0..=DIALOGS {
+    for dialog in 0..=DIALOGS + Tool::ALL.len() {
         app.press_key("f24").unwrap();
         app.settle();
+        // The post-processor counts beside the interface.
+        for _ in 0..200 {
+            if !app.shows(&say("post.counting")) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            app.settle();
+        }
         switch(&mut app, &format!("dialog {dialog}"));
         if !app.shows(&say("preferences.program")) {
             continue;

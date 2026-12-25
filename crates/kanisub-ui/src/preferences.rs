@@ -155,6 +155,7 @@ pub fn table(editor: Editor) -> Vec<Setting> {
     add! { General, "preferences.program":
         "menu.language", Choice(tongues), settings.language;
         "preferences.toolbar", Tick, settings.toolbar;
+        "preferences.recent_texts", Number, settings.recent_texts;
     }
     if has_files {
         add! { General, "preferences.files":

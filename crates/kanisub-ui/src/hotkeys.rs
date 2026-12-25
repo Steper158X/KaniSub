@@ -551,8 +551,7 @@ const CONTEXTS: [(&str, Where); 7] = [
 ];
 
 /// Commands of Aegisub that are one with another here.
-const SAME: [(&str, &str); 3] =
-    [("time/next", "grid/line/next"), ("time/prev", "grid/line/prev"), ("subtitle/find", "edit/find_replace")];
+const SAME: [(&str, &str); 2] = [("time/next", "grid/line/next"), ("time/prev", "grid/line/prev")];
 
 /// Keys KaniSub adds to a command that has others in Aegisub.
 const OURS: [(Command, Where, &str); 3] = [
@@ -639,7 +638,13 @@ pub fn bind(editor: Editor) {
             over_focused: true.into(),
             ..KeyOptions::default()
         };
-        on_key_with(&stroke.0, options, move |_| command.run(editor));
+        // Delete and the like are about the lines, not about a tool.
+        let is_lines = place.is_none() && stroke.is_texts();
+        on_key_with(&stroke.0, options, move |_| {
+            if !(is_lines && editor.tools.has_keyboard.get_untracked()) {
+                command.run(editor);
+            }
+        });
     };
     // A dialog has all keys for itself.
     let is_open = computed(move || editor.modal.with(Option::is_some));
@@ -666,8 +671,8 @@ pub fn bind(editor: Editor) {
 
 /// What the keys only the host can tell of do now.
 fn of_host(editor: Editor) -> Vec<(Stroke, Command)> {
-    // Digits are typed in dialogs and in the find panel.
-    let is_timed = editor.audio.is_open() && editor.find.get().is_none();
+    // Digits are typed in dialogs and in tools.
+    let is_timed = editor.audio.is_open() && !editor.tools.has_keyboard.get();
     let place = editor.keyboard.get();
     let table = editor.keys.table();
     if editor.modal.with(Option::is_some) {

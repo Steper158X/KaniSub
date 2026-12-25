@@ -489,9 +489,9 @@ fn toolbar(editor: Editor) -> impl IntoElement {
     // The keyboard stays with the work.
     let then = move |run: Box<dyn Fn()>| {
         move || {
-            let find = editor.find.get_untracked();
+            let asked = editor.tools.asked.get_untracked();
             run();
-            editor.back_to_work(find);
+            editor.back_to_work(asked);
         }
     };
     let line = move |command: Command, icon: Icon| {
