@@ -59,6 +59,7 @@ const FILE: &[Entry] = &[
     Line,
     Do(Properties),
     Do(Attachments),
+    Do(Fonts),
     Line,
     Do(Quit),
 ];

@@ -147,9 +147,21 @@ def wide(app, shot):
     shot("wide-translation", 1)
 
 
+def collector(app, shot):
+    """The fonts, with some that are not there."""
+    menu(app, "file", *["down"] * (ATTACHMENTS + 1), wait=1.5)
+    shot("collector")
+
+
+def replace(app, shot):
+    menu(app, "file", *["down"] * (ATTACHMENTS + 1), wait=1.5)
+    app.key("enter", wait=1.5)
+    shot("replace")
+
+
 ATTACHMENTS = 9
 ATTACHED = ROOT / "crates/kanisub-core/tests/data/attached.mkv"
-SHOTS = {"attachments": attachments, "styles": styles, "style": style, "find": find, "shift": shift, "select": select, "post": post, "spelling": spelling, "word": word, "wide": wide}
+SHOTS = {"attachments": attachments, "collector": collector, "replace": replace, "styles": styles, "style": style, "find": find, "shift": shift, "select": select, "post": post, "spelling": spelling, "word": word, "wide": wide}
 
 
 def one(work, language, theme, size=(1600, 900), name="", **settings):
@@ -157,6 +169,17 @@ def one(work, language, theme, size=(1600, 900), name="", **settings):
     files = [script(), *([VIDEO] if work in ("style", "wide") and VIDEO.exists() else [])]
     if work == "wide":
         files[0] = wide_script()
+    if work in ("collector", "replace"):
+        path = OUT / "fonts.ass"
+        rows = [("Gone", "A style that is not there"), ("Default", "{\\fnNo Such Font}Lost"), ("Sign", "{\\i1}aslant{\\b0}")]
+        path.write_text(carrying().read_text("utf-8-sig") + "".join(f"Dialogue: 0,0:20:00.00,0:20:02.00,{style},,0,0,0,,{text}\n" for style, text in rows), "utf-8-sig")
+        files = [path, ATTACHED]
+        if work == "replace":
+            folder = OUT / "in the way"
+            folder.mkdir(exist_ok=True)
+            for name in ("georgia.ttf", "tahoma.ttf"):
+                (folder / name).write_text("another file")
+            settings |= {"collect_action": "folder", "collect_folder": str(folder)}
     if work == "attachments":
         files = [carrying(), ATTACHED]
     with App(f"{work}-{of}", *files, language=language, theme=theme, size=size, **settings) as app:
@@ -170,7 +193,7 @@ if __name__ == "__main__":
         jobs = [pool.submit(one, work, *look) for work in works for look in (("en", "light"), ("th", "dark"), ("en", "dark"), ("th", "light"))]
         jobs += [pool.submit(one, "find", language, "light", (1280, 720), "-1280", find_at_bottom=bottom) for language, bottom in (("th", False), ("en", True)) if "find" in works]
         jobs += [pool.submit(one, "style", language, "dark", (1280, 720), "-1280") for language in ("th", "en") if "style" in works]
-        small = [work for work in ("attachments", "wide") if work in works]
+        small = [work for work in ("attachments", "collector", "replace", "wide") if work in works]
         jobs += [pool.submit(one, work, language, theme, (1280, 720), "-1280") for work in small for language in ("th", "en") for theme in ("light", "dark")]
         for job in jobs:
             job.result()

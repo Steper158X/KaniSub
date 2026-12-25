@@ -203,7 +203,7 @@ fn shown_text(text: &str, tags: Tags) -> String {
 }
 
 /// `text` with `sign` for each `{...}` of override tags.
-fn without_tags(text: &str, sign: &str) -> String {
+pub fn without_tags(text: &str, sign: &str) -> String {
     let mut shown = String::with_capacity(text.len());
     let mut rest = text;
     while let Some((before, tags)) = rest.split_once('{') {

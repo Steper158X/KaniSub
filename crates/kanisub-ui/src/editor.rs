@@ -25,6 +25,7 @@ use crate::{
     attachments::Attaching,
     audio::{Audio, Stage},
     carried::Carried,
+    collector::Collecting,
     find::Finding,
     hotkeys::{Keys, Stroke},
     linked::Linked,
@@ -178,6 +179,7 @@ pub enum Modal {
     Attachments,
     /// Break every line that is wider than the picture.
     Fit,
+    Fonts,
     /// Unsaved changes would be lost.
     Discard(Answer<Discard>),
     /// A style, to change it or to make one.
@@ -281,6 +283,7 @@ pub struct Editor {
     pub carried: Carried,
     pub wide: Wide,
     pub attaching: Attaching,
+    pub collecting: Collecting,
     /// Playing stops here: the end of the line being played.
     until: Signal<Option<i32>>,
     /// What had the keyboard last, to give it back after a dialog.
@@ -385,6 +388,7 @@ impl Editor {
             carried: Carried::new(),
             wide: Wide::load(),
             attaching: Attaching::new(),
+            collecting: Collecting::load(),
             until: signal(None),
             last_place: signal(Place::Text),
             keyboard: signal(None),

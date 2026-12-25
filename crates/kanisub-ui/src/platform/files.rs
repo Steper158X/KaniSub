@@ -105,6 +105,17 @@ mod here {
             std::path::absolute(path).ok().map(Place)
         }
 
+        /// What a path means that was typed: from the folder of `script`
+        /// unless it says where it starts. `None` when nobody can tell.
+        pub(crate) fn typed(path: &str, script: Option<&Place>) -> Option<Self> {
+            let path = Path::new(path.trim());
+            let from = script.and_then(|script| script.0.parent()).unwrap_or(Path::new(""));
+            let whole = from.join(path);
+            let is_known = !path.as_os_str().is_empty() && whole.is_absolute();
+            // Without `..`, but not looked at.
+            std::path::absolute(whole).ok().filter(|_| is_known).map(Place)
+        }
+
         /// How it is written in `script`: from the script's folder, unless
         /// that is on another drive. With `/`, which works everywhere.
         pub fn written_in(&self, script: &Place) -> String {
@@ -409,6 +420,10 @@ mod here {
         }
 
         pub(crate) fn folder(&self) -> Option<Self> {
+            None
+        }
+
+        pub(crate) fn typed(_: &str, _: Option<&Place>) -> Option<Self> {
             None
         }
 

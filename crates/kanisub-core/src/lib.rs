@@ -5,6 +5,8 @@ pub mod attachment;
 pub mod charset;
 pub mod document;
 pub mod edit;
+pub mod faces;
+pub mod fonts;
 pub mod format;
 pub mod history;
 pub mod links;
@@ -32,6 +34,7 @@ pub mod timecodes;
 pub mod timing;
 pub mod widest;
 pub mod width;
+pub mod zip;
 
 pub use document::{ChangeSet, Document, Line, Span};
 pub use format::Format;

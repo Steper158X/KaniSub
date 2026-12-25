@@ -3360,6 +3360,7 @@ name = "kanisub"
 version = "0.1.0"
 dependencies = [
  "env_logger",
+ "kanisub-core",
  "kanisub-ui",
  "log",
  "nsh-base",
@@ -3382,6 +3383,7 @@ dependencies = [
  "miniz_oxide 0.8.9",
  "proptest",
  "serde_json",
+ "skrifa 0.44.0",
  "spellbook",
 ]
 
