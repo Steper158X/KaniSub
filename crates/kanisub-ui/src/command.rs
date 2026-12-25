@@ -4,6 +4,7 @@
 use kanisub_core::{
     edit::{self, Join, Side, SortBy, Times},
     scenes,
+    visual::{Kind, Mode},
 };
 use nsh_core::prelude::*;
 
@@ -16,7 +17,7 @@ use crate::{
     settings::Tags,
     tool::Tool,
     translation::Translate,
-    video::{TableKind, VideoCommand as Picture},
+    video::{TableKind, VideoCommand as Picture, VisualCommand as Visual},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -279,6 +280,25 @@ impl Command {
         (Video(Picture::AutoScroll), "video/opt/autoscroll"),
         (Video(Picture::Enlarge), "video/detach"),
         (Video(Picture::Fill), "video/fill"),
+        (Video(Picture::Visual(Visual::Take(Kind::Standard))), "video/tool/cross"),
+        (Video(Picture::Visual(Visual::Take(Kind::Drag))), "video/tool/drag"),
+        (Video(Picture::Visual(Visual::Take(Kind::RotateZ))), "video/tool/rotate/z"),
+        (Video(Picture::Visual(Visual::Take(Kind::RotateXy))), "video/tool/rotate/xy"),
+        (Video(Picture::Visual(Visual::Take(Kind::Scale))), "video/tool/scale"),
+        (Video(Picture::Visual(Visual::Take(Kind::Clip))), "video/tool/clip"),
+        (Video(Picture::Visual(Visual::Take(Kind::VectorClip))), "video/tool/vector_clip"),
+        (Video(Picture::Visual(Visual::Mode(Mode::Drag))), "video/tool/vclip/drag"),
+        (Video(Picture::Visual(Visual::Mode(Mode::Line))), "video/tool/vclip/line"),
+        (Video(Picture::Visual(Visual::Mode(Mode::Bicubic))), "video/tool/vclip/bicubic"),
+        (Video(Picture::Visual(Visual::Mode(Mode::Convert))), "video/tool/vclip/convert"),
+        (Video(Picture::Visual(Visual::Mode(Mode::Insert))), "video/tool/vclip/insert"),
+        (Video(Picture::Visual(Visual::Mode(Mode::Remove))), "video/tool/vclip/remove"),
+        (Video(Picture::Visual(Visual::Mode(Mode::Freehand))), "video/tool/vclip/freehand"),
+        (Video(Picture::Visual(Visual::Mode(Mode::Smooth))), "video/tool/vclip/freehand_smooth"),
+        (Video(Picture::Visual(Visual::ToggleMove)), "video/tool/drag/toggle_move"),
+        (Video(Picture::Visual(Visual::Keyboard)), "video/tool/keyboard"),
+        (Video(Picture::Visual(Visual::Bar)), "video/tool/bar"),
+        (Video(Picture::Visual(Visual::CopyPlace)), "video/copy_coordinates"),
         (PlayPause, "video/play"),
         (PlayLine, "video/play/line"),
         (ToStart, "video/jump/start"),
@@ -313,6 +333,7 @@ impl Command {
         (Translate(Translate::Finish), "tool/translation_assistant/finish"),
         (Preferences, "app/options"),
         (GoToMenus, "app/menus"),
+        (Video(Picture::Visual(Visual::Help)), "help/video"),
         (About, "app/about"),
     ];
 
@@ -918,6 +939,13 @@ mod tests {
             ("video/play", "mod+p"),
             ("video/zoom/in", "mod+numadd"),
             ("video/zoom/out", "mod+numsubtract"),
+            ("video/tool/cross", "a"),
+            ("video/tool/drag", "s"),
+            ("video/tool/rotate/z", "d"),
+            ("video/tool/rotate/xy", "f"),
+            ("video/tool/scale", "g"),
+            ("video/tool/clip", "h"),
+            ("video/tool/vector_clip", "j"),
         ] {
             let command = Command::ALL.iter().find(|(_, of)| *of == name).unwrap_or_else(|| panic!("no {name}")).0;
             assert!(command.shortcuts().iter().any(|(of, _)| *of == keys), "{name}: {keys}");

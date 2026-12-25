@@ -42,7 +42,7 @@
 | Audio | Waveform style | ภายหลัง | มีแบบเดียว |
 | Audio | Audio label font | ไม่มี | ไม่มีป้ายบนเสียง |
 | Video | Show keyframes in slider | มี | |
-| Video | Only show visual tools when mouse is over video | ภายหลัง | มากับ visual typesetting |
+| Video | Only show visual tools when mouse is over video | มี | |
 | Video | Seek video to line start on selection change | มี | |
 | Video | Automatically open audio when opening video | มี | |
 | Video | Mouse wheel / Ctrl scroll action, reverse zoom | ไม่มี | ล้อซูมที่ภาพ เลื่อนเฟรมที่แถบเลื่อน |
@@ -63,7 +63,7 @@
 | Interface | Hide overrides symbol | ไม่มี | ใช้ ◦ เสมอ เลือกแสดงหรือซ่อนแท็กได้ |
 | Interface | ฟอนต์ตาราง | มี | ฟอนต์และขนาด |
 | Interface | Skip over whitespace (translation) | ไม่มี | ข้ามเสมอ |
-| Interface | Visual tools size, colours | ภายหลัง | มากับ visual typesetting |
+| Interface | Visual tools size, colours | มี | สี่สีและความทึบ อยู่ในหน้าสี ขนาดขยายตามการแสดงผลของ Windows |
 | Colors | สีทีละค่า 40 ค่า | ภายหลัง | [colour-settings.md](colour-settings.md) |
 | Colors | Spectrum/Waveform colour scheme | มี | สองชุดที่วาดได้ตอนนี้ |
 | Hotkeys | รายการปุ่ม | มี | [hotkeys.md](hotkeys.md) |

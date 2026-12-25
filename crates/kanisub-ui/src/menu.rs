@@ -24,7 +24,7 @@ use crate::{
     spelling::word_items,
     theme::{self, *},
     translation::Translate,
-    video::{TableKind, VideoCommand as Picture},
+    video::{TableKind, VideoCommand as Picture, VisualCommand as Visual},
     widgets::{divider, icon_button, popup},
 };
 
@@ -198,6 +198,9 @@ const VIDEO_MENU: &[Entry] = &[
     More(|| t!("menu.zoom"), ZOOM),
     Do(Video(Picture::AutoScroll)),
     Line,
+    More(|| t!("menu.visual"), VISUAL),
+    Do(Video(Picture::Visual(Visual::CopyPlace))),
+    Line,
     Do(PlayPause),
     Do(PlayLine),
     Do(Video(Picture::Stop)),
@@ -217,6 +220,38 @@ const VIDEO_MENU: &[Entry] = &[
     Line,
     Do(Slider),
 ];
+const VISUAL: &[Entry] = &[
+    Do(Video(Picture::Visual(Visual::TOOLS[0]))),
+    Do(Video(Picture::Visual(Visual::TOOLS[1]))),
+    Do(Video(Picture::Visual(Visual::TOOLS[2]))),
+    Do(Video(Picture::Visual(Visual::TOOLS[3]))),
+    Do(Video(Picture::Visual(Visual::TOOLS[4]))),
+    Do(Video(Picture::Visual(Visual::TOOLS[5]))),
+    Do(Video(Picture::Visual(Visual::TOOLS[6]))),
+    More(|| t!("menu.vector_clip"), VECTOR_CLIP),
+    Line,
+    Do(Video(Picture::Visual(Visual::ToggleMove))),
+    Do(Video(Picture::Visual(Visual::Keyboard))),
+    Line,
+    Do(Video(Picture::Visual(Visual::Bar))),
+];
+const VECTOR_CLIP: &[Entry] = &[
+    Do(Video(Picture::Visual(Visual::MODES[0]))),
+    Do(Video(Picture::Visual(Visual::MODES[1]))),
+    Do(Video(Picture::Visual(Visual::MODES[2]))),
+    Do(Video(Picture::Visual(Visual::MODES[3]))),
+    Do(Video(Picture::Visual(Visual::MODES[4]))),
+    Do(Video(Picture::Visual(Visual::MODES[5]))),
+    Do(Video(Picture::Visual(Visual::MODES[6]))),
+    Do(Video(Picture::Visual(Visual::MODES[7]))),
+];
+/// On the picture.
+const PICTURE: &[Entry] = &[
+    Do(Video(Picture::Visual(Visual::CopyPlace))),
+    Line,
+    More(|| t!("menu.visual"), VISUAL),
+    More(|| t!("menu.zoom"), ZOOM),
+];
 const ZOOM: &[Entry] = &[
     Do(Video(Picture::ZoomIn)),
     Do(Video(Picture::ZoomOut)),
@@ -235,7 +270,7 @@ const TOOLS: &[Entry] = &[
     Do(Preferences),
 ];
 const ORIGINAL: &[Entry] = &[Do(Command::Translate(Translate::FromFile)), Do(Command::Translate(Translate::FromText))];
-const HELP: &[Entry] = &[Do(About)];
+const HELP: &[Entry] = &[Do(Video(Picture::Visual(Visual::Help))), Line, Do(About)];
 /// About the selected lines, in the order of Aegisub's.
 const LINES: &[Entry] = &[
     Do(InsertBefore),
@@ -495,6 +530,15 @@ fn commands(editor: Editor, label: impl IntoReactive<SharedString>, entries: &'s
 
 /// `about` with the menu of its lines at the right mouse button.
 pub fn with_line_menu(editor: Editor, about: impl IntoElement) -> impl IntoElement {
+    with_menu(editor, about, LINES)
+}
+
+/// The picture with the menu of what can be done on it.
+pub fn with_picture_menu(editor: Editor, about: impl IntoElement) -> impl IntoElement {
+    with_menu(editor, about, PICTURE)
+}
+
+fn with_menu(editor: Editor, about: impl IntoElement, entries: &'static [Entry]) -> impl IntoElement {
     let follow = follow_menu(editor);
     let mut menu = context_menu()
         .popup_style(|s| popup(s).min_w(px(230.0)))
@@ -504,7 +548,7 @@ pub fn with_line_menu(editor: Editor, about: impl IntoElement) -> impl IntoEleme
             }
         })
         .trigger(about);
-    for inside in LINES {
+    for inside in entries {
         menu = menu.child(entry(editor, inside));
     }
     menu

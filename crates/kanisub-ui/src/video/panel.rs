@@ -1,14 +1,15 @@
 //! The panel of the picture: the picture, the slider under it and the row of
 //! controls.
 
-use kanisub_core::time;
+use kanisub_core::{time, visual::at};
 use nsh_core::{AccessibilityValue, TouchEvent, TouchPhase, prelude::*};
 
-use super::{Loaded, Size, Stage, Video, VideoCommand, zoom::Area};
+use super::{Loaded, Stage, Video, VideoCommand, visual, zoom::Area};
 use crate::{
     command::Command,
     editor::{Editor, Place},
     icons::Icon,
+    menu::with_picture_menu,
     platform::{fonts, media::Screen, video as platform},
     theme::*,
     widgets::{choice, field, hint, icon_button, pressed, text_button, text_field},
@@ -40,11 +41,7 @@ fn screen(editor: Editor) -> impl IntoElement {
         let pixels = |points: Points| (f64::from(f32::from(points)) * density).floor();
         video.room.set((pixels(bounds.width), pixels(bounds.height)));
     });
-    let area = computed(move || {
-        let (zoom, room) = (video.zoom.get(), video.room.get());
-        video.loaded.with(|loaded| loaded.as_ref().map(|_| ()));
-        zoom.area(video.picture_size(), room)
-    });
+    let area = computed(move || video.area());
     let points = move |part: fn(Area) -> f64| move || px((part(area.get()) / density.get()) as f32);
     let place = move |point: Point<Points>| {
         let pixels = |x: Points| f64::from(f32::from(x)) * density.get_untracked();
@@ -59,14 +56,17 @@ fn screen(editor: Editor) -> impl IntoElement {
         let by = turned.get_untracked() - along;
         let steps = (by / 100.0).trunc();
         turned.set(by - steps * 100.0);
-        if steps != 0.0 && video.is_open_now() {
+        // What is dragged stays under the pointer.
+        if steps != 0.0 && video.is_open_now() && !video.visual.is_held_now() {
             video.zoom_by(steps as i32, Some(place(wheel.position)));
         }
     };
     let from = signal(None::<(f64, f64)>);
-    view()
-        .flex_1()
-        .min_h(px(0.0))
+    let tools = video.visual;
+    let is_on = computed(move || tools.is_on(editor));
+    let picture = view()
+        .element_ref(&tools.view)
+        .size_full()
         .overflow_hidden()
         .bg(VIDEO)
         .on_layout(move |b: &Bounds<Points>| bounds.set(b.size))
@@ -76,13 +76,27 @@ fn screen(editor: Editor) -> impl IntoElement {
             if touch.phase == TouchPhase::Start {
                 editor.focus(Place::Video);
             }
+            tools.touch(editor, touch, density.get_untracked() as f32);
         })
+        .cursor(move || tools.cursor(editor))
+        .focusable(move || is_on.get())
+        .on_focus(move || editor.has_keyboard(Place::Picture, true))
+        .on_blur(move || editor.has_keyboard(Place::Picture, false))
+        .accessibility_value(move || AccessibilityValue {
+            text: Some(tools.says(editor).into()),
+            ..AccessibilityValue::default()
+        })
+        .on_mouse_leave(move |_: &MouseEvent| tools.leaves())
         .on_mouse_move(move |mouse: &MouseEvent| {
             if mouse.pressed_button != Some(MouseButton::Middle) {
+                let (x, y) = place(mouse.position);
+                if mouse.pressed_button.is_none() {
+                    tools.hover(editor, at(x as f32, y as f32), mouse.modifiers);
+                }
                 return from.set(None);
             }
             let now = place(mouse.position);
-            if let Some(before) = from.get_untracked() {
+            if let Some(before) = from.get_untracked().filter(|_| !tools.is_held_now()) {
                 video.pan((now.0 - before.0, now.1 - before.1));
             }
             from.set(Some(now));
@@ -97,7 +111,14 @@ fn screen(editor: Editor) -> impl IntoElement {
                 .pointer_events(PointerEvents::None)
                 .child(when(move || video.is_open(), move || picture(video))),
         )
-        .child(when(move || !video.is_open(), move || nothing(editor)))
+        .child(when(move || is_on.get(), move || visual::overlay(editor)))
+        .child(visual::note(editor))
+        .child(when(
+            move || editor.keyboard.get() == Some(Place::Picture),
+            || view().absolute().inset_0().border_2().border_color(ACCENT).pointer_events(PointerEvents::None),
+        ))
+        .child(when(move || !video.is_open(), move || nothing(editor)));
+    with_picture_menu(editor, picture)
 }
 
 /// Without a video: why, and where to get one.
@@ -408,23 +429,20 @@ fn controls(editor: Editor) -> impl IntoElement {
 pub fn video(editor: Editor) -> impl IntoElement {
     let video = editor.video;
     video.follow(editor);
-    // The way back when there is nothing else on the screen.
-    effect(move || {
-        if video.size.get() == Size::Whole {
-            let options = KeyOptions { when: nsh_core::keymap::When::Always, ..KeyOptions::default() };
-            on_key_with("escape", options, move |_| {
-                if editor.modal.with_untracked(Option::is_none) {
-                    video.size.set(Size::Beside);
-                }
-            });
-        }
-    });
+    video.visual.follow(editor);
     view()
         .flex_1()
         .min_w(px(0.0))
         .bg(WINDOW)
         .font_family(fonts::interface())
-        .child(screen(editor))
+        .child(
+            view()
+                .flex_1()
+                .min_h(px(0.0))
+                .flex_row()
+                .child(when(move || video.visual.is_shown.get(), move || visual::bar(editor)))
+                .child(view().flex_1().min_w(px(0.0)).child(screen(editor))),
+        )
         .child(apart(editor))
         .child(slider(editor))
         .child(controls(editor))

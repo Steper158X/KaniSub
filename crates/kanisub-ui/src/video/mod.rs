@@ -3,6 +3,7 @@
 mod command;
 mod panel;
 mod tables;
+mod visual;
 mod zoom;
 
 use std::{rc::Rc, sync::Arc};
@@ -10,6 +11,7 @@ use std::{rc::Rc, sync::Arc};
 use kanisub_core::{
     Document, Format, Selection, Span,
     timecodes::{Framerate, Rounding},
+    visual::{Frame, at},
 };
 use kanisub_media::{
     Missing,
@@ -26,6 +28,7 @@ pub use self::{
     command::{VideoCommand, missing},
     panel::video,
     tables::{EXTENSIONS as TABLES, Table, TableKind},
+    visual::{Visual, VisualCommand, help as visual_help},
 };
 use crate::{
     editor::{Editor, Status, Why},
@@ -123,6 +126,8 @@ pub struct Video {
     zoom: Signal<Zoom>,
     /// Of the panel, in pixels of the screen.
     room: Signal<zoom::Size>,
+    /// The tools on the picture.
+    pub visual: Visual,
     /// The picture, where the host has no component of its own for it.
     image: Signal<Option<ImageSrc>>,
 }
@@ -151,6 +156,7 @@ impl Video {
             step: kept("video_step", 10),
             zoom: signal(Zoom::default()),
             room: signal((0.0, 0.0)),
+            visual: Visual::new(),
             image: signal_with(None, SignalEquals::Never),
         }
     }
@@ -490,6 +496,24 @@ impl Video {
             (info.width as f64 * info.shape, info.height as f64)
         };
         self.loaded.with(|loaded| loaded.as_ref().map(of)).unwrap_or((16.0, 9.0))
+    }
+
+    /// Where the picture is in the panel, in pixels of the screen.
+    fn area(&self) -> zoom::Area {
+        self.zoom.get().area(self.picture_size(), self.room.get())
+    }
+
+    /// The same for the tools on it: how places there are places of the
+    /// script.
+    pub(crate) fn frame(&self, editor: Editor) -> Frame {
+        let (area, room, script) = (self.area(), self.room.get(), self.script_size(editor));
+        Frame {
+            start: at(area.left as f32, area.top as f32),
+            size: at(area.width.max(1.0) as f32, area.height.max(1.0) as f32),
+            script: at(script.0 as f32, script.1 as f32),
+            panel: at(room.0 as f32, room.1 as f32),
+            density: pixel_ratio(),
+        }
     }
 
     fn change_zoom(&self, percent: impl FnOnce(Zoom, zoom::Size, zoom::Size) -> Option<f64>, at: Option<zoom::Size>) {

@@ -32,6 +32,15 @@ impl fmt::Display for Colour {
     }
 }
 
+/// Only what [`Display`](fmt::Display) writes.
+impl std::str::FromStr for Colour {
+    type Err = ();
+
+    fn from_str(text: &str) -> Result<Self, ()> {
+        Self::parse(text).filter(|colour| colour.to_string() == text).ok_or(())
+    }
+}
+
 impl fmt::Debug for Colour {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self, f)

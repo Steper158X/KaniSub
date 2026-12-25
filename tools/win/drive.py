@@ -159,6 +159,26 @@ class App:
             win32gui.PostMessage(self.h, up, 0, at)
         time.sleep(.25)
 
+    def mouse(self, message, x, y, held=0):
+        win32gui.PostMessage(self.h, message, held, (int(y) & 0xFFFF) << 16 | int(x) & 0xFFFF)
+
+    def drag(self, *points, mods=(), steps=8, let_go=True, wait=.016):
+        """Holds the left button from the first point over the others, as the hand does."""
+        if mods:
+            self.hold(mods, True)
+        self.mouse(0x200, *points[0])
+        self.mouse(0x201, *points[0], 1)
+        time.sleep(wait)
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
+            for n in range(1, steps + 1):
+                self.mouse(0x200, x0 + (x1 - x0) * n / steps, y0 + (y1 - y0) * n / steps, 1)
+                time.sleep(wait)
+        if let_go:
+            self.mouse(0x202, *points[-1])
+        time.sleep(.1)
+        if mods:
+            self.hold(mods, False)
+
     def picture(self, h):
         l, t, r, b = win32gui.GetWindowRect(h)
         dc = win32gui.GetWindowDC(h)

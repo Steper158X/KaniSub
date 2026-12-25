@@ -75,6 +75,7 @@ fn every() -> Vec<Modal> {
         Modal::PasteOver,
         Modal::Preferences,
         Modal::About,
+        Modal::VisualHelp,
         Modal::BlankVideo,
         Modal::Details,
         Modal::Discard(question().0),
@@ -141,9 +142,10 @@ fn number(modal: &Modal) -> usize {
         Modal::Attachments => 21,
         Modal::Fit => 22,
         Modal::Fonts => 23,
+        Modal::VisualHelp => 24,
     }
 }
-const DIALOGS: usize = 24;
+const DIALOGS: usize = 25;
 
 /// Something of each kind that says more than its own words.
 fn statuses() -> Vec<Status> {

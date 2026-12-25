@@ -59,6 +59,10 @@ icons! {
     Import = "import",
     Break = "wrap-text", Space = "space", Keyframes = "key-round", Timecodes = "timer", TimecodesClose = "timer-off", Scene = "clapperboard",
     Visible = "scan-eye",
+    Crosshair = "crosshair", Move = "move", RotateZ = "rotate-cw", RotateXy = "rotate-3d", Scale = "scaling",
+    Crop = "crop", Spline = "spline", Pointer = "mouse-pointer-2", Slash = "slash", PointAdd = "circle-plus",
+    PointRemove = "circle-minus", Brush = "brush", Route = "route", Keyboard = "keyboard",
+    BarLeft = "panel-left", Help = "circle-question-mark",
     CloseGaps = "unfold-horizontal", Tags = "braces", Eye = "eye", EyeOff = "eye-off",
 }
 
