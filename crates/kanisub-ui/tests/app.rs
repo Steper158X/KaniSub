@@ -22,7 +22,7 @@ fn the_language_changes_at_once_and_is_remembered() {
     app.wait_for(&said("th", "menu.file")).unwrap();
     // Nothing on screen is left in the old language.
     let old =
-        ["menu.file", "menu.edit", "grid.start", "grid.text", "audio.placeholder", "video.placeholder", "edit.comment"];
+        ["menu.file", "menu.edit", "grid.start", "grid.text", "audio.empty", "video.placeholder", "edit.comment"];
     for key in old {
         assert!(!app.shows(&said("en", key)), "{key} is still in English");
         assert!(app.shows(&said("th", key)), "{key} is not in Thai");

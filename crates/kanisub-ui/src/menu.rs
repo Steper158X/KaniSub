@@ -9,6 +9,7 @@ use nsh_base::{ContextMenuEvents, MenuEvent, context_menu, menu, menu_item, menu
 use nsh_core::prelude::*;
 
 use crate::{
+    audio::AudioCommand as Sound,
     command::Command::{self, *},
     editor::Editor,
     icons::{Icon, icon},
@@ -25,9 +26,15 @@ enum Entry {
     More(fn() -> String, &'static [Entry]),
     /// The files opened last.
     Recents,
+    /// One of the sounds in the open file.
+    Tracks,
+    /// How many of the other lines show over the sound.
+    Others,
+    /// Something kept on or off.
+    Switch(fn() -> String, fn(Editor) -> Signal<bool>),
 }
 
-use Entry::{Do, Line, More, Recents};
+use Entry::{Do, Line, More, Others, Recents, Switch, Tracks};
 
 const FILE: &[Entry] =
     &[Do(New), Do(Open), Recents, Do(OpenCopy), Do(Reopen), Line, Do(Save), Do(SaveAs), Line, Do(Quit)];
@@ -75,7 +82,62 @@ const SPLIT: &[Entry] = &[
 ];
 const JOIN: &[Entry] =
     &[Do(Command::Join(Join::Texts)), Do(Command::Join(Join::First)), Do(Command::Join(Join::Karaoke))];
-const TIMING: &[Entry] = &[Do(Shift)];
+const TIMING: &[Entry] = &[
+    Do(Shift),
+    Line,
+    Do(Audio(Sound::LeadBoth)),
+    Do(Audio(Sound::LeadIn)),
+    Do(Audio(Sound::LeadOut)),
+    Line,
+    Do(Audio(Sound::Longer)),
+    Do(Audio(Sound::Shorter)),
+    Do(Audio(Sound::StartLater)),
+    Do(Audio(Sound::StartEarlier)),
+];
+const AUDIO_MENU: &[Entry] = &[
+    Do(Audio(Sound::Open)),
+    Do(Audio(Sound::Close)),
+    Tracks,
+    Line,
+    Do(Audio(Sound::Spectrum)),
+    Do(Audio(Sound::Waveform)),
+    Line,
+    More(|| t!("menu.play"), PLAY),
+    More(|| t!("menu.commit"), COMMIT),
+    Do(Audio(Sound::GoTo)),
+    Do(Audio(Sound::GoToStart)),
+    Do(Audio(Sound::GoToEnd)),
+    Line,
+    Do(Audio(Sound::AutoCommit)),
+    Do(Audio(Sound::AutoNext)),
+    Do(Audio(Sound::AutoScroll)),
+    Switch(|| t!("audio.snap"), |editor| editor.audio.options.snap),
+    Switch(|| t!("audio.wheel_zooms"), |editor| editor.audio.options.wheel_zooms),
+    Switch(|| t!("audio.hover_focus"), |editor| editor.audio.options.focus),
+    Others,
+    Line,
+    Do(Audio(Sound::Blank)),
+    Do(Audio(Sound::Noise)),
+];
+const PLAY: &[Entry] = &[
+    Do(Audio(Sound::PlayLine)),
+    Do(Audio(Sound::PlaySelection)),
+    Do(Audio(Sound::PlayOrStop)),
+    Line,
+    Do(Audio(Sound::PlayBefore)),
+    Do(Audio(Sound::PlayAfter)),
+    Do(Audio(Sound::PlayFirst)),
+    Do(Audio(Sound::PlayLast)),
+    Do(Audio(Sound::PlayToEnd)),
+    Line,
+    Do(Audio(Sound::Stop)),
+];
+const COMMIT: &[Entry] = &[
+    Do(Audio(Sound::Commit)),
+    Do(Audio(Sound::CommitNext)),
+    Do(Audio(Sound::CommitDefault)),
+    Do(Audio(Sound::CommitStay)),
+];
 const VIDEO_MENU: &[Entry] = &[Do(PlayPause), Do(PlayLine), Line, Do(ToStart), Do(ToEnd)];
 const TOOLS: &[Entry] = &[Do(Preferences)];
 const HELP: &[Entry] = &[Do(About)];
@@ -147,7 +209,13 @@ fn row(before: AnyElement, label: impl IntoReactive<SharedString>, after: AnyEle
         .child(after)
 }
 
-fn item(editor: Editor, command: Command) -> impl IntoElement {
+fn item(editor: Editor, command: Command) -> AnyElement {
+    if let Audio(sound) = command
+        && untracked(|| sound.is_on(editor)).is_some()
+    {
+        let is_on = move || sound.is_on(editor) == Some(true);
+        return option(move || command.label(), is_on, move || command.run(editor)).into_element();
+    }
     let enabled = computed(move || command.enabled(editor));
     let before = command.icon().map_or_else(|| view().into_element(), |i| icon(i).into_element());
     let keys = text(command.keys().unwrap_or_default()).text_size(SMALL).text_color(FAINT).into_element();
@@ -156,6 +224,7 @@ fn item(editor: Editor, command: Command) -> impl IntoElement {
         .on_select(move || command.run(editor))
         .focus(|s| s.bg(HOVER))
         .child(row(before, move || command.label(), keys, enabled))
+        .into_element()
 }
 
 /// An item of a group only one of which is chosen.
@@ -191,9 +260,15 @@ fn title(label: impl IntoReactive<SharedString>) -> View {
 
 fn entry(editor: Editor, what: &'static Entry) -> AnyElement {
     match what {
-        Do(command) => item(editor, *command).into_element(),
+        Do(command) => item(editor, *command),
         Line => separator().into_element(),
         // A browser has no files to come back to.
+        Tracks => when(move || editor.audio.tracks().0.len() > 1, move || tracks(editor)).into_element(),
+        Others => others(editor).into_element(),
+        Switch(label, value) => {
+            let value = value(editor);
+            option(*label, move || value.get(), move || value.update(|on| *on = !*on)).into_element()
+        }
         Recents => when(!cfg!(target_arch = "wasm32"), move || recents(editor)).into_element(),
         More(label, entries) => {
             let mut more = submenu().trigger(nested(None, *label));
@@ -203,6 +278,33 @@ fn entry(editor: Editor, what: &'static Entry) -> AnyElement {
             more.into_element()
         }
     }
+}
+
+fn tracks(editor: Editor) -> impl IntoElement {
+    let audio = editor.audio;
+    submenu().trigger(nested(None, || t!("audio.track"))).child(dynamic(move || {
+        let mut items = view();
+        for (at, track) in audio.tracks().0.into_iter().enumerate() {
+            let name = t!("audio.track_name", number = at + 1, name = track.to_string());
+            items = items.child(option(name, move || audio.tracks().1 == at, move || audio.choose(editor, at)));
+        }
+        items
+    }))
+}
+
+fn others(editor: Editor) -> impl IntoElement {
+    let shown = editor.audio.options.others;
+    let mut menu = submenu().trigger(nested(None, || t!("audio.others")));
+    let labels: [fn() -> String; 4] = [
+        || t!("audio.others_none"),
+        || t!("audio.others_previous"),
+        || t!("audio.others_neighbours"),
+        || t!("audio.others_all"),
+    ];
+    for (at, label) in (0..).zip(labels) {
+        menu = menu.child(option(label, move || shown.get() == at, move || shown.set(at)));
+    }
+    menu
 }
 
 fn recents(editor: Editor) -> impl IntoElement {
@@ -336,6 +438,7 @@ pub fn menu_bar(editor: Editor, settings: Settings) -> impl IntoElement {
         .child(commands(editor, move || t!("menu.subtitle"), SUBTITLE))
         .child(commands(editor, move || t!("menu.timing"), TIMING))
         .child(commands(editor, move || t!("menu.video"), VIDEO_MENU))
+        .child(commands(editor, move || t!("menu.audio"), AUDIO_MENU))
         .child(view_menu(editor, settings))
         .child(commands(editor, move || t!("menu.tools"), TOOLS))
         .child(commands(editor, move || t!("menu.help"), HELP))

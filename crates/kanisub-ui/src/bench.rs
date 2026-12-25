@@ -19,7 +19,10 @@ use kanisub_core::{Selection, edit};
 use nsh_core::{element::desktop, element::native, prelude::*};
 use serde_json::{Value, json};
 
-use crate::{editor::Editor, platform::files};
+use crate::{
+    editor::Editor,
+    platform::{files, sound},
+};
 
 /// The component hosts register to say what they drew.
 pub const PROBE: &str = "kanisub.probe";
@@ -63,9 +66,9 @@ pub fn drew(rev: u32) {
     }
 }
 
-/// A host drew a picture of the video it had not drawn before.
-pub fn drew_picture() {
-    if on() {
+/// A host drew a picture on this screen it had not drawn before.
+pub fn drew_picture(screen: &str) {
+    if on() && screen == crate::platform::media::Screen::VIDEO {
         *LAST_PICTURE.lock().unwrap_or_else(|e| e.into_inner()) = Some(nsh_core::time::now());
         PICTURES.fetch_add(1, Ordering::Relaxed);
     }
@@ -187,7 +190,7 @@ async fn open(editor: Editor, times: u32) -> Value {
     for _ in 0..times {
         nsh_core::element::timer(Duration::from_millis(100)).await;
         let start = nsh_core::time::now();
-        let Some(opened) = files::at_start().await else { break };
+        let Some(opened) = files::at_start(&sound::EXTENSIONS).await else { break };
         editor.load(opened).await;
         if let Some(at) = until_shown(mark()).await {
             taken.push(ms(at - start));

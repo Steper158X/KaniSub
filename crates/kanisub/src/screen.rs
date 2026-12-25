@@ -1,11 +1,12 @@
-//! The video picture drawn straight by Direct2D: one bitmap that keeps its
-//! memory, filled again for each frame.
+//! Pixels drawn straight by Direct2D, those of the video and of the audio
+//! display: a bitmap for each that keeps its memory, filled again for each
+//! picture.
 
 use std::{cell::RefCell, rc::Rc};
 
 use kanisub_ui::{
     bench,
-    platform::media::{Frame, HEIGHT, Screen, WIDTH},
+    platform::media::{Frame, Screen},
 };
 use nsh_core::JsonValue as Value;
 use nsh_platform_windows::{
@@ -19,10 +20,13 @@ use nsh_platform_windows::{
     },
 };
 
+/// The device a bitmap is of, its width and its height.
+type Kind = (usize, usize, usize);
+
 struct Picture {
     screen: &'static Screen,
-    /// The bitmap, whose device it is of, and the time of what it shows.
-    shown: RefCell<Option<(ID2D1Bitmap1, usize, i32)>>,
+    /// The bitmap, what it can be filled with again, and what it shows.
+    shown: RefCell<Option<(ID2D1Bitmap1, Kind, i64)>>,
 }
 
 impl Picture {
@@ -32,16 +36,16 @@ impl Picture {
         use nsh_platform_windows::windows::core::Interface;
         let mut shown = self.shown.borrow_mut();
         // SAFETY: Direct2D calls on the thread and the context nsh draws
-        // with; `pixels` holds `HEIGHT` rows of `pitch` bytes.
+        // with; `pixels` holds `height` rows of `pitch` bytes.
         unsafe {
-            let device = dc.GetDevice()?.as_raw() as usize;
-            let pitch = WIDTH as u32 * 4;
+            let kind = (dc.GetDevice()?.as_raw() as usize, frame.width, frame.height);
+            let pitch = frame.width as u32 * 4;
             match &mut *shown {
-                Some((bitmap, of, ms)) if *of == device => {
-                    if *ms != frame.ms {
+                Some((bitmap, of, stamp)) if *of == kind => {
+                    if *stamp != frame.stamp {
                         bitmap.CopyFromMemory(None, frame.pixels.as_ptr().cast(), pitch)?;
-                        *ms = frame.ms;
-                        bench::drew_picture();
+                        *stamp = frame.stamp;
+                        bench::drew_picture(self.screen.name);
                     }
                 }
                 _ => {
@@ -54,11 +58,11 @@ impl Picture {
                         dpiY: 96.0,
                         ..Default::default()
                     };
-                    let size = D2D_SIZE_U { width: WIDTH as u32, height: HEIGHT as u32 };
+                    let size = D2D_SIZE_U { width: frame.width as u32, height: frame.height as u32 };
                     let bitmap =
                         dc.CreateBitmap(size, Some(frame.pixels.as_ptr().cast()), pitch, &raw const properties)?;
-                    *shown = Some((bitmap, device, frame.ms));
-                    bench::drew_picture();
+                    *shown = Some((bitmap, kind, frame.stamp));
+                    bench::drew_picture(self.screen.name);
                 }
             }
         }
@@ -102,14 +106,16 @@ pub fn components() -> Components {
     let components = Components::default();
     components.register(bench::PROBE, Rc::new(|_: ComponentContext| Box::new(Probe(0))));
     if std::env::var_os("KANISUB_PICTURE_AS_IMAGE").is_none() {
-        let screen = Screen::provide();
-        components.register(
-            Screen::COMPONENT,
-            Rc::new(move |context: ComponentContext| {
-                screen.on_new(move || context.redraw());
-                Box::new(Picture { screen, shown: RefCell::default() })
-            }),
-        );
+        for name in Screen::EACH {
+            let screen = Screen::provide(name);
+            components.register(
+                name,
+                Rc::new(move |context: ComponentContext| {
+                    screen.on_new(move || context.redraw());
+                    Box::new(Picture { screen, shown: RefCell::default() })
+                }),
+            );
+        }
     }
     components
 }

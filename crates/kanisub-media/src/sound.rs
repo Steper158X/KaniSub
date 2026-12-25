@@ -22,6 +22,15 @@ pub struct Track {
     pub rate: u32,
 }
 
+impl std::fmt::Display for Track {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for part in [&self.title, &self.language].into_iter().filter(|part| !part.is_empty()) {
+            write!(f, "{part}, ")?;
+        }
+        write!(f, "{}", self.codec)
+    }
+}
+
 /// Why a file has no sound to give.
 #[derive(Debug)]
 pub enum Error {

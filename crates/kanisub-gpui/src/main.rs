@@ -73,9 +73,9 @@ fn components() -> Components {
     let components = Components::default();
     components.register(bench::PROBE, Rc::new(|_: ComponentContext| Box::new(Probe(0))));
     if std::env::var_os("KANISUB_PICTURE_AS_IMAGE").is_none() {
-        let screen = Screen::provide();
+        let screen = Screen::provide(Screen::VIDEO);
         components.register(
-            Screen::COMPONENT,
+            Screen::VIDEO,
             Rc::new(move |context: ComponentContext| {
                 screen.on_new(move || context.redraw());
                 Box::new(Picture { screen, shown: None })

@@ -8,6 +8,7 @@ use nsh_core::{
 };
 
 use crate::{
+    audio::AudioCommand,
     editor::{Dock, Editor, Modal},
     icons::Icon,
     platform::media,
@@ -63,6 +64,7 @@ pub enum Command {
     ToEnd,
     Preferences,
     About,
+    Audio(AudioCommand),
 }
 
 use Command::*;
@@ -151,6 +153,7 @@ impl Command {
             ToEnd => t!("command.to_end"),
             Preferences => t!("command.preferences"),
             About => t!("command.about"),
+            Audio(command) => command.label(),
         }
     }
 
@@ -192,6 +195,7 @@ impl Command {
             Preferences => Icon::Settings,
             PreviousLine => Icon::Previous,
             NextLine => Icon::Next,
+            Audio(command) => command.icon(),
             _ => return None,
         })
     }
@@ -233,6 +237,9 @@ impl Command {
 
     /// The keystroke as it is printed in a menu.
     pub fn keys(self) -> Option<String> {
+        if let Audio(command) = self {
+            return command.keys().map(str::to_owned);
+        }
         let (keys, _) = self.shortcuts().first()?;
         let names = keys.split('+').map(|key| match key {
             "mod" => "Ctrl".to_owned(),
@@ -268,6 +275,7 @@ impl Command {
                     .with(|s| editor.with_document(|d| s.ranges().iter().any(|rows| d.rows(rows.clone()).any(is_sung))))
             }
             FindNext => editor.needle.find.with(|text| !text.is_empty()),
+            Audio(command) => command.enabled(editor),
             _ => true,
         }
     }
@@ -341,6 +349,7 @@ impl Command {
             }
             Preferences => editor.modal.set(Some(Modal::Preferences)),
             About => editor.modal.set(Some(Modal::About)),
+            Audio(command) => command.run(editor),
         }
     }
 }
