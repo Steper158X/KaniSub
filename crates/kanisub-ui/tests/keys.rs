@@ -10,15 +10,16 @@ use nsh_testing::{DragOptions, Headless};
 fn app() -> Headless {
     let mut app = english();
     open_blank_video(&mut app);
-    // Out of the video's panel, to the text.
     wait(&mut app);
-    app.press_key("ctrl+space").unwrap();
     let lines = [(1, 3, "one"), (4, 6, "two"), (7, 9, "three")];
     let lines =
         lines.map(|(from, to, text)| format!("Dialogue: 0,0:00:0{from}.00,0:00:0{to}.00,Default,,0,0,0,,{text}\n"));
     app.set_clipboard(Some(lines.concat()));
     app.press("Edit").unwrap();
     app.press("Paste lines").unwrap();
+    wait(&mut app);
+    // Wherever opening the video left the keyboard.
+    app.type_text("label:Text of the line", "").unwrap();
     wait(&mut app);
     app
 }
@@ -48,7 +49,7 @@ fn after(app: &mut Headless, keys: &str) -> String {
 fn wait(app: &mut Headless) {
     app.settle();
     app.fast_forward(std::time::Duration::from_millis(50)).ok();
-    std::thread::sleep(std::time::Duration::from_millis(40));
+    std::thread::sleep(std::time::Duration::from_millis(100));
     app.settle();
 }
 

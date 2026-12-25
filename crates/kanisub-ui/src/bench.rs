@@ -181,8 +181,11 @@ fn rest() -> u64 {
 
 /// Does `change` `times` times, each after `before`, and measures until the
 /// window has drawn it.
+///
+/// Also when the first frame with it was drawn, and how many there were: a
+/// change that comes to the screen in parts takes more than one.
 async fn until_drawn(times: u32, before: impl Fn(u32), change: impl Fn(u32)) -> Value {
-    let mut taken = Vec::new();
+    let (mut taken, mut first, mut frames) = (Vec::new(), Vec::new(), 0);
     for n in 0..times {
         before(n);
         DRAWN.lock().unwrap_or_else(|e| e.into_inner()).clear();
@@ -194,9 +197,17 @@ async fn until_drawn(times: u32, before: impl Fn(u32), change: impl Fn(u32)) -> 
         });
         if let Some(at) = until_shown(rev).await {
             taken.push(ms(at - start));
+            let drawn = DRAWN.lock().unwrap_or_else(|e| e.into_inner());
+            let of_it = drawn.iter().filter(|(when, r)| *r >= rev && *when <= at);
+            frames += of_it.clone().count();
+            first.extend(of_it.map(|(when, _)| ms(*when - start)).next());
         }
     }
-    spread(taken)
+    let each = frames as f64 / taken.len().max(1) as f64;
+    let mut result = spread(taken);
+    result["first_frame"] = spread(first);
+    result["frames"] = json!((each * 100.0).round() / 100.0);
+    result
 }
 
 /// Opens the script of the command line again and again, from the disk to the
@@ -514,7 +525,10 @@ pub(crate) async fn start(editor: Editor) {
         "save" => save(editor, 15).await,
         "split_karaoke" => command(editor, false, || editor.run(edit::split_karaoke)).await,
         "duplicate_every_other" => command(editor, true, || editor.run(edit::duplicate)).await,
-        "type" => until_drawn(100, nothing, type_one).await,
+        "type" => {
+            until_drawn(setting("KANISUB_BENCH_TIMES").and_then(|v| v.parse().ok()).unwrap_or(100), nothing, type_one)
+                .await
+        }
         // The line is not on the picture, which stays as it is.
         "type_away" => {
             editor.seek(600_000);

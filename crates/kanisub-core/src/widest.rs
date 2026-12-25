@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use crate::document::{Document, Line, Span};
+use crate::document::{Document, Line, Span, Times};
 
 /// The widest of every column. Zero and empty when no line has anything.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -72,31 +72,51 @@ impl Widest {
     }
 }
 
+type Part = (Arc<Times>, Arc<Vec<Line>>);
+
 #[derive(Debug)]
 struct Known {
-    _held: (Arc<Vec<Span>>, Arc<Vec<Line>>),
+    /// Of this part of a script. It stays where it is as long as this has it,
+    /// so that no other one can be taken for it.
+    part: Part,
     widest: Widest,
 }
 
 /// Finds the [`Widest`] of one version of a script after another.
 #[derive(Debug, Default)]
 pub struct Measure {
-    /// By where the times and lines of a chunk are. They stay there as long as
-    /// this has them.
-    known: HashMap<(usize, usize), Known>,
+    /// In the order of the script.
+    known: Vec<Known>,
 }
 
 impl Measure {
     pub fn of(&mut self, document: &Document) -> Widest {
-        let mut old = std::mem::take(&mut self.known);
+        let is = |known: &Known, (spans, lines): (&Arc<Times>, &Arc<Vec<Line>>)| {
+            Arc::ptr_eq(&known.part.0, spans) && Arc::ptr_eq(&known.part.1, lines)
+        };
+        let key =
+            |(spans, lines): (&Arc<Times>, &Arc<Vec<Line>>)| (Arc::as_ptr(spans) as usize, Arc::as_ptr(lines) as usize);
+        let find = |part: (&Arc<Times>, &Arc<Vec<Line>>)| Known {
+            part: (part.0.clone(), part.1.clone()),
+            widest: Widest::of(part.0, part.1),
+        };
         let mut widest = Widest::default();
-        for (spans, lines) in document.parts() {
-            let key = (Arc::as_ptr(spans) as usize, Arc::as_ptr(lines) as usize);
-            let known = old
-                .remove(&key)
-                .unwrap_or_else(|| Known { _held: (spans.clone(), lines.clone()), widest: Widest::of(spans, lines) });
+        if document.parts().count() == self.known.len() {
+            // Most often one part became another one where it was.
+            for (known, part) in self.known.iter_mut().zip(document.parts()) {
+                if !is(known, part) {
+                    *known = find(part);
+                }
+                widest.join(&known.widest);
+            }
+            return widest;
+        }
+        let mut old: HashMap<_, _> =
+            self.known.drain(..).map(|known| (key((&known.part.0, &known.part.1)), known)).collect();
+        for part in document.parts() {
+            let known = old.remove(&key(part)).unwrap_or_else(|| find(part));
             widest.join(&known.widest);
-            self.known.insert(key, known);
+            self.known.push(known);
         }
         widest
     }
