@@ -3,7 +3,7 @@
 
 use std::collections::VecDeque;
 
-use crate::document::Document;
+use crate::{document::Document, edit::Field};
 
 /// Steps go when all of them together hold more than this, the oldest first.
 /// Moving every line of 100,000 is 0.8 MB, so this is some 300 of those and
@@ -17,6 +17,8 @@ pub enum Edit {
     Typing(usize),
     /// Dragging this line's start or end. Joins like typing.
     Dragging(usize),
+    /// Typing in the field for this part of the lines. Joins like typing.
+    Filling(Field),
     Times,
     Lines,
     /// Script info, styles or other sections.
@@ -63,7 +65,7 @@ impl History {
     /// Whether that changed anything: if not, there is no step to undo.
     pub fn edit(&mut self, edit: Edit, change: impl FnOnce(&mut Document)) -> bool {
         let joins = !self.sealed
-            && matches!(edit, Edit::Typing(_) | Edit::Dragging(_))
+            && matches!(edit, Edit::Typing(_) | Edit::Dragging(_) | Edit::Filling(_))
             && self.undo.back().is_some_and(|last| last.edit == edit);
         if !joins {
             self.undo.push_back(Step { edit, document: self.now.clone(), revision: self.revision, weight: 0 });

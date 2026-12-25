@@ -12,6 +12,10 @@ pub struct Settings {
     pub theme: Signal<Theme>,
     pub next_on_commit: Signal<bool>,
     pub hide_tags: Signal<bool>,
+    /// Shows the text a line had before it was edited.
+    pub show_original: Signal<bool>,
+    /// Rows with more characters are too long.
+    pub row_limit: Signal<u32>,
     pub global_play_key: Signal<bool>,
     pub cps_warning: Signal<u32>,
     pub cps_error: Signal<u32>,
@@ -50,6 +54,8 @@ impl Settings {
             theme,
             next_on_commit: kept("next_on_commit", true),
             hide_tags: kept("hide_tags", true),
+            show_original: kept("show_original", false),
+            row_limit: kept("row_limit", 40),
             global_play_key: kept("global_play_key", false),
             cps_warning: kept("cps_warning", 15),
             cps_error: kept("cps_error", 30),

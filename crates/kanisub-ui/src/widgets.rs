@@ -79,11 +79,52 @@ pub fn text_field(
             }
         }
     };
-    input()
+    one_line(label)
         .value(move || draft.get().unwrap_or_else(value))
         .on_change(move |text: &str| draft.set(Some(text.to_owned())))
         .on_submit(move |_: &str| done())
         .on_blur(done)
+}
+
+/// A field whose text is taken as it is typed. It shows what was typed while
+/// the user stays, even if `take` made something else of it.
+pub fn live_field(
+    value: impl Fn() -> String + Copy + 'static,
+    label: impl Fn() -> String + 'static,
+    take: impl Fn(&str) + Copy + 'static,
+    enter: impl Fn() + 'static,
+    left: impl Fn() + 'static,
+) -> Input {
+    // What was typed, and the value that gave.
+    let draft = signal(None::<(String, String)>);
+    let shown = move || {
+        let value = value();
+        match draft.get() {
+            Some((typed, of)) if of == value => typed,
+            _ => value,
+        }
+    };
+    one_line(label)
+        .value(shown)
+        .on_change(move |text: &str| {
+            batch(|| {
+                take(text);
+                draft.set(Some((text.to_owned(), untracked(value))));
+            });
+        })
+        .on_submit(move |_: &str| {
+            draft.set(None);
+            enter();
+        })
+        .on_blur(move || {
+            draft.set(None);
+            left();
+        })
+}
+
+/// The look of a one-line field inside [`field`].
+pub fn one_line(label: impl Fn() -> String + 'static) -> Input {
+    input()
         .select_text_on_focus(true)
         .label(label)
         .h_full()
@@ -94,6 +135,29 @@ pub fn text_field(
         .text_color(move || now(TEXT))
         .selection_color(move || now(TEXT_SELECTED))
         .caret_color(move || now(TEXT))
+}
+
+/// A button with a word on it, as high as a field.
+pub fn small_button(
+    label: impl Fn() -> String + Clone + 'static,
+    enabled: impl Fn() -> bool + 'static,
+    on_press: impl Fn() + 'static,
+) -> impl IntoElement {
+    let enabled = computed(enabled);
+    button()
+        .on_press(on_press)
+        .disabled(move || !enabled.get())
+        .h(FIELD)
+        .px(px(8.0))
+        .items_center()
+        .justify_center()
+        .rounded(px(3.0))
+        .border_1()
+        .border_color(FIELD_LINE)
+        .hover(|s| s.bg(HOVER))
+        .active(|s| s.bg(PRESSED))
+        .focus_visible(|s| s.border_color(ACCENT))
+        .child(text(label).text_size(SMALL).text_color(move || if enabled.get() { TEXT } else { DISABLED }))
 }
 
 pub fn tick(

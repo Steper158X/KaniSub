@@ -22,6 +22,7 @@
 mod blocks;
 mod count;
 mod problems;
+mod toggle;
 pub mod words;
 
 use crate::thai::UserWords;
@@ -29,6 +30,7 @@ use crate::thai::UserWords;
 pub(crate) use blocks::{Block, Tag, blocks};
 pub use count::{Ignore, characters, cps, longest_row, nth_character};
 pub use problems::{Problem, ProblemKind, problems};
+pub use toggle::{same_place, toggle, without_words};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TokenKind {
@@ -309,6 +311,21 @@ fn split_drawing(line: &str, token: Token, out: &mut Vec<Token>) {
         out.push(Token { kind, start, end: start + part.len() });
         start += part.len();
     }
+}
+
+/// How to show a line. `karaoke` also finds the variables and code of template
+/// lines.
+pub fn highlighted(line: &str, karaoke: bool) -> Vec<Run> {
+    let mut tokens = tokenize(line, karaoke);
+    mark_drawings(line, &mut tokens);
+    let mut split = Vec::with_capacity(tokens.len());
+    for token in tokens {
+        match token.kind {
+            TokenKind::Drawing => split_drawing(line, token, &mut split),
+            _ => split.push(token),
+        }
+    }
+    highlight(line, &split, |_| false)
 }
 
 /// How the editor shows a piece of a line.

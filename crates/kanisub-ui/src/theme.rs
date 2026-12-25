@@ -49,8 +49,18 @@ colours! {
     /// Rows showing at the time of the picture.
     ROW_IN_FRAME = 0xdedede, 0x404040;
 
-    /// Override tags in the edit box.
-    TAG = 0x666666, 0xa0a0a0;
+    // The parts of override tags in the edit box, Aegisub's hues.
+    TAG = 0x5a5a5a, 0xb8b8b8;
+    TAG_BRACE = 0x1432ff, 0x94aaff;
+    /// Backslashes, parentheses and commas.
+    TAG_MARK = 0xb80093, 0xff8ae0;
+    TAG_VALUE = 0x285a28, 0x9ad29a;
+    LINE_BREAK = 0x707070, 0x9c9c9c;
+    KARAOKE = 0x8000c0, 0xd2a5ff;
+    DRAWING_X = 0x7a3030, 0xe8b0a8;
+    DRAWING_Y = 0x285a28, 0x9ad29a;
+    /// Behind what cannot stand in a tag.
+    ERROR_BACK = 0xffd0d0, 0x5a2020;
 
     // The audio display.
     AUDIO = 0xfafafa, 0x141414;
@@ -167,12 +177,15 @@ mod tests {
     fn text_is_readable_on_what_it_is_drawn_on() {
         let rows = ["PAPER", "ROW_SELECTED", "ROW_COMMENT", "ROW_SELECTED_COMMENT", "ROW_IN_FRAME"];
         let mut pairs =
-            vec![("ON_ACCENT", "ACCENT"), ("TEXT", "TEXT_SELECTED"), ("TAG", "PAPER"), ("TEXT", "GRID_HEADER")];
+            vec![("ON_ACCENT", "ACCENT"), ("TEXT", "TEXT_SELECTED"), ("ERROR", "ERROR_BACK"), ("TEXT", "GRID_HEADER")];
         for surface in ["WINDOW", "PAPER", "RAISED", "HOVER", "PRESSED"] {
             pairs.push(("TEXT", surface));
         }
         for surface in ["WINDOW", "PAPER", "RAISED", "GRID_NUMBERS", "AUDIO", "VIDEO"] {
             pairs.push(("FAINT", surface));
+        }
+        for tag in ["TAG", "TAG_BRACE", "TAG_MARK", "TAG_VALUE", "LINE_BREAK", "KARAOKE", "DRAWING_X", "DRAWING_Y"] {
+            pairs.push((tag, "PAPER"));
         }
         for row in rows {
             pairs.extend([("TEXT", row), ("WARNING", row), ("ERROR", row)]);

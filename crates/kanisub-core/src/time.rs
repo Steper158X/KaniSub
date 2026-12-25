@@ -71,6 +71,23 @@ pub fn parse_any(text: &str) -> Option<i32> {
     i32::try_from(seconds.checked_mul(1000)?.checked_add(ms)?).ok()
 }
 
+/// A key typed into a time at byte `at`, as Aegisub's fields take it: a digit
+/// goes over the one there, and `:`, `;`, `.` or `,` past the mark there.
+/// Returns the time and where the caret goes; `None` when nothing happens.
+pub fn type_over(text: &str, at: usize, key: char) -> Option<(String, usize)> {
+    let is_mark = |c: char| matches!(c, ':' | ';' | '.' | ',');
+    let there = text.get(at..)?.chars().next()?;
+    let at = if is_mark(there) { at + 1 } else { at };
+    if is_mark(key) {
+        return Some((text.to_owned(), at));
+    }
+    if !key.is_ascii_digit() || !text.get(at..=at)?.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let typed = format!("{}{key}{}", &text[..at], &text[at + 1..]);
+    Some((format(parse(&typed)?), at + 1))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,6 +100,22 @@ mod tests {
         assert_eq!(parse("1:02,5"), Some(62_500));
         assert_eq!(format(1_996), "0:00:02.00");
         assert_eq!(format(-40), "0:00:00.00");
+    }
+
+    #[test]
+    fn digits_go_over_digits() {
+        let typed = |keys: &str| {
+            keys.chars()
+                .fold(("0:00:00.00".to_owned(), 0), |(text, at), key| type_over(&text, at, key).unwrap_or((text, at)))
+        };
+        assert_eq!(typed("0012345"), ("0:01:23.45".to_owned(), 10));
+        // Nothing after the last digit.
+        assert_eq!(typed("00123456"), ("0:01:23.45".to_owned(), 10));
+        assert_eq!(typed("1:23"), ("1:23:00.00".to_owned(), 4));
+        assert_eq!(typed("x1"), ("1:00:00.00".to_owned(), 1));
+        // Ninety minutes are an hour and a half.
+        assert_eq!(typed("09"), ("1:30:00.00".to_owned(), 3));
+        assert_eq!(type_over("0:00:00.00", 11, '1'), None);
     }
 
     #[test]

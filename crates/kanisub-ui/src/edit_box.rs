@@ -3,9 +3,9 @@
 use std::{cell::RefCell, ops::Range};
 
 use kanisub_core::{
-    Line, Span,
-    tags::{self, words},
-    time,
+    Edit,
+    edit::{Field, TimePart},
+    tags::{self, Highlight, words},
 };
 use nsh_base::editor::{
     EditorApi, EditorCommand, EditorDecoration, EditorEdit, EditorPosition, EditorRange, EditorScrollBeyond,
@@ -18,116 +18,58 @@ use nsh_core::{
 };
 
 use crate::{
-    editor::{Editor, Place},
+    command::Command,
+    editor::{Editor, Place, to_bytes, to_units},
+    fields::{active, name_field, number_field, time_field},
     icons::Icon,
+    menu::with_text_menu,
     platform::fonts,
     settings::Settings,
     theme::*,
-    widgets::{choice, divider, field, hint, icon_button, text_field, tick},
+    widgets::{choice, divider, hint, icon_button, one_of, small_button, tick},
 };
 
-fn active<T: PartialEq + 'static>(editor: Editor, part: impl Fn(Span, &Line) -> T + 'static) -> Memo<Option<T>> {
-    computed(move || {
-        let row = editor.active();
-        editor.with_document(|d| Some(part(d.span(row)?, d.line(row)?)))
+/// How a piece of a line looks: its colour, and whether it is bold.
+fn look(highlight: Highlight) -> Option<(AdaptiveColor, bool)> {
+    use Highlight as H;
+    Some(match highlight {
+        H::Normal | H::Misspelled => return None,
+        H::Comment => (TEXT, true),
+        H::Block => (TAG_BRACE, false),
+        H::Punctuation => (TAG_MARK, false),
+        H::Tag => (TAG, true),
+        H::Parameter => (TAG_VALUE, false),
+        H::Error => (ERROR, false),
+        H::LineBreak => (LINE_BREAK, true),
+        H::KaraokeTemplate | H::KaraokeVariable => (KARAOKE, true),
+        H::DrawingCommand => (TEXT, true),
+        H::DrawingX | H::DrawingEndX => (DRAWING_X, false),
+        H::DrawingY | H::DrawingEndY => (DRAWING_Y, false),
     })
 }
 
-fn time_field(
-    editor: Editor,
-    label: fn() -> String,
-    get: fn(Span) -> i32,
-    with: fn(Span, i32) -> Span,
-) -> impl IntoElement {
-    let shown = active(editor, move |span, _| time::format(get(span)));
-    field().w(px(74.0)).child(text_field(
-        move || shown.get().unwrap_or_default(),
-        label,
-        move |text| {
-            if let Some((ms, (span, _))) = time::parse(text).zip(untracked(|| editor.active_line())) {
-                editor.set_span(with(span, ms));
-            }
-        },
-    ))
-}
-
-fn number_field(
-    editor: Editor,
-    label: fn() -> String,
-    width: f32,
-    get: fn(&Line) -> i32,
-    set: fn(&mut Line, i32),
-) -> impl IntoElement {
-    let shown = active(editor, move |_, line| get(line).to_string());
-    field().w(px(width)).child(text_field(
-        move || shown.get().unwrap_or_default(),
-        label,
-        move |text| {
-            if let Ok(value) = text.trim().parse::<i32>() {
-                editor.change_lines(|line| set(line, value));
-            }
-        },
-    ))
-}
-
-fn name_field(
-    editor: Editor,
-    label: fn() -> String,
-    get: fn(&Line) -> String,
-    set: fn(&mut Line, &str),
-) -> impl IntoElement {
-    let shown = active(editor, move |_, line| get(line));
-    field().flex_1().min_w(px(80.0)).child(
-        text_field(
-            move || shown.get().unwrap_or_default(),
-            label,
-            move |text| {
-                // The fields of a line are separated by commas in the file.
-                let text = text.replace(',', ";");
-                editor.change_lines(|line| set(line, &text));
-            },
-        )
-        .placeholder(label)
-        .placeholder_color(move || now(FAINT)),
-    )
-}
-
-/// Turns a style on for the selected text, or from the caret on.
-fn wrap(editor: Editor, tag: &str) {
-    let Some(text) = editor.text_api() else { return };
-    let selected = text.selected_text();
-    text.insert(if selected.is_empty() {
-        format!("{{\\{tag}1}}")
-    } else {
-        format!("{{\\{tag}1}}{selected}{{\\{tag}0}}")
-    });
-    text.focus();
-}
-
-/// Where the override tags of `text` are, in the units the field counts in.
-fn tags(text: &str) -> Vec<(u32, u32)> {
-    let (mut found, mut open, mut at) = (Vec::new(), None, 0);
-    for c in text.chars() {
-        match c {
-            '{' if open.is_none() => open = Some(at),
-            '}' => found.extend(open.take().map(|from| (from, at + 1))),
-            _ => {}
+/// The colours of the tags in `text`, at places in UTF-16 as the field counts.
+fn decorations(text: &str, karaoke: bool) -> Vec<EditorDecoration> {
+    let mut at = 0;
+    let mut found = Vec::new();
+    for run in tags::highlighted(text, karaoke) {
+        let from = at;
+        at += to_units(&text[run.start..run.end]);
+        let Some((color, bold)) = look(run.highlight) else { continue };
+        let mut style = StyleRefinement::default().text_color(color);
+        if run.highlight == Highlight::Error {
+            style = style.bg(ERROR_BACK);
         }
-        at += c.len_utf16() as u32;
+        if matches!(run.highlight, Highlight::DrawingEndX | Highlight::DrawingEndY) {
+            style = style.underline();
+        }
+        let mut piece = EditorDecoration::default();
+        piece.range = EditorRange::new(EditorPosition::new(0, from), EditorPosition::new(0, at));
+        piece.style = Some(style.into());
+        piece.font_weight = bold.then_some(FontWeight::BOLD);
+        found.push(piece);
     }
     found
-}
-
-fn decorations(text: &str) -> Vec<EditorDecoration> {
-    tags(text)
-        .into_iter()
-        .map(|(from, to)| {
-            let mut tag = EditorDecoration::default();
-            tag.range = EditorRange::new(EditorPosition::new(0, from), EditorPosition::new(0, to));
-            tag.style = Some(StyleRefinement::default().text_color(TAG).into());
-            tag
-        })
-        .collect()
 }
 
 /// Tells nsh's editor about Thai words: where rows end and what a double
@@ -147,21 +89,6 @@ pub fn teach_words() {
         })
     }
     set_editor_words(EditorWords { row_end, word_at: words::word_at });
-}
-
-/// Where `units` of UTF-16 into `text` is, in bytes.
-fn to_bytes(text: &str, units: u32) -> usize {
-    let mut left = units as usize;
-    let before = text.chars().take_while(|c| {
-        let fits = left >= c.len_utf16();
-        left = left.saturating_sub(c.len_utf16());
-        fits
-    });
-    before.map(char::len_utf8).sum()
-}
-
-fn to_units(text: &str) -> u32 {
-    text.encode_utf16().count() as u32
 }
 
 /// The start of the letter or the mark before the end of `before`. In Thai
@@ -230,6 +157,7 @@ fn text_box(editor: Editor, settings: Settings) -> impl IntoElement {
                 text.insert("\\N".into());
             }
         });
+        bind("mod+shift+space", |editor, _| editor.insert_text("\\h"));
         macro_rules! with_text {
             ($run:expr) => {
                 |editor, _| {
@@ -249,24 +177,8 @@ fn text_box(editor: Editor, settings: Settings) -> impl IntoElement {
         bind("escape", |editor, _| editor.focus(Place::Grid));
     });
 
-    // A line is typed into from its end.
-    effect(move || {
-        editor.active();
-        editor.opened.get();
-        if let Some(text) = editor.text_api() {
-            spawn(async move {
-                next_frame().await;
-                text.run(EditorCommand::MoveDocumentEnd);
-            });
-        }
-    });
-
-    let part = |style: StyleRefinement| Style::from(style).into();
-    let mut styles = EditorStyles::default();
-    styles.caret = Some(part(StyleRefinement::default().bg(TEXT).w(px(1.5))));
-    styles.selection = Some(part(StyleRefinement::default().bg(TEXT_SELECTED)));
-    styles.line = Some(part(StyleRefinement::default().text_color(TEXT)));
-    view()
+    let karaoke = active(editor, |_, line| line.comment && line.effect.starts_with("template"));
+    let place = view()
         .flex_1()
         .min_h(px(40.0))
         .m(px(3.0))
@@ -280,45 +192,109 @@ fn text_box(editor: Editor, settings: Settings) -> impl IntoElement {
             }
         })
         .child(
-            nsh_base::editor()
+            script_text()
                 .component_ref(&editor.text_box)
                 .value(move || Some(SharedString::from(shown.get().unwrap_or_default())))
                 .on_change(move |text: &SharedString| {
                     // A line of the script is one line of the file.
                     editor.type_text(&text.replace("\r\n", "\\N").replace(['\n', '\r'], "\\N"));
                 })
-                .decorations(move || decorations(&shown.get().unwrap_or_default()))
+                .decorations(move || decorations(&shown.get().unwrap_or_default(), karaoke.get() == Some(true)))
                 .on_focus(move || {
                     focused.set(true);
                     editor.last_place.set(Place::Text);
                 })
                 .on_blur(move || focused.set(false))
-                .styles(styles)
                 .accessibility_label(|| Some(SharedString::from(t!("edit.text"))))
-                .font_family(fonts::interface())
-                .font_size(px(14.0))
-                .line_height(px(22.0))
-                .soft_wrap(true)
-                .line_numbers(false)
-                .folding(false)
-                .highlighting(false)
-                .auto_close(false)
-                .auto_indent(false)
-                .active_line(false)
-                .indent_guides(false)
-                .scroll_beyond_last_line(EditorScrollBeyond::Rows(0))
                 .flex_1(),
+        );
+    with_text_menu(editor, place).into_element()
+}
+
+/// nsh's editor with nothing of a code editor about it.
+fn script_text() -> nsh_base::EditorElement {
+    let part = |style: StyleRefinement| Style::from(style).into();
+    let mut styles = EditorStyles::default();
+    styles.caret = Some(part(StyleRefinement::default().bg(TEXT).w(px(1.5))));
+    styles.selection = Some(part(StyleRefinement::default().bg(TEXT_SELECTED)));
+    styles.line = Some(part(StyleRefinement::default().text_color(TEXT)));
+    nsh_base::editor()
+        .styles(styles)
+        .font_family(fonts::interface())
+        .font_size(px(14.0))
+        .line_height(px(22.0))
+        .soft_wrap(true)
+        .line_numbers(false)
+        .folding(false)
+        .highlighting(false)
+        .auto_close(false)
+        .auto_indent(false)
+        .active_line(false)
+        .indent_guides(false)
+        .scroll_beyond_last_line(EditorScrollBeyond::Rows(0))
+}
+
+/// The text as it was before it was edited, and what to do with it.
+fn original(editor: Editor) -> impl IntoElement {
+    let shown = move || editor.original.with(ToString::to_string);
+    let run = move |command: Command| {
+        small_button(move || command.label(), move || command.enabled(editor), move || command.run(editor))
+    };
+    view()
+        .flex_1()
+        .min_h(px(70.0))
+        .child(
+            view().flex_1().min_h(px(40.0)).mx(px(3.0)).mt(px(3.0)).border_1().border_color(FIELD_LINE).child(
+                script_text()
+                    .value(move || Some(SharedString::from(shown())))
+                    .decorations(move || decorations(&shown(), false))
+                    .read_only(true)
+                    .accessibility_label(|| Some(SharedString::from(t!("edit.original"))))
+                    .flex_1(),
+            ),
+        )
+        .child(
+            bar()
+                .child(run(Command::Revert))
+                .child(run(Command::Clear))
+                .child(run(Command::ClearWords))
+                .child(run(Command::InsertOriginal)),
         )
 }
 
+/// A row of fields. What does not fit goes into one below it.
+fn bar() -> View {
+    view().min_h(px(26.0)).flex_none().flex_row().flex_wrap().items_center().gap(px(3.0)).px(px(3.0))
+}
+
+fn group() -> View {
+    view().h(px(26.0)).flex_none().flex_row().items_center().gap(px(3.0))
+}
+
+/// The characters in the longest row, marked when they are too many.
+fn row_length(editor: Editor, settings: Settings) -> impl IntoElement {
+    let longest = active(editor, |_, line| tags::longest_row(&line.text, tags::Ignore::ALL));
+    let too_long = computed(move || longest.get().unwrap_or(0) > settings.row_limit.get() as usize);
+    let limit = move || t!("edit.too_long", limit = settings.row_limit.get());
+    view().w(px(28.0)).tooltip(hint(limit)).child(dynamic(move || {
+        let count = text(move || longest.get().unwrap_or(0).to_string()).text_right().text_size(SMALL);
+        if too_long.get() { count.text_color(ERROR).font_weight(FontWeight::BOLD) } else { count.text_color(TEXT) }
+    }))
+}
+
 pub fn edit_box(editor: Editor, settings: Settings) -> impl IntoElement {
-    let bar = || view().h(px(26.0)).flex_none().flex_row().items_center().gap(px(3.0)).px(px(3.0));
     let comment = active(editor, |_, line| line.comment);
     let style = active(editor, |_, line| line.style.to_string());
-    let longest = active(editor, |_, line| tags::longest_row(&line.text, tags::Ignore::ALL));
-    let format = |icon: Icon, label: fn() -> String, tag: &'static str| {
-        icon_button(move || icon, label, || true, move || wrap(editor, tag))
+    let format = |command: Command| {
+        let shown = command.icon().unwrap_or(Icon::Check);
+        icon_button(
+            move || shown,
+            move || command.label(),
+            move || command.enabled(editor),
+            move || command.run(editor),
+        )
     };
+    let time = move |label: fn() -> String, part| time_field(editor, settings, label, part);
 
     view()
         .flex_1()
@@ -331,81 +307,124 @@ pub fn edit_box(editor: Editor, settings: Settings) -> impl IntoElement {
                 .child(tick(
                     || t!("edit.comment"),
                     move || comment.get().unwrap_or(false),
-                    move |on| editor.change_lines(|line| line.comment = on),
+                    move |on| editor.change_lines(Edit::Lines, |line| line.comment = on),
                 ))
                 .child(choice(
                     move || editor.styles.with(|s| s.iter().map(|s| (s.to_string(), s.to_string())).collect()),
                     move || style.get().unwrap_or_default(),
                     || t!("grid.style"),
                     px(170.0),
-                    move |style| editor.change_lines(|line| line.style = style.into()),
+                    move |style| editor.change_lines(Edit::Lines, |line| line.style = style.into()),
                 ))
-                .child(name_field(editor, || t!("grid.actor"), |l| l.actor.to_string(), |l, t| l.actor = t.into()))
-                .child(name_field(editor, || t!("grid.effect"), |l| l.effect.to_string(), |l, t| l.effect = t.into()))
-                .child(
-                    text(move || longest.get().unwrap_or(0).to_string())
-                        .tooltip(hint(|| t!("edit.longest")))
-                        .w(px(28.0))
-                        .text_right()
-                        .text_size(SMALL)
-                        .text_color(TEXT),
-                ),
+                .child(name_field(
+                    editor,
+                    settings,
+                    || t!("grid.actor"),
+                    || t!("edit.used_actors"),
+                    Field::Actor,
+                    |line| &line.actor,
+                    |line, name| line.actor = name,
+                ))
+                .child(name_field(
+                    editor,
+                    settings,
+                    || t!("grid.effect"),
+                    || t!("edit.used_effects"),
+                    Field::Effect,
+                    |line| &line.effect,
+                    |line, name| line.effect = name,
+                ))
+                .child(row_length(editor, settings)),
         )
         .child(
             bar()
-                .child(number_field(editor, || t!("grid.layer"), 40.0, |l| l.layer, |l, v| l.layer = v.max(0)))
-                .child(time_field(
-                    editor,
-                    || t!("grid.start"),
-                    |s| s.start,
-                    |s, ms| Span { start: ms, end: s.end.max(ms) },
-                ))
-                .child(time_field(
-                    editor,
-                    || t!("grid.end"),
-                    |s| s.end,
-                    |s, ms| Span { start: s.start.min(ms), end: ms },
-                ))
-                .child(time_field(
-                    editor,
-                    || t!("edit.duration"),
-                    Span::duration,
-                    |s, ms| Span { end: s.start + ms, ..s },
-                ))
-                .child(number_field(editor, || t!("edit.margin_left"), 36.0, |l| l.margins[0], |l, v| l.margins[0] = v))
-                .child(number_field(
-                    editor,
-                    || t!("edit.margin_right"),
-                    36.0,
-                    |l| l.margins[1],
-                    |l, v| l.margins[1] = v,
-                ))
-                .child(number_field(
-                    editor,
-                    || t!("edit.margin_vertical"),
-                    36.0,
-                    |l| l.margins[2],
-                    |l, v| l.margins[2] = v,
-                ))
-                .child(divider())
-                .child(format(Icon::Bold, || t!("edit.bold"), "b"))
-                .child(format(Icon::Italic, || t!("edit.italic"), "i"))
-                .child(format(Icon::Underline, || t!("edit.underline"), "u"))
-                .child(format(Icon::Strike, || t!("edit.strike"), "s"))
-                .child(divider())
-                .child(icon_button(
-                    || Icon::Check,
-                    || t!("edit.commit"),
-                    || true,
-                    move || editor.commit(settings.next_on_commit.get_untracked()),
-                )),
+                .child(
+                    group()
+                        .child(number_field(
+                            editor,
+                            settings,
+                            || t!("grid.layer"),
+                            40.0,
+                            Field::Layer,
+                            |line| line.layer,
+                            |line, value| line.layer = value.max(0),
+                        ))
+                        .child(time(|| t!("grid.start"), TimePart::Start))
+                        .child(time(|| t!("grid.end"), TimePart::End))
+                        .child(time(|| t!("edit.duration"), TimePart::Duration))
+                        .child(number_field(
+                            editor,
+                            settings,
+                            || t!("edit.margin_left"),
+                            40.0,
+                            Field::MarginLeft,
+                            |line| line.margins[0],
+                            |line, value| line.margins[0] = margin(value),
+                        ))
+                        .child(number_field(
+                            editor,
+                            settings,
+                            || t!("edit.margin_right"),
+                            40.0,
+                            Field::MarginRight,
+                            |line| line.margins[1],
+                            |line, value| line.margins[1] = margin(value),
+                        ))
+                        .child(number_field(
+                            editor,
+                            settings,
+                            || t!("edit.margin_vertical"),
+                            40.0,
+                            Field::MarginVertical,
+                            |line| line.margins[2],
+                            |line, value| line.margins[2] = margin(value),
+                        )),
+                )
+                .child(
+                    group()
+                        .child(divider())
+                        .child(format(Command::Bold))
+                        .child(format(Command::Italic))
+                        .child(format(Command::Underline))
+                        .child(format(Command::Strikeout))
+                        .child(divider())
+                        .child(icon_button(
+                            || Icon::Check,
+                            || t!("edit.commit"),
+                            || true,
+                            move || editor.commit(settings.next_on_commit.get_untracked()),
+                        ))
+                        .child(divider())
+                        .child(one_of(
+                            || t!("edit.by_time"),
+                            move || !editor.by_frame.get(),
+                            move || editor.by_frame.set(false),
+                        ))
+                        .child(one_of(
+                            || t!("edit.by_frame"),
+                            move || editor.by_frame.get(),
+                            move || editor.by_frame.set(true),
+                        ))
+                        .child(view().w(px(6.0)))
+                        .child(tick(
+                            || t!("edit.show_original"),
+                            move || settings.show_original.get(),
+                            move |on| settings.show_original.set(on),
+                        )),
+                ),
         )
+        .child(when(move || settings.show_original.get(), move || original(editor)))
         .child(text_box(editor, settings))
+}
+
+/// What Aegisub's fields for margins hold.
+fn margin(value: i32) -> i32 {
+    value.clamp(-9_999, 99_999)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{before_one, tags, to_bytes};
+    use super::{before_one, decorations};
 
     #[test]
     fn backspace_takes_thai_apart() {
@@ -415,15 +434,16 @@ mod tests {
     }
 
     #[test]
-    fn places_are_counted_in_both_ways() {
-        let text = "ก😀b";
-        assert_eq!([0, 1, 3, 4, 9].map(|units| to_bytes(text, units)), [0, 3, 7, 8, 8]);
-    }
-
-    #[test]
-    fn finds_tags_in_utf16_units() {
-        assert_eq!(tags(r"{\i1}ที่{\i0}"), [(0, 5), (8, 13)]);
-        assert_eq!(tags("😀{a}"), [(2, 5)]);
-        assert_eq!(tags("a} {b"), []);
+    fn colours_tags_in_utf16_units() {
+        let places = |text: &str| {
+            let found = decorations(text, false);
+            found.iter().map(|d| (d.range.start.column, d.range.end.column)).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            places(r"{\i1}ที่{\i0}"),
+            [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (8, 9), (9, 10), (10, 11), (11, 12), (12, 13)]
+        );
+        assert_eq!(places("😀{a}b"), [(2, 3), (3, 4), (4, 5)]);
+        assert_eq!(places("ไม่มีแท็ก"), []);
     }
 }

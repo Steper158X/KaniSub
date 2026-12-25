@@ -9,6 +9,7 @@ mod command;
 mod dialogs;
 mod edit_box;
 mod editor;
+mod fields;
 mod find;
 mod grid;
 mod icons;

@@ -5,13 +5,16 @@ use std::{ops::Range, rc::Rc, sync::Arc, time::Duration};
 use kanisub_core::{
     Document, Edit, History, Line, Selection, Span, ass,
     charset::{Charset, Detection},
-    edit::{self, Field, Side},
+    edit::{self, Field, Side, TimePart},
     format::Loss,
     peaks::Peaks,
     plain::Import,
-    search,
+    search, tags,
 };
-use nsh_base::{Editor as TextEditor, editor::EditorApi};
+use nsh_base::{
+    Editor as TextEditor,
+    editor::{EditorApi, EditorSelection},
+};
 use nsh_core::{element::SignalEquals, prelude::*};
 
 use crate::{
@@ -131,9 +134,35 @@ pub struct Editor {
     /// How many menus are open.
     pub menus: Signal<u32>,
     pub text_box: ComponentRef<TextEditor>,
+    caret_to: Signal<Option<Caret>>,
+    retiming: Signal<Option<Retiming>>,
+    /// Times show as frames of the video.
+    pub by_frame: Signal<bool>,
+    /// The text of the active line when it became that.
+    pub original: Signal<Arc<str>>,
+    /// Grows when lines are added, removed or moved.
+    moved: Signal<u32>,
     pub grid: ElementRef,
     /// The rows inside the grid, which scroll.
     pub rows_view: ElementRef,
+}
+
+/// Where the caret of the edit box goes when its text is another one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Caret {
+    /// After as many characters as before, as in Aegisub.
+    After(usize),
+    /// These bytes selected.
+    At(usize, usize),
+}
+
+/// Times being typed: the lines as they were, for as long as nothing else
+/// changes. See [`edit::retime`].
+#[derive(Clone)]
+struct Retiming {
+    revision: u64,
+    selection: Selection,
+    before: Document,
 }
 
 /// The two places the work goes on in.
@@ -169,6 +198,11 @@ impl Editor {
             last_place: signal(Place::Text),
             menus: signal(0),
             text_box: component_ref::<TextEditor>(),
+            caret_to: signal(None),
+            retiming: signal_with(None, never()),
+            by_frame: signal(false),
+            original: signal("".into()),
+            moved: signal(0),
             grid: element_ref(),
             rows_view: element_ref(),
         };
@@ -219,6 +253,9 @@ impl Editor {
 
     fn edit(&self, kind: Edit, change: impl FnOnce(&mut Document)) {
         batch(|| {
+            if matches!(kind, Edit::Lines) {
+                self.hold_caret();
+            }
             let mut changed = false;
             self.history.update(|h| changed = h.edit(kind, change));
             if changed {
@@ -234,6 +271,7 @@ impl Editor {
                 self.seal();
                 let mut selection = self.chosen();
                 self.edit(Edit::Lines, |document| command(document, &mut selection));
+                self.moved.update(|n| *n += 1);
                 self.selection.set(selection);
             });
         };
@@ -275,19 +313,108 @@ impl Editor {
         self.keeper.edited(*self, revision);
     }
 
+    /// The text typed for the selected lines, as in Aegisub: each gets it.
     pub fn type_text(&self, text: &str) {
-        let row = self.active();
-        self.edit(Edit::Typing(row), |d| d.update(row, |l| l.text = text.into()));
+        // The field tells of a text it was given too, and that is not for the
+        // other lines.
+        if untracked(|| self.active_line()).is_none_or(|(_, line)| *line.text == *text) {
+            return;
+        }
+        let text: Arc<str> = text.into();
+        self.change_lines(Edit::Typing(self.selection.with_untracked(Selection::active)), |line| {
+            line.text = text.clone();
+        });
     }
 
     /// Changes the selected lines the same way.
-    pub fn change_lines(&self, change: impl Fn(&mut Line)) {
+    pub fn change_lines(&self, kind: Edit, change: impl Fn(&mut Line)) {
         let rows = self.rows();
-        self.edit(Edit::Lines, |d| {
+        self.edit(kind, |d| {
             for row in rows.into_iter().flatten() {
                 d.update(row, &change);
             }
         });
+    }
+
+    /// A time typed for the selected lines, in milliseconds or in frames.
+    pub fn retime(&self, part: TimePart, value: i32) {
+        let field = if part == TimePart::Start { Field::Start } else { Field::End };
+        let rate = self.by_frame.get_untracked().then(media::framerate);
+        let (selection, revision) = (self.chosen(), self.revision());
+        let known = self.retiming.with_untracked(Clone::clone);
+        let known = known.filter(|known| known.revision == revision && known.selection == selection);
+        let mut before = known.map_or_else(|| self.document(), |known| known.before);
+        self.edit(Edit::Filling(field), |d| {
+            edit::retime(d, &mut before, selection.ranges(), part, value, rate.as_ref());
+        });
+        self.retiming.set(Some(Retiming { revision: self.revision(), selection, before }));
+    }
+
+    /// Changes the text of the active line only.
+    fn change_active(&self, change: impl FnOnce(&str) -> (String, Option<Caret>)) {
+        let Some((_, line)) = untracked(|| self.active_line()) else { return };
+        let (text, caret) = change(&line.text);
+        batch(|| {
+            self.seal();
+            let row = self.selection.with_untracked(Selection::active);
+            self.edit(Edit::Lines, |d| d.update(row, |line| line.text = text.into()));
+            if caret.is_some() {
+                self.caret_to.set(caret);
+            }
+        });
+        self.focus(Place::Text);
+    }
+
+    /// The active line's text as it was before it was edited.
+    pub fn revert(&self) {
+        let original = self.original.get_untracked();
+        self.change_active(|_| (original.to_string(), None));
+    }
+
+    pub fn clear(&self) {
+        self.change_active(|_| (String::new(), None));
+    }
+
+    /// Clears the words and leaves the tags.
+    pub fn clear_words(&self) {
+        self.change_active(|text| (tags::without_words(text), None));
+    }
+
+    pub fn insert_original(&self) {
+        let (original, selected) = (self.original.get_untracked(), self.selected_text());
+        self.change_active(|text| {
+            let end = selected.start + original.len();
+            (format!("{}{original}{}", &text[..selected.start], &text[selected.end..]), Some(Caret::At(end, end)))
+        });
+    }
+
+    /// Switches a style of the selected text, or from the caret on, in every
+    /// selected line.
+    pub fn toggle_tag(&self, tag: &'static str) {
+        let Some((_, active)) = untracked(|| self.active_line()) else { return };
+        let selected = self.selected_text();
+        let styles = self.history.with_untracked(|h| h.document().styles());
+        let by_style = |line: &Line| {
+            styles.iter().find(|style| *style.name == *line.style).is_some_and(|style| match tag {
+                "b" => style.bold,
+                "i" => style.italic,
+                "u" => style.underline,
+                _ => style.strikeout,
+            })
+        };
+        let (_, by) = tags::toggle(&active.text, tag, selected.clone(), by_style(&active));
+        batch(|| {
+            self.seal();
+            self.change_lines(Edit::Lines, |line| {
+                let place =
+                    |at| if line.text == active.text { at } else { tags::same_place(&active.text, at, &line.text) };
+                let (start, end) = (place(selected.start), place(selected.end));
+                line.text = tags::toggle(&line.text, tag, start..end.max(start), by_style(line)).0.into();
+            });
+            let to = |at: usize| at.saturating_add_signed(by);
+            self.caret_to.set(Some(Caret::At(to(selected.start), to(selected.end))));
+        });
+        self.focus(Place::Text);
     }
 
     pub fn set_span(&self, span: Span) {
@@ -320,13 +447,16 @@ impl Editor {
 
     fn travel(&self, go: impl FnOnce(&mut History) -> Option<Edit>) {
         batch(|| {
+            self.hold_caret();
             let mut went = None;
             self.history.update(|h| went = go(h));
             let count = self.document().len();
             self.selection.update(|s| s.clamp(count));
             // Shows what changed, when it was one line.
-            if let Some(Edit::Typing(row) | Edit::Dragging(row)) = went {
-                self.go_to(row);
+            match went {
+                Some(Edit::Typing(row) | Edit::Dragging(row)) if self.active() != row => self.go_to(row),
+                Some(Edit::Lines) => self.moved.update(|n| *n += 1),
+                _ => {}
             }
             self.changed();
         });
@@ -365,6 +495,7 @@ impl Editor {
     pub fn select(&self, change: impl FnOnce(&mut Selection)) {
         batch(|| {
             self.seal();
+            self.hold_caret();
             self.selection.update(change);
         });
     }
@@ -389,18 +520,75 @@ impl Editor {
         self.text_box.api::<EditorApi>()
     }
 
+    /// What is selected in the active line's text, in bytes. Without a
+    /// selection it is empty and where the caret is.
+    pub fn selected_text(&self) -> Range<usize> {
+        let text = untracked(|| self.active_line()).map_or_else(|| "".into(), |(_, line)| line.text);
+        let place = self.text_api().and_then(|field| {
+            let one = *field.selections().last()?;
+            let place = |at| to_bytes(&text, field.position_to_offset(at));
+            Some((place(one.anchor), place(one.head)))
+        });
+        let (anchor, head) = place.unwrap_or((text.len(), text.len()));
+        anchor.min(head)..anchor.max(head)
+    }
+
     /// Where the caret is in the active line's text, in bytes.
     pub fn caret(&self) -> usize {
         let text = untracked(|| self.active_line()).map_or_else(|| "".into(), |(_, line)| line.text);
         let units = self.text_api().and_then(|field| Some(field.position_to_offset(field.selections().last()?.head)));
-        let Some(units) = units else { return text.len() };
-        let mut left = units as usize;
-        let before = text.chars().take_while(|c| {
-            let fits = left >= c.len_utf16();
-            left = left.saturating_sub(c.len_utf16());
-            fits
+        units.map_or(text.len(), |units| to_bytes(&text, units))
+    }
+
+    /// Before the text of the edit box becomes another one: the caret stays
+    /// after as many characters.
+    fn hold_caret(&self) {
+        if self.caret_to.get_untracked().is_none()
+            && let Some((_, line)) = untracked(|| self.active_line())
+        {
+            let before = &line.text[..self.caret()];
+            self.caret_to.set(Some(Caret::After(tags::characters(before, tags::Ignore::NOTHING))));
+        }
+    }
+
+    /// Keeps the caret and the original text in step with the active line.
+    pub fn follow_line(self) {
+        let line = computed(move || {
+            let row = self.active();
+            let text = self.with_document(|d| d.line(row).map(|line| line.text.clone()));
+            (row, self.moved.get(), self.opened.get(), text.unwrap_or_else(|| "".into()))
         });
-        before.map(char::len_utf8).sum()
+        let last = std::cell::RefCell::new((usize::MAX, 0, 0, Arc::<str>::from("")));
+        effect(move || {
+            let now = line.get();
+            let last = last.replace(now.clone());
+            let is_other = (last.0, last.1, last.2) != (now.0, now.1, now.2);
+            // The same line at another place has the same text, not one alike.
+            let is_same = last.2 == now.2 && Arc::ptr_eq(&last.3, &now.3);
+            if is_other && !is_same {
+                self.original.set(now.3);
+            }
+            if last.2 != now.2 {
+                self.caret_to.set(Some(Caret::At(0, 0)));
+            }
+        });
+        effect(move || {
+            let Some(to) = self.caret_to.get() else { return };
+            self.caret_to.set(None);
+            let (Some(field), text) = (self.text_api(), line.with_untracked(|line| line.3.clone())) else { return };
+            if field.value() != *text {
+                field.set_value(text.to_string());
+            }
+            let (start, end) = match to {
+                Caret::After(count) => {
+                    let at = tags::nth_character(&text, count);
+                    (at, at)
+                }
+                Caret::At(start, end) => (start.min(text.len()), end.min(text.len())),
+            };
+            let place = |at: usize| field.offset_to_position(to_units(&text[..at]));
+            field.set_selections(vec![EditorSelection::new(place(start), place(end))]);
+        });
     }
 
     /// Gives the keyboard back to where the work was, unless a command that
@@ -515,5 +703,31 @@ impl Editor {
                 }
             });
         });
+    }
+}
+
+/// Where `units` of UTF-16 into `text` is, in bytes.
+pub fn to_bytes(text: &str, units: u32) -> usize {
+    let mut left = units as usize;
+    let before = text.chars().take_while(|c| {
+        let fits = left >= c.len_utf16();
+        left = left.saturating_sub(c.len_utf16());
+        fits
+    });
+    before.map(char::len_utf8).sum()
+}
+
+pub fn to_units(text: &str) -> u32 {
+    text.encode_utf16().count() as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::to_bytes;
+
+    #[test]
+    fn places_are_counted_in_both_ways() {
+        let text = "ก😀b";
+        assert_eq!([0, 1, 3, 4, 9].map(|units| to_bytes(text, units)), [0, 3, 7, 8, 8]);
     }
 }
