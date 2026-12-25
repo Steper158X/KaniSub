@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use kanisub_core::attachment::Font;
 use kanisub_core::document::{Document, Line, Span};
 
 use super::{Layer, SubtitleRenderer, fonts::Families};
@@ -26,6 +27,8 @@ pub struct Stage {
     lines: Vec<(Span, Line)>,
     layer: Arc<Layer>,
     families: Families,
+    /// Fonts that are not in the script.
+    attached: Arc<Vec<Font>>,
     /// Whether fonts are there, by their names.
     found: HashMap<String, bool>,
 }
@@ -42,6 +45,7 @@ impl Stage {
             lines: Vec::new(),
             layer: Arc::default(),
             families: Families::default(),
+            attached: Arc::default(),
             found: HashMap::new(),
         }
     }
@@ -50,18 +54,25 @@ impl Stage {
     pub fn set_script(&mut self, script: Document) {
         if !script.same_script(&self.script) {
             self.restyled = true;
-            let fonts = |script: &Document| {
-                let sections = script.sections().filter(|section| section.is("Fonts"));
-                sections.map(|section| section.text.as_str()).collect::<String>()
-            };
-            let carried = fonts(&script);
-            if carried != fonts(&self.script) {
-                self.renderer.set_fonts(&carried);
+            let fonts = carried(&script);
+            if fonts != carried(&self.script) {
+                self.renderer.set_fonts(&fonts, &self.attached);
                 self.found.clear();
             }
         }
         self.edited = true;
         self.script = script;
+    }
+
+    /// Draws with these fonts too, which came with the script in a video.
+    pub fn set_fonts(&mut self, attached: Arc<Vec<Font>>) {
+        if self.attached == attached {
+            return;
+        }
+        self.attached = attached;
+        self.renderer.set_fonts(&carried(&self.script), &self.attached);
+        self.found.clear();
+        (self.edited, self.restyled) = (true, true);
     }
 
     /// The subtitles at a time on a picture of this size. The same layer
@@ -125,6 +136,12 @@ impl Stage {
     pub fn without_glyph(&self) -> Vec<char> {
         self.renderer.without_glyph()
     }
+}
+
+/// The fonts in a script, as it has them.
+fn carried(script: &Document) -> String {
+    let sections = script.sections().filter(|section| section.is("Fonts"));
+    sections.map(|section| section.text.as_str()).collect()
 }
 
 /// The script without its lines, and as ASS.

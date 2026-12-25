@@ -5,7 +5,7 @@
 mod here {
     use std::sync::{Arc, Mutex};
 
-    use kanisub_core::Document;
+    use kanisub_core::{Document, attachment::Font};
     use kanisub_media::subtitles::{Libass, Stage};
 
     use crate::platform::work;
@@ -18,8 +18,15 @@ mod here {
 
     impl Preview {
         /// The start of `script` on a picture of this size and colour, as rows
-        /// of RGBA. Without libass there is none.
-        pub async fn draw(&self, script: Document, size: (usize, usize), ground: [u8; 3]) -> Option<Vec<u8>> {
+        /// of RGBA, with these fonts besides the computer's. Without libass
+        /// there is none.
+        pub async fn draw(
+            &self,
+            script: Document,
+            fonts: Arc<Vec<Font>>,
+            size: (usize, usize),
+            ground: [u8; 3],
+        ) -> Option<Vec<u8>> {
             let stage = self.0.clone();
             let draw = move || {
                 let mut stage = stage.lock().unwrap_or_else(|e| e.into_inner());
@@ -27,6 +34,7 @@ mod here {
                     *stage = Some(Stage::new(Box::new(Libass::new().ok()?)));
                 }
                 let stage = stage.as_mut()?;
+                stage.set_fonts(fonts);
                 stage.set_script(script);
                 let [red, green, blue] = ground;
                 let mut pixels = [red, green, blue, 255].repeat(size.0 * size.1);
@@ -40,7 +48,9 @@ mod here {
 
 #[cfg(target_arch = "wasm32")]
 mod here {
-    use kanisub_core::Document;
+    use std::sync::Arc;
+
+    use kanisub_core::{Document, attachment::Font};
 
     pub const HERE: bool = false;
 
@@ -48,7 +58,7 @@ mod here {
     pub struct Preview;
 
     impl Preview {
-        pub async fn draw(&self, _: Document, _: (usize, usize), _: [u8; 3]) -> Option<Vec<u8>> {
+        pub async fn draw(&self, _: Document, _: Arc<Vec<Font>>, _: (usize, usize), _: [u8; 3]) -> Option<Vec<u8>> {
             None
         }
     }

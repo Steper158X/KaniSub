@@ -23,10 +23,11 @@ use nsh_core::{element::SignalEquals, prelude::*};
 use crate::{
     ask::Answer,
     audio::{Audio, Stage},
+    carried::Carried,
     find::Finding,
     hotkeys::{Keys, Stroke},
     linked::Linked,
-    platform::{clipboard, work},
+    platform::{clipboard, export::Written, work},
     post::Posting,
     recovery::{Copy, Keeper},
     scripts::{self, Discard, File, Lossy},
@@ -108,6 +109,15 @@ pub enum Status {
     NotMatroska(String),
     TrackPacked(String),
     NoTracks(String),
+    /// So many of the fonts attached to a video are used, and so many cannot
+    /// be.
+    Carried {
+        name: String,
+        used: usize,
+        left_out: usize,
+    },
+    /// Files were written into this folder.
+    Exported(String, Written),
     TracksNotHere,
     /// The file broke off; so many lines came before that.
     TakenInPart(String, usize),
@@ -205,6 +215,13 @@ pub enum Modal {
         purpose: Purpose,
         answer: Answer<(usize, Purpose)>,
     },
+    /// Files in the folder that writing would replace, by their names, and
+    /// whether to.
+    Replace {
+        folder: String,
+        names: Vec<String>,
+        answer: Answer<bool>,
+    },
     /// How much of the video `name` was read, in percent.
     Taking {
         name: String,
@@ -251,6 +268,7 @@ pub struct Editor {
     pub playing: Signal<bool>,
     pub audio: Audio,
     pub video: Video,
+    pub carried: Carried,
     /// Playing stops here: the end of the line being played.
     until: Signal<Option<i32>>,
     /// What had the keyboard last, to give it back after a dialog.
@@ -352,6 +370,7 @@ impl Editor {
             playing: signal(false),
             audio: Audio::new(),
             video: Video::new(),
+            carried: Carried::new(),
             until: signal(None),
             last_place: signal(Place::Text),
             keyboard: signal(None),

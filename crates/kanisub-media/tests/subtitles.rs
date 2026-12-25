@@ -6,6 +6,7 @@ mod common;
 use std::sync::Arc;
 
 use kanisub_core::ass;
+use kanisub_core::attachment::Font;
 use kanisub_core::document::{Document, Line, Span};
 use kanisub_media::subtitles::{Layer, Libass, Stage, SubtitleRenderer};
 
@@ -193,4 +194,34 @@ fn a_font_that_the_script_carries_is_used() {
     stage.set_script(script);
     assert_eq!(*stage.draw(0, SIZE), *without);
     assert_eq!(stage.missing_fonts(|| true).unwrap(), ["KaniSub Box"]);
+}
+
+#[test]
+fn a_font_attached_to_the_video_draws_as_one_in_the_script() {
+    let script = script(&[(0, 1000, "{\\fnKaniSub Box\\fs100\\an7\\pos(0,0)}abc")]);
+    let data = std::fs::read(common::data("box.ttf")).unwrap();
+    let text = format!("{}\n[Fonts]\n{}\n", ass::write(&script), carried(&data));
+    let mut inside = stage();
+    inside.set_script(ass::read(&text).unwrap().document);
+    let mut stage = stage();
+    stage.set_script(script);
+    let without = stage.draw(0, SIZE);
+    let font = |data: &[u8]| Arc::new(vec![Font { name: "box\0.ttf".into(), data: Arc::new(data.to_vec()) }]);
+    stage.set_fonts(font(&data));
+    let with = stage.draw(0, SIZE);
+    assert!(with == inside.draw(0, SIZE) && with != without);
+    assert_eq!(stage.missing_fonts(|| true).unwrap(), Vec::<String>::new());
+    // One that is broken anywhere is no font, or draws something: never more.
+    for end in [0, 1, 4, 11, 12, 60, data.len() / 2, data.len() - 1] {
+        stage.set_fonts(font(&data[..end]));
+        stage.draw(0, SIZE);
+    }
+    for at in (0..data.len()).step_by(7) {
+        let mut broken = data.clone();
+        broken[at] ^= 0xff;
+        stage.set_fonts(font(&broken));
+        stage.draw(0, SIZE);
+    }
+    stage.set_fonts(Arc::default());
+    assert_eq!(*stage.draw(0, SIZE), *without);
 }

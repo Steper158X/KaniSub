@@ -252,6 +252,7 @@ impl Command {
         (Video(Picture::Blank), "video/open/dummy"),
         (Video(Picture::Close), "video/close"),
         (Video(Picture::Details), "video/details"),
+        (Video(Picture::SaveFonts), "video/fonts/save"),
         (Video(Picture::OpenTable(TableKind::Timecodes)), "timecode/open"),
         (Video(Picture::CloseTable(TableKind::Timecodes)), "timecode/close"),
         (Video(Picture::OpenTable(TableKind::Keyframes)), "keyframe/open"),

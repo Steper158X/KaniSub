@@ -22,6 +22,7 @@ pub fn media_extensions() -> Vec<&'static str> {
 }
 
 pub mod clipboard;
+pub mod export;
 pub mod files;
 pub mod fonts;
 pub mod keys;

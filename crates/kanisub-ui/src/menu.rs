@@ -182,6 +182,7 @@ const VIDEO_MENU: &[Entry] = &[
     Do(Video(Picture::Blank)),
     Do(Video(Picture::Close)),
     Do(Video(Picture::Details)),
+    Do(Video(Picture::SaveFonts)),
     Line,
     Do(Video(Picture::OpenTable(TableKind::Timecodes))),
     Do(Video(Picture::CloseTable(TableKind::Timecodes))),

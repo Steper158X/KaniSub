@@ -141,15 +141,16 @@ fn picture(editor: Editor, style: Signal<Style>) -> impl IntoElement {
             return;
         }
         let pixels = [size.0, size.1].map(|side| (side as f64 * density).round() as usize);
-        next.set(Some((sample(&style.get(), &words(), size), (pixels[0], pixels[1]), ground())));
+        let fonts = editor.carried.fonts().unwrap_or_default();
+        next.set(Some((sample(&style.get(), &words(), size), fonts, (pixels[0], pixels[1]), ground())));
         if is_drawing.get_untracked() {
             return;
         }
         is_drawing.set(true);
         let (preview, next) = (preview.clone(), next.clone());
         spawn(async move {
-            while let Some((script, size, ground)) = next.take() {
-                if let Some(pixels) = preview.draw(script, size, ground).await {
+            while let Some((script, fonts, size, ground)) = next.take() {
+                if let Some(pixels) = preview.draw(script, fonts, size, ground).await {
                     shown.set(Some(ImageSrc::rgba(size.0 as u32, size.1 as u32, pixels)));
                 }
             }

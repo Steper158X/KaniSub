@@ -5,6 +5,7 @@ mod app;
 mod ask;
 mod audio;
 pub mod bench;
+mod carried;
 mod colours;
 mod command;
 mod dialogs;

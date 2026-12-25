@@ -34,3 +34,27 @@ fn ass_as_ffmpeg_takes_it() {
 fn srt_as_ffmpeg_takes_it() {
     same_as(1, Format::Srt, include_str!("data/ffmpeg.srt"));
 }
+
+/// `variable.mkv` of `kanisub-media` with a script and four files attached by
+/// FFmpeg: `box.ttf` twice, once with a name that leads out of its folder,
+/// text that says it is a font, and a note.
+#[test]
+fn files_ffmpeg_attached() {
+    const FILE: &[u8] = include_bytes!("data/attached.mkv");
+    const FONT: &[u8] = include_bytes!("../../kanisub-media/tests/data/box.ttf");
+    let found = matroska::attachments(Cursor::new(FILE), || true).unwrap();
+    assert!(!found.is_cut);
+    let said: Vec<_> = found.files.iter().map(|f| (f.name.as_str(), f.kind.as_str(), f.is_font())).collect();
+    assert_eq!(
+        said,
+        [
+            ("box.ttf", "font/ttf", true),
+            ("..\\..\\box.ttf", "application/x-truetype-font", true),
+            ("broken.ttf", "font/ttf", true),
+            ("note.txt", "text/plain", false)
+        ]
+    );
+    let bytes = |at: usize| found.files[at].read(Cursor::new(FILE)).unwrap();
+    assert!(bytes(0) == FONT && bytes(1) == FONT);
+    assert_eq!(bytes(3).trim_ascii_end(), b"a note");
+}

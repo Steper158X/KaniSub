@@ -423,6 +423,11 @@ fn details(editor: Editor) -> impl IntoElement {
                 .child(row(|| t!("details.colours"), said.into_reactive()));
         }
     }
+    let carried = untracked(|| editor.carried.count());
+    if carried > 0 {
+        let used = move || t!("details.carried_is", count = carried);
+        contents = contents.child(row(|| t!("details.carried"), used.into_reactive()));
+    }
     match video.lacking.get_untracked() {
         Some(Err(missing)) => {
             let why = move || t!("video.no_subtitles", missing = crate::video::missing(missing.clone()));
@@ -766,6 +771,31 @@ fn finish(editor: Editor, answer: Answer<()>) -> impl IntoElement {
     frame(editor, || t!("translate.finish"), 440.0, contents, (|| t!("finish.ok"), ok), vec![cancel(editor)])
 }
 
+/// Files that are in the way of those to write. To leave them is the first
+/// choice: nothing is lost by it.
+fn replace(editor: Editor, folder: String, names: &[String], answer: Answer<bool>) -> impl IntoElement {
+    const SHOWN: usize = 8;
+    let more = names.len().saturating_sub(SHOWN);
+    let mut list = names.iter().take(SHOWN).cloned().collect::<Vec<_>>().join("\n");
+    if more > 0 {
+        list.push_str("\n…");
+    }
+    let count = names.len();
+    let contents = view()
+        .gap(px(12.0))
+        .child(label(move || t!("replace.what", folder = folder.clone(), count = count)))
+        .child(view().p(px(8.0)).border_1().border_color(FIELD_LINE).rounded(px(2.0)).bg(PAPER).child(label(list)));
+    let give = move |replaces: bool| {
+        let answer = answer.clone();
+        move || {
+            answer.give(replaces);
+            editor.modal.set(None);
+        }
+    };
+    let others: Vec<Choice> = vec![(|| t!("replace.replace"), Box::new(give(true))), cancel(editor)];
+    frame(editor, || t!("replace.title"), 460.0, contents, (|| t!("replace.keep"), give(false)), others)
+}
+
 fn tracks(
     editor: Editor,
     name: String,
@@ -917,6 +947,7 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::Tracks { name, tracks: found, purpose, answer } => {
                 tracks(editor, name, found, purpose, answer).into_element()
             }
+            Modal::Replace { folder, names, answer } => replace(editor, folder, &names, answer).into_element(),
             Modal::Taking { name, share, answer } => taking(editor, name, share, answer).into_element(),
             Modal::Linked { linked, missing, answer } => {
                 linked_files(editor, settings, linked, missing, answer).into_element()

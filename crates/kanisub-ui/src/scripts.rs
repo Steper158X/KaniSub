@@ -476,6 +476,7 @@ impl Editor {
         if !is_first {
             self.part_from_media();
         }
+        self.carried.follow_script(self, None);
         self.remember_view();
         let row = self.recall_view(&file);
         file.is_translation |= self.settings.panels.layout.get_untracked() == Layout::Translation;

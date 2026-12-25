@@ -11,6 +11,7 @@ mod stage;
 
 use std::sync::Arc;
 
+use kanisub_core::attachment::Font;
 use kanisub_core::document::{Line, Span};
 
 pub use fonts::families;
@@ -20,8 +21,9 @@ pub use stage::Stage;
 
 /// Draws subtitles.
 pub trait SubtitleRenderer {
-    /// Takes the fonts a script carries: the text of its section of fonts.
-    fn set_fonts(&mut self, fonts: &str);
+    /// Takes the fonts a script carries, which is the text of its section of
+    /// fonts, and those that came with it in a video.
+    fn set_fonts(&mut self, fonts: &str, attached: &[Font]);
     /// Starts again with this script and no lines. It has every section but
     /// those of the lines and the fonts, as ASS.
     fn start(&mut self, script: &str);

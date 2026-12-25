@@ -298,9 +298,11 @@ impl Video {
             old.output.show(false);
         }
         loaded.output.show(true);
+        let place = loaded.place.clone();
         let loaded = Rc::new(loaded);
         let this = Rc::downgrade(&loaded);
         batch(|| {
+            editor.carried.follow_video(editor, place.as_ref());
             self.loaded.set(Some(loaded));
             self.known.set(known);
             self.lacking.set(None);
@@ -360,6 +362,7 @@ impl Video {
         self.next_turn();
         editor.stop_playing();
         batch(|| {
+            editor.carried.follow_video(editor, None);
             self.loaded.set(None);
             self.known.set(Known::at_first(None));
             self.lacking.set(None);
@@ -403,6 +406,17 @@ impl Video {
             self.loaded.with(|loaded| {
                 if let Some(loaded) = loaded {
                     loaded.video.set_script(editor.shown_script());
+                }
+            });
+        });
+        effect(move || {
+            let fonts = editor.carried.fonts();
+            self.loaded.with(|loaded| {
+                if let Some(loaded) = loaded {
+                    match &fonts {
+                        Some(fonts) => loaded.video.set_fonts(fonts.clone()),
+                        None => loaded.video.await_fonts(),
+                    }
                 }
             });
         });
