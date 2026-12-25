@@ -7,19 +7,15 @@ use nsh_core::{
 };
 
 use crate::{
-    audio::audio,
     bench, command,
     dialogs::dialogs,
-    edit_box::edit_box,
     editor::{Dock, Editor, Status},
     find::find_panel,
-    grid::grid,
+    layout::panels,
     menu::{menu_bar, toolbar},
     platform::{files, sound, work},
-    settings::{Layout, Settings},
+    settings::Settings,
     theme::*,
-    translation::translation,
-    video::video,
 };
 
 fn status_line(editor: Editor) -> impl IntoElement {
@@ -75,43 +71,9 @@ fn title(editor: Editor) -> String {
     format!("{}{name} – {}", if editor.dirty.get() { "* " } else { "" }, crate::NAME)
 }
 
-/// The picture and what is about the active line, over the lines.
-fn panels(editor: Editor, settings: Settings, is_translating: bool) -> impl IntoElement {
-    let line = view().flex_1().min_w(px(0.0));
-    let line = if is_translating {
-        line.child(translation(editor, settings))
-    } else {
-        line.child(audio(editor)).child(edit_box(editor, settings))
-    };
-    // Half of a usual window's height, as wide as the picture needs on the
-    // left. The original text takes its room from the grid.
-    let least = move || if !is_translating && settings.show_original.get() { 450.0 } else { 340.0 };
-    view()
-        .flex_1()
-        .min_w(px(0.0))
-        .child(
-            view()
-                .h(relative(if is_translating { 0.4 } else { 0.5 }))
-                .min_h(move || px(if is_translating { 230.0 } else { least() }))
-                .flex_none()
-                .flex_row()
-                .child(
-                    view()
-                        .w(relative(if is_translating { 0.35 } else { 0.42 }))
-                        .flex_none()
-                        .border_r_1()
-                        .border_color(LINE)
-                        .child(video(editor)),
-                )
-                .child(line),
-        )
-        .child(grid(editor, settings, is_translating))
-}
-
 fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
     command::bind(editor);
     let docked = move |dock: Dock| when(move || editor.find.get() == Some(dock), move || find_panel(editor, dock));
-    let is_translating = computed(move || settings.layout.get() == Layout::Translation);
     view()
         .flex_1()
         .bg(WINDOW)
@@ -123,7 +85,7 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
                 .flex_1()
                 .min_h(px(0.0))
                 .flex_row()
-                .child(dynamic(move || panels(editor, settings, is_translating.get())))
+                .child(dynamic(move || panels(editor, settings, settings.panels.layout.get())))
                 .child(docked(Dock::Right)),
         )
         .child(docked(Dock::Bottom))

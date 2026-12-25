@@ -19,12 +19,12 @@ use nsh_core::prelude::*;
 use crate::{
     ask::question,
     editor::{Editor, Modal, Status},
+    layout::Layout,
     platform::{
         files::{self, Opened, Place},
         settings, sound, work,
     },
     recovery::Copy,
-    settings::Layout,
 };
 
 /// The extensions of the scripts KaniSub reads.
@@ -407,12 +407,15 @@ impl Editor {
         if let Some(copy) = &copy {
             file.origin.clone_from(&copy.origin);
         }
-        file.is_translation |= self.settings.layout.get_untracked() == Layout::Translation;
+        self.remember_view();
+        let row = self.recall_view(&file);
+        file.is_translation |= self.settings.panels.layout.get_untracked() == Layout::Translation;
         batch(|| {
             self.styles.set(script.styles().into_iter().map(|style| style.name.into()).collect());
             if script.is_empty() {
                 script.insert(0, [edit::first_line()]);
             }
+            let row = row.min(script.len() - 1);
             let mut history = History::new(script);
             let revision = history.revision();
             self.history.update(|now| std::mem::swap(now, &mut history));
@@ -424,7 +427,7 @@ impl Editor {
             });
             self.saved.set(copy.is_none().then_some(revision));
             self.dirty.set(copy.is_some());
-            self.selection.set(Selection::at(0));
+            self.selection.set(Selection::at(row));
             self.opened.update(|n| *n += 1);
             self.keeper.opened(&file, revision, copy);
             self.file.set(file);
@@ -448,6 +451,7 @@ impl Editor {
     pub fn forget_recent(self) {
         self.recent.set(Vec::new());
         self.keep_recent();
+        Editor::forget_views();
     }
 
     fn keep_recent(self) {
@@ -678,7 +682,7 @@ impl Editor {
                 }
             }
             self.file.update(|file| (file.is_translation, file.has_original) = (false, false));
-            self.settings.layout.set(Layout::Full);
+            self.choose_layout(Layout::Full);
             self.status.set(Status::Finished);
         });
     }
@@ -697,6 +701,7 @@ impl Editor {
     // --- Leaving ---
 
     pub fn quit(self) {
+        self.remember_view();
         // A browser lets a page go only when it is told at once.
         if !self.dirty.get_untracked() && !self.saving.get_untracked() && !untracked(|| self.keeper.is_on()) {
             return nsh_core::element::desktop::quit();

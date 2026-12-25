@@ -19,7 +19,8 @@ use crate::{
     editor::Editor,
     grid::Column,
     icons::{Icon, icon},
-    settings::{LANGUAGES, Layout, Settings, Tags, choose_language, language},
+    layout::Layout,
+    settings::{LANGUAGES, Settings, Tags, choose_language, language},
     theme::{self, *},
     translation::Translate,
     widgets::{divider, icon_button, popup},
@@ -176,8 +177,6 @@ const TOOLS: &[Entry] = &[
     Do(Preferences),
 ];
 const ORIGINAL: &[Entry] = &[Do(Command::Translate(Translate::FromFile)), Do(Command::Translate(Translate::FromText))];
-/// The ways to lay out the window.
-const LAYOUTS: &[Layout] = &[Layout::Full, Layout::Translation];
 const HELP: &[Entry] = &[Do(About)];
 /// About the selected lines, in the order of Aegisub's.
 const LINES: &[Entry] = &[
@@ -530,9 +529,9 @@ fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
             }
         })
         .trigger(title(move || t!("menu.view")));
-    for layout in LAYOUTS {
-        let choose = Arrange(*layout);
-        let is_on = move || settings.layout.get() == *layout;
+    for (layout, _) in Layout::ALL {
+        let choose = Arrange(layout);
+        let is_on = move || settings.panels.layout.get() == layout;
         menu = menu.child(option(move || choose.label(), is_on, move || choose.run(editor)));
     }
     menu.child(separator())
@@ -616,7 +615,7 @@ mod tests {
     #[test]
     fn every_command_shown_has_a_name() {
         let menus = [FILE, EDIT, SUBTITLE, TIMING, AUDIO_MENU, VIDEO_MENU, TOOLS, HELP, LINES];
-        let layouts = LAYOUTS.iter().map(|layout| Arrange(*layout));
+        let layouts = Layout::ALL.iter().map(|(layout, _)| Arrange(*layout));
         let shown = menus.into_iter().flat_map(commands).chain(layouts).chain(TOOLBAR.iter().copied().flatten());
         for command in shown {
             assert!(Command::ALL.iter().any(|(named, _)| *named == command), "{command:?}");

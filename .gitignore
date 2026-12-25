@@ -1,3 +1,4 @@
 .tools/
 target/
 .nsh/
+__pycache__/
