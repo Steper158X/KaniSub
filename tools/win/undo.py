@@ -48,9 +48,9 @@ def spelling(app):
 
 def word(app):
     """The first suggestion of the menu over a word."""
-    app.key("down", "down")
+    app.click(700, 554)
     app.click(785, 326, "right")
-    app.key("enter", wait=.4)
+    app.key("down", "enter", wait=.4)
 
 
 TOOLS = {"find": find, "shift": shift, "select": select, "post": post, "spelling": spelling, "word": word}
