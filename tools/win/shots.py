@@ -95,12 +95,41 @@ def style(app, shot):
     shot("colour", .6)
 
 
-SHOTS = {"styles": styles, "style": style, "find": find, "shift": shift, "select": select, "post": post, "spelling": spelling, "word": word}
+def encoded(data):
+    """As a script carries a file: three bytes in four characters, 80 in a line."""
+    out = []
+    for at in range(0, len(data), 3):
+        part = data[at:at + 3]
+        n = int.from_bytes(part.ljust(3, b"\0"), "big")
+        out += [chr((n >> 18 - 6 * k & 63) + 33) for k in range(len(part) + 1)]
+    return "\n".join("".join(out[at:at + 80]) for at in range(0, len(out), 80))
+
+
+def carrying():
+    """The sample with files in it."""
+    path = OUT / "carrying.ass"
+    box = (ROOT / "crates/kanisub-media/tests/data/box.ttf").read_bytes()
+    files = f"[Fonts]\nfontname: box_0.ttf\n{encoded(box)}\n\n[Graphics]\nfilename: ป้ายร้าน.png\n{encoded(bytes(48_000))}\n\n[Events]"
+    path.write_text(script().read_text("utf-8-sig").replace("[Events]", files), "utf-8-sig")
+    return path
+
+
+def attachments(app, shot):
+    menu(app, "file", *["down"] * ATTACHMENTS, wait=.6)
+    app.key("end", "shift+up")
+    shot("attachments")
+
+
+ATTACHMENTS = 9
+ATTACHED = ROOT / "crates/kanisub-core/tests/data/attached.mkv"
+SHOTS = {"attachments": attachments, "styles": styles, "style": style, "find": find, "shift": shift, "select": select, "post": post, "spelling": spelling, "word": word}
 
 
 def one(work, language, theme, size=(1600, 900), name="", **settings):
     of = f"{language}-{theme}{name}"
     files = [script(), *([VIDEO] if work == "style" and VIDEO.exists() else [])]
+    if work == "attachments":
+        files = [carrying(), ATTACHED]
     with App(f"{work}-{of}", *files, language=language, theme=theme, size=size, **settings) as app:
         SHOTS[work](app, lambda what, wait=.4: app.shot(f"p/{what}-{of}.png", wait))
 
@@ -112,5 +141,7 @@ if __name__ == "__main__":
         jobs = [pool.submit(one, work, *look) for work in works for look in (("en", "light"), ("th", "dark"), ("en", "dark"), ("th", "light"))]
         jobs += [pool.submit(one, "find", language, "light", (1280, 720), "-1280", find_at_bottom=bottom) for language, bottom in (("th", False), ("en", True)) if "find" in works]
         jobs += [pool.submit(one, "style", language, "dark", (1280, 720), "-1280") for language in ("th", "en") if "style" in works]
+        small = [work for work in ("attachments",) if work in works]
+        jobs += [pool.submit(one, work, language, theme, (1280, 720), "-1280") for work in small for language in ("th", "en") for theme in ("light", "dark")]
         for job in jobs:
             job.result()

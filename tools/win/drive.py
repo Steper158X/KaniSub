@@ -1,22 +1,27 @@
-"""Starts KaniSub behind the other windows and uses it as the keyboard and the
-mouse do, for screenshots and checks. It only ever touches the program it started.
+"""Starts KaniSub on a desktop of its own that is never shown, and uses it as the
+keyboard and the mouse do, for screenshots and checks. It only ever touches the
+program it started.
 
     with App("name", files, language="th", theme="dark") as app:
         app.key("ctrl+h"); app.type("text"); app.shot("find.png")
 """
 import ctypes
 import json
+import msvcrt
 import os
 import pathlib
 import shutil
 import subprocess
+import threading
 import time
 from ctypes import wintypes
 
 import win32api
 import win32con
+import win32event
 import win32gui
 import win32process
+import win32service
 import win32ui
 from PIL import Image
 
@@ -27,19 +32,52 @@ user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
 KEYS = {"enter": 0x0D, "escape": 0x1B, "tab": 0x09, "space": 0x20, "home": 0x24, "end": 0x23, "left": 0x25, "up": 0x26,
         "right": 0x27, "down": 0x28, "pageup": 0x21, "pagedown": 0x22, "delete": 0x2E, "backspace": 0x08, "insert": 0x2D,
         **{f"f{n}": 0x6F + n for n in range(1, 13)}}
+DESKTOP = "kanisub-drive"
+desktops = threading.local()
+
+
+def enter():
+    """Each thread sees and reaches only the windows of its desktop."""
+    if not hasattr(desktops, "own"):
+        desktops.own = win32service.CreateDesktop(DESKTOP, 0, win32con.MAXIMUM_ALLOWED, None)
+        desktops.own.SetThreadDesktop()
+
+
+class Hidden:
+    """A program there, with what `subprocess.Popen` offers of it. That one knows no desktops."""
+
+    def __init__(self, line, env, log):
+        start, out = win32process.STARTUPINFO(), msvcrt.get_osfhandle(log.fileno())
+        os.set_handle_inheritable(out, True)
+        start.lpDesktop, start.dwFlags = DESKTOP, win32con.STARTF_USESTDHANDLES
+        start.hStdInput, start.hStdOutput, start.hStdError = 0, out, out
+        self.handle, _, self.pid, _ = win32process.CreateProcess(
+            None, subprocess.list2cmdline(line), None, None, True, win32con.CREATE_UNICODE_ENVIRONMENT, env, None, start)
+
+    def poll(self):
+        code = win32process.GetExitCodeProcess(self.handle)
+        return None if code == win32con.STILL_ACTIVE else code
+
+    def kill(self):
+        if self.poll() is None:
+            win32process.TerminateProcess(self.handle, 1)
+
+    def wait(self):
+        win32event.WaitForSingleObject(self.handle, 10_000)
 
 
 class App:
     def __init__(self, name, *files, exe=ROOT / "target/quick/kanisub.exe", size=(1600, 900), **settings):
+        enter()
         data = OUT / f"data-{name}"
         shutil.rmtree(data, ignore_errors=True)
         data.mkdir(parents=True)
         kept = {"language": "en", "theme": "light"} | {k: v if isinstance(v, str) else json.dumps(v) for k, v in settings.items()}
         (data / "storage.json").write_text(json.dumps(kept, ensure_ascii=False), "utf-8")
-        env = os.environ | {"KANISUB_DATA": str(data), "KANISUB_BACKGROUND": "1", "KANISUB_AUDIO": "nowhere", "RUST_LOG": "info",
+        env = dict(os.environ) | {"KANISUB_DATA": str(data), "KANISUB_BACKGROUND": "1", "KANISUB_AUDIO": "nowhere", "RUST_LOG": "info",
                             "KANISUB_FFMPEG": str(ROOT / ".tools/ffmpeg/bin"), "KANISUB_LIBASS": str(ROOT / ".tools/libass/bin")}
         self.data, self.log = data, open(OUT / f"{name}.log", "wb")
-        self.p = subprocess.Popen([str(exe), *map(str, files)], env=env, stdout=self.log, stderr=self.log)
+        self.p = Hidden([str(exe), *map(str, files)], env, self.log)
         end = time.time() + 20
         # Windows can lay one of its own for the input language over a program.
         while not (found := [h for h in self.windows() if win32gui.GetWindowText(h).endswith("KaniSub")]):

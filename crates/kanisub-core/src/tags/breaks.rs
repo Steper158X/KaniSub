@@ -20,6 +20,8 @@ const LAST_RESORT: f64 = 10.0;
 /// room more in one row than in the other is 0.005.
 /// A space stands between two parts of a sentence.
 const NO_SPACE: f64 = 0.06;
+/// So does what a word that begins one stands before.
+const CLAUSE: f64 = 0.03;
 const UNLIKELY: f64 = 0.04;
 /// The word may go on past what the dictionary does not know.
 const UNKNOWN: f64 = 0.3;
@@ -71,6 +73,8 @@ const LEAD: [&str; 44] = [
     "หลาย",
     "ช่าง",
 ];
+/// Those of them that begin a part of a sentence.
+const BEGIN: [&str; 14] = ["ที่", "ซึ่ง", "และ", "แต่", "หรือ", "ว่า", "เพราะ", "ถ้า", "หาก", "เมื่อ", "กับ", "จาก", "โดย", "เพื่อ"];
 const TRAIL: [&str; 27] = [
     "นะ",
     "ครับ",
@@ -158,7 +162,12 @@ fn places(seen: &str, raw: &[usize], user: &UserWords, has_thai: bool) -> Vec<Pl
             continue;
         }
         let has_space = trimmed.len() < before.len();
-        let mut cost = if has_space { 0.0 } else { NO_SPACE };
+        let word = &seen[piece.start..piece.end];
+        let mut cost = match has_space {
+            true => 0.0,
+            false if BEGIN.contains(&word) => CLAUSE,
+            false => NO_SPACE,
+        };
         let of_name = |c: char| is_latin(c) || c.is_ascii_digit();
         if has_thai && of_name(last) && of_name(next) {
             cost += LAST_RESORT;
@@ -173,7 +182,7 @@ fn places(seen: &str, raw: &[usize], user: &UserWords, has_thai: bool) -> Vec<Pl
             }
         }
         let before = pieces[..index].iter().rfind(|piece| piece.is_word).map(|piece| &seen[piece.start..piece.end]);
-        if before.is_some_and(|word| LEAD.contains(&word)) || TRAIL.contains(&&seen[piece.start..piece.end]) {
+        if before.is_some_and(|word| LEAD.contains(&word)) || TRAIL.contains(&word) {
             cost += UNLIKELY;
         }
         let spaces = seen[trimmed.len()..piece.start].char_indices().map(|(at, space)| {

@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use kanisub_core::attachment::Font;
 use kanisub_core::document::{Document, Line, Span};
+use kanisub_core::script::Text;
 
 use super::{Layer, SubtitleRenderer, fonts::Families};
 
@@ -54,9 +55,9 @@ impl Stage {
     pub fn set_script(&mut self, script: Document) {
         if !script.same_script(&self.script) {
             self.restyled = true;
-            let fonts = carried(&script);
-            if fonts != carried(&self.script) {
-                self.renderer.set_fonts(&fonts, &self.attached);
+            // Those that did not change share their text: nothing is compared.
+            if !fonts_of(&script).eq(fonts_of(&self.script)) {
+                self.renderer.set_fonts(&carried(&script), &self.attached);
                 self.found.clear();
             }
         }
@@ -138,10 +139,13 @@ impl Stage {
     }
 }
 
+pub(super) fn fonts_of(script: &Document) -> impl Iterator<Item = &Text> {
+    script.sections().filter(|section| section.is("Fonts")).map(|section| &section.text)
+}
+
 /// The fonts in a script, as it has them.
 pub(super) fn carried(script: &Document) -> String {
-    let sections = script.sections().filter(|section| section.is("Fonts"));
-    sections.map(|section| section.text.as_str()).collect()
+    fonts_of(script).map(|text| text.as_str()).collect()
 }
 
 /// The script without its lines, and as ASS.

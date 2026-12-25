@@ -3,6 +3,7 @@
 
 mod app;
 mod ask;
+mod attachments;
 mod audio;
 pub mod bench;
 mod carried;
@@ -27,6 +28,7 @@ mod post;
 mod preferences;
 mod properties;
 mod recovery;
+mod rows;
 mod scripts;
 mod select;
 mod settings;

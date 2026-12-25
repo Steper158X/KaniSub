@@ -9,7 +9,7 @@ use kanisub_core::style::Style;
 use kanisub_core::width;
 
 use super::libass::Ink;
-use super::stage::{carried, header};
+use super::stage::{carried, fonts_of, header};
 use super::{Libass, SubtitleRenderer, families};
 use crate::missing::Missing;
 
@@ -69,9 +69,8 @@ impl Ruler {
         if same && same_attached && size == self.size {
             return false;
         }
-        let fonts = carried(script);
-        if !same_attached || fonts != carried(&self.script) {
-            self.libass.set_fonts(&fonts, attached);
+        if !same_attached || !fonts_of(script).eq(fonts_of(&self.script)) {
+            self.libass.set_fonts(&carried(script), attached);
             self.found.clear();
         }
         self.script = script.without_lines();

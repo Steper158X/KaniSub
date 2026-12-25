@@ -32,6 +32,16 @@ pub enum Found {
     Missing(String),
 }
 
+/// Why a file was not taken.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Unread {
+    TooLarge,
+    Empty,
+    /// It is of another kind than its name says.
+    Other,
+    Why(String),
+}
+
 /// A name for files with one of these extensions.
 pub type Kind = (String, Vec<&'static str>);
 
@@ -45,7 +55,7 @@ mod here {
 
     use nsh_core::prelude::*;
 
-    use super::{Found, Kind, Opened, Picked, Place};
+    use super::{Found, Kind, Opened, Picked, Place, Unread};
     use crate::platform::work;
 
     /// Files have a place, and can be read bit by bit.
@@ -65,6 +75,11 @@ mod here {
 
         pub fn name(&self) -> String {
             self.0.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+        }
+
+        /// The folder it is in.
+        pub(crate) fn folder(&self) -> Option<Self> {
+            self.0.parent().map(|folder| Place(folder.to_owned()))
         }
 
         pub(crate) fn path(&self) -> &Path {
@@ -194,6 +209,23 @@ mod here {
     /// bit.
     pub async fn pick(kinds: Vec<Kind>) -> Result<Option<Place>, String> {
         Ok(dialog(kinds).open_file().await?.map(Place))
+    }
+
+    /// Asks for files and reads those that have no more than `most` bytes.
+    pub async fn pick_many(kinds: Vec<Kind>, most: u64) -> Result<Vec<(String, Result<Vec<u8>, Unread>)>, String> {
+        let paths = dialog(kinds).open_files().await?;
+        let read = move || {
+            let one = |path: PathBuf| {
+                let bytes = match fs::metadata(&path) {
+                    Ok(file) if file.len() > most => Err(Unread::TooLarge),
+                    Ok(_) => fs::read(&path).map_err(|error| Unread::Why(failed(error))),
+                    Err(error) => Err(Unread::Why(failed(error))),
+                };
+                (Place(path).name(), bytes)
+            };
+            paths.into_iter().map(one).collect()
+        };
+        work::run(read).await.ok_or_else(|| "the files could not be read".to_owned())
     }
 
     /// Asks for a folder, starting `near` a file.
@@ -356,7 +388,7 @@ mod here {
         prelude::*,
     };
 
-    use super::{Found, Kind, Opened, Picked, Place};
+    use super::{Found, Kind, Opened, Picked, Place, Unread};
 
     pub const HAVE_PLACES: bool = false;
 
@@ -374,6 +406,10 @@ mod here {
 
         pub fn name(&self) -> String {
             match self.0 {}
+        }
+
+        pub(crate) fn folder(&self) -> Option<Self> {
+            None
         }
 
         pub fn has_one_of(&self, _: &[&str]) -> bool {
@@ -446,6 +482,17 @@ mod here {
         Ok(None)
     }
 
+    pub async fn pick_many(kinds: Vec<Kind>, most: u64) -> Result<Vec<(String, Result<Vec<u8>, Unread>)>, String> {
+        let kinds = kinds.into_iter().map(|(name, extensions)| FileFilter::new(name, extensions));
+        let request = kinds.fold(FilePickRequest::new(true, 100), FilePickRequest::filter);
+        let picked = pick_files(request).await;
+        let one = |file: &PickedFile| {
+            let is_large = file.data.len() as u64 > most;
+            (file.name.clone(), if is_large { Err(Unread::TooLarge) } else { Ok(file.data.to_vec()) })
+        };
+        Ok(picked.iter().map(one).collect())
+    }
+
     pub async fn pick_folder(_: Option<&Place>) -> Result<Option<Place>, String> {
         Ok(None)
     }
@@ -492,7 +539,7 @@ mod here {
 
 pub use here::{
     HAVE_PLACES, aegisubs_hotkeys, aegisubs_styles, ask_where, at_start, delete, dropped, dropped_place, find,
-    open_or_find, pick, pick_folder, place_at_start, read, read_if_there, with_file, write,
+    open_or_find, pick, pick_folder, pick_many, place_at_start, read, read_if_there, with_file, write,
 };
 
 /// Asks for a file and reads it.

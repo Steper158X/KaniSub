@@ -21,7 +21,7 @@ use crate::{
     editor::{Editor, Modal, Status},
     platform::{
         export::{self, Contents, Item, Written},
-        files::{self, Place},
+        files::{self, HAVE_PLACES, Place},
         work,
     },
     tracks,
@@ -201,30 +201,53 @@ impl Editor {
         let items = Item::list(fonts.collect());
         let near = carriers.first().map(|carrier| carrier.place.clone());
         work::start(async move {
-            self.save_into_folder(near, items).await;
+            match self.put_into_folder(near, items, None).await {
+                Some(Ok((folder, written))) => self.status.set(Status::Exported(folder, written)),
+                Some(Err(error)) => self.status.set(Status::Failed(error.into())),
+                None => {}
+            }
         });
     }
 
-    /// Asks for a folder and writes files into it. What is there is replaced
-    /// only when the user says so.
-    pub async fn save_into_folder(self, near: Option<Place>, items: Vec<Item>) {
+    /// Writes files into a folder the user picks, or one where they say. What
+    /// is there is replaced only when they say so. `back` is the dialog this
+    /// comes from. Gives the folder's name; `None` when nothing was picked.
+    pub async fn put_into_folder(
+        self,
+        near: Option<Place>,
+        mut items: Vec<Item>,
+        back: Option<Modal>,
+    ) -> Option<Result<(String, Written), String>> {
+        if !HAVE_PLACES {
+            return Some(Ok((t!("export.downloads"), export::download(items).await)));
+        }
+        if let [item] = &items[..] {
+            let asked =
+                files::ask_where(item.name().to_owned(), near.as_ref(), vec![(t!("file.any"), vec!["*"])]).await;
+            let place = match asked {
+                Ok(place) => place?.1?,
+                Err(error) => return Some(Err(error)),
+            };
+            let folder = place.folder().map_or_else(String::new, |folder| folder.name());
+            return Some(Ok((folder, export::write_at(place, items.remove(0)).await)));
+        }
         let folder = match files::pick_folder(near.as_ref()).await {
-            Ok(Some(folder)) => folder,
-            Ok(None) => return,
-            Err(error) => return self.status.set(Status::Failed(error.into())),
+            Ok(folder) => folder?,
+            Err(error) => return Some(Err(error)),
         };
         let items = Arc::new(items);
         let names = export::in_the_way(folder.clone(), items.clone()).await;
         let mut replaces = false;
         if !names.is_empty() {
             let of = folder.name();
-            match self.ask(move |answer| Modal::Replace { folder: of, names, answer }).await {
-                Some(answer) => replaces = answer,
-                None => return,
+            let answer = self.ask(move |answer| Modal::Replace { folder: of, names, answer }).await;
+            if back.is_some() {
+                self.modal.set(back);
             }
+            replaces = answer?;
         }
         let written = export::write(folder.clone(), items, replaces).await;
-        self.status.set(Status::Exported(folder.name(), written));
+        Some(Ok((folder.name(), written)))
     }
 }
 

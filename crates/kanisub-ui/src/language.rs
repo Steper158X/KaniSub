@@ -99,6 +99,7 @@ fn every() -> Vec<Modal> {
         Modal::Tracks { name: "a.mks".to_owned(), tracks: tracks(), purpose: Purpose::Script, answer: question().0 },
         Modal::Taking { name: "a.mks".to_owned(), share: signal(40), answer: question().0 },
         Modal::Properties,
+        Modal::Attachments,
         Modal::Replace { folder: "b".to_owned(), names: vec!["c.ttf".to_owned()], answer: question().0 },
         Modal::Style(Editing { list: List::Script, at: Some(0), style: Style::default() }),
         Modal::NewStorage,
@@ -135,9 +136,10 @@ fn number(modal: &Modal) -> usize {
         Modal::AskStyles(..) => 18,
         Modal::ImportStyles { .. } => 19,
         Modal::Replace { .. } => 20,
+        Modal::Attachments => 21,
     }
 }
-const DIALOGS: usize = 21;
+const DIALOGS: usize = 22;
 
 /// Something of each kind that says more than its own words.
 fn statuses() -> Vec<Status> {
@@ -228,7 +230,7 @@ fn left_over(app: &Headless, old: &Texts, now: &Texts) -> Vec<String> {
     let is_old = |said: &str| {
         let differ = |(key, text): (&String, &String)| {
             // A style and a key have these names in any language.
-            !["language.name", "encoding.default", "styles.delete"].contains(&key.as_str())
+            !["language.name", "encoding.default", "styles.delete", "attachments.delete"].contains(&key.as_str())
                 && now[key] != *text
                 && has_words(text)
                 && is_of(said, text)

@@ -18,6 +18,7 @@ use nsh_core::{keymap::When, prelude::*};
 
 use crate::{
     ask::Answer,
+    attachments::attachments,
     editor::{Editor, Modal},
     linked::{Linked, Source},
     platform::files::Place,
@@ -935,6 +936,7 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::BlankVideo => blank_video(editor).into_element(),
             Modal::Details => details(editor).into_element(),
             Modal::Properties => properties(editor).into_element(),
+            Modal::Attachments => attachments(editor).into_element(),
             Modal::Style(editing) => style_editor(editor, editing).into_element(),
             Modal::NewStorage => styles::new_storage(editor).into_element(),
             Modal::AskStyles(ask, answer) => styles::ask(editor, ask, answer).into_element(),

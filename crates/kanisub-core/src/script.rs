@@ -5,7 +5,10 @@
 //! anything else. Every section is kept as it was written, and a change
 //! rewrites only the row it is about.
 
-use std::ops::Range;
+use std::{
+    ops::{Deref, DerefMut, Range},
+    sync::Arc,
+};
 
 use crate::{
     ass,
@@ -22,7 +25,38 @@ pub struct Section {
     /// The heading's row; empty for rows before the first heading.
     pub heading: String,
     /// The rows below it, each ending in `\n`.
-    pub text: String,
+    pub text: Text,
+}
+
+/// The text of a section. Copies share it until one changes: fonts in a script
+/// are megabytes, and every step of the history is a copy.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Text(Arc<String>);
+
+impl Deref for Text {
+    type Target = String;
+
+    fn deref(&self) -> &String {
+        &self.0
+    }
+}
+
+impl DerefMut for Text {
+    fn deref_mut(&mut self) -> &mut String {
+        Arc::make_mut(&mut self.0)
+    }
+}
+
+impl From<String> for Text {
+    fn from(text: String) -> Self {
+        Text(Arc::new(text))
+    }
+}
+
+impl std::fmt::Display for Text {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
 }
 
 impl Section {
@@ -37,7 +71,7 @@ impl Section {
     }
 
     /// The bytes of each row, without its line end.
-    fn rows(&self) -> impl Iterator<Item = Range<usize>> {
+    pub(crate) fn rows(&self) -> impl Iterator<Item = Range<usize>> {
         let mut at = 0;
         self.text.split_inclusive('\n').map(move |row| {
             let start = at;
@@ -48,7 +82,7 @@ impl Section {
 
     /// Where a row goes that is added at the end: before the blank rows that
     /// part this section from the next.
-    fn end(&self) -> usize {
+    pub(crate) fn end(&self) -> usize {
         let end = self.rows().filter(|row| !self.text[row.clone()].trim().is_empty()).last();
         end.map_or(0, |row| (row.end + 1).min(self.text.len()))
     }
@@ -58,7 +92,8 @@ impl Section {
     }
 
     fn remove(&mut self, row: Range<usize>) {
-        self.text.replace_range(row.start..(row.end + 1).min(self.text.len()), "");
+        let end = (row.end + 1).min(self.text.len());
+        self.text.replace_range(row.start..end, "");
     }
 
     /// The row and value of each `key: value` with this key.
@@ -107,7 +142,8 @@ impl Frame {
 
     /// About how many bytes `other` does not have.
     pub fn weight(&self, other: &Frame) -> usize {
-        if self == other { 0 } else { self.sections().map(|section| section.text.len()).sum() }
+        let is_shared = |section: &&Section| other.sections().any(|other| Arc::ptr_eq(&section.text.0, &other.text.0));
+        self.sections().filter(|section| !is_shared(section)).map(|section| section.text.len()).sum()
     }
 
     fn section_mut(&mut self, wanted: impl Fn(&Section) -> bool) -> Option<&mut Section> {
@@ -115,7 +151,7 @@ impl Frame {
     }
 
     /// The section `name`, made when the file has none.
-    fn section(&mut self, name: &str) -> &mut Section {
+    pub(crate) fn section(&mut self, name: &str) -> &mut Section {
         if !self.sections().any(|section| section.is(name)) {
             // A blank row parts it from the section before.
             if let Some(last) = self.before.last_mut()
@@ -125,7 +161,7 @@ impl Frame {
             }
             let text = if name.ends_with("Styles") { format!("{}\n\n", style::FORMAT) } else { "\n".into() };
             let at = if name == "Script Info" { 0 } else { self.before.len() };
-            self.before.insert(at, Section { heading: format!("[{name}]"), text });
+            self.before.insert(at, Section { heading: format!("[{name}]"), text: text.into() });
         }
         self.section_mut(|section| section.is(name)).expect("it was just made")
     }
@@ -271,7 +307,7 @@ impl Document {
                 text.push('\n');
             }
             drop(rows);
-            *section = Section { heading: "[V4+ Styles]".into(), text };
+            *section = Section { heading: "[V4+ Styles]".into(), text: text.into() };
         }
         if marked {
             // The mark is no layer.

@@ -28,6 +28,10 @@ impl Item {
         let names = attachment::safe_names(files.iter().map(|(name, _)| name.as_str()));
         std::iter::zip(names, files).map(|(name, (_, from))| Item { name, from }).collect()
     }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
 }
 
 /// What came of writing files.
@@ -92,6 +96,21 @@ mod here {
                 return Ok(false);
             }
         }
+    }
+
+    /// Writes a file where the user said, who was asked about one there.
+    pub async fn write_at(place: Place, item: Item) -> Written {
+        let failed = |item: Item| Written { failed: vec![(item.name, String::new())], ..Written::default() };
+        let name = place.name();
+        match place.folder() {
+            Some(folder) if !name.is_empty() => write(folder, Arc::new(vec![Item { name, ..item }]), true).await,
+            _ => failed(item),
+        }
+    }
+
+    /// Only a browser has downloads.
+    pub async fn download(_: Vec<Item>) -> Written {
+        Written::default()
     }
 
     /// Those that would replace something else in the folder.
@@ -174,6 +193,37 @@ mod here {
 mod here {
     use super::*;
 
+    /// The browser puts each with the downloads, under a name that is free.
+    pub async fn download(items: Vec<Item>) -> Written {
+        let mut written = Written::default();
+        for item in items {
+            let Contents::Bytes(bytes) = &item.from else { continue };
+            let args = serde_json::json!({ "name": item.name, "base64": base64(bytes) });
+            match nsh_core::prelude::host_call("file.save", args).await {
+                Ok(_) => written.written += 1,
+                Err(error) => written.failed.push((item.name, error.to_string())),
+            }
+        }
+        written
+    }
+
+    fn base64(bytes: &[u8]) -> String {
+        const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+        for part in bytes.chunks(3) {
+            let bits = part.iter().chain(&[0, 0]).take(3).fold(0, |bits, byte| bits << 8 | u32::from(*byte));
+            for n in 0..4 {
+                let is_there = n <= part.len();
+                out.push(if is_there { char::from(LETTERS[(bits >> (18 - 6 * n) & 63) as usize]) } else { '=' });
+            }
+        }
+        out
+    }
+
+    pub async fn write_at(_: Place, _: Item) -> Written {
+        Written::default()
+    }
+
     pub async fn in_the_way(_: Place, _: Arc<Vec<Item>>) -> Vec<String> {
         Vec::new()
     }
@@ -183,4 +233,4 @@ mod here {
     }
 }
 
-pub use here::{in_the_way, write};
+pub use here::{download, in_the_way, write, write_at};

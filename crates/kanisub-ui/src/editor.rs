@@ -22,6 +22,7 @@ use nsh_core::{element::SignalEquals, prelude::*};
 
 use crate::{
     ask::Answer,
+    attachments::Attaching,
     audio::{Audio, Stage},
     carried::Carried,
     find::Finding,
@@ -168,6 +169,8 @@ pub enum Modal {
     Details,
     /// Of the script.
     Properties,
+    /// The files in it.
+    Attachments,
     /// Unsaved changes would be lost.
     Discard(Answer<Discard>),
     /// A style, to change it or to make one.
@@ -269,6 +272,7 @@ pub struct Editor {
     pub audio: Audio,
     pub video: Video,
     pub carried: Carried,
+    pub attaching: Attaching,
     /// Playing stops here: the end of the line being played.
     until: Signal<Option<i32>>,
     /// What had the keyboard last, to give it back after a dialog.
@@ -371,6 +375,7 @@ impl Editor {
             audio: Audio::new(),
             video: Video::new(),
             carried: Carried::new(),
+            attaching: Attaching::new(),
             until: signal(None),
             last_place: signal(Place::Text),
             keyboard: signal(None),
