@@ -397,6 +397,7 @@ F-1 → F-2 → M-1 → M-2 → M-3 → M-5 ─→ M-6 ─┐
 - **ทำหลัง**: R-3
 - **ดูใน Aegisub**: `src/visual_tool.cpp`, `src/visual_tool_drag.cpp`, `src/visual_tool_vector_clip.cpp`
 - **เสร็จเมื่อ**: tag ที่ได้ตรงกับ Aegisub เมื่อทำท่าเดียวกัน
+- **ผล**: [visual-typesetting.md](decisions/visual-typesetting.md)
 
 ### T-2 Resample และ matrix ⇄
 

@@ -152,6 +152,40 @@ def undo(name):
     return is_good
 
 
+def escape():
+    """A drag that is given up, and the other buttons, leave the file as it was."""
+    app, path = use("drag", look="-escape")
+    with app:
+        before = path.read_bytes()
+        hand = Hand(app, (1600, 900), 2)
+        app.key("escape", wait=.3)
+        app.mouse(0x202, *hand.at(960, 480))
+        # The middle button moves the picture; the right one opens a menu.
+        x, y = hand.at(300, 200)
+        for message, held, dx in ((0x207, 16, 0), (0x200, 16, 60), (0x208, 0, 60)):
+            app.mouse(message, x + dx, y, held)
+        app.shot("v/panned.png", .3)
+        hand.click(300, 200, button="right")
+        app.shot("v/menu.png", .4)
+        app.key("escape", wait=.3)
+        app.key("ctrl+s", wait=.5)
+        is_good = before == path.read_bytes()
+    print("good" if is_good else "BAD ", "a drag that is given up")
+    return is_good
+
+
+def help_page(language, theme):
+    with App(f"visual-help-{language}", files()[1], VIDEO, size=(1280, 720), language=language, theme=theme) as app:
+        time.sleep(.5)
+        app.click(16, 277 - 32)
+        app.shot(f"v/help-{language}-{theme}.png", .5)
+
+
+def hidden(language, theme):
+    with App(f"visual-hidden-{language}", files()[1], VIDEO, size=(1280, 720), language=language, theme=theme, visual_bar=False) as app:
+        app.shot(f"v/hidden-{language}-{theme}.png", .8)
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     wanted = sys.argv[1:] or ["shots", "undo"]
@@ -160,10 +194,11 @@ if __name__ == "__main__":
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         jobs = []
         if "undo" in wanted:
-            jobs += [pool.submit(undo, name) for name in TOOLS]
+            jobs += [pool.submit(undo, name) for name in TOOLS] + [pool.submit(escape)]
         if "shots" in wanted:
             for name in TOOLS:
                 jobs += [pool.submit(shots, name, (1600, 900), f"-{language}-{theme}", {"language": language, "theme": theme}) for language, theme in (("en", "light"), ("th", "dark"))]
             jobs += [pool.submit(shots, name, (1280, 720), f"-{language}-{theme}-1280", {"language": language, "theme": theme})
                      for name in ("drag", "vector-clip") for language, theme in (("th", "light"), ("en", "dark"))]
+            jobs += [pool.submit(page, *look) for page in (help_page, hidden) for look in (("th", "light"), ("en", "dark"))]
         assert all(job.result() is not False for job in jobs)
