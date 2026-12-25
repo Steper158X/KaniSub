@@ -93,11 +93,12 @@ $flags = $env:CARGO_ENCODED_RUSTFLAGS
 try {
     & "$root\tools\ffmpeg\fetch.ps1"
     & "$root\tools\libass\fetch.ps1"
-    # With Microsoft's C runtime inside: not every Windows has it. And without
-    # the places on this computer the program was built from.
+    # With the Visual C++ runtime inside: not every Windows has it. The rest of
+    # the C runtime is a part of Windows 10, and a crate asks for that one. And
+    # without the places on this computer the program was built from.
     $crates = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
     $env:CARGO_ENCODED_RUSTFLAGS = @('-Ctarget-feature=+crt-static', "--remap-path-prefix=$crates=cargo", "--remap-path-prefix=$root=KaniSub") -join [char]0x1f
-    & cargo build --release --locked -p kanisub --target-dir $work
+    & cargo rustc --release --locked -p kanisub --bin kanisub --target-dir $work -- '-Clink-arg=/NODEFAULTLIB:libucrt.lib' '-Clink-arg=/DEFAULTLIB:ucrt.lib'
     if ($LASTEXITCODE) { throw 'KaniSub does not build. The folder was not changed.' }
 } finally { $env:CARGO_ENCODED_RUSTFLAGS = $flags; Pop-Location }
 
