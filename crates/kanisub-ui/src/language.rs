@@ -97,6 +97,7 @@ fn every() -> Vec<Modal> {
         Modal::Finish(question().0),
         Modal::Tracks { name: "a.mks".to_owned(), tracks: tracks(), purpose: Purpose::Script, answer: question().0 },
         Modal::Taking { name: "a.mks".to_owned(), share: signal(40), answer: question().0 },
+        Modal::Properties,
     ]
 }
 
@@ -119,9 +120,10 @@ fn number(modal: &Modal) -> usize {
         Modal::Finish(_) => 13,
         Modal::Tracks { .. } => 14,
         Modal::Taking { .. } => 15,
+        Modal::Properties => 16,
     }
 }
-const DIALOGS: usize = 16;
+const DIALOGS: usize = 17;
 
 /// Something of each kind that says more than its own words.
 fn statuses() -> Vec<Status> {

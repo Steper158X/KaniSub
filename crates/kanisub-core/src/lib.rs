@@ -11,6 +11,7 @@ pub mod matroska;
 pub mod original;
 pub mod peaks;
 pub mod plain;
+pub mod properties;
 pub mod recovery;
 pub mod scenes;
 pub mod script;

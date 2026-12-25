@@ -45,8 +45,21 @@ enum Entry {
 
 use Entry::{Do, Line, More, Others, Recents, Switch, Tracks};
 
-const FILE: &[Entry] =
-    &[Do(New), Do(Open), Recents, Do(FromVideo), Do(OpenCopy), Do(Reopen), Line, Do(Save), Do(SaveAs), Line, Do(Quit)];
+const FILE: &[Entry] = &[
+    Do(New),
+    Do(Open),
+    Recents,
+    Do(FromVideo),
+    Do(OpenCopy),
+    Do(Reopen),
+    Line,
+    Do(Save),
+    Do(SaveAs),
+    Line,
+    Do(Properties),
+    Line,
+    Do(Quit),
+];
 const EDIT: &[Entry] = &[
     Do(Undo),
     Do(Redo),
@@ -266,6 +279,7 @@ const TOOLBAR: &[Option<Command>] = &[
     Some(SnapEnd),
     Some(MoveToFrame),
     None,
+    Some(Properties),
     Some(Shift),
     Some(Find),
     None,

@@ -135,6 +135,8 @@ pub enum Modal {
     BlankVideo,
     /// About the open video.
     Details,
+    /// Of the script.
+    Properties,
     /// Unsaved changes would be lost.
     Discard(Answer<Discard>),
     /// The charset of a file, its name and contents, is not certain.
@@ -442,6 +444,12 @@ impl Editor {
     pub(crate) fn replace(&self, script: Document) {
         self.seal();
         self.edit(Edit::Lines, |document| *document = script);
+    }
+
+    /// Changes what the script says besides its lines, as one step.
+    pub(crate) fn describe(&self, change: impl FnOnce(&mut Document)) {
+        self.seal();
+        self.edit(Edit::Script, change);
     }
 
     /// Changes one line as one of the steps that typing in it makes.

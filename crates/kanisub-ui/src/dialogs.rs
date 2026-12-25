@@ -22,6 +22,7 @@ use crate::{
     linked::{Linked, Source},
     platform::files::Place,
     preferences::preferences,
+    properties::properties,
     recovery,
     scripts::{Discard, Lossy},
     settings::{Kept, LinkedFiles, Settings},
@@ -51,7 +52,7 @@ const FIELDS: [(Field, fn() -> String); 11] = [
 type Choice = (fn() -> String, Box<dyn Fn()>);
 
 /// A dialog whose contents scroll when the window is too low for them.
-fn frame(
+pub fn frame(
     editor: Editor,
     title: impl Fn() -> String + Clone + 'static,
     width: f32,
@@ -171,7 +172,7 @@ pub fn button(editor: Editor, button: impl IntoElement) -> impl IntoElement {
     view().element_ref(&place).child(button)
 }
 
-fn cancel(editor: Editor) -> Choice {
+pub fn cancel(editor: Editor) -> Choice {
     (|| t!("dialog.cancel"), Box::new(move || editor.modal.set(None)))
 }
 
@@ -930,6 +931,7 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::About => about(editor).into_element(),
             Modal::BlankVideo => blank_video(editor).into_element(),
             Modal::Details => details(editor).into_element(),
+            Modal::Properties => properties(editor).into_element(),
             Modal::Discard(answer) => discard(editor, answer).into_element(),
             Modal::Charset { file, found, answer } => which_charset(editor, file, &found, answer).into_element(),
             Modal::Import(answer) => import(editor, settings, answer).into_element(),

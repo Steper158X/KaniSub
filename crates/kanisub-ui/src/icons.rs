@@ -31,7 +31,7 @@ icons! {
     Paste = "clipboard-paste", Copy = "copy", Cut = "scissors", Swap = "arrow-down-up",
     SortStart = "arrow-down-narrow-wide", SortEnd = "arrow-down-wide-narrow", SortName = "arrow-down-a-z",
     Layers = "layers", InsertAfter = "between-horizontal-end", InsertBefore = "between-horizontal-start",
-    SaveAs = "save-all", Recover = "file-clock", Charset = "file-type", FindNext = "text-search", SelectAll = "list-checks",
+    SaveAs = "save-all", Recover = "file-clock", Charset = "file-type", Properties = "file-cog", FindNext = "text-search", SelectAll = "list-checks",
     FrameNext = "step-forward", FrameBack = "step-back", EdgeNext = "chevron-last",
     EdgeBack = "chevron-first", Forward = "fast-forward", Rewind = "rewind", Locate = "locate", Slider = "text-cursor-input",
     ToFrame = "clock-arrow-right", History = "history", Erase = "eraser", Quote = "text-quote", Quit = "log-out", Info = "info",

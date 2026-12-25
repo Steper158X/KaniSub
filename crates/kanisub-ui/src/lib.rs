@@ -22,6 +22,7 @@ mod linked;
 mod menu;
 pub mod platform;
 mod preferences;
+mod properties;
 mod recovery;
 mod scripts;
 mod settings;
