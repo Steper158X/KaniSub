@@ -221,7 +221,7 @@ fn text_box(editor: Editor) -> impl IntoElement {
                     }
                     all
                 })
-                .on_context_menu(move |event: &EditorContextMenuEvent| editor.press_text(event.position))
+                .on_context_menu(move |event: &EditorContextMenuEvent| editor.press_text(event))
                 .on_focus(move || {
                     focused.set(true);
                     editor.has_keyboard(Place::Text, true);

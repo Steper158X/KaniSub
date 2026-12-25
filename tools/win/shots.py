@@ -70,7 +70,14 @@ def spelling(app, shot):
     shot("spelling")
 
 
-SHOTS = {"find": find, "shift": shift, "select": select, "post": post, "spelling": spelling}
+def word(app, shot):
+    """The menu over a misspelled word."""
+    app.click(700, 554)
+    app.click(785, 326, "right")
+    shot("word")
+
+
+SHOTS = {"find": find, "shift": shift, "select": select, "post": post, "spelling": spelling, "word": word}
 
 
 def one(work, language, theme, size=(1600, 900), name="", **settings):

@@ -9,7 +9,7 @@ use kanisub_core::{
     spelling::{Speller, Suggestion},
 };
 use nsh_base::{
-    editor::{EditorDecoration, EditorEdit, EditorPosition, EditorRange, EditorSelection},
+    editor::{EditorContextMenuEvent, EditorDecoration, EditorEdit, EditorPosition, EditorRange, EditorSelection},
     menu_item, radio, radio_group,
 };
 use nsh_core::{
@@ -103,8 +103,8 @@ pub struct Spelling {
     /// a script it goes on at its start.
     start: Signal<(usize, usize)>,
     passed: Signal<Option<(usize, usize)>>,
-    /// Where in the field, in its units, the menu was asked for.
-    pressed: Signal<Option<EditorPosition>>,
+    /// The right button on the text of a field.
+    pub pressed: Signal<Option<EditorContextMenuEvent>>,
     about: Signal<Option<About>>,
 }
 
@@ -122,7 +122,7 @@ impl Spelling {
             with: signal(String::new()),
             start: signal((0, 0)),
             passed: signal(None),
-            pressed: signal(None),
+            pressed: signal_with(None, SignalEquals::Never),
             about: signal(None),
         };
         effect(move || {
@@ -240,16 +240,15 @@ impl Spelling {
 // --- The menu of the right button ---
 
 impl Editor {
-    /// The right button was pressed over a field, at this place of its text.
-    pub fn press_text(&self, at: EditorPosition) {
-        self.spelling.pressed.set(Some(at));
+    /// The right button was pressed on the text of the field.
+    pub fn press_text(&self, event: &EditorContextMenuEvent) {
+        self.look_at_word(Some(event.position));
+        self.spelling.pressed.set(Some(*event));
     }
 
     /// Finds out what the menu that opens says about the word there.
-    pub fn look_at_word(self) {
+    pub fn look_at_word(self, pressed: Option<EditorPosition>) {
         let spelling = self.spelling;
-        let pressed = spelling.pressed.get_untracked();
-        spelling.pressed.set(None);
         spelling.about.set(None);
         let (Some(field), Some(speller)) = (self.text_api(), spelling.speller.get_untracked()) else { return };
         let text = field.value().to_string();
