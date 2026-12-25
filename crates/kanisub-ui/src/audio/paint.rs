@@ -136,9 +136,11 @@ pub fn spectrum(
 pub struct Marks {
     /// Dotted ones, a pixel wide.
     pub seconds: (Vec<i64>, Pixel),
-    pub others: (Vec<i64>, Pixel),
-    /// How wide those are.
+    /// Where other lines start (`true`) and end.
+    pub others: (Vec<(i64, bool)>, Pixel),
+    /// How wide those are, and how far their feet reach into the line.
     pub thick: i64,
+    pub foot: i64,
 }
 
 impl Marks {
@@ -147,11 +149,11 @@ impl Marks {
         let step = 1000.0 / sight.per_pixel();
         // One for every pixel would be a grey wall.
         let seconds = if step >= 4.0 * sight.density { from.div_euclid(1000)..until / 1000 + 1 } else { 0..0 };
-        let mut others: Vec<i64> = lines
+        let mut others: Vec<(i64, bool)> = lines
             .lines
             .iter()
             .filter(|(_, kind)| *kind != Kind::Active)
-            .flat_map(|(span, _)| [sight.x(span.start), sight.x(span.end)])
+            .flat_map(|(span, _)| [(sight.x(span.start), true), (sight.x(span.end), false)])
             .collect();
         others.sort_unstable();
         others.dedup();
@@ -159,11 +161,15 @@ impl Marks {
             seconds: (seconds.map(|second| sight.x(second * 1000)).collect(), second),
             others: (others, other),
             thick: (2.0 * sight.density).round() as i64,
+            foot: (6.0 * sight.density).round() as i64,
         }
     }
 
     fn draw(&self, pixels: &mut [Pixel], width: usize) {
+        let height = (pixels.len() / width) as i64;
         for (y, row) in pixels.chunks_exact_mut(width).enumerate() {
+            // Longest in the first and the last row.
+            let foot = (self.foot - (y as i64).min(height - 1 - y as i64)).max(0);
             if y % 3 == 0 {
                 for x in &self.seconds.0 {
                     if let Some(pixel) = usize::try_from(*x).ok().and_then(|x| row.get_mut(x)) {
@@ -171,10 +177,12 @@ impl Marks {
                     }
                 }
             }
-            for x in &self.others.0 {
-                let from = (x - self.thick / 2).clamp(0, width as i64) as usize;
-                let until = (x - self.thick / 2 + self.thick).clamp(0, width as i64) as usize;
-                row[from..until].fill(self.others.1);
+            for (x, is_start) in &self.others.0 {
+                let left = x - self.thick / 2;
+                let (from, until) = if *is_start { (left, x + foot) } else { (x - foot, left + self.thick) };
+                let (from, until) = (from.min(left), until.max(left + self.thick));
+                let inside = |x: i64| x.clamp(0, width as i64) as usize;
+                row[inside(from)..inside(until)].fill(self.others.1);
             }
         }
     }
@@ -273,11 +281,14 @@ mod tests {
             (Kind::Inactive, Kind::Selected, Kind::Selected, Kind::Nothing)
         );
         let marks = Marks::of(&sight, &lines, [1; 4], [2; 4]);
-        assert_eq!(marks.others.0, [0, 10, 20, 50]);
+        assert_eq!(marks.others.0, [(0, true), (10, true), (20, false), (50, false)]);
         assert_eq!(marks.seconds.0, [0, 50, 100]);
         let wave = waveform(&[(0, 0); 100], 10, 1.0);
         let pixels = pixels(&wave, &Palette::new(false, true), Some(&kinds), &marks);
         assert_eq!(pixels.len(), 100 * 10 * 4);
         assert_eq!(pixels[(2 * 100 + 20) * 4], 2);
+        // The feet are inside their line: after a start, before an end.
+        assert_eq!((pixels[13 * 4], pixels[(4 * 100 + 13) * 4]), (2, 2));
+        assert_eq!((pixels[46 * 4], pixels[53 * 4]), (2, 0));
     }
 }

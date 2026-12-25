@@ -261,7 +261,7 @@ F-1 → F-2 → M-1 → M-2 → M-3 → M-5 ─→ M-6 ─┐
 
 ### M-1 FFmpeg แบบ LGPL ⇄
 
-- **ขอบเขต**: build หรือเลือก DLL ที่ไม่มี GPL, bind ผ่าน `rsmpeg`, เก็บ configure และ source
+- **ขอบเขต**: build หรือเลือก DLL ที่ไม่มี GPL, เปิดตอนโปรแกรมทำงานผ่าน `libloading`, เก็บ configure และ source
 - **ทำหลัง**: F-2
 - **ดูใน Aegisub**: ไม่มี
 - **เสร็จเมื่อ**: test ตรวจ `avcodec_license()` เป็น LGPL; เปิด H.264, HEVC, AV1, VP9 ได้

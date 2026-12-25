@@ -25,7 +25,7 @@ struct Picture {
 impl NativeComponent for Picture {
     fn render(&mut self, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
         let frame = self.screen.newest()?;
-        if self.shown.as_ref().is_none_or(|(_, ms)| *ms != frame.ms) {
+        if self.shown.as_ref().is_none_or(|(_, stamp)| *stamp != frame.stamp) {
             // GPUI takes blue first.
             let mut pixels = frame.pixels.to_vec();
             for pixel in pixels.as_chunks_mut::<4>().0 {
@@ -33,10 +33,10 @@ impl NativeComponent for Picture {
             }
             let buffer = image::RgbaImage::from_raw(WIDTH as u32, HEIGHT as u32, pixels)?;
             let image = Arc::new(RenderImage::new(vec![image::Frame::new(buffer)]));
-            if let Some((old, _)) = self.shown.replace((image, frame.ms)) {
+            if let Some((old, _)) = self.shown.replace((image, frame.stamp)) {
                 cx.drop_image(old, Some(window));
             }
-            bench::drew_picture();
+            bench::drew_picture(Screen::VIDEO);
         }
         let (image, _) = self.shown.as_ref()?;
         Some(div().size_full().child(img(image.clone()).size_full().object_fit(ObjectFit::Contain)).into_any_element())
