@@ -105,28 +105,117 @@ pub unsafe fn convert(image: &Image, colours: Colours, out: &mut [u8]) {
         return;
     }
     let factors = colours.factors(image.channels.0.depth.max(8));
-    // Rows are even in number in a part, as colour often is for two of them.
-    let parts = if width * height > 1 << 20 { 4 } else { 1 };
-    let rows = height.div_ceil(parts).next_multiple_of(2);
     let part = Part { image, factors };
-    std::thread::scope(|scope| {
-        let mut rest = out.chunks_mut(rows * width * 4).enumerate();
-        let first = rest.next();
-        for (number, out) in rest {
-            let part = &part;
-            scope.spawn(move || {
-                // As the one that waits for it.
-                #[cfg(not(target_arch = "wasm32"))]
+    // Rows are even in number in a band, as colour often is for two of them.
+    let rows = if width * height > 1 << 20 { BAND } else { height };
+    let bands = height.div_ceil(rows);
+    let to = Pixels(out.as_mut_ptr());
+    let draw = |band: usize| {
+        let (top, to) = (band * rows, &to);
+        let bytes = rows.min(height - top) * width * 4;
+        // SAFETY: the bands do not overlap and all lie in `out`; the rest is
+        // the caller's promise.
+        unsafe { part.draw(top, std::slice::from_raw_parts_mut(to.0.add(top * width * 4), bytes)) }
+    };
+    share(bands, &draw);
+}
+
+/// How many rows one thread takes at a time.
+const BAND: usize = 90;
+
+struct Pixels(*mut u8);
+
+// SAFETY: each thread writes to rows of its own.
+unsafe impl Sync for Pixels {}
+
+/// Does all of `count` parts, with threads that are there for this. New ones
+/// for each picture would start late on a busy machine; here one that comes
+/// late finds its share done by the others.
+#[cfg(not(target_arch = "wasm32"))]
+fn share(count: usize, draw: &(dyn Fn(usize) + Sync)) {
+    use std::sync::{Arc, Condvar, Mutex, OnceLock, mpsc};
+
+    struct Work {
+        /// Only called for a part that was taken, and whoever gave the work
+        /// waits for those.
+        draw: *const (dyn Fn(usize) + Sync),
+        count: usize,
+        /// The next part, how many are done, and whether one panicked.
+        state: Mutex<(usize, usize, bool)>,
+        done: Condvar,
+    }
+
+    // SAFETY: `draw` may be called from any thread, for as long as it lives.
+    unsafe impl Send for Work {}
+    // SAFETY: as above.
+    unsafe impl Sync for Work {}
+
+    impl Work {
+        fn help(&self) {
+            loop {
+                let part = {
+                    let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                    if state.0 == self.count {
+                        return;
+                    }
+                    state.0 += 1;
+                    state.0 - 1
+                };
+                let run = std::panic::AssertUnwindSafe(|| {
+                    // SAFETY: the part is not done yet, so `share` still
+                    // waits and what it lent is there.
+                    unsafe { (*self.draw)(part) }
+                });
+                let failed = std::panic::catch_unwind(run).is_err();
+                let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                state.1 += 1;
+                state.2 |= failed;
+                if state.1 == self.count {
+                    self.done.notify_all();
+                }
+            }
+        }
+    }
+
+    const HELPERS: usize = 3;
+    static ALL: OnceLock<Vec<mpsc::Sender<Arc<Work>>>> = OnceLock::new();
+
+    if count == 1 {
+        return draw(0);
+    }
+    let helpers = ALL.get_or_init(|| {
+        let start = |_| {
+            let (give, work) = mpsc::channel::<Arc<Work>>();
+            let run = move || {
                 crate::priority::step_up();
-                // SAFETY: the caller's promise.
-                unsafe { part.draw(number * rows, out) }
-            });
-        }
-        if let Some((_, out)) = first {
-            // SAFETY: the caller's promise.
-            unsafe { part.draw(0, out) };
-        }
+                work.iter().for_each(|work| work.help());
+            };
+            let started = std::thread::Builder::new().name("video-convert".into()).spawn(run);
+            started.inspect_err(|e| log::error!("no thread to convert pictures: {e}")).ok().map(|_| give)
+        };
+        (0..HELPERS).filter_map(start).collect()
     });
+    // SAFETY: only the lifetime changes, and this waits below until nobody
+    // calls it any more.
+    let draw = unsafe {
+        std::mem::transmute::<*const (dyn Fn(usize) + Sync + '_), *const (dyn Fn(usize) + Sync + 'static)>(draw)
+    };
+    let work = Arc::new(Work { draw, count, state: Mutex::default(), done: Condvar::new() });
+    for helper in helpers {
+        // One that is gone is missed by nobody.
+        let _ = helper.send(work.clone());
+    }
+    work.help();
+    let mut state = work.state.lock().unwrap_or_else(|e| e.into_inner());
+    while state.1 < count {
+        state = work.done.wait(state).unwrap_or_else(|e| e.into_inner());
+    }
+    assert!(!state.2, "a part of a picture could not be converted");
+}
+
+#[cfg(target_arch = "wasm32")]
+fn share(count: usize, draw: &(dyn Fn(usize) + Sync)) {
+    (0..count).for_each(draw);
 }
 
 struct Part<'a> {
@@ -135,7 +224,7 @@ struct Part<'a> {
 }
 
 // SAFETY: the pixels behind the pointers are only read.
-unsafe impl Sync for Part<'_> {}
+unsafe impl Sync for Image {}
 
 impl Part<'_> {
     /// Draws the rows from `top`.
@@ -415,6 +504,41 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_shared_picture_is_the_same_as_one_drawn_at_once() {
+        // Large enough to be shared, with a last band that is shorter.
+        let (width, height) = (1504_usize, 1001_usize);
+        let plane = |step: usize, rows: usize| -> Vec<u8> {
+            (0..step * rows).map(|at| (at * 31 % 251 + at / step % 5) as u8).collect()
+        };
+        let planes = [plane(width, height), plane(width / 2, height.div_ceil(2)), plane(width / 2, height.div_ceil(2))];
+        let channel = |plane| Channel { plane, step: 1, offset: 0, shift: 0, depth: 8 };
+        let image = Image {
+            width,
+            height,
+            channels: (channel(0), Some([channel(1), channel(2)])),
+            narrow: (1, 1),
+            places: (Place::First, Place::Middle),
+            planes: [planes[0].as_ptr(), planes[1].as_ptr(), planes[2].as_ptr(), std::ptr::null()],
+            strides: [width as isize, width as isize / 2, width as isize / 2, 0],
+        };
+        let colours = Colours { matrix: Matrix::Bt709, full: false };
+        let mut whole = vec![0; width * height * 4];
+        unsafe { Part { image: &image, factors: colours.factors(8) }.draw(0, &mut whole) };
+        // From several threads at once, as with two videos.
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    for _ in 0..10 {
+                        let mut shared = vec![0; whole.len()];
+                        unsafe { convert(&image, colours, &mut shared) };
+                        assert!(shared == whole);
+                    }
+                });
+            }
+        });
     }
 
     #[test]

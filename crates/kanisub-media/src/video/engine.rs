@@ -23,7 +23,7 @@ use crate::subtitles::{Lacking, Libass, Stage};
 
 /// How much memory decoded pictures may take, and how many there are at
 /// least, for videos whose pictures are huge.
-const MEMORY: usize = 128 * 1024 * 1024;
+const MEMORY: usize = 64 * 1024 * 1024;
 const FEWEST: usize = 6;
 const MOST: usize = 64;
 

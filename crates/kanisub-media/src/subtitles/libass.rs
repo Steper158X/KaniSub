@@ -207,7 +207,7 @@ impl Libass {
             if !renderer.is_null() {
                 (call.ass_set_font_scale)(renderer, 1.0);
                 // Its own numbers are 10,000 glyphs and 128 MB.
-                (call.ass_set_cache_limits)(renderer, 0, 64);
+                (call.ass_set_cache_limits)(renderer, 0, 32);
                 (call.ass_set_fonts)(renderer, null(), family.as_ptr(), 1, null(), 1);
             }
             renderer
