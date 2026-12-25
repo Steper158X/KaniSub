@@ -58,6 +58,7 @@ const FILE: &[Entry] = &[
     Do(SaveAs),
     Line,
     Do(Properties),
+    Do(Attachments),
     Line,
     Do(Quit),
 ];

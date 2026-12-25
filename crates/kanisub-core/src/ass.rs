@@ -12,7 +12,7 @@ use std::{
 
 use crate::{
     document::{Document, Kept, Line, Span},
-    script::{EVENT_FORMAT, Frame, Section},
+    script::{EVENT_FORMAT, Frame, Section, Text},
     style::{self, Style},
     time,
 };
@@ -285,7 +285,7 @@ pub fn read(text: &str) -> Result<Loaded, NotAss> {
         let trimmed = row.trim();
         if !data && trimmed.starts_with('[') && trimmed.ends_with(']') {
             any = true;
-            let next = Section { heading: row.to_owned(), text: String::new() };
+            let next = Section { heading: row.to_owned(), text: Text::default() };
             if inside {
                 frame.tail.push_str(&std::mem::take(&mut rows));
             } else {

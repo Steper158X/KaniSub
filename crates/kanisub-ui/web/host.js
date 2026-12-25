@@ -2,9 +2,12 @@
 // measurements when a change was on the screen.
 
 // The browser saves a file of its own; it never overwrites the one opened.
-function save({ name, text }) {
+function save({ name, text, base64 }) {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  // What came out of a script is never of a kind the page could run.
+  const bytes = base64 && Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+  const what = bytes ? new Blob([bytes], { type: "application/octet-stream" }) : new Blob([text], { type: "text/plain" });
+  link.href = URL.createObjectURL(what);
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
