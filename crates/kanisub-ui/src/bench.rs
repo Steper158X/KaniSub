@@ -414,7 +414,7 @@ async fn drags(editor: Editor, kind: Kind, times: u32) -> Value {
     nsh_core::element::timer(Duration::from_millis(1000)).await;
     let from = visual.tool.with_untracked(|tool| {
         let handle = tool.handles.first().filter(|_| kind == Kind::Drag);
-        handle.map_or_else(|| untracked(|| video.frame(editor)).to_panel(at(300.0, 200.0)), |handle| handle.at)
+        handle.map_or_else(|| untracked(|| video.frame(editor)).to_panel(at(300.0, 270.0)), |handle| handle.at)
     });
     let act = |phase, place| visual.act(editor, phase, place, Held::default(), 9.0);
     act(TouchPhase::Start, from);
