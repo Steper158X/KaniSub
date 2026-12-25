@@ -97,6 +97,23 @@ pub fn resolution(script: &Document) -> Option<(i32, i32)> {
     }
 }
 
+/// A script for a file that has no styles, as SRT, with the smallest letters
+/// that players are known to show such a file in at first: mpv's 38 of 720.
+/// FFmpeg has 40, VLC 45, and mpv had 55 until 2024. A line that is too wide
+/// even so is too wide for everybody.
+pub fn smallest(script: &Document) -> Document {
+    let mut script = script.without_lines();
+    let (_, height) = resolution(&script).unwrap_or((384, 288));
+    let size = f64::from(height) * 38.0 / 720.0;
+    for (index, style) in script.styles().into_iter().enumerate() {
+        script.set_style(
+            index,
+            &Style { font: "Arial".into(), size, margins: [0; 3], name: style.name, ..Style::default() },
+        );
+    }
+    script
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

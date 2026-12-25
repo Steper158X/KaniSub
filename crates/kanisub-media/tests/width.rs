@@ -6,7 +6,8 @@ use std::sync::Arc;
 use kanisub_core::ass;
 use kanisub_core::attachment::Font;
 use kanisub_core::document::{Document, Line, Span};
-use kanisub_media::subtitles::{Libass, Ruler, Stage};
+use kanisub_core::spelling::Speller;
+use kanisub_media::subtitles::{Fitted, Libass, Ruler, Stage};
 
 const SIZE: (usize, usize) = (640, 360);
 /// The name of the font in `tests/data`.
@@ -103,4 +104,26 @@ fn a_font_that_is_not_here_is_not_judged() {
     let font = Font { name: "box.ttf".into(), data: Arc::new(include_bytes!("data/box.ttf").to_vec()) };
     assert!(ruler.set(&script, &Arc::new(vec![font]), SIZE));
     assert!(ruler.reach(&text).unwrap().is_outside());
+}
+
+#[test]
+fn a_line_is_broken_so_that_it_fits() {
+    let mut script = script();
+    let mut style = script.styles().remove(0);
+    style.size = 30.0;
+    script.set_style(0, &style);
+    let mut ruler = ruler(&script, &Arc::default());
+    let speller = Speller::default();
+    let mut fit = |text: &str| ruler.fit(&line(text), &speller);
+    assert_eq!(fit("สั้นๆ"), Fitted::AsItWas);
+    assert_eq!(fit(&"W".repeat(200)), Fitted::Impossible);
+    let long = "เมื่อวานนี้ฉันไปซื้อขนมที่ตลาดกับเพื่อนแล้วเจอร้านขายของเล่นที่เคยไปตอนเด็กๆ";
+    let Fitted::Broken(text, 2) = fit(long) else { panic!("{:?}", fit(long)) };
+    assert_eq!(text.replace("\\N", ""), long);
+    // Tags change how wide a part is, not what is kept.
+    let long = "{\\fs44\\k20}เมื่อวานนี้ฉันไปซื้อขนม{\\fs20\\c&HFF&}ที่ตลาดกับเพื่อน{\\r}แล้วเจอร้านขายของเล่นที่เคยไปตอนเด็กๆ";
+    let Fitted::Broken(text, 2) = fit(long) else { panic!("{:?}", fit(long)) };
+    assert_eq!(text.replace("\\N", ""), long);
+    let Fitted::Broken(_, rows) = fit(&long.repeat(3)) else { panic!() };
+    assert!((5..=7).contains(&rows), "{rows}");
 }

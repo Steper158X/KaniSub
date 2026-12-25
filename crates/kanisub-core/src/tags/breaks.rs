@@ -11,7 +11,7 @@ use super::{
     Block, blocks,
     words::{self, Piece, row_may_end},
 };
-use crate::thai::{UserWords, is_thai};
+use crate::thai::{self, UserWords, is_thai};
 
 /// A row ends here only when there is no other way: between two words of a
 /// name in Latin letters.
@@ -26,84 +26,17 @@ const UNLIKELY: f64 = 0.04;
 /// The word may go on past what the dictionary does not know.
 const UNKNOWN: f64 = 0.3;
 
+/// In bits. Names from other languages come apart into words as rare as this.
+const RARE: u32 = 13;
+
 /// Words that belong to what comes after them, and to what is before them.
-const LEAD: [&str; 44] = [
-    "ที่",
-    "ซึ่ง",
-    "อัน",
-    "และ",
-    "แต่",
-    "หรือ",
-    "ว่า",
-    "เพราะ",
-    "ถ้า",
-    "หาก",
-    "เมื่อ",
-    "การ",
-    "ความ",
-    "ของ",
-    "ใน",
-    "นอก",
-    "บน",
-    "ใต้",
-    "กับ",
-    "จะ",
-    "ไม่",
-    "ให้",
-    "เป็น",
-    "คือ",
-    "จาก",
-    "ถึง",
-    "โดย",
-    "ก็",
-    "ผู้",
-    "นัก",
-    "คุณ",
-    "นาย",
-    "นาง",
-    "แห่ง",
-    "เพื่อ",
-    "ยัง",
-    "เคย",
-    "กำลัง",
-    "ต้อง",
-    "อย่า",
-    "ทุก",
-    "บาง",
-    "หลาย",
-    "ช่าง",
-];
+const LEAD: &str = "ที่ ซึ่ง อัน และ แต่ หรือ ว่า เพราะ ถ้า หาก เมื่อ การ ความ ของ ใน นอก บน ใต้ กับ จะ ไม่ \
+    ให้ เป็น คือ จาก ถึง โดย ก็ ผู้ นัก คุณ นาย นาง แห่ง เพื่อ ยัง เคย กำลัง ต้อง อย่า ทุก \
+    บาง หลาย ช่าง อย่าง พระ";
 /// Those of them that begin a part of a sentence.
-const BEGIN: [&str; 14] = ["ที่", "ซึ่ง", "และ", "แต่", "หรือ", "ว่า", "เพราะ", "ถ้า", "หาก", "เมื่อ", "กับ", "จาก", "โดย", "เพื่อ"];
-const TRAIL: [&str; 27] = [
-    "นะ",
-    "ครับ",
-    "ค่ะ",
-    "คะ",
-    "ขา",
-    "สิ",
-    "ซิ",
-    "ล่ะ",
-    "ละ",
-    "หรอก",
-    "เลย",
-    "ด้วย",
-    "จ้ะ",
-    "จ๊ะ",
-    "จ้า",
-    "น่ะ",
-    "เถอะ",
-    "ไหม",
-    "มั้ย",
-    "แล้ว",
-    "นี้",
-    "นั้น",
-    "เอง",
-    "กัน",
-    "อยู่",
-    "บ้าง",
-    "เหรอ",
-];
+const BEGIN: &str = "ที่ ซึ่ง และ แต่ หรือ ว่า เพราะ ถ้า หาก เมื่อ กับ จาก โดย เพื่อ";
+const TRAIL: &str = "นะ ครับ ค่ะ คะ ขา สิ ซิ ล่ะ ละ หรอก เลย ด้วย จ้ะ จ๊ะ จ้า น่ะ เถอะ ไหม มั้ย แล้ว นี้ นั้น \
+    เอง กัน อยู่ บ้าง เหรอ";
 
 /// Where a row may start.
 #[derive(Debug, Clone, PartialEq)]
@@ -131,6 +64,10 @@ pub struct Broken {
     pub text: String,
     /// How many it has now.
     pub rows: usize,
+}
+
+fn is_one_of(words: &str, word: &str) -> bool {
+    words.split(' ').any(|one| one == word)
 }
 
 fn is_latin(c: char) -> bool {
@@ -165,7 +102,7 @@ fn places(seen: &str, raw: &[usize], user: &UserWords, has_thai: bool) -> Vec<Pl
         let word = &seen[piece.start..piece.end];
         let mut cost = match has_space {
             true => 0.0,
-            false if BEGIN.contains(&word) => CLAUSE,
+            false if is_one_of(BEGIN, word) => CLAUSE,
             false => NO_SPACE,
         };
         let of_name = |c: char| is_latin(c) || c.is_ascii_digit();
@@ -180,9 +117,13 @@ fn places(seen: &str, raw: &[usize], user: &UserWords, has_thai: bool) -> Vec<Pl
             if word_before.is_some_and(is_unknown) || is_unknown(piece) {
                 cost += UNKNOWN;
             }
+            let bits = |piece: &Piece| thai::key(&seen[piece.start..piece.end]).map_or(0, |key| thai::cost(&key, user));
+            if word_before.map_or(0, bits).max(bits(piece)) > RARE {
+                cost += NO_SPACE;
+            }
         }
         let before = pieces[..index].iter().rfind(|piece| piece.is_word).map(|piece| &seen[piece.start..piece.end]);
-        if before.is_some_and(|word| LEAD.contains(&word)) || TRAIL.contains(&word) {
+        if before.is_some_and(|word| is_one_of(LEAD, word)) || is_one_of(TRAIL, word) {
             cost += UNLIKELY;
         }
         let spaces = seen[trimmed.len()..piece.start].char_indices().map(|(at, space)| {
@@ -407,7 +348,7 @@ mod tests {
         // A space is a better place.
         assert_eq!(broken("ฉันไปตลาดมา เธอไปไหนมา", 15).unwrap(), "ฉันไปตลาดมา\\Nเธอไปไหนมา");
         // Three when two do not hold it.
-        assert_eq!(broken(long, 14).unwrap().matches("\\N").count(), 2);
+        assert_eq!(broken(long, 12).unwrap().matches("\\N").count(), 2);
         // A word that is too long stays as it is.
         assert_eq!(broken("Donaudampfschifffahrt", 10), None);
     }

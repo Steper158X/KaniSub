@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use kanisub_core::attachment::Font;
 use kanisub_core::document::{Document, Line};
+use kanisub_core::spelling::Speller;
 use kanisub_core::style::Style;
 use kanisub_core::width;
 
@@ -31,6 +32,17 @@ impl Reach {
     pub fn is_outside(self) -> bool {
         self.left < -width::TOLERANCE || self.right > 1.0 + width::TOLERANCE
     }
+}
+
+/// What came of breaking a line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Fitted {
+    /// It is inside the picture, or nobody can tell.
+    AsItWas,
+    /// Its text, and how many rows that has.
+    Broken(String, usize),
+    /// A word of it alone is too wide.
+    Impossible,
 }
 
 /// Measures the lines of a script, each as if it was alone.
@@ -119,6 +131,43 @@ impl Ruler {
             ink.right -= width as i32 * BESIDE;
         }
         Some(ink)
+    }
+
+    /// Breaks a line that is outside of the picture with `\\N` at the edges of
+    /// words, so that it fits between its margins.
+    pub fn fit(&mut self, line: &Line, speller: &Speller) -> Fitted {
+        if !self.reach(line).is_some_and(Reach::is_outside) {
+            return Fitted::AsItWas;
+        }
+        let breaks = speller.breaks(&line.text);
+        let marked = Line { text: breaks.marked().into(), ..line.clone() };
+        let Some(ink) = self.ink(&marked) else { return Fitted::Impossible };
+        let Some(style) = width::style_of(&self.styles, &line.style) else {
+            return Fitted::Impossible;
+        };
+        let [left, right] = width::margins(line, style).map(f64::from);
+        let mut pieces = vec![None; breaks.count()];
+        for ink in ink {
+            // libass has the red first.
+            let [_, red, green, blue] = ink.colour.to_be_bytes();
+            let piece = (u32::from_be_bytes([0, blue, green, red]) as usize).wrapping_sub(1);
+            if piece < pieces.len() {
+                let (from, to) = pieces[piece].unwrap_or((f64::MAX, f64::MIN));
+                pieces[piece] = Some((from.min(ink.left.into()), to.max(ink.right.into())));
+            }
+        }
+        let across = f64::from(self.across);
+        let room = (across - left - right) / across * self.size.0 as f64;
+        // What is asked of libass is where letters are seen. The room a row
+        // takes is a little more.
+        for part in [0.985, 0.95] {
+            let Some(broken) = breaks.fit(&pieces, room * part) else { continue };
+            let line = Line { text: broken.text.as_str().into(), ..line.clone() };
+            if self.reach(&line).is_some_and(|reach| !reach.is_outside()) {
+                return Fitted::Broken(broken.text, broken.rows);
+            }
+        }
+        Fitted::Impossible
     }
 
     fn has_fonts(&mut self, line: &Line) -> bool {

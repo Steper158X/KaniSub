@@ -20,7 +20,7 @@ pub use fonts::families;
 #[cfg(not(target_arch = "wasm32"))]
 pub use libass::Libass;
 #[cfg(not(target_arch = "wasm32"))]
-pub use ruler::{Reach, Ruler};
+pub use ruler::{Fitted, Reach, Ruler};
 pub use stage::Stage;
 
 /// Draws subtitles.
