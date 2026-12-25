@@ -204,3 +204,15 @@ fn the_buttons_can_go() {
     desk.key("s");
     assert!(is_there(&desk));
 }
+
+#[test]
+fn each_tool_has_its_own_buttons() {
+    let mut desk = Desk::new("own", &["one"]);
+    let there = |desk: &Desk, name: &str| desk.app.screen().layout(&format!("label:{name}")).unwrap().is_some();
+    // From one with buttons of its own right to the other.
+    for (key, drag, clip) in [("s", true, false), ("j", false, true), ("s", true, false), ("d", false, false)] {
+        desk.key(key);
+        assert_eq!(there(&desk, "Stand Still or Move (\\pos, \\move)"), drag, "{key}");
+        assert_eq!(there(&desk, "Draw Freehand"), clip, "{key}");
+    }
+}

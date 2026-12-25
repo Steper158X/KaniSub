@@ -5,6 +5,7 @@ program it started.
     with App("name", files, language="th", theme="dark") as app:
         app.key("ctrl+h"); app.type("text"); app.shot("find.png")
 """
+import contextlib
 import ctypes
 import json
 import msvcrt
@@ -88,7 +89,9 @@ class App:
         end = time.time() + 20
         # Windows can lay one of its own for the input language over a program.
         while not (found := [h for h in self.windows() if win32gui.GetWindowText(h).endswith("KaniSub")]):
-            assert time.time() < end and self.p.poll() is None, "no window"
+            if time.time() > end or self.p.poll() is not None:
+                self.close()
+                raise AssertionError("no window")
             time.sleep(.05)
         self.h = max(found, key=lambda h: self.area(h))
         win32gui.SetWindowPos(self.h, win32con.HWND_BOTTOM, 30, 30, *size, win32con.SWP_NOACTIVATE)
@@ -108,7 +111,9 @@ class App:
             if win32gui.IsWindowVisible(h) and win32process.GetWindowThreadProcessId(h)[1] == self.p.pid and self.area(h) > 1:
                 out.append(h)
             return True
-        win32gui.EnumWindows(look, None)
+        # It is an error to ask a desktop without any window.
+        with contextlib.suppress(win32gui.error):
+            win32gui.EnumWindows(look, None)
         return out
 
     def hold(self, mods, down):

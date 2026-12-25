@@ -77,20 +77,13 @@ pub fn bar(editor: Editor) -> impl IntoElement {
         .border_r_1()
         .border_color(LINE)
         .child(columns(editor, &TOOLS, rows))
-        .child(when(
-            move || is_drag.get() || is_clip.get(),
-            move || {
-                let own: &'static [VisualCommand] =
-                    if is_drag.get() { &[VisualCommand::ToggleMove] } else { &VisualCommand::MODES };
-                view()
-                    .flex_row()
-                    .ml(px(2.0))
-                    .pl(px(2.0))
-                    .border_l_1()
-                    .border_color(LINE)
-                    .child(columns(editor, own, rows))
-            },
-        ))
+        .child(when(move || is_drag.get(), move || own(editor, &[VisualCommand::ToggleMove], rows)))
+        .child(when(move || is_clip.get(), move || own(editor, &VisualCommand::MODES, rows)))
+}
+
+/// The buttons of the chosen tool alone.
+fn own(editor: Editor, commands: &'static [VisualCommand], rows: Memo<usize>) -> impl IntoElement {
+    view().flex_row().ml(px(2.0)).pl(px(2.0)).border_l_1().border_color(LINE).child(columns(editor, commands, rows))
 }
 
 /// Why the chosen tool shows nothing: the line it is for is not on the

@@ -91,8 +91,7 @@ def work(theme):
         app.shot(LOOK.format(f"playing-{theme}"), 0)
         app.key("ctrl+p", wait=.4)
         app.click(700, 554)
-        app.key("ctrl+end", wait=.3)
-        app.click(900, 200)
+        app.click(900, 430)
         app.key("ctrl+end", wait=.2)
         app.type(" ทดลองพิมพ์")
         app.shot(LOOK.format(f"typed-{theme}"), .5)
@@ -102,6 +101,22 @@ def work(theme):
         app.key("ctrl+z", wait=.6)
         app.key("ctrl+s", wait=1)
         assert spoken(path) == before, "undo did not bring the script back"
+
+
+def visual():
+    """The keys of the tools on the picture, once the slider of the video was clicked, and a line dragged."""
+    path = OUT / "folder" / "บนภาพ.ass"
+    shutil.copy(script(), path)
+    with started("visual", path, MEDIA / "หนัง h264.mp4", language="th", theme="dark") as app:
+        app.click(30, 445)
+        for key in "asdfghj":
+            app.key(key, wait=.2)
+            app.shot(LOOK.format(f"visual-{key}"), .2)
+        app.key("s", wait=.3)
+        app.drag((363, 396), (363, 270))
+        app.shot(LOOK.format("visual-dragged"), .5)
+        app.key("ctrl+s", wait=1)
+        assert "\\pos(" in spoken(path)[0], "the line was not dragged"
 
 
 def tools():
@@ -131,7 +146,8 @@ def hevc():
         menu(app, "file", *["down"] * 3, wait=.6)
         app.shot(LOOK.format("hevc-asked"), 1.5)
         app.key("enter", wait=1)
-        app.key(*["ctrl+down"] * 6, "ctrl+1", wait=.4)
+        # In the font of the file every letter is a box.
+        app.key(*["ctrl+down"] * 4, "ctrl+1", wait=.4)
         app.shot(LOOK.format("hevc-subtitles"), 1)
         app.key("ctrl+p", wait=2)
         app.key("ctrl+p", wait=.3)
@@ -141,7 +157,8 @@ def hevc():
 def sound():
     with started("sound", script(), MEDIA / "เสียง.m4a", language="th", theme="light") as app:
         app.shot(LOOK.format("sound"), 1.5)
-        app.key("ctrl+r", wait=1)
+        app.click(700, 554)
+        app.key("s", wait=1)
         app.shot(LOOK.format("sound-playing"), 0)
 
 
@@ -156,11 +173,12 @@ def missing(language):
         app.shot(LOOK.format(f"missing-{language}"), 1.5)
 
 
-TRIES = {"first": [first], "work": [lambda: work("dark"), lambda: work("light")], "tools": [tools], "hevc": [hevc], "sound": [sound],
+TRIES = {"first": [first], "work": [lambda: work("dark"), lambda: work("light")], "tools": [tools], "visual": [visual], "hevc": [hevc], "sound": [sound],
          "bad": [lambda: bad("th"), lambda: bad("en")], "missing": [lambda: missing("th"), lambda: missing("en")]}
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     folder = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "dist/KaniSub")
     (OUT / "folder").mkdir(parents=True, exist_ok=True)
     script()
