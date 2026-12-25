@@ -218,6 +218,9 @@ def summarise(bench, runs):
         parts.insert(0, f"latency {statistics.median(mid):.2f} ({min(mid):.2f}-{max(mid):.2f}) "
                         f"p95 {statistics.median(r['p95'] for r in result):.2f} slowest1% "
                         f"{statistics.median(r['slowest1%'] for r in result):.2f} n {sum(r['n'] for r in result)}")
+        if "frames" in result[0]:
+            first = statistics.median(r["first_frame"]["p50"] for r in result)
+            parts.insert(1, f"first {first:.2f} frames {statistics.mean(r['frames'] for r in result):.2f}")
         if lost := sum(r.get("lost", 0) for r in result):
             parts.append(f"LOST {lost}")
     if bench in ("start", "cold"):

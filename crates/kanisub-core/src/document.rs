@@ -9,7 +9,7 @@
 use std::{
     iter,
     ops::Range,
-    sync::{Arc, LazyLock},
+    sync::{Arc, LazyLock, OnceLock},
 };
 
 use crate::{
@@ -102,11 +102,60 @@ impl Line {
     }
 }
 
+/// The times of a chunk, and from when until when they are, once that was
+/// asked for: a key in a text changes no time, so it is known again at once.
+#[derive(Debug, Default)]
+pub(crate) struct Times {
+    all: Vec<Span>,
+    reach: OnceLock<Span>,
+}
+
+impl Times {
+    fn change(&mut self) -> &mut Vec<Span> {
+        self.reach.take();
+        &mut self.all
+    }
+
+    fn reach(&self) -> Span {
+        *self.reach.get_or_init(|| {
+            let none = Span { start: i32::MAX, end: i32::MIN };
+            self.all.iter().fold(none, |all, one| Span { start: all.start.min(one.start), end: all.end.max(one.end) })
+        })
+    }
+}
+
+impl Clone for Times {
+    fn clone(&self) -> Self {
+        // It is copied to be changed.
+        Times { all: self.all.clone(), reach: OnceLock::new() }
+    }
+}
+
+impl std::ops::Deref for Times {
+    type Target = Vec<Span>;
+
+    fn deref(&self) -> &Vec<Span> {
+        &self.all
+    }
+}
+
+impl FromIterator<Span> for Times {
+    fn from_iter<I: IntoIterator<Item = Span>>(spans: I) -> Self {
+        Vec::from_iter(spans).into()
+    }
+}
+
+impl From<Vec<Span>> for Times {
+    fn from(all: Vec<Span>) -> Self {
+        Times { all, reach: OnceLock::new() }
+    }
+}
+
 #[derive(Debug, Clone)]
 struct Chunk {
     /// The index of its first line.
     first: usize,
-    spans: Arc<Vec<Span>>,
+    spans: Arc<Times>,
     lines: Arc<Vec<Line>>,
 }
 
@@ -179,7 +228,7 @@ impl Document {
     }
 
     /// The times and the lines of each chunk.
-    pub(crate) fn parts(&self) -> impl Iterator<Item = (&Arc<Vec<Span>>, &Arc<Vec<Line>>)> {
+    pub(crate) fn parts(&self) -> impl Iterator<Item = (&Arc<Times>, &Arc<Vec<Line>>)> {
         self.chunks.iter().map(|chunk| (&chunk.spans, &chunk.lines))
     }
 
@@ -201,12 +250,17 @@ impl Document {
 
     pub fn set_span(&mut self, index: usize, span: Span) {
         if let Some((chunk, at)) = self.find(index) {
-            Arc::make_mut(&mut self.chunks[chunk].spans)[at] = span;
+            Arc::make_mut(&mut self.chunks[chunk].spans).change()[at] = span;
         }
     }
 
     /// Moves every line in `rows` by `by` milliseconds.
     pub fn shift(&mut self, rows: &[Range<usize>], by: i32) {
+        self.each_span(rows, |span| span.shifted(by));
+    }
+
+    /// Changes the times of every line in `rows`.
+    pub fn each_span(&mut self, rows: &[Range<usize>], change: impl Fn(Span) -> Span) {
         for rows in rows {
             for chunk in &mut self.chunks {
                 let from = rows.start.max(chunk.first);
@@ -217,10 +271,10 @@ impl Document {
                 let (from, to) = (from - chunk.first, to - chunk.first);
                 if to - from == chunk.spans.len() {
                     // All of it: made new, not copied and then changed.
-                    chunk.spans = Arc::new(chunk.spans.iter().map(|s| s.shifted(by)).collect());
+                    chunk.spans = Arc::new(chunk.spans.iter().map(|span| change(*span)).collect());
                 } else {
-                    for span in &mut Arc::make_mut(&mut chunk.spans)[from..to] {
-                        *span = span.shifted(by);
+                    for span in &mut Arc::make_mut(&mut chunk.spans).change()[from..to] {
+                        *span = change(*span);
                     }
                 }
             }
@@ -329,7 +383,7 @@ impl Document {
             if (from..to).all(|row| order[row - first] == row - first) {
                 continue;
             }
-            let (spans, lines) = (Arc::make_mut(&mut chunk.spans), Arc::make_mut(&mut chunk.lines));
+            let (spans, lines) = (Arc::make_mut(&mut chunk.spans).change(), Arc::make_mut(&mut chunk.lines));
             for row in from..to {
                 let was = first + order[row - first];
                 if let Some((span, line)) = old.span(was).zip(old.line(was)) {
@@ -349,15 +403,14 @@ impl Document {
         })
     }
 
-    /// The lines with any part in `from..=until`. It looks at the times of all
-    /// lines, which are apart from the rest: 100,000 take a tenth of a
-    /// millisecond or less.
+    /// The lines with any part in `from..=until`. The first time it looks at
+    /// the times of all lines, which are apart from the rest: 100,000 take a
+    /// tenth of a millisecond or less. After that only at those near.
     pub fn rows_within(&self, from: i32, until: i32) -> Vec<usize> {
         let mut rows = Vec::new();
         for chunk in &self.chunks {
             let there = |span: &Span| (span.start <= until) & (span.end >= from);
-            // Without a way out it is several lines at a time.
-            if chunk.spans.iter().fold(false, |any, span| any | there(span)) {
+            if there(&chunk.spans.reach()) {
                 let found = chunk.spans.iter().enumerate().filter(|(_, span)| there(span));
                 rows.extend(found.map(|(at, _)| chunk.first + at));
             }
@@ -427,7 +480,7 @@ impl Document {
     fn push_chunk(&mut self, spans: Vec<Span>, lines: Vec<Line>) {
         let first = self.len;
         self.len += spans.len();
-        self.chunks.push(Chunk { first, spans: Arc::new(spans), lines: Arc::new(lines) });
+        self.chunks.push(Chunk { first, spans: Arc::new(spans.into()), lines: Arc::new(lines) });
     }
 
     /// Adds lines at the end, in as many chunks as they need. The chunks are
@@ -463,6 +516,33 @@ mod tests {
 
     fn numbered(count: usize) -> Document {
         (0..count).map(|i| numbered_line(i as i32)).collect()
+    }
+
+    #[test]
+    fn finds_lines_by_time_after_every_change() {
+        let mut document = numbered(1000);
+        let slow = |document: &Document, from, until| -> Vec<usize> {
+            let shows = |(_, (span, _)): &(usize, (Span, &Line))| span.start <= until && span.end >= from;
+            document.iter().enumerate().filter(shows).map(|(row, _)| row).collect()
+        };
+        let check = |document: &Document| {
+            for (from, until) in [(0, 0), (255_000, 257_500), (990_000, 2_000_000), (5_000_000, 5_000_000)] {
+                assert_eq!(document.rows_within(from, until), slow(document, from, until));
+            }
+        };
+        check(&document);
+        let before = document.clone();
+        document.set_span(10, Span { start: 5_000_000, end: 5_000_001 });
+        check(&document);
+        document.shift(&[300..310, 512..768], 700_000);
+        check(&document);
+        document.rearrange(0, &(0..1000).rev().collect::<Vec<_>>());
+        check(&document);
+        document.remove(200..900);
+        check(&document);
+        document.insert(3, vec![numbered_line(256)]);
+        check(&document);
+        check(&before);
     }
 
     fn numbered_line(i: i32) -> (Span, Line) {

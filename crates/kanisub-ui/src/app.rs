@@ -109,6 +109,10 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
 
 #[component]
 pub fn App() -> impl IntoElement {
+    // The thread of the interface: it has less to do than those of the media,
+    // which go before ordinary work, and it answers keys.
+    #[cfg(not(target_arch = "wasm32"))]
+    work::step_up();
     set_tokens(crate::theme::tokens());
     crate::edit_box::teach_words();
     let settings = Settings::load();
