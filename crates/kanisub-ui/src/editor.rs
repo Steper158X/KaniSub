@@ -7,7 +7,6 @@ use kanisub_core::{
     charset::{Charset, Detection},
     edit::{self, Field, Side, TimePart},
     format::Loss,
-    peaks::Peaks,
     plain::Import,
     search, tags,
     timecodes::Rounding,
@@ -20,6 +19,7 @@ use nsh_core::{element::SignalEquals, prelude::*};
 
 use crate::{
     ask::Answer,
+    audio::{Audio, Stage},
     platform::{clipboard, media, work},
     recovery::{Copy, Keeper},
     scripts::{self, Discard, File, Lossy},
@@ -55,6 +55,8 @@ pub enum Status {
     /// There are no recovery copies, or none could be written.
     NoCopies,
     NoCopy,
+    /// About a sound.
+    Sound(Stage),
 }
 
 #[derive(Clone, PartialEq)]
@@ -130,7 +132,7 @@ pub struct Editor {
     /// The time of the shown picture, in milliseconds.
     pub time: Signal<i32>,
     pub playing: Signal<bool>,
-    pub peaks: Signal<Option<Rc<Peaks>>>,
+    pub audio: Audio,
     /// Playing stops here: the end of the line being played.
     until: Signal<Option<i32>>,
     /// What had the keyboard last, to give it back after a dialog.
@@ -181,6 +183,7 @@ pub enum Place {
     Grid,
     Text,
     Video,
+    Audio,
 }
 
 impl Editor {
@@ -205,7 +208,7 @@ impl Editor {
             needle: Needle { find: signal(String::new()), with: signal(String::new()), match_case: signal(false) },
             time: signal(0),
             playing: signal(false),
-            peaks: signal_with(None, never()),
+            audio: Audio::new(),
             until: signal(None),
             last_place: signal(Place::Text),
             keyboard: signal(None),
@@ -229,6 +232,11 @@ impl Editor {
 
     pub fn with_document<R>(&self, f: impl FnOnce(&Document) -> R) -> R {
         self.history.with(|h| f(h.document()))
+    }
+
+    /// The document without following its changes.
+    pub fn with_document_now<R>(&self, f: impl FnOnce(&Document) -> R) -> R {
+        self.history.with_untracked(|h| f(h.document()))
     }
 
     pub fn document(&self) -> Document {
@@ -432,14 +440,15 @@ impl Editor {
         self.focus(Place::Text);
     }
 
-    pub fn set_span(&self, span: Span) {
-        let row = self.active();
-        self.edit(Edit::Times, |d| d.set_span(row, span));
-    }
-
-    pub fn drag_span(&self, span: Span) {
-        let row = self.active();
-        self.edit(Edit::Dragging(row), |d| d.set_span(row, span));
+    /// Gives lines the times set on the sound. More of the same join until
+    /// [`seal`](Self::seal).
+    pub fn time_lines(&self, changes: &[(usize, Span)]) {
+        let row = self.selection.with_untracked(Selection::active);
+        self.edit(Edit::Dragging(row), |d| {
+            for (row, span) in changes {
+                d.set_span(*row, *span);
+            }
+        });
     }
 
     /// What is typed or dragged next is a step of its own.
@@ -652,6 +661,7 @@ impl Editor {
         match place {
             Place::Video => self.slider.focus(),
             Place::Grid => self.grid.focus(),
+            Place::Audio => self.audio.view.focus(),
             Place::Text => {
                 if let Some(text) = self.text_api() {
                     text.focus();
@@ -748,7 +758,7 @@ impl Editor {
         if let Some((span, _)) = self.active_line() {
             self.seek(span.start);
             self.until.set(Some(span.end));
-            self.playing.set(span.start < span.end);
+            self.start_playing(span.start < span.end);
         }
     }
 
@@ -757,7 +767,16 @@ impl Editor {
         if self.time.get_untracked() >= media::LENGTH {
             self.time.set(0);
         }
-        self.playing.update(|p| *p = !*p);
+        self.start_playing(!self.playing.get_untracked());
+    }
+
+    /// The sound, if there is one, plays along and says the time.
+    fn start_playing(&self, plays: bool) {
+        self.audio.stop();
+        if plays {
+            self.audio.play_with_video(self.time.get_untracked(), self.until.get_untracked());
+        }
+        self.playing.set(plays);
     }
 
     /// Moves the time with the display's frames while playing.
@@ -770,12 +789,17 @@ impl Editor {
                 let mut last = next_frame().await;
                 loop {
                     let now = next_frame().await;
-                    let time = self.time.get_untracked() + (now - last).as_millis() as i32;
+                    if !self.playing.get_untracked() {
+                        break;
+                    }
+                    let passed = self.time.get_untracked() + (now - last).as_millis() as i32;
+                    let time = self.audio.clock().unwrap_or(passed);
                     last = now;
                     self.seek(time);
                     let until = self.until.get_untracked().unwrap_or(media::LENGTH);
-                    if time >= until.min(media::LENGTH) || !self.playing.get_untracked() {
+                    if time >= until.min(media::LENGTH) {
                         self.seek(time.min(until));
+                        self.audio.stop();
                         self.playing.set(false);
                         break;
                     }

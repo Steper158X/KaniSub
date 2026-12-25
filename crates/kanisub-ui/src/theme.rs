@@ -64,13 +64,12 @@ colours! {
     /// Behind what cannot stand in a tag.
     ERROR_BACK = 0xffd0d0, 0x5a2020;
 
-    // The audio display.
+    // The audio display. The sound itself has ramps of its own, below.
     AUDIO = 0xfafafa, 0x141414;
-    AUDIO_LINE = 0xdbe9f6, 0x1e3347;
-    /// Other lines around the active one.
-    AUDIO_OTHER = 0x8a8a8a, 0x7a7a7a;
-    WAVE = 0x8f8f8f, 0x7c7c7c;
-    WAVE_LINE = 0x4a4a4a, 0xc4c4c4;
+    /// Where the lines around the active one start and end.
+    AUDIO_OTHER = 0x6e6e6e, 0xbebebe;
+    /// Every second.
+    AUDIO_SECOND = 0x4a8cff, 0x0064ff;
     PLAYHEAD = 0x000000, 0xffffff;
     START = 0xb3261e, 0xff8a7e;
     END = 0x0a62ad, 0x74b6f2;
@@ -80,6 +79,49 @@ colours! {
     /// Over the window while a dialog is open.
     SCRIM = 0x404040, 0x000000;
 }
+
+/// Hue, saturation and lightness of a sound: how much of each at silence, and
+/// how much more at the loudest, of 255.
+pub type Ramp = [(f32, f32); 3];
+
+const fn ramp(hue: (f32, f32), saturation: (f32, f32), lightness: (f32, f32)) -> Ramp {
+    [hue, saturation, lightness]
+}
+
+/// The sound under no line, under others, under selected ones and under the
+/// active one. First the waveform and then the spectrum, each in the light
+/// and in the dark theme. The dark ones are Aegisub's Green and Icy Blue; in
+/// the light ones a loud sound is dark instead.
+pub const RAMPS: [[[Ramp; 4]; 2]; 2] = [
+    [
+        [
+            ramp((85.0, 0.0), (90.0, 0.0), (250.0, -420.0)),
+            ramp((85.0, 0.0), (90.0, 0.0), (240.0, -210.0)),
+            ramp((80.0, 0.0), (120.0, 0.0), (222.0, -350.0)),
+            ramp((85.0, 0.0), (110.0, 0.0), (200.0, -370.0)),
+        ],
+        [
+            ramp((85.0, 0.0), (255.0, 0.0), (0.0, 200.0)),
+            ramp((85.0, 0.0), (255.0, 0.0), (0.0, 100.0)),
+            ramp((80.0, 0.0), (255.0, 0.0), (10.0, 175.0)),
+            ramp((85.0, 0.0), (128.0, 0.0), (25.0, 300.0)),
+        ],
+    ],
+    [
+        [
+            ramp((150.0, 41.0), (127.0, 128.0), (252.0, -235.0)),
+            ramp((150.0, 41.0), (40.0, 100.0), (238.0, -170.0)),
+            ramp((150.0, 41.0), (127.0, 128.0), (226.0, -195.0)),
+            ramp((150.0, 41.0), (127.0, 128.0), (200.0, -190.0)),
+        ],
+        [
+            ramp((191.0, -128.0), (127.0, 128.0), (0.0, 255.0)),
+            ramp((191.0, -128.0), (63.0, 192.0), (32.0, 192.0)),
+            ramp((191.0, -128.0), (127.0, 128.0), (32.0, 192.0)),
+            ramp((191.0, -128.0), (127.0, 128.0), (64.0, 192.0)),
+        ],
+    ],
+];
 
 /// The colour for drawing now; reading it follows the theme.
 pub fn now(colour: AdaptiveColor) -> Hsla {

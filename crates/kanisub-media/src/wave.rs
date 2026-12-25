@@ -120,10 +120,19 @@ impl Wave {
 
     /// Whether these samples can be drawn.
     pub fn has(&self, samples: Range<i64>) -> bool {
+        self.are(samples, &[State::Rough, State::Done])
+    }
+
+    /// Whether these samples are as they will stay.
+    pub fn settled(&self, samples: Range<i64>) -> bool {
+        self.are(samples, &[State::Done])
+    }
+
+    fn are(&self, samples: Range<i64>, wanted: &[State]) -> bool {
         let parts = lock(&self.0.parts);
         let first = (samples.start.max(0) / self.0.size) as usize;
         let last = ((samples.end.max(1) - 1) / self.0.size) as usize;
-        parts.iter().skip(first).take(last - first + 1).all(|s| matches!(s, State::Rough | State::Done))
+        parts.iter().skip(first).take(last - first + 1).all(|s| wanted.contains(s))
     }
 }
 

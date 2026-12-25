@@ -2,8 +2,9 @@
 #   window.ps1 -Id <pid> -Do size  -W 1600 -H 900 [-X 40 -Y 40]
 #   window.ps1 -Id <pid> -Do shot  -Out file.png          (PrintWindow, works behind other windows)
 #   window.ps1 -Id <pid> -Do list
-#   window.ps1 -Id <pid> -Do click -X 10 -Y 10 [-Mods shift|ctrl] [-Clicks 2]   (client pixels, posted messages)
-#   window.ps1 -Id <pid> -Do drag  -X 10 -Y 10 -X2 90 -Y2 10 [-Steps 20]
+#   window.ps1 -Id <pid> -Do click -X 10 -Y 10 [-Mods shift|ctrl|alt] [-Clicks 2] [-Button right|middle]   (client pixels, posted messages)
+#   window.ps1 -Id <pid> -Do drag  -X 10 -Y 10 -X2 90 -Y2 10 [-Steps 20] [-Button right] [-Mods ..]
+#   window.ps1 -Id <pid> -Do move  -X 10 -Y 10
 #   window.ps1 -Id <pid> -Do wheel -X 10 -Y 10 -Delta -120 [-Count 5]
 #   window.ps1 -Id <pid> -Do key   -Keys 0x28,0x0D        [-Mods ..]   (virtual keys)
 #   window.ps1 -Id <pid> -Do layout -Text 0000041e        (the window's keyboard: Thai Kedmanee)
@@ -11,7 +12,7 @@
 #   window.ps1 -Id <pid> -Do close
 param([int]$Id, [string]$Do, [int]$X = 40, [int]$Y = 40, [int]$X2, [int]$Y2, [int]$W = 1600, [int]$H = 900,
       [string]$Out, [string]$Title = '', [string]$Mods = '', [int]$Clicks = 1, [int]$Steps = 20, [int]$Delta = -120, [int]$Count = 1,
-      [int[]]$Keys = @(), [string]$Text = '')
+      [int[]]$Keys = @(), [string]$Text = '', [string]$Button = 'left')
 $ErrorActionPreference = 'Stop'
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System; using System.Text; using System.Drawing; using System.Collections.Generic; using System.Runtime.InteropServices;
@@ -38,10 +39,11 @@ public static class Win {
   [DllImport("user32.dll")] public static extern IntPtr LoadKeyboardLayoutW([MarshalAs(UnmanagedType.LPWStr)] string id, uint f);
   [DllImport("user32.dll")] static extern uint MapVirtualKeyW(uint c, uint t);
   // Holds modifier keys down for the window's thread only: the keyboard state is shared while threads are attached.
-  public static void Hold(IntPtr h, bool shift, bool ctrl, bool on) { uint p; uint t = GetWindowThreadProcessId(h, out p); uint me = GetCurrentThreadId();
+  public static void Hold(IntPtr h, bool shift, bool ctrl, bool alt, bool on) { uint p; uint t = GetWindowThreadProcessId(h, out p); uint me = GetCurrentThreadId();
     if (on) AttachThreadInput(me, t, true);
     var s = new byte[256]; GetKeyboardState(s);
     if (shift) { s[0x10] = s[0xA0] = (byte)(on ? 0x80 : 0); } if (ctrl) { s[0x11] = s[0xA2] = (byte)(on ? 0x80 : 0); }
+    if (alt) { s[0x12] = s[0xA4] = (byte)(on ? 0x80 : 0); }
     SetKeyboardState(s); if (!on) AttachThreadInput(me, t, false); }
   public static void Key(IntPtr h, int vk) { long scan = MapVirtualKeyW((uint)vk, 0); long ext = (vk >= 0x21 && vk <= 0x2E) ? 1L << 24 : 0;
     PostMessageW(h, 0x100, (IntPtr)vk, (IntPtr)(1 | scan << 16 | ext)); PostMessageW(h, 0x101, (IntPtr)vk, (IntPtr)(0xC0000001L | scan << 16 | ext)); }
@@ -70,8 +72,10 @@ if (-not $w0) { throw "no visible window of process $Id" }
 $h0 = $w0[0]
 function At($x, $y) { [IntPtr](($y -shl 16) -bor ($x -band 0xffff)) }
 $k = 0; if ($Mods -match 'shift') { $k = $k -bor 4 }; if ($Mods -match 'ctrl') { $k = $k -bor 8 }
-$shift = $Mods -match 'shift'; $ctrl = $Mods -match 'ctrl'
-if ($shift -or $ctrl) { [Win]::Hold($h0, $shift, $ctrl, $true) }
+$shift = $Mods -match 'shift'; $ctrl = $Mods -match 'ctrl'; $alt = $Mods -match 'alt'
+$down, $held = switch ($Button) { 'right' { 0x204, 2 } 'middle' { 0x207, 16 } default { 0x201, 1 } }
+$up = $down + 1
+if ($shift -or $ctrl -or $alt) { [Win]::Hold($h0, $shift, $ctrl, $alt, $true) }
 switch ($Do) {
   'size'  { [void][Win]::ShowWindow($h0, 4); [void][Win]::SetWindowPos($h0, [IntPtr]::Zero, $X, $Y, $W, $H, 0x14) }
   'shot'  { $popups = @($all | ? { $_[0] -ne $h0 -and $_[1] -eq '' } | % { $_[0] }); [array]::Reverse($popups); [Win]::Shot($h0, [IntPtr[]]$popups, $Out); "$Out" }
@@ -79,12 +83,13 @@ switch ($Do) {
   'layout' { $l = [Win]::LoadKeyboardLayoutW($Text, 0x80); [void][Win]::PostMessageW($h0, 0x50, [IntPtr]0, $l) }
   'text'  { foreach ($c in $Text.ToCharArray()) { [void][Win]::PostMessageW($h0, 0x102, [IntPtr][int]$c, [IntPtr]1); Start-Sleep -Milliseconds 20 } }
   'click' { [void][Win]::PostMessageW($h0, 0x200, [IntPtr]$k, (At $X $Y))
-            1..$Clicks | % { [void][Win]::PostMessageW($h0, 0x201, [IntPtr]($k -bor 1), (At $X $Y)); [void][Win]::PostMessageW($h0, 0x202, [IntPtr]$k, (At $X $Y)) } }
-  'drag'  { [void][Win]::PostMessageW($h0, 0x200, [IntPtr]0, (At $X $Y)); [void][Win]::PostMessageW($h0, 0x201, [IntPtr]1, (At $X $Y))
-            1..$Steps | % { [void][Win]::PostMessageW($h0, 0x200, [IntPtr]1, (At ([int]($X + ($X2 - $X) * $_ / $Steps)) ([int]($Y + ($Y2 - $Y) * $_ / $Steps)))); Start-Sleep -Milliseconds 16 }
-            [void][Win]::PostMessageW($h0, 0x202, [IntPtr]0, (At $X2 $Y2)) }
+            1..$Clicks | % { [void][Win]::PostMessageW($h0, $down, [IntPtr]($k -bor $held), (At $X $Y)); [void][Win]::PostMessageW($h0, $up, [IntPtr]$k, (At $X $Y)) } }
+  'move'  { [void][Win]::PostMessageW($h0, 0x200, [IntPtr]$k, (At $X $Y)) }
+  'drag'  { [void][Win]::PostMessageW($h0, 0x200, [IntPtr]$k, (At $X $Y)); [void][Win]::PostMessageW($h0, $down, [IntPtr]($k -bor $held), (At $X $Y))
+            1..$Steps | % { [void][Win]::PostMessageW($h0, 0x200, [IntPtr]($k -bor $held), (At ([int]($X + ($X2 - $X) * $_ / $Steps)) ([int]($Y + ($Y2 - $Y) * $_ / $Steps)))); Start-Sleep -Milliseconds 16 }
+            [void][Win]::PostMessageW($h0, $up, [IntPtr]$k, (At $X2 $Y2)) }
   'wheel' { $p = New-Object Win+POINT; $p.X = $X; $p.Y = $Y; [void][Win]::ClientToScreen($h0, [ref]$p)
             1..$Count | % { [void][Win]::PostMessageW($h0, 0x20A, [IntPtr]([int64]$Delta -shl 16), (At $p.X $p.Y)); Start-Sleep -Milliseconds 16 } }
   'close' { [void][Win]::PostMessageW($h0, 0x10, [IntPtr]0, [IntPtr]0) }
 }
-if ($shift -or $ctrl) { Start-Sleep -Milliseconds 120; [Win]::Hold($h0, $shift, $ctrl, $false) }
+if ($shift -or $ctrl -or $alt) { Start-Sleep -Milliseconds 120; [Win]::Hold($h0, $shift, $ctrl, $alt, $false) }

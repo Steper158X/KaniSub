@@ -194,9 +194,9 @@ fn enter_on_a_button_presses_that_button() {
 fn what_is_no_script_is_told_apart() {
     let folder = Folder::new("others");
     let mut app = english();
-    let film = folder.file("film.mkv", [0x1A, 0x45, 0xDF, 0xA3, 0, 0, 0, 1]);
+    let film = folder.file("film.zip", [0x1A, 0x45, 0xDF, 0xA3, 0, 0, 0, 1]);
     app.drop_files("CPS", vec![uri(&film)]).unwrap();
-    app.wait_for("film.mkv is not a text file").unwrap();
+    app.wait_for("film.zip is not a text file").unwrap();
     let broken = folder.file("broken.srt", "no cues here");
     open(&mut app, &broken);
     app.wait_for("broken.srt has no subtitles KaniSub can read").unwrap();

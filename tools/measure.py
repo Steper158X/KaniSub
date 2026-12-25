@@ -15,6 +15,9 @@ Times are in ms:
 The benches named paced_* do one change per refresh and show the gaps between the
 frames drawn instead. They need a display that is on.
 
+With --audio, sound_start is from starting the program until the sound shows and until
+all of it is read; wave_* and spectrum_* are about the audio display.
+
 `start` is from starting the program to the first frame that shows the script,
 `cold` the same with the program's file put out of Windows' cache first.
 """
@@ -24,6 +27,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import statistics
 import subprocess
 import sys
@@ -114,11 +118,26 @@ def repaint(pid, done):
             user.InvalidateRect(handle, None, False)
 
 
-def run(exe, bench, rows, extra, pump=False):
+def memory(handle):
+    """What the program has taken and what it holds now, in MB: private bytes, which no other program shares."""
+    class Counters(ctypes.Structure):
+        _fields_ = [("cb", ctypes.c_uint32), ("faults", ctypes.c_uint32)] + [
+            (n, ctypes.c_size_t) for n in ("peak_set", "set", "a", "b", "c", "d", "pagefile", "peak_pagefile", "private")]
+
+    counters = Counters(cb=ctypes.sizeof(Counters))
+    ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.c_void_p(int(handle)), ctypes.byref(counters), counters.cb)
+    return {"set": counters.peak_set / 2**20, "private": counters.peak_pagefile / 2**20}
+
+
+def run(exe, bench, rows, extra, pump=False, audio=None, fresh=False):
     data = OUT / "data"
     data.mkdir(parents=True, exist_ok=True)
     out = OUT / "result.json"
     out.unlink(missing_ok=True)
+    if fresh:
+        shutil.rmtree(data / "audio-cache", ignore_errors=True)
+    if audio:
+        extra = {"KANISUB_AUDIO": "nowhere", "KANISUB_FFMPEG": str(ROOT / ".tools/ffmpeg/bin")} | extra
     env = os.environ | extra | {
         "KANISUB_BENCH": bench, "KANISUB_BENCH_OUT": str(out), "KANISUB_DATA": str(data),
         "KANISUB_BACKGROUND": "1", "RUST_LOG": "nsh::fps=info,kanisub_ui=info",
@@ -129,16 +148,21 @@ def run(exe, bench, rows, extra, pump=False):
     busy = quiet()
     began = time.time()
     ended = threading.Event()
-    with subprocess.Popen([str(exe), str(sample(rows))], env=env, stderr=subprocess.PIPE) as program:
+    files = [str(sample(rows))] + ([str(audio)] if audio else [])
+    with subprocess.Popen([str(exe), *files], env=env, stderr=subprocess.PIPE) as program:
         if pump:
             threading.Thread(target=repaint, args=(program.pid, ended), daemon=True).start()
         try:
             said = program.communicate(timeout=120)[1]
+            taken = memory(program._handle)
         finally:
             ended.set()
             program.kill()
     result = json.loads(out.read_text("utf-8"))
     result["load_before"] = round(busy, 1)
+    result["memory"] = taken
+    if bench == "sound_start":
+        result["result"] = {k: v - began * 1000 for k, v in result["result"].items() if v}
     result["start"] = result["ready_at"] - began * 1000
     log = said.decode("utf-8", "replace")
     during = re.search(r"bench \w+ begins(.*)bench \w+ ends", log, re.S)
@@ -157,7 +181,12 @@ def summarise(bench, runs):
         parts.append(f"cpu {statistics.median(value(l, 'cpu') or 0 for l in shown):.0f}%")
         parts.append(f"mem {statistics.median(value(l, 'mem') or 0 for l in shown):.0f} MB")
     result = [r["result"] for r in runs if r["result"]]
-    if result and "drawn" in result[0]:
+    if result and "first" in result[0]:
+        for what in ("first", "whole"):
+            times = [r[what] for r in result]
+            parts.insert(0, f"{what} {statistics.median(times):.0f} ({min(times):.0f}-{max(times):.0f})")
+        parts.append(f"memory {max(r['memory']['private'] for r in runs):.0f} MB")
+    elif result and "drawn" in result[0]:
         parts.insert(0, "gaps {:.2f} slowest1% {:.2f} fps {:.1f} pictures/s {:.1f}".format(
             statistics.median(r["drawn"]["p50"] for r in result),
             statistics.median(r["drawn"]["slowest1%"] for r in result),
@@ -185,6 +214,8 @@ def main():
     ask.add_argument("--env", action="append", default=[], help="NAME=VALUE for the program")
     ask.add_argument("--repaint", action="store_true",
                      help="ask for a paint every 2 ms: GPUI draws nothing while the display is off")
+    ask.add_argument("--audio", type=pathlib.Path, help="a sound to open too; it is played nowhere")
+    ask.add_argument("--fresh", action="store_true", help="read the sound anew each time, not from the cache")
     args = ask.parse_args()
     exe = args.exe.resolve()
     extra = dict(e.split("=", 1) for e in args.env)
@@ -195,7 +226,8 @@ def main():
             for _ in range(args.repeat):
                 if bench == "cold":
                     evict(exe)
-                runs.append(run(exe, "start" if bench == "cold" else bench, rows, extra, args.repaint))
+                runs.append(run(exe, "start" if bench == "cold" else bench, rows, extra, args.repaint,
+                                args.audio and args.audio.resolve(), args.fresh))
             (OUT / f"{exe.stem}-{bench}-{rows}.json").write_text(json.dumps(runs, indent=1), "utf-8")
             print(f"{rows:>6} {bench:<10} {summarise(bench, runs)}", flush=True)
 

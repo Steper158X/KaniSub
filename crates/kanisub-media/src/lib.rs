@@ -7,6 +7,7 @@
 mod cache;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ffmpeg;
+mod missing;
 #[cfg(not(target_arch = "wasm32"))]
 mod mp3;
 #[cfg(not(target_arch = "wasm32"))]
@@ -18,6 +19,7 @@ pub mod spectrum;
 mod wave;
 
 pub use cache::Cache;
+pub use missing::Missing;
 #[cfg(not(target_arch = "wasm32"))]
 pub use player::{Output, Player, Start};
 pub use sound::{Error, Made, Reader, Sound, Track};

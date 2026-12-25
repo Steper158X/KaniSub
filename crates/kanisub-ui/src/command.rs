@@ -5,6 +5,7 @@ use kanisub_core::edit::{self, Join, Side, SortBy, Times};
 use nsh_core::{keymap::When, prelude::*};
 
 use crate::{
+    audio::AudioCommand as Sound,
     editor::{Dock, Editor, Modal, Place},
     icons::Icon,
     platform::{keypad, media},
@@ -89,6 +90,7 @@ pub enum Command {
     MoveToFrame,
     Preferences,
     About,
+    Audio(Sound),
 }
 
 /// How many frames a long step goes, as in Aegisub.
@@ -194,6 +196,41 @@ impl Command {
         (SnapEnd, "time/snap/end_video"),
         (CloseBefore, "time/continuous/start"),
         (CloseAfter, "time/continuous/end"),
+        (Audio(Sound::LeadBoth), "time/lead/both"),
+        (Audio(Sound::LeadIn), "time/lead/in"),
+        (Audio(Sound::LeadOut), "time/lead/out"),
+        (Audio(Sound::Longer), "time/length/increase"),
+        (Audio(Sound::Shorter), "time/length/decrease"),
+        (Audio(Sound::StartLater), "time/start/increase"),
+        (Audio(Sound::StartEarlier), "time/start/decrease"),
+        (Audio(Sound::Open), "audio/open"),
+        (Audio(Sound::Blank), "audio/open/blank"),
+        (Audio(Sound::Noise), "audio/open/noise"),
+        (Audio(Sound::Close), "audio/close"),
+        (Audio(Sound::Spectrum), "audio/view/spectrum"),
+        (Audio(Sound::Waveform), "audio/view/waveform"),
+        (Audio(Sound::PlayLine), "audio/play/line"),
+        (Audio(Sound::PlaySelection), "audio/play/selection"),
+        (Audio(Sound::PlayOrStop), "audio/play/toggle"),
+        (Audio(Sound::PlayBefore), "audio/play/selection/before"),
+        (Audio(Sound::PlayAfter), "audio/play/selection/after"),
+        (Audio(Sound::PlayFirst), "audio/play/selection/begin"),
+        (Audio(Sound::PlayLast), "audio/play/selection/end"),
+        (Audio(Sound::PlayToEnd), "audio/play/to_end"),
+        (Audio(Sound::Stop), "audio/stop"),
+        (Audio(Sound::Commit), "audio/commit"),
+        (Audio(Sound::CommitNext), "audio/commit/next"),
+        (Audio(Sound::CommitDefault), "audio/commit/default"),
+        (Audio(Sound::CommitStay), "audio/commit/stay"),
+        (Audio(Sound::GoTo), "audio/go_to"),
+        (Audio(Sound::GoToStart), "audio/go_to/start"),
+        (Audio(Sound::GoToEnd), "audio/go_to/end"),
+        (Audio(Sound::ScrollLeft), "audio/scroll/left"),
+        (Audio(Sound::ScrollRight), "audio/scroll/right"),
+        (Audio(Sound::AutoCommit), "audio/opt/autocommit"),
+        (Audio(Sound::AutoNext), "audio/opt/autonext"),
+        (Audio(Sound::AutoScroll), "audio/opt/autoscroll"),
+        (Audio(Sound::Link), "audio/opt/vertical_link"),
         (PlayPause, "video/play"),
         (PlayLine, "video/play/line"),
         (ToStart, "video/jump/start"),
@@ -291,6 +328,7 @@ impl Command {
             MoveToFrame => t!("command.move_to_frame"),
             Preferences => t!("command.preferences"),
             About => t!("command.about"),
+            Audio(command) => command.label(),
         }
     }
 
@@ -345,7 +383,7 @@ impl Command {
             Revert => Icon::History,
             Clear | ClearWords => Icon::Erase,
             InsertOriginal => Icon::Quote,
-            PlayLine => Icon::ListVideo,
+            PlayLine => Icon::PlayLine,
             ToStart => Icon::VideoToStart,
             ToEnd => Icon::VideoToEnd,
             Step(1) => Icon::FrameNext,
@@ -359,6 +397,7 @@ impl Command {
             SnapStart => Icon::SnapStart,
             SnapEnd => Icon::SnapEnd,
             MoveToFrame => Icon::ToFrame,
+            Audio(command) => command.icon(),
         }
     }
 
@@ -390,8 +429,8 @@ impl Command {
             PlayPause => &[("mod+p", Everywhere)],
             PlayLine => &[("mod+r", Everywhere)],
             // In the grid Ctrl with an arrow leaves the selection as it is.
-            PreviousLine => &[("mod+num8", Everywhere), ("mod+up", NotGrid)],
-            NextLine => &[("mod+num2", Everywhere), ("mod+down", NotGrid)],
+            PreviousLine => &[("mod+num8", Everywhere), ("mod+up", NotGrid), ("z", Grid)],
+            NextLine => &[("mod+num2", Everywhere), ("mod+down", NotGrid), ("x", Grid)],
             ToStart => &[("mod+1", Everywhere)],
             ToEnd => &[("mod+2", Everywhere)],
             Step(1) => &[("mod+num6", Everywhere), ("right", Grid), ("right", Video)],
@@ -406,12 +445,35 @@ impl Command {
             SnapEnd => &[("mod+4", Everywhere)],
             MoveToFrame => &[("mod+6", Everywhere)],
             Preferences => &[("alt+o", Everywhere)],
+            // The audio display reads its keys itself. As in Aegisub, the grid
+            // passes on those it has no use for.
+            Audio(sound) => match sound {
+                Sound::Commit => &[("g", Grid)],
+                Sound::CommitDefault => &[("shift+g", Grid)],
+                Sound::PlayLine => &[("r", Grid)],
+                Sound::PlaySelection => &[("s", Grid), ("space", Grid)],
+                Sound::PlayBefore => &[("q", Grid)],
+                Sound::PlayAfter => &[("w", Grid)],
+                Sound::PlayFirst => &[("e", Grid)],
+                Sound::PlayLast => &[("d", Grid)],
+                Sound::PlayToEnd => &[("t", Grid)],
+                Sound::PlayOrStop => &[("b", Grid)],
+                Sound::Stop => &[("h", Grid)],
+                Sound::ScrollLeft => &[("a", Grid)],
+                Sound::ScrollRight => &[("f", Grid)],
+                Sound::LeadIn => &[("c", Grid)],
+                Sound::LeadOut => &[("v", Grid)],
+                _ => &[],
+            },
             _ => &[],
         }
     }
 
     /// The keystroke as it is printed in a menu.
     pub fn keys(self) -> Option<String> {
+        if let Audio(command) = self {
+            return command.keys().map(str::to_owned);
+        }
         let (keys, _) = self.shortcuts().first()?;
         let names = keys.split('+').map(|key| match key.strip_prefix("num") {
             Some(digit) => format!("Num {digit}"),
@@ -425,7 +487,16 @@ impl Command {
     fn repeats(self) -> bool {
         matches!(
             self,
-            Undo | Redo | PreviousLine | NextLine | MoveUp | MoveDown | FindNext | Step(_) | NextEdge | PreviousEdge
+            Undo | Redo
+                | PreviousLine
+                | NextLine
+                | MoveUp
+                | MoveDown
+                | FindNext
+                | Step(_)
+                | NextEdge
+                | PreviousEdge
+                | Audio(Sound::ScrollLeft | Sound::ScrollRight)
         )
     }
 
@@ -459,6 +530,7 @@ impl Command {
                     .with(|s| editor.with_document(|d| s.ranges().iter().any(|rows| d.rows(rows.clone()).any(is_sung))))
             }
             FindNext => editor.needle.find.with(|text| !text.is_empty()),
+            Audio(command) => command.enabled(editor),
             _ => true,
         }
     }
@@ -558,6 +630,7 @@ impl Command {
             }
             Preferences => editor.modal.set(Some(Modal::Preferences)),
             About => editor.modal.set(Some(Modal::About)),
+            Audio(command) => command.run(editor),
         }
     }
 }
@@ -618,7 +691,7 @@ mod tests {
     #[test]
     fn no_keystroke_does_two_things() {
         let keys: Vec<_> = Command::ALL.iter().flat_map(|(command, _)| command.shortcuts()).collect();
-        for place in [Place::Grid, Place::Text, Place::Video] {
+        for place in [Place::Grid, Place::Text, Place::Video, Place::Audio] {
             let mut here: Vec<_> = keys.iter().filter(|(_, at)| at.holds(Some(place))).map(|(keys, _)| keys).collect();
             let count = here.len();
             here.sort();

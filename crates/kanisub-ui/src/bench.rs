@@ -19,7 +19,10 @@ use kanisub_core::{Selection, edit};
 use nsh_core::{element::desktop, element::native, prelude::*};
 use serde_json::{Value, json};
 
-use crate::{editor::Editor, platform::files};
+use crate::{
+    editor::Editor,
+    platform::{files, media::Screen, sound},
+};
 
 /// The component hosts register to say what they drew.
 pub const PROBE: &str = "kanisub.probe";
@@ -30,6 +33,8 @@ type Instant = nsh_core::time::Instant;
 static DRAWN: Mutex<Vec<(Instant, u32)>> = Mutex::new(Vec::new());
 static PICTURES: AtomicU32 = AtomicU32::new(0);
 static LAST_PICTURE: Mutex<Option<Instant>> = Mutex::new(None);
+/// When the sound was drawn last.
+static LAST_SOUND: Mutex<Option<Instant>> = Mutex::new(None);
 static REV: AtomicU32 = AtomicU32::new(0);
 static ON: OnceLock<bool> = OnceLock::new();
 
@@ -63,9 +68,12 @@ pub fn drew(rev: u32) {
     }
 }
 
-/// A host drew a picture of the video it had not drawn before.
-pub fn drew_picture() {
-    if on() {
+/// A host drew a picture on this screen it had not drawn before.
+pub fn drew_picture(screen: &str) {
+    if on() && screen == Screen::SOUND {
+        *LAST_SOUND.lock().unwrap_or_else(|e| e.into_inner()) = Some(nsh_core::time::now());
+    }
+    if on() && screen == Screen::VIDEO {
         *LAST_PICTURE.lock().unwrap_or_else(|e| e.into_inner()) = Some(nsh_core::time::now());
         PICTURES.fetch_add(1, Ordering::Relaxed);
     }
@@ -187,7 +195,7 @@ async fn open(editor: Editor, times: u32) -> Value {
     for _ in 0..times {
         nsh_core::element::timer(Duration::from_millis(100)).await;
         let start = nsh_core::time::now();
-        let Some(opened) = files::at_start().await else { break };
+        let Some(opened) = files::at_start(&sound::EXTENSIONS).await else { break };
         editor.load(opened).await;
         if let Some(at) = until_shown(mark()).await {
             taken.push(ms(at - start));
@@ -306,6 +314,34 @@ async fn pictures(editor: Editor, times: u32) -> Value {
     spread(taken)
 }
 
+/// When the sound of the command line showed first, and when all of it was
+/// there, as times of day.
+async fn sounds(editor: Editor) -> Value {
+    let last = || *LAST_SOUND.lock().unwrap_or_else(|e| e.into_inner());
+    let start = nsh_core::time::now();
+    let (mut first, mut whole) = (None, None);
+    while whole.is_none() && nsh_core::time::now() - start < Duration::from_secs(60) {
+        // Before it is asked what is there: only a later drawing has it.
+        let before = nsh_core::time::now();
+        let (shows, all) = editor.audio.has_sound();
+        let seen = async || {
+            while last().is_none_or(|at| at < before) && nsh_core::time::now() - before < Duration::from_millis(100) {
+                nsh_core::element::timer(Duration::from_millis(1)).await;
+            }
+            let at = last().map_or(before, |at| at.max(before));
+            nsh_core::time::unix_ms() - ms(nsh_core::time::now() - at)
+        };
+        if shows && first.is_none() {
+            first = Some(seen().await);
+        }
+        if all {
+            whole = Some(nsh_core::time::unix_ms() - ms(nsh_core::time::now() - before));
+        }
+        nsh_core::element::timer(Duration::from_millis(1)).await;
+    }
+    json!({ "first": first, "whole": whole })
+}
+
 pub(crate) async fn start(editor: Editor) {
     let Some(what) = wanted().await else { return };
     mark();
@@ -314,7 +350,9 @@ pub(crate) async fn start(editor: Editor) {
     let first = until_shown(1).await;
     let ready = first.map(|at| nsh_core::time::unix_ms() - ms(nsh_core::time::now() - at));
     let rows = editor.document().len();
-    if what != "start" {
+    // While the sound is still read.
+    let at_once = what.starts_with("sound_") || what == "type_loading";
+    if what != "start" && !at_once {
         nsh_core::element::timer(Duration::from_millis(1500)).await;
     }
     let time = Duration::from_secs(4);
@@ -324,12 +362,24 @@ pub(crate) async fn start(editor: Editor) {
     // which it may be at already.
     let page = |n: u32| editor.scroll_grid(px((n + 1) as f32 * 380.0));
     let scroll = |n: u32| editor.scroll_grid(px((n + 1) as f32 * 57.0));
+    let audio = editor.audio;
     let drag = |n: u32| {
         if let Some((span, _)) = untracked(|| editor.active_line()) {
-            let end = span.start + 1000 + (n as i32 * 8 % 1500);
-            editor.drag_span(kanisub_core::Span { end, ..span });
+            audio.end_at(editor, span.start + 1000 + (n as i32 * 8 % 1500));
         }
     };
+    let by = |pixels: i64| audio.sight.update(|s| *s = s.by(pixels));
+    let zoom = |n: u32| audio.zoom([0, 1, 2, 3, 4, 3, 2, 1][n as usize % 8]);
+    let view = |is_spectrum: bool| audio.options.spectrum.set(is_spectrum);
+    if what.contains("wave_") {
+        view(false);
+    } else if what.contains("spectrum_") {
+        view(true);
+    }
+    // Aegisub's own way is to wait for a commit.
+    if what == "drag" || what == "paced_drag" {
+        audio.options.commit.set(true);
+    }
     log::info!("bench {what} begins");
     let result = match what.as_str() {
         "idle" => {
@@ -359,10 +409,21 @@ pub(crate) async fn start(editor: Editor) {
             until_drawn(40, before, |_| editor.undo()).await
         }
         "select" => until_drawn(100, nothing, |n| editor.go_to(n as usize * 3 % rows)).await,
-        "next" => until_drawn(100, nothing, |n| editor.go_to(n as usize % rows)).await,
+        "next" | "wave_next" | "spectrum_next" => until_drawn(100, nothing, |n| editor.go_to(n as usize % rows)).await,
         "shift" => until_drawn(40, nothing, |_| editor.shift(10, true)).await,
         "undo_shift" => until_drawn(40, |_| editor.shift(1000, true), |_| editor.undo()).await,
-        "drag" => until_drawn(100, nothing, drag).await,
+        "drag" | "drag_waits" => until_drawn(100, nothing, drag).await,
+        "sound_start" => sounds(editor).await,
+        "type_loading" => {
+            let typed = until_drawn(20, nothing, type_one).await;
+            log::info!("the sound is whole: {}", audio.has_sound().1);
+            typed
+        }
+        "wave_scroll" | "spectrum_scroll" => until_drawn(100, nothing, |_| by(97)).await,
+        "wave_zoom" | "spectrum_zoom" => until_drawn(100, nothing, zoom).await,
+        "wave_switch" => until_drawn(50, |_| view(true), |_| view(false)).await,
+        "spectrum_switch" => until_drawn(50, |_| view(false), |_| view(true)).await,
+        "paced_wave_scroll" | "paced_spectrum_scroll" => every_frame(time, |_| by(7)).await,
         "picture" => pictures(editor, 200).await,
         "all" => until_drawn(30, |_| editor.go_to(0), |_| editor.select(|s| s.select_all(rows))).await,
         _ => Value::Null,

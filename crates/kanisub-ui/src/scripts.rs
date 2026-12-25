@@ -20,7 +20,7 @@ use crate::{
     editor::{Editor, Modal, Status},
     platform::{
         files::{self, Opened, Place},
-        settings, work,
+        settings, sound, work,
     },
     recovery::Copy,
 };
@@ -188,6 +188,15 @@ impl Editor {
     pub fn open_dropped(self, event: &FileDropEvent) {
         if self.modal.with_untracked(Option::is_some) {
             return;
+        }
+        // A sound or a video beside a script opens too.
+        let sound = files::dropped_place(event, &sound::EXTENSIONS);
+        let has_script = files::dropped_place(event, &EXTENSIONS).is_some();
+        if let Some(place) = sound {
+            self.audio.open(self, place, None);
+            if !has_script {
+                return;
+            }
         }
         let Some(file) = files::dropped(event, &EXTENSIONS) else { return };
         work::start(async move {

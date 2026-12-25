@@ -9,6 +9,8 @@ use std::sync::{Arc, OnceLock};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::{ffmpeg, mp3, native};
 
+use crate::missing::Missing;
+
 /// One of the sounds in a file.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Track {
@@ -22,13 +24,22 @@ pub struct Track {
     pub rate: u32,
 }
 
+impl std::fmt::Display for Track {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for part in [&self.title, &self.language].into_iter().filter(|part| !part.is_empty()) {
+            write!(f, "{part}, ")?;
+        }
+        write!(f, "{}", self.codec)
+    }
+}
+
 /// Why a file has no sound to give.
 #[derive(Debug)]
 pub enum Error {
     /// The file cannot be read.
     File(std::io::Error),
     /// Only FFmpeg reads this, and it is not here.
-    NeedsFfmpeg(String),
+    NeedsFfmpeg(Missing),
     /// Nothing here can read it, for this reason.
     Unknown(String),
     /// It has no sound.
@@ -168,7 +179,7 @@ impl Sound {
         if let Some((track, length)) = native::look(path) {
             return Ok(sound(Kind::Native, vec![track], 0, length));
         }
-        let ffmpeg = ffmpeg::get().map_err(|missing| Error::NeedsFfmpeg(missing.to_string()))?;
+        let ffmpeg = ffmpeg::get().map_err(|missing| Error::NeedsFfmpeg(missing.clone()))?;
         let contents = ffmpeg::Source::look(ffmpeg, path)?;
         let chosen = track.filter(|&t| t < contents.tracks.len()).unwrap_or(contents.preferred);
         let length = contents.tracks[chosen].1;
@@ -252,7 +263,7 @@ impl Sound {
             Kind::Mp3(frames) => Box::new(mp3::Mp3::open(&self.path, frames.clone())?),
             #[cfg(not(target_arch = "wasm32"))]
             Kind::Ffmpeg => {
-                let ffmpeg = ffmpeg::get().map_err(|missing| Error::NeedsFfmpeg(missing.to_string()))?;
+                let ffmpeg = ffmpeg::get().map_err(|missing| Error::NeedsFfmpeg(missing.clone()))?;
                 Box::new(ffmpeg::Source::open(ffmpeg, &self.path, self.track().stream, self.index.get().cloned())?)
             }
         };

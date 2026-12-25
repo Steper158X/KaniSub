@@ -15,7 +15,7 @@ use crate::{
     find::find_panel,
     grid::grid,
     menu::{menu_bar, toolbar},
-    platform::{files, work},
+    platform::{files, sound, work},
     settings::Settings,
     theme::*,
     video::video,
@@ -41,6 +41,7 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::Unreadable(name) => t!("status.unreadable", name = name),
         Status::NoCopies => t!("status.no_copies"),
         Status::NoCopy => t!("status.no_copy"),
+        Status::Sound(stage) => stage.text(),
     };
     let selected = move || {
         let (selected, active) = editor.selection.with(|s| (s.len(), s.active() + 1));
@@ -132,8 +133,11 @@ pub fn App() -> impl IntoElement {
     desktop::on_quit_request(move || editor.quit());
     // Logging out and shutting down ask first too.
     desktop::set_quit_request_options(QuitRequestOptions::default().system(true));
+    if let Some(place) = files::place_at_start(&sound::EXTENSIONS) {
+        editor.audio.open(editor, place, None);
+    }
     spawn(async move {
-        if let Some(opened) = files::at_start().await {
+        if let Some(opened) = files::at_start(&sound::EXTENSIONS).await {
             editor.load(opened).await;
         }
         editor.focus(crate::editor::Place::Text);

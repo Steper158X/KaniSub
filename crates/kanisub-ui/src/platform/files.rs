@@ -73,6 +73,12 @@ mod here {
         }
     }
 
+    /// Asks for a file that is too large to be read here, or is read bit by
+    /// bit.
+    pub async fn pick(kinds: Vec<Kind>) -> Result<Option<Place>, String> {
+        Ok(dialog(kinds).open_file().await?.map(Place))
+    }
+
     /// Asks where to save, next to `near`. The first of `kinds` is what a
     /// name without an extension gets.
     pub async fn ask_where(
@@ -137,6 +143,17 @@ mod here {
         written.await.ok_or("the file could not be written")?.map_err(failed)
     }
 
+    fn has_one_of(path: &Path, extensions: &[&str]) -> bool {
+        let extension = path.extension().and_then(|e| e.to_str());
+        extension.is_some_and(|e| extensions.iter().any(|known| known.eq_ignore_ascii_case(e)))
+    }
+
+    /// Where the first dropped file with one of the extensions is.
+    pub fn dropped_place(event: &FileDropEvent, extensions: &[&str]) -> Option<Place> {
+        let mut paths = event.uris.iter().filter_map(|uri| nsh_core::access::file_url_path(uri));
+        paths.find(|path| has_one_of(path, extensions)).map(Place)
+    }
+
     /// The first of the dropped files that has one of the extensions, or
     /// the first at all.
     pub fn dropped(
@@ -144,20 +161,26 @@ mod here {
         extensions: &[&str],
     ) -> Option<impl Future<Output = Result<Opened, String>> + use<>> {
         let mut places = event.uris.iter().filter_map(|uri| nsh_core::access::file_url_path(uri)).collect::<Vec<_>>();
-        let known = |path: &PathBuf| {
-            let extension = path.extension().and_then(|e| e.to_str());
-            extension.is_some_and(|e| extensions.iter().any(|known| known.eq_ignore_ascii_case(e)))
-        };
-        let first = places.iter().position(known).unwrap_or(0);
+        let first = places.iter().position(|path| has_one_of(path, extensions)).unwrap_or(0);
         (first < places.len()).then(|| read(Place(places.swap_remove(first))))
     }
 
-    /// The file named on the command line, if any.
-    pub async fn at_start() -> Option<Result<Opened, String>> {
-        let path = std::env::args_os().nth(1).map(PathBuf::from)?;
+    /// The files named on the command line.
+    fn named() -> impl Iterator<Item = PathBuf> {
         // Others may start it from their folder; recent files must not
         // depend on it.
-        Some(read(Place(std::path::absolute(&path).unwrap_or(path))).await)
+        std::env::args_os().skip(1).map(|path| std::path::absolute(&path).unwrap_or_else(|_| path.into()))
+    }
+
+    /// The first file of the command line without one of `others`.
+    pub async fn at_start(others: &[&str]) -> Option<Result<Opened, String>> {
+        let path = named().find(|path| !has_one_of(path, others))?;
+        Some(read(Place(path)).await)
+    }
+
+    /// Where the first file of the command line with one of the extensions is.
+    pub fn place_at_start(extensions: &[&str]) -> Option<Place> {
+        named().find(|path| has_one_of(path, extensions)).map(Place)
     }
 }
 
@@ -201,6 +224,18 @@ mod here {
         Ok(pick_files(request).await.first().map(opened))
     }
 
+    pub async fn pick(_: Vec<Kind>) -> Result<Option<Place>, String> {
+        Ok(None)
+    }
+
+    pub fn dropped_place(_: &FileDropEvent, _: &[&str]) -> Option<Place> {
+        None
+    }
+
+    pub fn place_at_start(_: &[&str]) -> Option<Place> {
+        None
+    }
+
     /// The browser asks, or puts it with the downloads.
     pub async fn ask_where(
         name: String,
@@ -221,7 +256,7 @@ mod here {
     }
 
     /// The script the page's address names, if any.
-    pub async fn at_start() -> Option<Result<Opened, String>> {
+    pub async fn at_start(_: &[&str]) -> Option<Result<Opened, String>> {
         match host_call("file.at_start", serde_json::Value::Null).await {
             Ok(file) => {
                 let part = |name: &str| file[name].as_str().map(str::to_owned);
@@ -233,6 +268,6 @@ mod here {
     }
 }
 
-pub use here::{ask_where, at_start, dropped, open, read, write};
+pub use here::{ask_where, at_start, dropped, dropped_place, open, pick, place_at_start, read, write};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use here::{part_of, real, write_whole};

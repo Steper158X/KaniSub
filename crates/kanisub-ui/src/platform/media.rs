@@ -1,8 +1,7 @@
-//! Pictures and sound. Until decoders exist both are made up, and the
-//! panels say so. A decoder replaces [`picture`] and [`sound`]; how a picture
-//! reaches the screen stays.
+//! Pictures. Until a decoder exists they are made up, and the panel says so.
+//! A decoder replaces [`picture`]; how a picture reaches the screen stays.
 
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 
 use kanisub_core::{
     Span,
@@ -11,9 +10,7 @@ use kanisub_core::{
 
 pub const WIDTH: usize = 1920;
 pub const HEIGHT: usize = 1080;
-/// Samples of [`sound`] per second.
-pub const RATE: usize = 8000;
-/// How long the made-up video and sound last, in milliseconds.
+/// How long the made-up video lasts, in milliseconds.
 pub const LENGTH: i32 = 10 * 60 * 1000;
 
 /// Pictures of the made-up video in a second.
@@ -43,8 +40,18 @@ pub fn span_of(frame: i32) -> Span {
 /// One picture: straight RGBA, rows from the top without padding.
 #[derive(Clone)]
 pub struct Frame {
-    pub ms: i32,
+    pub width: usize,
+    pub height: usize,
+    /// Another number for another picture.
+    pub stamp: i64,
     pub pixels: Arc<Vec<u8>>,
+}
+
+/// The pixels are lent to nsh.
+impl AsRef<[u8]> for Frame {
+    fn as_ref(&self) -> &[u8] {
+        &self.pixels
+    }
 }
 
 /// The picture at `ms`: colour bars with a line that crosses them every two
@@ -76,52 +83,54 @@ pub fn picture(ms: i32) -> Frame {
             pixels.extend_from_slice(&row);
         }
     }
-    Frame { ms, pixels: Arc::new(pixels) }
+    Frame { width: WIDTH, height: HEIGHT, stamp: ms.into(), pixels: Arc::new(pixels) }
 }
 
-/// Ten minutes of something shaped like speech.
-pub fn sound() -> Vec<i16> {
-    let count = LENGTH as usize / 1000 * RATE;
-    let mut noise = 1_u32;
-    (0..count)
-        .map(|i| {
-            noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            let t = i as f32 / RATE as f32;
-            let words = (t * 9.0).sin().max(0.0) * (t * 1.7).sin().max(0.0);
-            let level = 600.0 + words * 22_000.0;
-            ((noise >> 16) as f32 / 32_768.0 - 1.0).mul_add(level, 0.0) as i16
-        })
-        .collect()
-}
-
-/// A host's own way to show pictures, faster than handing nsh an image each
+/// A host's own way to show pixels, faster than handing nsh an image each
 /// time: the newest picture and who to tell about it. The host registers a
-/// native component named [`Screen::COMPONENT`] that draws it.
-#[derive(Default)]
+/// native component of the screen's name that draws it.
 pub struct Screen {
+    pub name: &'static str,
     newest: Mutex<Option<Frame>>,
     wake: Mutex<Option<Box<dyn Fn() + Send>>>,
 }
 
-static SCREEN: OnceLock<Screen> = OnceLock::new();
+static SCREENS: Mutex<Vec<&'static Screen>> = Mutex::new(Vec::new());
 
 impl Screen {
-    pub const COMPONENT: &str = "kanisub.screen";
+    /// The picture of the video.
+    pub const VIDEO: &str = "kanisub.screen";
+    /// What the audio display shows of the sound.
+    pub const SOUND: &str = "kanisub.sound";
+    /// The same in the colours of the active line.
+    pub const SOUND_OF_LINE: &str = "kanisub.sound.line";
+    pub const EACH: [&str; 3] = [Screen::VIDEO, Screen::SOUND, Screen::SOUND_OF_LINE];
 
     /// Called by a host before the app starts, when it has the component.
-    pub fn provide() -> &'static Screen {
-        SCREEN.get_or_init(Screen::default)
+    pub fn provide(name: &'static str) -> &'static Screen {
+        Screen::provided(name).unwrap_or_else(|| {
+            let screen: &Screen =
+                Box::leak(Box::new(Screen { name, newest: Mutex::default(), wake: Mutex::default() }));
+            SCREENS.lock().unwrap_or_else(|e| e.into_inner()).push(screen);
+            screen
+        })
     }
 
-    pub fn provided() -> Option<&'static Screen> {
-        SCREEN.get()
+    pub fn provided(name: &str) -> Option<&'static Screen> {
+        SCREENS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|screen| screen.name == name).copied()
     }
 
+    /// Has the window draw this now, whatever else it does.
     pub fn show(&self, frame: Frame) {
-        *self.newest.lock().unwrap_or_else(|e| e.into_inner()) = Some(frame);
+        self.keep(frame);
         if let Some(wake) = &*self.wake.lock().unwrap_or_else(|e| e.into_inner()) {
             wake();
         }
+    }
+
+    /// For the next time the component is drawn.
+    pub fn keep(&self, frame: Frame) {
+        *self.newest.lock().unwrap_or_else(|e| e.into_inner()) = Some(frame);
     }
 
     pub fn newest(&self) -> Option<Frame> {

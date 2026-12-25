@@ -72,6 +72,20 @@ fn arrows_move_the_picture_in_the_grid() {
 }
 
 #[test]
+fn the_grid_passes_keys_on_to_the_audio_display() {
+    let mut app = app();
+    // Letters are the text's while it is typed.
+    after(&mut app, "ctrl+f13");
+    after(&mut app, "x");
+    assert!(app.shows("Line 2 of 4, selected: 1"));
+    click(&mut app, "three");
+    after(&mut app, "z");
+    assert!(app.shows("Line 2 of 4, selected: 1"));
+    after(&mut app, "x");
+    assert!(app.shows("Line 3 of 4, selected: 1"));
+}
+
+#[test]
 fn arrows_are_the_texts_in_the_edit_box() {
     let mut app = app();
     let shown = after(&mut app, "ctrl+1");

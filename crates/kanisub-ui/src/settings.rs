@@ -67,7 +67,8 @@ pub struct Settings {
     pub import_blank: Signal<bool>,
 }
 
-fn kept<T: PartialEq + ToString + std::str::FromStr + 'static>(key: &'static str, default: T) -> Signal<T> {
+/// A value kept under `key`.
+pub fn kept<T: PartialEq + ToString + std::str::FromStr + 'static>(key: &'static str, default: T) -> Signal<T> {
     let value = platform::settings::read(key).and_then(|v| v.parse().ok()).unwrap_or(default);
     let value = signal(value);
     let first = std::cell::Cell::new(true);

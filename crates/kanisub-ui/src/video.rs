@@ -11,21 +11,12 @@ use crate::{
     icons::Icon,
     platform::{
         fonts,
-        media::{self, FPS, Frame, HEIGHT, LENGTH, Screen, WIDTH},
+        media::{self, FPS, HEIGHT, LENGTH, Screen, WIDTH},
         work,
     },
     theme::*,
     widgets::{field, hint, icon_button, text_field},
 };
-
-/// The pixels of a frame, lent to nsh.
-struct Pixels(Frame);
-
-impl AsRef<[u8]> for Pixels {
-    fn as_ref(&self) -> &[u8] {
-        &self.0.pixels
-    }
-}
 
 /// The picture, by whichever way the host has: its own component, or an
 /// image handed over anew for each frame.
@@ -47,17 +38,17 @@ fn picture(editor: Editor) -> impl IntoElement {
             let frame = work::run(move || media::picture(wanted * 1000 / FPS)).await;
             busy.set(false);
             if let Some(frame) = frame {
-                match Screen::provided() {
+                match Screen::provided(Screen::VIDEO) {
                     Some(screen) => screen.show(frame),
-                    None => image_shown.set(Some(ImageSrc::rgba(WIDTH as u32, HEIGHT as u32, Pixels(frame)))),
+                    None => image_shown.set(Some(ImageSrc::rgba(WIDTH as u32, HEIGHT as u32, frame))),
                 }
             }
             made.set(wanted);
         });
     });
     let shape = WIDTH as f32 / HEIGHT as f32;
-    if Screen::provided().is_some() {
-        native(Screen::COMPONENT).w_full().aspect_ratio(shape).into_element()
+    if Screen::provided(Screen::VIDEO).is_some() {
+        native(Screen::VIDEO).w_full().aspect_ratio(shape).into_element()
     } else {
         view()
             .w_full()

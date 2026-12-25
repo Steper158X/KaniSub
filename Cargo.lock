@@ -3389,6 +3389,7 @@ version = "0.1.0"
 dependencies = [
  "jiff",
  "kanisub-core",
+ "kanisub-media",
  "log",
  "nsh-base",
  "nsh-core",
