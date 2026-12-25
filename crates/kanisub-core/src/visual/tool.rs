@@ -1441,4 +1441,18 @@ mod tests {
         assert_eq!(desk.step(Step::By(0.0, 10.0)), "{\\clip(m 640 360 l 600 370)}a");
         assert_eq!(desk.step(Step::Remove), "{\\clip(m 640 360)}a");
     }
+
+    /// On a denser display a handle takes as much more of the pixels.
+    #[test]
+    fn handles_are_hit_as_large_as_they_are_drawn() {
+        let handle = Handle::new(at(100.0, 100.0), 0, Part::Position);
+        let reach = |density: f32| {
+            (0..100).take_while(|by| handle.is_under(at(100.0 + *by as f32, 100.0), density)).count() as f32
+        };
+        let one = reach(1.0);
+        assert!(one >= 5.0);
+        for density in [1.25, 1.5, 2.0] {
+            assert!((reach(density) - one * density).abs() <= density, "{density}");
+        }
+    }
 }
