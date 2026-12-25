@@ -19,11 +19,16 @@ pub fn start(storage: &Arc<MemoryStorage>) -> Headless {
 
 /// The app with its data in `folder`, and then with a clock the test moves.
 pub fn start_in(storage: &Arc<MemoryStorage>, folder: Option<&Path>) -> Headless {
+    start_on(Os::Windows, storage, folder)
+}
+
+/// Only as Linux does the engine tell a view of the keys pressed in it.
+pub fn start_on(os: Os, storage: &Arc<MemoryStorage>, folder: Option<&Path>) -> Headless {
     let root = Root::of::<kanisub_ui::App>().translations(kanisub_ui::translations());
     let mut config = EngineConfig::new(root);
     config.ui_sets = vec![nsh_base::registry()];
     config.viewport = Size { width: px(1586.0), height: px(862.0) };
-    config.environment.os = Os::Windows;
+    config.environment.os = os;
     config.storage = Some(storage.clone());
     if let Some(folder) = folder {
         config.data_dir = Some(folder.to_owned());

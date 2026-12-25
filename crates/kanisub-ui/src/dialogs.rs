@@ -283,6 +283,7 @@ fn preferences(editor: Editor, settings: Settings) -> impl IntoElement {
         .child(whole(settings.cps_error, || t!("preferences.cps_error"), 1, 99))
         .child(flag(|| t!("preferences.hide_tags"), settings.hide_tags))
         .child(section(|| t!("preferences.editing")))
+        .child(whole(settings.row_limit, || t!("preferences.row_limit"), 1, 999))
         .child(flag(|| t!("preferences.next_on_commit"), settings.next_on_commit));
     if nsh_core::element::is_desktop() && !cfg!(target_arch = "wasm32") {
         contents = contents.child(flag(|| t!("preferences.global_play_key"), settings.global_play_key));

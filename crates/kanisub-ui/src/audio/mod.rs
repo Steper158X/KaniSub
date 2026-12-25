@@ -362,12 +362,12 @@ impl Audio {
 
     /// Follows what is chosen, and the script.
     fn follow(self, editor: Editor) {
+        let of = Cell::new(None);
         effect(move || {
-            editor.opened.get();
-            self.timing.set(Timing::default());
-        });
-        effect(move || {
-            let mut timing = self.timing.get_untracked();
+            // Nothing of another script's lines stays.
+            let opened = editor.opened.get();
+            let is_same = of.replace(Some(opened)) == Some(opened);
+            let mut timing = if is_same { self.timing.get_untracked() } else { Timing::default() };
             editor.with_document(|d| editor.selection.with(|s| timing.follow(d, s)));
             self.timing.set(timing);
         });
@@ -452,6 +452,23 @@ impl Audio {
         if is_asked {
             editor.seal();
         }
+    }
+
+    /// What a press of the right button at this time does, for measuring.
+    pub(crate) fn end_at(self, editor: Editor, ms: i32) {
+        self.mark(editor, true, |timing, around| {
+            timing.press_end(ms, around);
+            timing.release();
+        });
+    }
+
+    /// Whether what shows can be drawn, and whether all there is can be.
+    pub(crate) fn has_sound(&self) -> (bool, bool) {
+        let (from, until) = self.sight.with_untracked(Sight::times);
+        self.sound().map_or((false, false), |l| {
+            let lacks = self.lacks.get_untracked();
+            (l.wave.has(l.sample(from)..l.sample(until)) && !lacks, l.wave.whole())
+        })
     }
 
     /// Moves one end of the active line as the keys do.

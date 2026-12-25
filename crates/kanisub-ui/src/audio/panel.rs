@@ -10,7 +10,7 @@ use nsh_core::{
     TouchEvent, TouchPhase,
     canvas::CanvasTextBaseline,
     element::{ImageSrc, SignalEquals},
-    keymap::Modifiers,
+    keymap::{Keystroke, Modifiers},
     prelude::*,
 };
 
@@ -609,6 +609,8 @@ pub fn audio(editor: Editor) -> impl IntoElement {
             audio.sight.update(|s| *s = s.by((f64::from(across + along) * s.density) as i64));
         }
     };
+    // These would do something else besides.
+    let keys = ["enter", "space", "left", "right"].iter().filter_map(|key| Keystroke::parse(key, os()).ok());
     let ruler_from = signal(None::<(Points, i64)>);
 
     let display = view()
@@ -736,6 +738,7 @@ pub fn audio(editor: Editor) -> impl IntoElement {
                             has_focus.set(true);
                         })
                         .on_blur(move || has_focus.set(false))
+                        .capture_keys(KeyCapture::keys(keys))
                         .on_key_down(move |key: &KeyEvent| key_down(editor, key))
                         .flex_1()
                         .min_w(px(0.0))

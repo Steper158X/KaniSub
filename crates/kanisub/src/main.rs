@@ -2,6 +2,7 @@
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod keys;
 mod screen;
 
 use nsh_core::element::Root;

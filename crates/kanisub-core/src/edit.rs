@@ -95,7 +95,7 @@ pub enum SortBy {
     Layer,
 }
 
-/// What pasting over a line can change of it.
+/// The parts of a line: what its fields change, and pasting over it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
     Comment,
@@ -109,6 +109,54 @@ pub enum Field {
     MarginVertical,
     Effect,
     Text,
+}
+
+/// The times of lines while they are typed. A start typed after the end takes
+/// the end along; `before` has the end it goes back to once the start is
+/// before it again. `value` is in milliseconds, or in frames of `rate`.
+pub fn retime(
+    document: &mut Document,
+    before: &mut Document,
+    rows: &[Range<usize>],
+    part: TimePart,
+    value: i32,
+    rate: Option<&Framerate>,
+) {
+    let at = |rounding| rate.map_or(value, |rate| rate.time_at(value, rounding));
+    let (start, end) = (at(Rounding::Start), at(Rounding::End));
+    for row in rows.iter().cloned().flatten() {
+        let (Some(now), Some(mut known)) = (document.span(row), before.span(row)) else { continue };
+        let span = match part {
+            TimePart::Start => {
+                known.start = start;
+                Span { start, end: known.end.max(start) }
+            }
+            TimePart::End => {
+                known.end = end;
+                Span { start: known.start.min(end), end }
+            }
+            TimePart::Duration => {
+                known.end = match rate {
+                    Some(rate) => {
+                        let last = rate.frame_at(now.start, Rounding::Start).saturating_add(value - 1);
+                        rate.time_at(last, Rounding::End).max(now.start)
+                    }
+                    None => now.start.saturating_add(value),
+                };
+                Span { start: now.start, end: known.end }
+            }
+        };
+        document.set_span(row, span);
+        before.set_span(row, known);
+    }
+}
+
+/// Which time [`retime`] changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimePart {
+    Start,
+    End,
+    Duration,
 }
 
 /// The lines of the selection, in the order of the file.

@@ -88,10 +88,11 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
                         .min_w(px(0.0))
                         .child(
                             // Half of a usual window's height, as wide as the
-                            // picture needs on the left.
+                            // picture needs on the left. The original text
+                            // takes its room from the grid.
                             view()
                                 .h(relative(0.5))
-                                .min_h(px(340.0))
+                                .min_h(move || px(if settings.show_original.get() { 450.0 } else { 340.0 }))
                                 .flex_none()
                                 .flex_row()
                                 .child(
@@ -127,6 +128,7 @@ pub fn App() -> impl IntoElement {
     let settings = Settings::load();
     let editor = Editor::new();
     editor.run_clock();
+    editor.follow_line();
     command::bind_everywhere(editor, settings);
     desktop::on_quit_request(move || editor.quit());
     // Logging out and shutting down ask first too.

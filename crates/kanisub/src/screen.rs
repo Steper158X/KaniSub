@@ -111,6 +111,8 @@ pub fn components() -> Components {
             components.register(
                 name,
                 Rc::new(move |context: ComponentContext| {
+                    // Components are made on the window's thread.
+                    crate::keys::listen();
                     screen.on_new(move || context.redraw());
                     Box::new(Picture { screen, shown: RefCell::default() })
                 }),

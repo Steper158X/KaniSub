@@ -5,7 +5,9 @@
 //! tab has none either. One bar serves all three.
 
 use kanisub_core::edit::{Join, SortBy};
-use nsh_base::{ContextMenuEvents, MenuEvent, context_menu, menu, menu_item, menu_separator, submenu};
+use nsh_base::{
+    ContextMenuEvents, MenuEvent, context_menu, editor::EditorCommand, menu, menu_item, menu_separator, submenu,
+};
 use nsh_core::prelude::*;
 
 use crate::{
@@ -373,6 +375,43 @@ pub fn with_line_menu(editor: Editor, about: impl IntoElement) -> impl IntoEleme
         .trigger(about);
     for inside in LINES {
         menu = menu.child(entry(editor, inside));
+    }
+    menu
+}
+
+/// `about` with the menu of the edit box's text at the right mouse button.
+pub fn with_text_menu(editor: Editor, about: impl IntoElement) -> impl IntoElement {
+    let follow = follow_menu(editor);
+    let of_text = move |icon_shown: Icon, label: fn() -> String, keys: &'static str, command: EditorCommand| {
+        let keys = text(keys).text_size(SMALL).text_color(FAINT).into_element();
+        let choose = move || {
+            if let Some(field) = editor.text_api() {
+                field.run(command);
+            }
+        };
+        menu_item().on_select(choose).focus(|s| s.bg(HOVER)).child(row(
+            icon(icon_shown).into_element(),
+            label,
+            keys,
+            computed(|| true),
+        ))
+    };
+    let mut menu = context_menu()
+        .popup_style(|s| popup(s).min_w(px(230.0)))
+        .on_open_change(move |event: &ContextMenuEvents| {
+            if let ContextMenuEvents::OpenChange(open, _) = event {
+                follow(*open);
+            }
+        })
+        .trigger(about)
+        .child(of_text(Icon::Cut, || t!("text.cut"), "Ctrl+X", EditorCommand::Cut))
+        .child(of_text(Icon::Copy, || t!("text.copy"), "Ctrl+C", EditorCommand::Copy))
+        .child(of_text(Icon::Paste, || t!("text.paste"), "Ctrl+V", EditorCommand::Paste))
+        .child(of_text(Icon::SelectAll, || t!("text.select_all"), "Ctrl+A", EditorCommand::SelectAll))
+        .child(separator());
+    for inside in [Do(SplitKeep), Do(SplitEstimate), Do(SplitAtFrame)] {
+        let Do(command) = inside else { continue };
+        menu = menu.child(item(editor, command));
     }
     menu
 }
