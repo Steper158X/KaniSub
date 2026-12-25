@@ -15,8 +15,15 @@ use std::{
     time::Duration,
 };
 
-use kanisub_core::{Selection, edit};
-use nsh_core::{element::desktop, element::native, prelude::*};
+use kanisub_core::{
+    Edit, Selection, edit,
+    visual::{Held, Kind, at},
+};
+use nsh_core::{
+    TouchPhase,
+    element::{desktop, native},
+    prelude::*,
+};
 use serde_json::{Value, json};
 
 use crate::{
@@ -393,6 +400,47 @@ async fn edits(editor: Editor, times: u32) -> Value {
     spread(taken)
 }
 
+/// Drags with a visual tool on the picture: from each move of the pointer to
+/// the drawing of the handle there, and to that of the subtitle.
+async fn drags(editor: Editor, kind: Kind, times: u32) -> Value {
+    let (video, visual) = (editor.video, editor.video.visual);
+    editor.edit(Edit::Lines, |document| {
+        document.update(0, |line| line.text = r"{\pos(300,300)}ที่นี่มีน้ำ and some more".into());
+    });
+    if let Some((span, _)) = untracked(|| editor.active_line()) {
+        editor.seek_frame(untracked(|| video.frame_at(span.start)) + 1);
+    }
+    visual.take(editor, kind);
+    nsh_core::element::timer(Duration::from_millis(1000)).await;
+    let from = visual.tool.with_untracked(|tool| {
+        let handle = tool.handles.first().filter(|_| kind == Kind::Drag);
+        handle.map_or_else(|| untracked(|| video.frame(editor)).to_panel(at(300.0, 200.0)), |handle| handle.at)
+    });
+    let act = |phase, place| visual.act(editor, phase, place, Held::default(), 9.0);
+    act(TouchPhase::Start, from);
+    let (mut handles, mut pictures) = (Vec::new(), Vec::new());
+    for n in 0..times {
+        nsh_core::element::timer(Duration::from_millis(rest())).await;
+        DRAWN.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        VIDEO.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        let start = nsh_core::time::now();
+        let turn = n as f32 / 9.0;
+        let rev = batch(|| {
+            act(TouchPhase::Move, from + at(80.0 * turn.sin() + 1.0, 60.0 - 60.0 * turn.cos()));
+            mark()
+        });
+        let picture = until_picture(untracked(|| editor.time.get())).await;
+        pictures.extend(picture.map(|at| ms(at - start)));
+        until_shown(rev).await;
+        let drawn = DRAWN.lock().unwrap_or_else(|e| e.into_inner());
+        handles.extend(drawn.iter().find(|(_, r)| *r >= rev).map(|(at, _)| ms(*at - start)));
+    }
+    act(TouchPhase::End, from);
+    let mut result = spread(pictures);
+    result["handle"] = spread(handles);
+    result
+}
+
 /// Plays the video. How many of its frames were never drawn, how far the
 /// pictures drawn were behind the sound, and the gaps between them; the same
 /// of what the window was given to draw, as a display may take fewer.
@@ -628,6 +676,9 @@ pub(crate) async fn start(editor: Editor) {
             pictures(editor, (1..=20).map(move |n| (n * 7919 % 20 * count / 20 + n * 37) as i32)).await
         }
         "picture_edit" => edits(editor, 60).await,
+        "visual_drag" => drags(editor, Kind::Drag, 100).await,
+        "visual_turn" => drags(editor, Kind::RotateXy, 100).await,
+        "visual_clip" => drags(editor, Kind::Clip, 100).await,
         "video_start" => video_start(editor).await,
         "video_play" => {
             let seconds = setting("KANISUB_BENCH_SECONDS").and_then(|v| v.parse().ok()).unwrap_or(20);

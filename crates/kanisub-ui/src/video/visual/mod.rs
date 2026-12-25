@@ -68,7 +68,7 @@ pub struct Colours {
 
 #[derive(Clone, Copy, PartialEq)]
 pub struct Visual {
-    tool: Signal<Tool>,
+    pub(crate) tool: Signal<Tool>,
     /// The tool, and what the vector clip does.
     kind: Memo<(Kind, Mode)>,
     /// The lines as they would be if the button went up now.
@@ -240,14 +240,19 @@ impl Visual {
             return;
         }
         let place = at(f32::from(point.location.x), f32::from(point.location.y)) * density;
-        let held = held(touch.modifiers);
-        match touch.phase {
+        self.act(editor, touch.phase, place, held(touch.modifiers), touch.timestamp);
+    }
+
+    /// What the button of the mouse does at a place of the panel.
+    pub(crate) fn act(self, editor: Editor, phase: TouchPhase, place: Place, held: Held, now: f64) {
+        let density = untracked(|| editor.video.frame(editor)).density;
+        match phase {
             TouchPhase::Start => {
                 let again = self.pressed.get_untracked().is_some_and(|(time, before)| {
-                    touch.timestamp - time <= AGAIN.0 && (place - before).length() <= AGAIN.1 * density
+                    now - time <= AGAIN.0 && (place - before).length() <= AGAIN.1 * density
                 });
                 // A third press is the first of the next two.
-                self.pressed.set((!again).then_some((touch.timestamp, place)));
+                self.pressed.set((!again).then_some((now, place)));
                 editor.seal();
                 let frame = untracked(|| editor.video.frame(editor));
                 self.held.set(Some(Before {

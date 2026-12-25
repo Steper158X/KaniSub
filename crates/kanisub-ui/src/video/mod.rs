@@ -500,7 +500,7 @@ impl Video {
 
     /// The same for the tools on it: how places there are places of the
     /// script.
-    fn frame(&self, editor: Editor) -> Frame {
+    pub(crate) fn frame(&self, editor: Editor) -> Frame {
         let (area, room, script) = (self.area(), self.room.get(), self.script_size(editor));
         Frame {
             start: at(area.left as f32, area.top as f32),

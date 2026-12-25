@@ -20,7 +20,9 @@ all of it is read; wave_* and spectrum_* are about the audio display.
 
 With --video (its sound opens too), video_start is until the first picture shows and
 until every frame is known; picture, picture_near and picture_far go to the next frame,
-2.4 s on and anywhere; type_away writes in a line that is not on the picture; picture_edit writes in the line on the picture; video_play counts
+2.4 s on and anywhere; type_away writes in a line that is not on the picture; picture_edit writes in the line on the picture;
+visual_drag, visual_turn and visual_clip drag with a tool on the picture: until the subtitle
+is drawn, and as "handle" until the handle is; video_play counts
 the frames never drawn while it plays (KANISUB_BENCH_SECONDS, 20 unless set) and how far
 the picture was behind the sound.
 
@@ -223,6 +225,9 @@ def summarise(bench, runs):
         if "frames" in result[0]:
             first = statistics.median(r["first_frame"]["p50"] for r in result)
             parts.insert(1, f"first {first:.2f} frames {statistics.mean(r['frames'] for r in result):.2f}")
+        if "handle" in result[0]:
+            parts.insert(1, "handle {:.2f} p95 {:.2f} max {:.2f}".format(
+                *(statistics.median(r["handle"][of] for r in result) for of in ("p50", "p95")), max(r["handle"]["max"] for r in result)))
         if lost := sum(r.get("lost", 0) for r in result):
             parts.append(f"LOST {lost}")
     if bench in ("start", "cold"):
