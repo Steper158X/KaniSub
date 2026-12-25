@@ -22,6 +22,8 @@ pub enum Command {
     /// The open file again, in a charset the user chooses.
     Reopen,
     OpenCopy,
+    /// Subtitles inside a video.
+    FromVideo,
     Save,
     SaveAs,
     Quit,
@@ -146,6 +148,7 @@ impl Command {
     pub const ALL: &[(Command, &str)] = &[
         (New, "subtitle/new"),
         (Open, "subtitle/open"),
+        (FromVideo, "subtitle/open/video"),
         (Reopen, "subtitle/open/charset"),
         (OpenCopy, "subtitle/open/autosave"),
         (Save, "subtitle/save"),
@@ -297,6 +300,7 @@ impl Command {
             Open => t!("command.open"),
             Reopen => t!("command.reopen"),
             OpenCopy => t!("command.open_copy"),
+            FromVideo => t!("command.from_video"),
             Save => t!("command.save"),
             SaveAs => t!("command.save_as"),
             Quit => t!("command.quit"),
@@ -385,6 +389,7 @@ impl Command {
             Open => Icon::Open,
             Reopen => Icon::Charset,
             OpenCopy => Icon::Recover,
+            FromVideo => Icon::Subtitles,
             Save => Icon::Save,
             SaveAs => Icon::SaveAs,
             Undo => Icon::Undo,
@@ -635,6 +640,7 @@ impl Command {
         match self {
             New => editor.start_new(),
             Open => editor.open(),
+            FromVideo => editor.open_from_video(),
             Reopen => editor.reopen(),
             OpenCopy => editor.open_copy(),
             Save => editor.save(false),

@@ -45,6 +45,11 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::OriginalMatched(name, lines) => t!("status.original_matched", name = name, lines = lines),
         Status::OriginalNotKept(error) => t!("status.original_not_kept", error = error),
         Status::OriginalTaken(found, lines) => t!("status.original_taken", found = found, lines = lines),
+        Status::NotMatroska(name) => t!("tracks.not_matroska", name = name),
+        Status::TrackPacked(name) => t!("tracks.packed", name = name),
+        Status::NoTracks(name) => t!("tracks.none", name = name),
+        Status::TracksNotHere => t!("tracks.not_here"),
+        Status::TakenInPart(name, lines) => t!("tracks.in_part", name = name, lines = lines),
         Status::AllTranslated => t!("status.all_translated"),
         Status::Finished => t!("status.finished"),
     };

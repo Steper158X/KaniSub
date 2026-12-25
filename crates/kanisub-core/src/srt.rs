@@ -169,6 +169,12 @@ fn html_colour(text: &str) -> Option<Colour> {
     Some(Colour(rgb >> 16 | rgb & 0xFF00 | (rgb & 0xFF) << 16))
 }
 
+/// The line of a subtitle that came without a file around it.
+pub(crate) fn line(text: &str) -> Line {
+    let rows: Vec<&str> = text.trim_end().lines().collect();
+    Line { text: to_ass(&rows.join("\\N")).into(), ..Line::default() }
+}
+
 fn to_ass(srt: &str) -> String {
     let mut out = String::with_capacity(srt.len());
     // How deep each of b, i, u and s is nested.

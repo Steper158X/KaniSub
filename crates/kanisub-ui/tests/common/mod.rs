@@ -24,7 +24,12 @@ pub fn start_in(storage: &Arc<MemoryStorage>, folder: Option<&Path>) -> Headless
 
 /// Only as Linux does the engine tell a view of the keys pressed in it.
 pub fn start_on(os: Os, storage: &Arc<MemoryStorage>, folder: Option<&Path>) -> Headless {
-    let root = Root::of::<kanisub_ui::App>().translations(kanisub_ui::translations());
+    start_root(Root::of::<kanisub_ui::App>(), os, storage, folder)
+}
+
+/// The app inside a component of a test.
+pub fn start_root(root: Root, os: Os, storage: &Arc<MemoryStorage>, folder: Option<&Path>) -> Headless {
+    let root = root.translations(kanisub_ui::translations());
     let mut config = EngineConfig::new(root);
     config.ui_sets = vec![nsh_base::registry()];
     config.viewport = Size { width: px(1586.0), height: px(862.0) };

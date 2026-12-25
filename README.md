@@ -1,7 +1,8 @@
 # KaniSub
 
 A subtitle editor for Windows, written in Rust on [Native Shell](https://nsh.dev) (nsh). Early work: scripts open, edit and
-save, lines are timed against the sound of audio and video files, and videos play with the subtitles on the picture.
+save, lines are timed against the sound of audio and video files, videos play with the subtitles on the picture,
+a translation is written beside its original, and subtitles are taken out of MKV files.
 
 ## Run
 

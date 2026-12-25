@@ -99,7 +99,8 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 | หน้าจอ | `nsh` 0.11.0 | Apache-2.0 | ได้ มี target `web` (`website/docs/web.md` ใน repo ของ nsh) | ใช่ |
 | ถอดวิดีโอ เดสก์ท็อป | FFmpeg ผ่าน `libloading` | LGPL-3.0+ / ISC | ไม่ใช้ | ไม่ |
 | ถอดวิดีโอ เว็บ | WebCodecs ผ่าน `web-sys` | API ของเบราว์เซอร์ | ได้ตาม codec ที่เบราว์เซอร์มี | ไม่ |
-| แยก container บนเว็บ | `matroska-demuxer` 0.8.3, `re_mp4` 0.6.0 | Zlib/MIT/Apache-2.0, MIT | build ผ่าน | ใช้ `matroska-demuxer` ดึงซับจาก MKV ทั้งสองแบบ |
+| คลาย zlib ในซับของ MKV | `miniz_oxide` 0.8.9 | MIT/Zlib/Apache-2.0 | build ผ่าน | ใช่ |
+| แยก container บนเว็บ | `matroska-demuxer` 0.8.3, `re_mp4` 0.6.0 | Zlib/MIT/Apache-2.0, MIT | build ผ่าน | วิดีโอบนเว็บเท่านั้น ซับจาก MKV ใช้[ตัวอ่านของเราเอง](decisions/mkv-subtitles.md) |
 | ถอดเสียง | `symphonia` 0.6.1 | MPL-2.0 | build ผ่าน | ใช่; codec ที่ไม่มี (AC-3, DTS, Opus) ใช้ FFmpeg บนเดสก์ท็อป |
 | เล่นเสียง | `cpal` 0.18.2 | Apache-2.0 | build ผ่าน | ใช่ |
 | แปลงอัตราเสียง | `rubato` 5.1.1 | MIT/Apache-2.0 | build ผ่าน | ใช่ |

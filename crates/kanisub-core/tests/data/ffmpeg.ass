@@ -1,0 +1,28 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Tahoma,60,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+Style: ป้าย,Tahoma,40,&H0000FFFF,&H000000FF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,2,1,8,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:01:56.26,0:01:58.54,Default,นก,0,1,0,,a {comment} inside
+Dialogue: 2,0:00:28.96,0:00:32.86,ป้าย,,0,1,0,,ไม่มีอะไร
+Dialogue: 2,0:00:57.56,0:00:58.07,ป้าย,,0,3,0,,
+Dialogue: 1,0:00:26.40,0:00:28.23,Default,นก,0,0,0,,{\pos(10,20)\c&H00FF00&}สองแถว\Nแถวล่าง
+Dialogue: 1,0:00:19.10,0:00:21.30,Default,นก,0,2,0,,
+Dialogue: 2,0:01:14.03,0:01:15.14,ป้าย,,0,4,0,, space before
+Dialogue: 0,0:01:30.09,0:01:31.01,ป้าย,นก,0,1,0,,{\k20}คา{\k30}รา
+Dialogue: 0,0:01:08.25,0:01:11.71,Default,นก,0,2,0,,ไม่มีอะไร
+Dialogue: 0,0:01:53.94,0:01:54.83,ป้าย,,0,0,0,, space before
+Dialogue: 0,0:00:23.13,0:00:25.85,ป้าย,,0,4,0,,{\i1}เอียง{\i0} แล้วตรง
+Dialogue: 1,0:01:40.63,0:01:44.24,ป้าย,,0,0,0,,Hello, world, again
+Dialogue: 2,0:01:21.12,0:01:22.48,ป้าย,,0,2,0,,Hello, world, again
+Dialogue: 0,0:00:08.06,0:00:11.02,ป้าย,นก,0,3,0,,ไม่มีอะไร
+Dialogue: 0,0:00:00.60,0:00:02.45,Default,นก,0,0,0,,Hello, world, again
+Dialogue: 1,0:00:41.79,0:00:43.84,Default,,0,1,0,,Hello, world, again
+Dialogue: 0,0:00:15.49,0:00:16.63,ป้าย,นก,0,1,0,,a {comment} inside

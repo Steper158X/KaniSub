@@ -21,14 +21,21 @@ use crate::{
     editor::{Editor, Modal, Status},
     layout::Layout,
     platform::{
-        files::{self, Opened, Place},
+        files::{self, Opened, Picked, Place},
         settings, sound, video, work,
     },
     recovery::Copy,
+    tracks::{self, Purpose},
 };
 
 /// The extensions of the scripts KaniSub reads.
 const EXTENSIONS: [&str; 4] = ["ass", "ssa", "srt", "txt"];
+
+/// Those, and the videos that can have scripts in them.
+fn with_videos() -> Vec<&'static str> {
+    [&EXTENSIONS[..], &tracks::EXTENSIONS].concat()
+}
+
 /// As many as Aegisub remembers.
 const MOST_RECENT: usize = 16;
 
@@ -52,6 +59,12 @@ pub struct File {
 }
 
 impl File {
+    /// A script out of a video, that is in no file of its own yet. Saving it
+    /// begins in the folder of the video.
+    pub fn taken(name: String, video: &Place) -> Self {
+        File { name, origin: video.key().unwrap_or_default(), ..File::default() }
+    }
+
     /// Where the original is, or will be when it is saved.
     pub fn original_place(&self) -> Option<Place> {
         Some(self.place.as_ref()?.beside(original::EXTENSION))
@@ -171,12 +184,12 @@ fn kind_name(format: Format) -> String {
 
 impl Editor {
     /// What tells whether the script on screen is still the same.
-    fn state(&self) -> (u32, u64) {
+    pub(crate) fn state(&self) -> (u32, u64) {
         (self.opened.get_untracked(), self.revision())
     }
 
     /// Puts a dialog up and waits for its answer; `None` when it was closed.
-    async fn ask<A: 'static>(self, modal: impl FnOnce(crate::ask::Answer<A>) -> Modal) -> Option<A> {
+    pub(crate) async fn ask<A: 'static>(self, modal: impl FnOnce(crate::ask::Answer<A>) -> Modal) -> Option<A> {
         let (answer, question) = question();
         self.modal.set(Some(modal(answer)));
         question.await
@@ -184,7 +197,7 @@ impl Editor {
 
     /// Whether the script on screen may go: it has no unsaved changes, or the
     /// user saved them or let go of them.
-    async fn may_lose(self) -> bool {
+    pub(crate) async fn may_lose(self) -> bool {
         if !self.dirty.get_untracked() {
             return true;
         }
@@ -210,12 +223,14 @@ impl Editor {
             if !self.may_lose().await {
                 return;
             }
-            let mut kinds = vec![(t!("file.all"), EXTENSIONS.to_vec())];
+            let mut kinds = vec![(t!("file.all"), with_videos())];
             kinds.extend(
                 [Format::Ass, Format::Srt, Format::Ssa, Format::Text].map(|f| (kind_name(f), vec![f.extension()])),
             );
-            match files::open(kinds).await {
-                Ok(Some(file)) => self.load(Ok(file)).await,
+            kinds.push((t!("tracks.files"), tracks::EXTENSIONS.to_vec()));
+            match files::open(kinds, &tracks::EXTENSIONS).await {
+                Ok(Some(Picked::Read(file))) => self.load(Ok(file)).await,
+                Ok(Some(Picked::Large(place))) => self.take_from(place, Purpose::Script, true).await,
                 Ok(None) => {}
                 Err(error) => self.status.set(Status::Failed(error)),
             }
@@ -240,6 +255,10 @@ impl Editor {
     pub fn open_dropped(self, event: &FileDropEvent) {
         if self.modal.with_untracked(Option::is_some) {
             return;
+        }
+        // One with subtitles only; other videos open as such.
+        if let Some(place) = files::dropped_place(event, &["mks"]) {
+            return work::start(self.take_from(place, Purpose::Script, false));
         }
         // A sound or a video beside a script opens too.
         let video = files::dropped_place(event, &video::EXTENSIONS);
@@ -408,7 +427,7 @@ impl Editor {
 
     /// Puts a script on screen, whatever was there. One from a recovery copy
     /// is unsaved work.
-    fn show(self, mut script: Document, mut file: File, copy: Option<Copy>) {
+    pub(crate) fn show(self, mut script: Document, mut file: File, copy: Option<Copy>) {
         if let Some(copy) = &copy {
             file.origin.clone_from(&copy.origin);
         }
@@ -625,9 +644,10 @@ impl Editor {
     /// script by their times.
     pub fn choose_original(self) {
         work::start(async move {
-            let kinds = vec![(t!("file.all"), EXTENSIONS.to_vec())];
-            match files::open(kinds).await {
-                Ok(Some(file)) => {
+            let kinds = vec![(t!("file.all"), with_videos())];
+            match files::open(kinds, &tracks::EXTENSIONS).await {
+                Ok(Some(Picked::Large(place))) => self.take_from(place, Purpose::Original, false).await,
+                Ok(Some(Picked::Read(file))) => {
                     let bytes = Arc::new(file.bytes);
                     if let Some((loaded, ..)) = self.understand(&file.name, bytes, false, None).await {
                         self.use_original(file.name, loaded.document).await;
