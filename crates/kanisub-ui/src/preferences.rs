@@ -10,6 +10,7 @@ use nsh_base::{tab, tabs};
 use nsh_core::{geometry::Axis, i18n::available_locales, prelude::*};
 
 use crate::{
+    colours::colour_button,
     command::Command,
     dialogs::{Side, button, label, shell},
     editor::Editor,
@@ -65,6 +66,7 @@ enum Control {
     /// One of these: what is kept, and what it is called.
     Choice(fn() -> Vec<(String, String)>),
     Font,
+    Colour,
 }
 
 #[derive(Clone)]
@@ -139,7 +141,7 @@ fn tongues() -> Vec<(String, String)> {
 
 /// Every setting that does something here, in the order it is shown.
 pub fn table(editor: Editor) -> Vec<Setting> {
-    use Control::{Choice, Font, Number, Tick};
+    use Control::{Choice, Colour, Font, Number, Tick};
     let (settings, audio, video) = (editor.settings, editor.audio.options, editor.video);
     let mut table = Vec::new();
     macro_rules! add {
@@ -190,6 +192,10 @@ pub fn table(editor: Editor) -> Vec<Setting> {
         "preferences.slider_keyframes", Tick, video.slider_keyframes;
         "preferences.video_step", Number, video.step;
     }
+    add! { Video, "menu.visual":
+        "visual.bar", Tick, video.visual.is_shown;
+        "preferences.visual_hides", Tick, video.visual.hides;
+    }
     add! { Interface, "preferences.editing":
         "preferences.next_on_commit", Tick, settings.next_on_commit;
         "preferences.soft_break", Tick, settings.soft_break;
@@ -228,6 +234,14 @@ pub fn table(editor: Editor) -> Vec<Setting> {
         "preferences.spectrum_colours", Choice(schemes), audio.spectrum_colours;
         "preferences.waveform_colours", Choice(schemes), audio.waveform_colours;
     }
+    let colours = video.visual.colours;
+    add! { Colours, "menu.visual":
+        "preferences.visual_handle", Colour, colours.handle;
+        "preferences.visual_over", Colour, colours.over;
+        "preferences.visual_line", Colour, colours.line;
+        "preferences.visual_guide", Colour, colours.guide;
+        "preferences.visual_shade", Number, colours.shade;
+    }
     if has_files && nsh_core::element::is_desktop() {
         add! { Keys, "preferences.everywhere":
             "preferences.global_play_key", Tick, settings.global_play_key;
@@ -258,6 +272,10 @@ fn row(editor: Editor, setting: &Setting, fonts: Signal<Vec<String>>) -> impl In
             field().w(px(70.0)).child(text_field(text, says, take)).into_element()
         }
         Control::Choice(items) => choice(items, text, says, wide, put).into_element(),
+        Control::Colour => {
+            let colour = move || text().parse().unwrap_or_default();
+            colour_button(editor, says, false, colour, move |colour| put(&colour.to_string())).into_element()
+        }
         Control::Font => dynamic(move || {
             if fonts.with(Vec::is_empty) {
                 let take = move |name: &str| put(if name.trim().is_empty() { FONT } else { name.trim() });
@@ -461,6 +479,7 @@ pub fn probe(editor: Editor) {
                 Control::Number => limits(key).unwrap().1.to_string(),
                 Control::Choice(items) => items().into_iter().map(|(kept, _)| kept).rfind(|kept| *kept != now).unwrap(),
                 Control::Font => "Arial".to_owned(),
+                Control::Colour => "&H00123456".to_owned(),
             };
             assert!(one.value.put(&next) && one.value.text() == next, "{key}");
             assert!(!one.value.put("?") || matches!(one.control, Control::Font) || key == "language", "{key}");

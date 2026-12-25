@@ -76,7 +76,7 @@ impl Where {
             None => &[Always, Everywhere],
             Some(Place::Grid) => &[Always, Grid, Audio, Everywhere],
             Some(Place::Audio) => &[Always, Audio, Everywhere],
-            Some(Place::Video) => &[Always, Slider, Everywhere],
+            Some(Place::Video | Place::Picture) => &[Always, Slider, Everywhere],
             Some(Place::Text) => &[Always, Text, Everywhere],
             Some(Place::Translation) => &[Always, Translation, Text, Everywhere],
         }
@@ -86,8 +86,15 @@ impl Where {
 by_name!(Where);
 
 /// Places to have the keyboard; `None` is a field or a button elsewhere.
-const PLACES: [Option<Place>; 6] =
-    [None, Some(Place::Grid), Some(Place::Text), Some(Place::Video), Some(Place::Audio), Some(Place::Translation)];
+const PLACES: [Option<Place>; 7] = [
+    None,
+    Some(Place::Grid),
+    Some(Place::Text),
+    Some(Place::Video),
+    Some(Place::Picture),
+    Some(Place::Audio),
+    Some(Place::Translation),
+];
 
 /// A key with those held: `mod+shift+s`, `num5`. Always written the same way.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -181,6 +188,13 @@ impl Stroke {
     fn is_grids(&self) -> bool {
         let goes = ["up", "down", "pageup", "pagedown", "home", "end"].contains(&self.key());
         (goes && !self.holds("alt")) || &*self.0 == "enter"
+    }
+
+    /// Whether it moves handles on the picture.
+    fn is_hands(&self) -> bool {
+        let is_held = self.holds("mod") || self.holds("alt");
+        let arrows = ["left", "right", "up", "down"].contains(&self.key());
+        !is_held && (arrows || ["pageup", "pagedown", "enter", "delete"].contains(&self.key()))
     }
 
     /// Whether a panel may keep it for itself.
@@ -298,7 +312,7 @@ pub struct Table {
     /// What does the same wherever the keyboard is.
     fixed: Vec<(Stroke, Command)>,
     /// The others, for each of [`PLACES`].
-    panels: [Vec<(Stroke, Command)>; 6],
+    panels: [Vec<(Stroke, Command)>; 7],
 }
 
 /// Why a key cannot be one of a place.
@@ -400,11 +414,13 @@ fn works(all: &[Hotkey], place: Option<Place>) -> Vec<(Stroke, Command)> {
             let Some(stroke) = stroke else { continue };
             let is_handed_on = match place {
                 Some(Place::Grid) => matches!(from, Audio | Everywhere),
+                Some(Place::Picture) => true,
                 _ => *from == Everywhere,
             };
             let is_panels = match place {
                 Some(Place::Grid) => stroke.is_grids(),
                 Some(Place::Text | Place::Translation) => stroke.is_texts(),
+                Some(Place::Picture) => stroke.is_hands(),
                 // It may be typed into a field.
                 None => stroke.is_on_pad() && stroke.is_texts(),
                 _ => false,

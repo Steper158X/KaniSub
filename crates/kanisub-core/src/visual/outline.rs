@@ -205,6 +205,7 @@ impl Outline {
                 Bent(_, a, b, to) => say('b', &[a, b, to]),
             }
         }
+        text.truncate(text.trim_end().len());
         text
     }
 
@@ -313,17 +314,17 @@ mod tests {
 
     #[test]
     fn a_drawing_is_the_same_there_and_back() {
-        for drawing in ["m 1 2 l 3 4 5 6 b 1 1 2 2 3.5 3.25 m 7 8 l 9 9 ", ""] {
+        for drawing in ["m 1 2 l 3 4 5 6 b 1 1 2 2 3.5 3.25 m 7 8 l 9 9", ""] {
             assert_eq!(written(&read(drawing)), drawing);
         }
         // A drawing that starts without a place, words nobody knows, and more
         // spaces than one.
-        assert_eq!(written(&read("l 3 4")), "m -10 -20 l 3 4 ");
-        assert_eq!(written(&read("m  1 2 zz l 3 4 5")), "m 1 2 l 3 4 ");
+        assert_eq!(written(&read("l 3 4")), "m -10 -20 l 3 4");
+        assert_eq!(written(&read("m  1 2 zz l 3 4 5")), "m 1 2 l 3 4");
         let frame = same();
         let quarter = Outline::read("m 4 8 l 12 16", 3, &frame);
         assert_eq!(quarter.0[0], Start(at(11.0, 22.0)));
-        assert_eq!(quarter.written(3, &frame), "m 4 8 l 12 16 ");
+        assert_eq!(quarter.written(3, &frame), "m 4 8 l 12 16");
     }
 
     #[test]
@@ -337,7 +338,7 @@ mod tests {
         outline.move_point(Place { curve: 3, point: 1 }, there(21.0, 21.0));
         outline.move_point(Place { curve: 0, point: 0 }, there(1.0, 1.0));
         assert_eq!(outline.0[1].start(), there(1.0, 1.0));
-        assert_eq!(written(&outline), "m 1 1 l 10 5 b 11 1 14 2 13 9 l 21 21 m 30 30 ");
+        assert_eq!(written(&outline), "m 1 1 l 10 5 b 11 1 14 2 13 9 l 21 21 m 30 30");
     }
 
     #[test]
@@ -347,12 +348,12 @@ mod tests {
             outline.remove(Place { curve, point });
             written(&outline)
         };
-        assert_eq!(without(0, 0), "m 10 0 b 11 1 12 2 13 3 m 30 30 l 40 40 ");
-        assert_eq!(without(1, 1), "m 0 0 b 11 1 12 2 13 3 m 30 30 l 40 40 ");
-        assert_eq!(without(2, 1), "m 0 0 l 10 0 13 3 m 30 30 l 40 40 ");
+        assert_eq!(without(0, 0), "m 10 0 b 11 1 12 2 13 3 m 30 30 l 40 40");
+        assert_eq!(without(1, 1), "m 0 0 b 11 1 12 2 13 3 m 30 30 l 40 40");
+        assert_eq!(without(2, 1), "m 0 0 l 10 0 13 3 m 30 30 l 40 40");
         // The next outline stays where it is.
-        assert_eq!(without(2, 3), "m 0 0 l 10 0 m 30 30 l 40 40 ");
-        assert_eq!(without(4, 1), "m 0 0 l 10 0 b 11 1 12 2 13 3 m 30 30 ");
+        assert_eq!(without(2, 3), "m 0 0 l 10 0 m 30 30 l 40 40");
+        assert_eq!(without(4, 1), "m 0 0 l 10 0 b 11 1 12 2 13 3 m 30 30");
     }
 
     #[test]
@@ -362,14 +363,14 @@ mod tests {
         let (index, part, place) = near(&outline, 25.0, -5.0);
         assert_eq!((index, part, place), (1, 0.25, at(35.0, 20.0)));
         outline.insert(index, part);
-        assert_eq!(written(&outline), "m 0 0 l 25 0 100 0 100 100 ");
+        assert_eq!(written(&outline), "m 0 0 l 25 0 100 0 100 100");
         // The line back to the start is not there yet.
         let (index, part, _) = near(&outline, 40.0, 60.0);
         assert_eq!(index, 4);
         outline.insert(index, part);
-        assert_eq!(written(&outline), "m 0 0 l 25 0 100 0 100 100 50 50 ");
+        assert_eq!(written(&outline), "m 0 0 l 25 0 100 0 100 100 50 50");
         outline.convert(1);
-        assert_eq!(written(&outline), "m 0 0 b 6.25 0 18.75 0 25 0 l 100 0 100 100 50 50 ");
+        assert_eq!(written(&outline), "m 0 0 b 6.25 0 18.75 0 25 0 l 100 0 100 100 50 50");
         outline.insert(1, 0.5);
         assert_eq!(outline.0.len(), 6);
         outline.convert(1);

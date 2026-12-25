@@ -32,7 +32,7 @@ use crate::{
     styles,
     theme::{self, *},
     tracks::{Purpose, kind},
-    video::blank,
+    video::{blank, visual_help},
     widgets::{self, choice, field, one_of, text_field, tick},
 };
 
@@ -936,6 +936,7 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::About => about(editor).into_element(),
             Modal::BlankVideo => blank_video(editor).into_element(),
             Modal::Details => details(editor).into_element(),
+            Modal::VisualHelp => visual_help(editor).into_element(),
             Modal::Properties => properties(editor).into_element(),
             Modal::Attachments => attachments(editor).into_element(),
             Modal::Fonts => collector(editor).into_element(),

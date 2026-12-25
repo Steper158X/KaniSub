@@ -168,6 +168,8 @@ pub enum Modal {
     BlankVideo,
     /// About the open video.
     Details,
+    /// How the tools on the picture work.
+    VisualHelp,
     /// Of the script.
     Properties,
     /// The files in it.
@@ -340,7 +342,10 @@ struct Copied {
 pub enum Place {
     Grid,
     Text,
+    /// Its slider.
     Video,
+    /// Handles on the picture, moved with keys.
+    Picture,
     Audio,
     /// The translation of a line, where it stands beside its original.
     Translation,
@@ -409,12 +414,18 @@ impl Editor {
         self.history.with(|h| f(h.document()))
     }
 
-    /// The script as the video shows it: with the style that is being edited.
+    /// The script as the video shows it: with the style that is being
+    /// edited, and the lines that are being dragged.
     pub fn shown_script(&self) -> Document {
         let mut script = self.with_document(Clone::clone);
         self.styling.trying.with(|trying| {
             if let Some((at, style)) = trying {
                 script.set_style(*at, style);
+            }
+        });
+        self.video.visual.trying.with(|trying| {
+            for (row, text) in trying {
+                script.update(*row, |line| line.text = text.clone());
             }
         });
         script
@@ -918,6 +929,7 @@ impl Editor {
     pub fn focus(&self, place: Place) {
         match place {
             Place::Video => self.slider.focus(),
+            Place::Picture => self.video.visual.view.focus(),
             Place::Grid => self.grid.focus(),
             Place::Audio => self.audio.view.focus(),
             Place::Text | Place::Translation => {

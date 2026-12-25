@@ -30,11 +30,11 @@ use super::{
     tags::{Clip, Tags, set},
 };
 use crate::{
-    Document, Selection, Style,
+    Document, Line, Selection, Style,
     timecodes::{Framerate, Rounding},
 };
 
-const DEGREES: f32 = 180.0 / 3.141_592_7;
+const DEGREES: f32 = 180.0 / std::f32::consts::PI;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -107,6 +107,11 @@ impl Scene<'_> {
     fn text(&self, row: usize) -> &str {
         self.document.line(row).map_or("", |line| &*line.text)
     }
+}
+
+/// All of a line that says where it is and how it is turned.
+fn said(line: &Line, style: Option<&Style>, text: &str) -> String {
+    format!("{:?} {style:?} {text}", line.margins)
 }
 
 /// The styles of a script, by the names lines have for them.
@@ -183,10 +188,8 @@ impl Handle {
         match self.mark {
             Mark::Square => by.x.abs() < 6.0 && by.y.abs() < 6.0,
             Mark::Circle => by.square() < 36.0,
-            Mark::Triangle => {
-                let below = by.y - 6.0;
-                (-10.0..=6.0).contains(&by.y) && 16.0 * by.x + 9.0 * below < 0.0 && 16.0 * by.x - 9.0 * below > 0.0
-            }
+            // Where it is drawn. Aegisub takes presses some points above that.
+            Mark::Triangle => (-6.0..10.0).contains(&by.y) && 16.0 * by.x.abs() < 9.0 * (10.0 - by.y),
             // Three around is what Aegisub gives them, which is hard to hit.
             Mark::SmallSquare | Mark::SmallCircle => by.square() < 25.0,
         }
@@ -248,7 +251,7 @@ pub enum Step {
     Remove,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Tool {
     pub kind: Kind,
     pub mode: Mode,
@@ -273,7 +276,8 @@ pub struct Tool {
     texts: Vec<(usize, Arc<str>)>,
     /// The lines that were selected, for the handles that follow them.
     selected: Vec<usize>,
-    /// What the outline was written as, to keep it as exact as it was drawn.
+    /// What was read or written last. What is found stays as exact as it was
+    /// drawn while the line still says that.
     written: Option<(usize, String, Frame)>,
     has_moved: bool,
 }
@@ -377,10 +381,19 @@ impl Tool {
     }
 
     fn find_line(&mut self, scene: &Scene) {
-        let was_chosen: Vec<Handle> = self.handles.drain(..).filter(|handle| handle.is_chosen).collect();
-        let Some((row, line)) = self.active.and_then(|row| Some((row, scene.document.line(row)?))) else { return };
+        let Some((row, line)) = self.active.and_then(|row| Some((row, scene.document.line(row)?))) else {
+            self.handles.clear();
+            self.written = None;
+            return;
+        };
         let styles = Styles::of(scene.document);
         let style = styles.get(&line.style);
+        let now = (row, said(line, style, &line.text), scene.frame);
+        if self.written.as_ref() == Some(&now) {
+            return;
+        }
+        self.written = Some(now);
+        let was_chosen: Vec<Handle> = self.handles.drain(..).filter(|handle| handle.is_chosen).collect();
         let (tags, frame) = (Tags::of(&line.text), scene.frame);
         let place = frame.to_panel(tags.position(line, style, frame.script));
         let origin = tags.origin().map_or(place, |origin| frame.to_panel(origin));
@@ -621,6 +634,19 @@ impl Tool {
         Change { texts, ..Change::default() }
     }
 
+    /// The next drag goes on from what this one found, not from what is
+    /// left of it in the tags, as in Aegisub.
+    fn keep(&mut self, scene: &Scene, change: &Change) {
+        if matches!(self.kind, Kind::Standard | Kind::Drag | Kind::VectorClip) {
+            return;
+        }
+        let own = change.texts.iter().find(|(row, _)| Some(*row) == self.active);
+        if let Some((row, line, text)) = own.and_then(|(row, text)| Some((*row, scene.document.line(*row)?, text))) {
+            let styles = Styles::of(scene.document);
+            self.written = Some((row, said(line, styles.get(&line.style), text), scene.frame));
+        }
+    }
+
     /// The button goes up.
     pub fn release(&mut self, scene: &Scene, place: Point, held: Held) -> Change {
         let grab = self.grab;
@@ -638,15 +664,17 @@ impl Tool {
                     texts = self.outline_texts(scene);
                 }
                 self.grab = Grab::None;
-                let is_done = !texts.is_empty();
-                return Change { texts, is_done, ..Change::default() };
+                let change = Change { is_done: !texts.is_empty(), texts, selection: None };
+                self.keep(scene, &change);
+                return change;
             }
             Grab::Handles => {}
         }
         if self.has_moved || place != self.from {
-            let change = self.moved(scene, place, held);
+            let change = Change { is_done: true, ..self.moved(scene, place, held) };
             self.grab = Grab::None;
-            return Change { is_done: true, ..change };
+            self.keep(scene, &change);
+            return change;
         }
         self.grab = Grab::None;
         for handle in &mut self.handles {
@@ -1331,13 +1359,13 @@ mod tests {
         for (x, y) in [(100.0, 100.0), (200.0, 100.0), (200.0, 200.0)] {
             desk.click(x, y, NONE);
         }
-        assert_eq!(desk.text(0), "{\\clip(m 100 100 l 200 100 200 200 )}a");
+        assert_eq!(desk.text(0), "{\\clip(m 100 100 l 200 100 200 200)}a");
         desk.tool.set_mode(Mode::Convert);
         assert!(desk.press(150.0, 90.0, NONE));
-        assert_eq!(desk.text(0), "{\\clip(m 100 100 b 125 100 175 100 200 100 l 200 200 )}a");
+        assert_eq!(desk.text(0), "{\\clip(m 100 100 b 125 100 175 100 200 100 l 200 200)}a");
         desk.tool.set_mode(Mode::Insert);
         assert!(desk.press(210.0, 150.0, NONE));
-        assert_eq!(desk.text(0), "{\\clip(m 100 100 b 125 100 175 100 200 100 l 200 150 200 200 )}a");
+        assert_eq!(desk.text(0), "{\\clip(m 100 100 b 125 100 175 100 200 100 l 200 150 200 200)}a");
         desk.tool.set_mode(Mode::Remove);
         assert!(desk.press(200.0, 200.0, NONE));
         assert!(!desk.press(500.0, 500.0, NONE));
@@ -1347,12 +1375,12 @@ mod tests {
         assert_eq!(desk.tool.handles.iter().filter(|handle| handle.is_chosen).count(), 2);
         assert_eq!(
             desk.drag((200.0, 100.0), (210.0, 100.0), NONE),
-            "{\\clip(m 100 100 b 125 100 175 100 210 100 l 210 150 )}a"
+            "{\\clip(m 100 100 b 125 100 175 100 210 100 l 210 150)}a"
         );
         desk.tool.set_mode(Mode::Bicubic);
         assert_eq!(
             desk.drag((300.0, 300.0), (210.0, 250.0), NONE),
-            "{\\clip(m 100 100 b 125 100 175 100 210 100 l 210 150 b 210 175 210 225 210 250 )}a"
+            "{\\clip(m 100 100 b 125 100 175 100 210 100 l 210 150 b 210 175 210 225 210 250)}a"
         );
     }
 
@@ -1369,14 +1397,14 @@ mod tests {
         let change = desk.does(|tool, scene| tool.release(scene, at(199.0, 100.0), NONE));
         desk.take(change);
         // Every thirty pixels; the drawing keeps its scale.
-        assert_eq!(desk.text(0), "{\\iclip(2,m 200 200 l 260 200 320 200 380 200 )}a");
+        assert_eq!(desk.text(0), "{\\iclip(2,m 200 200 l 260 200 320 200 380 200)}a");
         assert_eq!(desk.tool.mode, Mode::Drag);
     }
 
     #[test]
     fn a_drag_that_is_given_up_leaves_nothing() {
         for kind in [Kind::Drag, Kind::RotateZ, Kind::RotateXy, Kind::Scale, Kind::Clip, Kind::VectorClip] {
-            let text = "{\\pos(600,400)\\clip(m 10 10 l 600 400 20 10 )}a";
+            let text = "{\\pos(600,400)\\clip(m 10 10 l 600 400 20 10)}a";
             let mut desk = Desk::new(kind, &[text]);
             let before = (desk.tool.handles.clone(), desk.tool.found.clone());
             desk.press(600.0, 400.0, NONE);
@@ -1408,9 +1436,9 @@ mod tests {
         assert_eq!(Desk::new(Kind::Clip, &["a"]).step(Step::By(-10.0, 0.0)), "{\\clip(0,0,1269,719)}a");
 
         let mut desk = Desk::new(Kind::VectorClip, &["a"]);
-        assert_eq!(desk.step(Step::Do), "{\\clip(m 640 360 )}a");
-        assert_eq!(desk.step(Step::Do), "{\\clip(m 640 360 l 600 360 )}a");
-        assert_eq!(desk.step(Step::By(0.0, 10.0)), "{\\clip(m 640 360 l 600 370 )}a");
-        assert_eq!(desk.step(Step::Remove), "{\\clip(m 640 360 )}a");
+        assert_eq!(desk.step(Step::Do), "{\\clip(m 640 360)}a");
+        assert_eq!(desk.step(Step::Do), "{\\clip(m 640 360 l 600 360)}a");
+        assert_eq!(desk.step(Step::By(0.0, 10.0)), "{\\clip(m 640 360 l 600 370)}a");
+        assert_eq!(desk.step(Step::Remove), "{\\clip(m 640 360)}a");
     }
 }

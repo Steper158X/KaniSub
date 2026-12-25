@@ -7,6 +7,7 @@ use nsh_core::prelude::*;
 use super::{
     Size, Stage,
     TableKind::{self, Keyframes, Timecodes},
+    VisualCommand,
 };
 use crate::{
     editor::{Editor, Modal, Place, Status},
@@ -41,6 +42,7 @@ pub enum VideoCommand {
     /// Most of the window is the picture's, or all of it.
     Enlarge,
     Fill,
+    Visual(VisualCommand),
 }
 
 use VideoCommand::*;
@@ -68,6 +70,7 @@ impl VideoCommand {
             CloseTable(Keyframes) => t!("keyframes.close"),
             Enlarge => t!("video.enlarge"),
             Fill => t!("video.fill"),
+            Visual(what) => what.label(),
         }
     }
 
@@ -90,6 +93,7 @@ impl VideoCommand {
             OpenTable(Keyframes) | CloseTable(Keyframes) => Icon::Keyframes,
             Enlarge => Icon::Expand,
             Fill => Icon::Fullscreen,
+            Visual(what) => what.icon(),
         }
     }
 
@@ -100,6 +104,7 @@ impl VideoCommand {
             ZoomOut => &[("mod+numsubtract", Everywhere)],
             NextKey => &[("shift+right", Grid), ("shift+right", Slider)],
             PreviousKey => &[("shift+left", Grid), ("shift+left", Slider)],
+            Visual(what) => what.shortcuts(),
             _ => &[],
         }
     }
@@ -109,6 +114,7 @@ impl VideoCommand {
             AutoScroll => editor.follows_line().get(),
             Enlarge => editor.video.size.get() == Size::Large,
             Fill => editor.video.size.get() == Size::Whole,
+            Visual(what) => return what.is_on(editor),
             _ => return None,
         })
     }
@@ -121,6 +127,7 @@ impl VideoCommand {
             CloseTable(Timecodes) => editor.video.timecodes.with(Option::is_some),
             CloseTable(Keyframes) => editor.video.keyframe_file.with(Option::is_some),
             Stop => editor.playing.get(),
+            Visual(what) => what.enabled(editor),
             OpenSound => editor.video.loaded.with(|l| l.as_ref().is_some_and(|l| l.place.is_some())),
             _ => editor.video.is_open(),
         }
@@ -173,6 +180,7 @@ impl VideoCommand {
             CloseTable(kind) => video.close_table(editor, kind),
             Enlarge => to(Size::Large),
             Fill => to(Size::Whole),
+            Visual(what) => what.run(editor),
         }
     }
 }

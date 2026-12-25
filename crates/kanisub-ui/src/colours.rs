@@ -250,7 +250,7 @@ fn picker(
 /// at once.
 pub fn colour_button(
     editor: Editor,
-    name: fn() -> String,
+    name: impl Fn() -> String + Copy + 'static,
     has_alpha: bool,
     value: impl Fn() -> Colour + Copy + 'static,
     set: impl Fn(Colour) + Copy + 'static,
