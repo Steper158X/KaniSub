@@ -170,8 +170,8 @@ impl Stroke {
         match (ctrl, alt) {
             (false, false) => !is_function,
             (true, false) => {
-                ["left", "right", "home", "end", "backspace", "enter"].contains(&key)
-                    || (!shift && ["a", "c", "v", "x"].contains(&key))
+                ["left", "right", "home", "end", "backspace"].contains(&key)
+                    || (!shift && ["a", "c", "v", "x", "enter"].contains(&key))
             }
             _ => false,
         }
@@ -911,6 +911,9 @@ mod tests {
         assert_eq!(does(&table, Some(Place::Text), "mod+down"), Some(Command::NextLine));
         assert_eq!(does(&table, Some(Place::Grid), "mod+a"), Some(Command::SelectAll));
         assert_eq!(does(&table, Some(Place::Text), "mod+a"), None);
+        for place in PLACES {
+            assert_eq!(does(&table, place, "mod+shift+enter"), Some(Command::FitLines), "{place:?}");
+        }
         assert_eq!(does(&table, Some(Place::Text), "mod+z"), Some(Command::Undo));
         assert_eq!(does(&table, Some(Place::Translation), "mod+shift+space"), Some(Command::HardSpace));
     }

@@ -67,6 +67,8 @@ fn status_line(editor: Editor) -> impl IntoElement {
             t!("fonts.used_in_part", name = name, count = used, left = left_out)
         }
         Status::Exported(folder, written) => crate::carried::told(&folder, &written),
+        Status::Fitted(tally) => tally.text(),
+        Status::Measuring => t!("wide.looking"),
         Status::TracksNotHere => t!("tracks.not_here"),
         Status::TakenInPart(name, lines) => t!("tracks.in_part", name = name, lines = lines),
         Status::AllTranslated => t!("status.all_translated"),
@@ -148,6 +150,7 @@ pub fn App() -> impl IntoElement {
     }
     editor.run_clock();
     editor.follow_line();
+    editor.wide.follow(editor);
     editor.follow_styles();
     hotkeys::bind_everywhere(editor, settings);
     desktop::on_quit_request(move || editor.quit());

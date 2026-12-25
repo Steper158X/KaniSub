@@ -33,6 +33,7 @@ use crate::{
     platform::{fonts, work},
     settings::{Kept, Settings},
     theme::*,
+    wide,
     widgets::{divider, icon_button, small_button, tick},
 };
 
@@ -579,7 +580,10 @@ pub fn translation(editor: Editor, settings: Settings) -> impl IntoElement {
         .child(caption_row().child(caption(|| t!("translate.original")).flex_1()).child(caption(part)))
         .child(original_box(editor))
         .child(
-            caption_row().child(caption(|| t!("translate.translation")).flex_1()).child(row_length(editor, settings)),
+            caption_row()
+                .child(caption(|| t!("translate.translation")).flex_1())
+                .child(wide::note(editor))
+                .child(row_length(editor, settings)),
         )
         .child(translation_box(editor))
         .child(

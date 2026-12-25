@@ -137,7 +137,7 @@ fn wait(news: &std::sync::mpsc::Receiver<News>) {
 #[test]
 fn a_thread_goes_through_the_script() {
     let mut script = script();
-    let long = "เมื่อวานนี้ฉันไปซื้อขนมที่ตลาดกับเพื่อน".repeat(3);
+    let long = "เมื่อวานนี้ฉันไปซื้อขนมที่ตลาดกับเพื่อน".repeat(5);
     let texts = ["short".to_owned(), long.clone(), format!("{{\\pos(1,1)}}{long}")];
     script.insert(0, (0..999).map(|n| (Span { start: 0, end: 1000 }, line(&texts[n % 3]))));
     let (tell, news) = std::sync::mpsc::channel();

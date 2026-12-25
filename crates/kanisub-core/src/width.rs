@@ -97,6 +97,16 @@ pub fn resolution(script: &Document) -> Option<(i32, i32)> {
     }
 }
 
+/// The size of the picture a script was made on, for when there is none.
+pub fn picture(script: &Document) -> Option<(usize, usize)> {
+    let side =
+        |key| script.value("Script Info", key).and_then(|value| value.parse::<i32>().ok()).filter(|&side| side > 0);
+    let (width, height) = side("LayoutResX").zip(side("LayoutResY")).or_else(|| resolution(script))?;
+    // More than any video has, as the size of a file somebody sent.
+    const MOST: i32 = 16_384;
+    (width <= MOST && height <= MOST).then_some((width as usize, height as usize))
+}
+
 /// A script for a file that has no styles, as SRT, with the smallest letters
 /// that players are known to show such a file in at first: mpv's 38 of 720.
 /// FFmpeg has 40, VLC 45, and mpv had 55 until 2024. A line that is too wide

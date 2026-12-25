@@ -41,6 +41,7 @@ use crate::{
     tracks::Purpose,
     translation::Translation,
     video::{self, TableKind, Video},
+    wide::{Tally, Wide},
 };
 
 /// A command on more lines than this runs away from the interface, which
@@ -119,6 +120,10 @@ pub enum Status {
     },
     /// Files were written into this folder.
     Exported(String, Written),
+    /// Lines that were wider than the picture.
+    Fitted(Tally),
+    /// Not every line was looked at for that.
+    Measuring,
     TracksNotHere,
     /// The file broke off; so many lines came before that.
     TakenInPart(String, usize),
@@ -171,6 +176,8 @@ pub enum Modal {
     Properties,
     /// The files in it.
     Attachments,
+    /// Break every line that is wider than the picture.
+    Fit,
     /// Unsaved changes would be lost.
     Discard(Answer<Discard>),
     /// A style, to change it or to make one.
@@ -272,6 +279,7 @@ pub struct Editor {
     pub audio: Audio,
     pub video: Video,
     pub carried: Carried,
+    pub wide: Wide,
     pub attaching: Attaching,
     /// Playing stops here: the end of the line being played.
     until: Signal<Option<i32>>,
@@ -375,6 +383,7 @@ impl Editor {
             audio: Audio::new(),
             video: Video::new(),
             carried: Carried::new(),
+            wide: Wide::load(),
             attaching: Attaching::new(),
             until: signal(None),
             last_place: signal(Place::Text),
