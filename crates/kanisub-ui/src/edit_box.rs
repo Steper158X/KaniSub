@@ -8,8 +8,8 @@ use kanisub_core::{
     tags::{self, Highlight, words},
 };
 use nsh_base::editor::{
-    EditorApi, EditorCommand, EditorDecoration, EditorEdit, EditorPosition, EditorRange, EditorScrollBeyond,
-    EditorSelection, EditorStyles, EditorWords, set_editor_words,
+    EditorApi, EditorCommand, EditorContextMenuEvent, EditorDecoration, EditorEdit, EditorPosition, EditorRange,
+    EditorScrollBeyond, EditorSelection, EditorStyles, EditorWords, set_editor_words,
 };
 use nsh_core::{
     TouchEvent, TouchPhase,
@@ -206,15 +206,29 @@ fn text_box(editor: Editor) -> impl IntoElement {
                 .value(move || Some(SharedString::from(shown.get().unwrap_or_default())))
                 .on_change(move |text: &SharedString| {
                     // A line of the script is one line of the file.
-                    editor.type_text(&text.replace("\r\n", "\\N").replace(['\n', '\r'], "\\N"));
+                    let text = text.replace("\r\n", "\\N").replace(['\n', '\r'], "\\N");
+                    batch(|| {
+                        let before = shown.get_untracked().unwrap_or_default();
+                        editor.spelling.typed(untracked(|| editor.active()), &before, &text);
+                        editor.type_text(&text);
+                    });
                 })
-                .decorations(move || coloured(settings, &shown.get().unwrap_or_default(), karaoke.get() == Some(true)))
+                .decorations(move || {
+                    let (text, karaoke) = (shown.get().unwrap_or_default(), karaoke.get() == Some(true));
+                    let mut all = coloured(settings, &text, karaoke);
+                    if !karaoke {
+                        all.extend(editor.spelling.marked(editor.active(), &text));
+                    }
+                    all
+                })
+                .on_context_menu(move |event: &EditorContextMenuEvent| editor.press_text(event.position))
                 .on_focus(move || {
                     focused.set(true);
                     editor.has_keyboard(Place::Text, true);
                 })
                 .on_blur(move || {
                     focused.set(false);
+                    editor.spelling.stopped();
                     editor.has_keyboard(Place::Text, false);
                 })
                 .accessibility_label(|| Some(SharedString::from(t!("edit.text"))))

@@ -64,7 +64,13 @@ def post(app, shot):
     shot("post")
 
 
-SHOTS = {"find": find, "shift": shift, "select": select, "post": post}
+def spelling(app, shot):
+    app.key("ctrl+a", "ctrl+home", wait=.6)
+    menu(app, "subtitle")
+    shot("spelling")
+
+
+SHOTS = {"find": find, "shift": shift, "select": select, "post": post, "spelling": spelling}
 
 
 def one(work, language, theme, size=(1600, 900), name="", **settings):

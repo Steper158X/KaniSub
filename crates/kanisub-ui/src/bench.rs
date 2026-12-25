@@ -549,7 +549,15 @@ pub(crate) async fn start(editor: Editor) {
         "save" => save(editor, 15).await,
         "split_karaoke" => command(editor, false, || editor.run(edit::split_karaoke)).await,
         "duplicate_every_other" => command(editor, true, || editor.run(edit::duplicate)).await,
-        "type" => {
+        // With every word checked, and one with misspelled words in the line.
+        "type" | "type_wrong" => {
+            if editor.spelling.marks.get_untracked() {
+                editor.spelling.ready().await;
+            }
+            if what == "type_wrong" {
+                editor.insert_text("เราไปโรงเรีนยกับ evryone ");
+                nsh_core::element::timer(Duration::from_millis(1000)).await;
+            }
             until_drawn(setting("KANISUB_BENCH_TIMES").and_then(|v| v.parse().ok()).unwrap_or(100), nothing, type_one)
                 .await
         }
@@ -582,6 +590,21 @@ pub(crate) async fn start(editor: Editor) {
                 editor.replace_all();
             })
             .await
+        }
+        // All lines, when no word is wrong.
+        "spell" => {
+            editor.spelling.ready().await;
+            let mut taken = Vec::new();
+            for _ in 0..5 {
+                nsh_core::element::timer(Duration::from_millis(rest())).await;
+                let start = nsh_core::time::now();
+                editor.check_spelling();
+                while !editor.spelling.is_over() {
+                    nsh_core::element::timer(Duration::from_millis(1)).await;
+                }
+                taken.push(ms(nsh_core::time::now() - start));
+            }
+            spread(taken)
         }
         "shift_frames" => tool(editor, 20, |n| editor.shift_by_frames(n as i32 + 1)).await,
         "post" => tool(editor, 20, |_| crate::post::process(editor, Default::default())).await,

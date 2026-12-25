@@ -22,7 +22,7 @@
 | General | Automatically load linked files | มี | ถาม เปิด หรือไม่เปิด |
 | General | Undo levels | ไม่มี | จำกัดด้วยหน่วยความจำ 256 MB แทนจำนวนขั้น |
 | General | Files (recently used) | มี | |
-| General | Find/Replace (recently used) | ภายหลัง | มากับงานค้นหา |
+| General | Find/Replace (recently used) | ไม่ทำ | จำ 16 รายการเท่าค่าเริ่มต้นของ Aegisub เสมอ |
 | Default styles | คลัง style ต่อรูปแบบไฟล์ | ภายหลัง | มากับงาน style |
 | Audio | Default mouse wheel to zoom | มี | |
 | Audio | Lock scroll on cursor | ภายหลัง | จอเสียงยังไม่เลื่อนตามขณะเล่น |
@@ -53,7 +53,7 @@
 | Interface | Overwrite in time boxes | ไม่มี | พิมพ์ทับเสมอ ตามค่าเริ่มต้น |
 | Interface | Shift+Enter adds \n | มี | |
 | Interface | Enable syntax highlighting | มี | อยู่ในหน้าสี |
-| Interface | Dictionaries path | ภายหลัง | มากับงานตรวจคำสะกด |
+| Interface | Dictionaries path | ภายหลัง | มากับพจนานุกรมภาษาอื่น ไทยและอังกฤษอยู่ในโปรแกรมแล้ว |
 | Interface | ฟอนต์ช่องแก้ไข | มี | ฟอนต์และขนาด |
 | Interface | Maximum characters per line, CPS warning/error | มี | |
 | Interface | Ignore whitespace, ignore punctuation | มี | ถามกลับด้านว่า “นับ” |

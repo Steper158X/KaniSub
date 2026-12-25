@@ -39,7 +39,14 @@ def post(app):
     app.key("enter", wait=.8)
 
 
-TOOLS = {"find": find, "shift": shift, "select": select, "post": post}
+def spelling(app):
+    menu(app, "subtitle")
+    # The first suggestion, everywhere.
+    app.key("tab", wait=1)
+    app.press(4)
+
+
+TOOLS = {"find": find, "shift": shift, "select": select, "post": post, "spelling": spelling}
 
 
 def one(name):

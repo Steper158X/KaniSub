@@ -28,6 +28,7 @@ mod scripts;
 mod select;
 mod settings;
 mod shift;
+mod spelling;
 mod theme;
 mod tool;
 mod tracks;

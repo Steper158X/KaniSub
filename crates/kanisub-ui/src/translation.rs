@@ -17,7 +17,7 @@ use kanisub_core::{
 };
 use nsh_base::{
     Editor as TextEditor,
-    editor::{EditorDecoration, EditorPosition, EditorRange, EditorSelection},
+    editor::{EditorContextMenuEvent, EditorDecoration, EditorPosition, EditorRange, EditorSelection},
 };
 use nsh_core::{TouchEvent, TouchPhase, element::StyleRefinement, prelude::*};
 
@@ -468,8 +468,20 @@ fn translation_box(editor: Editor) -> impl IntoElement {
             script_text(editor.settings)
                 .component_ref(&editor.translation.field)
                 .value(move || Some(SharedString::from(shown.get())))
-                .on_change(move |text: &SharedString| editor.type_part(text))
-                .decorations(move || coloured(editor.settings, &shown.get(), false))
+                .on_change(move |text: &SharedString| {
+                    batch(|| {
+                        let before = shown.get_untracked();
+                        editor.spelling.typed(untracked(|| editor.active()), &before, text);
+                        editor.type_part(text);
+                    });
+                })
+                .decorations(move || {
+                    let text = shown.get();
+                    let mut all = coloured(editor.settings, &text, false);
+                    all.extend(editor.spelling.marked(editor.active(), &text));
+                    all
+                })
+                .on_context_menu(move |event: &EditorContextMenuEvent| editor.press_text(event.position))
                 .read_only(move || !has_part.get())
                 .on_focus(move || {
                     focused.set(true);
@@ -477,6 +489,7 @@ fn translation_box(editor: Editor) -> impl IntoElement {
                 })
                 .on_blur(move || {
                     focused.set(false);
+                    editor.spelling.stopped();
                     editor.has_keyboard(Place::Translation, false);
                 })
                 .accessibility_label(|| Some(SharedString::from(t!("translate.translation_field"))))

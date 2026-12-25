@@ -33,6 +33,26 @@ fn right_words_are_right() {
     }
 }
 
+/// Names and new words are common in subtitles: no slip explains these.
+#[test]
+fn thai_that_only_looks_wrong_is_not_marked() {
+    let speller = Speller::with_english();
+    for line in [
+        "ซาสึเกะกับนารูโตะไปโคโนฮะ",
+        "มิสเตอร์แม็คเคนซี่โทรมา",
+        // The vowel ำ in two letters, as some keyboards write it.
+        "ท\u{E4D}างานให้น\u{E4D}\u{E49}าหน่อย",
+        // Karaoke cuts words.
+        r"{\k20}re{\k15}mem{\k30}ber {\k20}นัก{\k20}เรีย{\k10}น",
+    ] {
+        assert_eq!(wrong(&speller, line), [""; 0], "{line}");
+    }
+    assert_eq!(wrong(&speller, r"hello{\i1}recieved{\i0}"), ["recieved"]);
+    // Places are those of the line as it is.
+    let line = "ท\u{E4D}างานในโรงเรีนย";
+    assert!(repairs(&speller, line).contains(&"ท\u{E4D}างานในโรงเรียน".to_owned()));
+}
+
 #[test]
 fn slips_are_found_and_repaired() {
     let speller = Speller::with_english();
@@ -80,6 +100,38 @@ fn aegisub_lists_are_read() {
     speller.add_list("2\nXqzt\nZqxt\n");
     speller.add_list("\u{feff}Qwzx\r\n\r\n");
     assert_eq!(speller.user_words(), "3\nQwzx\nXqzt\nZqxt\n");
+}
+
+#[test]
+fn a_whole_script_is_gone_through() {
+    use kanisub_core::{Document, Line, Span};
+    let line =
+        |text: &str, comment| (Span { start: 0, end: 1000 }, Line { text: text.into(), comment, ..Line::default() });
+    let mut document: Document = [
+        line("All fine, tomrrow and evryone", false),
+        line("evryone", true),
+        line("เราไปโรงเรีนยกัน", false),
+        line("evryone evryone", false),
+    ]
+    .into_iter()
+    .collect();
+    let speller = Speller::with_english();
+    let next = |from, skips| speller.next(&document, from, skips, || true).unwrap().map(|(row, at)| (row, at.start));
+    assert_eq!(next((0, 0), false), Some((0, 10)));
+    assert_eq!(next((0, 11), false), Some((0, 22)));
+    assert_eq!(next((0, 23), false), Some((1, 0)));
+    assert_eq!(next((0, 23), true).unwrap().0, 2);
+    // Round the end, and in the line it began in.
+    assert_eq!(next((3, 9), false), Some((0, 10)));
+    let one: Document = [line("evryone is here", false)].into_iter().collect();
+    assert_eq!(speller.next(&one, (0, 8), false, || true), Ok(Some((0, 0..7))));
+    assert_eq!(speller.next(&Document::default(), (0, 0), false, || true), Ok(None));
+
+    let all = |document: &mut Document, text, with| speller.replace_all(document, text, with, true, || true).unwrap();
+    assert_eq!(all(&mut document, "evryone", "everyone"), 3);
+    assert_eq!(all(&mut document, "โรงเรีนย", "โรงเรียน"), 1);
+    let texts: Vec<_> = document.iter().map(|(_, line)| line.text.to_string()).collect();
+    assert_eq!(texts, ["All fine, tomrrow and everyone", "evryone", "เราไปโรงเรียนกัน", "everyone everyone"]);
 }
 
 #[test]

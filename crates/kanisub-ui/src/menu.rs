@@ -21,6 +21,7 @@ use crate::{
     icons::{Icon, icon},
     layout::Layout,
     settings::{Kept, Settings, Tags, languages as languages_there},
+    spelling::word_items,
     theme::{self, *},
     translation::Translate,
     video::{TableKind, VideoCommand as Picture},
@@ -64,6 +65,8 @@ const EDIT: &[Entry] = &[
     Do(SelectLines),
 ];
 const SUBTITLE: &[Entry] = &[
+    Do(Spelling),
+    Line,
     More(|| t!("menu.insert"), INSERT),
     Do(Duplicate),
     Do(Delete),
@@ -272,6 +275,7 @@ const TOOLBAR: &[Option<Command>] = &[
     None,
     Some(Shift),
     Some(PostProcess),
+    Some(Spelling),
     Some(FindReplace),
     Some(SelectLines),
     None,
@@ -293,6 +297,12 @@ fn row(before: AnyElement, label: impl IntoReactive<SharedString>, after: AnyEle
         .child(view().size(px(16.0)).child(before))
         .child(text(label).text_size(px(12.0)).flex_1().mr(px(24.0)))
         .child(after)
+}
+
+/// The inside of an item that is no command.
+pub fn plain_row(before: Option<Icon>, label: Reactive<SharedString>, enabled: bool) -> View {
+    let before = before.map_or_else(nothing, |shown| icon(shown).into_element());
+    row(before, label, nothing(), computed(move || enabled))
 }
 
 /// The keys of `command`, at the end of its item.
@@ -337,7 +347,7 @@ fn option(
         .child(row(mark, label, keys, always))
 }
 
-fn separator() -> impl IntoElement {
+pub fn separator() -> impl IntoElement {
     menu_separator().h(px(1.0)).my(px(3.0)).bg(LINE)
 }
 
@@ -497,7 +507,8 @@ pub fn with_column_menu(editor: Editor, hidden: Signal<u32>, about: impl IntoEle
     menu
 }
 
-/// `about` with the menu of the edit box's text at the right mouse button.
+/// `about` with the menu of the edit box's text at the right mouse button. A
+/// word that looks wrong, or is selected, has the first items.
 pub fn with_text_menu(editor: Editor, about: impl IntoElement) -> impl IntoElement {
     let follow = follow_menu(editor);
     let of_text = move |icon_shown: Icon, label: fn() -> String, keys: &'static str, command: EditorCommand| {
@@ -518,10 +529,14 @@ pub fn with_text_menu(editor: Editor, about: impl IntoElement) -> impl IntoEleme
         .popup_style(|s| popup(s).min_w(px(230.0)))
         .on_open_change(move |event: &ContextMenuEvents| {
             if let ContextMenuEvents::OpenChange(open, _) = event {
+                if *open {
+                    editor.look_at_word();
+                }
                 follow(*open);
             }
         })
         .trigger(about)
+        .child(word_items(editor))
         .child(of_text(Icon::Cut, || t!("text.cut"), "Ctrl+X", EditorCommand::Cut))
         .child(of_text(Icon::Copy, || t!("text.copy"), "Ctrl+C", EditorCommand::Copy))
         .child(of_text(Icon::Paste, || t!("text.paste"), "Ctrl+V", EditorCommand::Paste))
