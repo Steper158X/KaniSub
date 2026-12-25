@@ -28,7 +28,7 @@ pub use self::{
     tables::{EXTENSIONS as TABLES, Table, TableKind},
 };
 use crate::{
-    editor::{Editor, Status},
+    editor::{Editor, Status, Why},
     platform::{
         files::Place,
         media::Screen,
@@ -66,7 +66,7 @@ pub enum Stage {
     /// The file and its codec.
     NoDecoder(String, String),
     Undecodable(String),
-    Failed(String, String),
+    Failed(String, Why),
     /// The picture is there and what draws on it is not.
     NoSubtitles(Missing),
     /// Fonts the subtitles ask for, one after another.
@@ -252,8 +252,8 @@ impl Video {
             }
             Some(Err(Error::NoDecoder(codec))) => Stage::NoDecoder(name, codec),
             Some(Err(Error::Undecodable)) => Stage::Undecodable(name),
-            Some(Err(error)) => Stage::Failed(name, error.to_string()),
-            None => Stage::Failed(name, "it stopped halfway".to_owned()),
+            Some(Err(error)) => Stage::Failed(name, error.to_string().into()),
+            None => Stage::Failed(name, Why::Halfway),
         };
         log::warn!("{stage:?}");
         editor.status.set(Status::Video(stage.clone()));

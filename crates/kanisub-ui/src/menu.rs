@@ -20,7 +20,7 @@ use crate::{
     grid::Column,
     icons::{Icon, icon},
     layout::Layout,
-    settings::{LANGUAGES, Settings, Tags, choose_language, language},
+    settings::{Settings, Tags, languages as languages_there},
     theme::{self, *},
     translation::Translate,
     video::{TableKind, VideoCommand as Picture},
@@ -363,7 +363,8 @@ fn tracks(editor: Editor) -> impl IntoElement {
     submenu().trigger(nested(None, || t!("audio.track"))).child(dynamic(move || {
         let mut items = view();
         for (at, track) in audio.tracks().0.into_iter().enumerate() {
-            let name = t!("audio.track_name", number = at + 1, name = track.to_string());
+            let track = track.to_string();
+            let name = move || t!("audio.track_name", number = at + 1, name = track);
             items = items.child(option(name, move || audio.tracks().1 == at, move || audio.choose(editor, at)));
         }
         items
@@ -388,7 +389,7 @@ fn others(editor: Editor) -> impl IntoElement {
 fn recents(editor: Editor) -> impl IntoElement {
     let always = computed(|| true);
     let any = computed(move || editor.recent.with(|recent| !recent.is_empty()));
-    let plain = move |label: String, enabled: Memo<bool>, choose: Box<dyn Fn()>| {
+    let plain = move |label: Reactive<SharedString>, enabled: Memo<bool>, choose: Box<dyn Fn()>| {
         menu_item().disabled(move || !enabled.get()).on_select(choose).focus(|s| s.bg(HOVER)).child(row(
             view().into_element(),
             label,
@@ -402,12 +403,16 @@ fn recents(editor: Editor) -> impl IntoElement {
             let mut files = view();
             for key in editor.recent.get() {
                 let shown = short(&key);
-                files = files.child(plain(shown, always, Box::new(move || editor.open_recent(key.clone()))));
+                files = files.child(plain(
+                    shown.into_reactive(),
+                    always,
+                    Box::new(move || editor.open_recent(key.clone())),
+                ));
             }
             files
         }))
         .child(separator())
-        .child(plain(t!("menu.forget_recent"), any, Box::new(move || editor.forget_recent())))
+        .child(plain((|| t!("menu.forget_recent")).into_reactive(), any, Box::new(move || editor.forget_recent())))
 }
 
 /// A path with its middle left out when it is long: the name tells most.
@@ -542,9 +547,15 @@ fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
         themes =
             themes.child(option(label, move || settings.theme.get() == theme, move || settings.choose_theme(theme)));
     }
-    let mut languages = submenu().trigger(nested(None, move || t!("menu.language")));
-    for (tag, name) in LANGUAGES {
-        languages = languages.child(option(name.to_owned(), move || language() == tag, move || choose_language(tag)));
+    let language = move |label: Reactive<SharedString>, tag: Option<String>| {
+        let of = tag.clone();
+        option(label, move || settings.is_language(of.as_deref()), move || settings.choose_language(tag.as_deref()))
+    };
+    let mut languages = submenu()
+        .trigger(nested(None, move || t!("menu.language")))
+        .child(language((|| t!("language.system")).into_reactive(), None));
+    for (tag, name) in untracked(languages_there) {
+        languages = languages.child(language(name.into_reactive(), Some(tag)));
     }
     let show = move |tags: Tags| {
         let label = move || Show(tags).label();

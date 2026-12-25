@@ -139,7 +139,7 @@ impl VideoCommand {
                 match files::pick(kinds).await {
                     Ok(Some(place)) => video.open(editor, place),
                     Ok(None) => {}
-                    Err(error) => editor.status.set(Status::Failed(error)),
+                    Err(error) => editor.status.set(Status::Failed(error.into())),
                 }
             }),
             Blank => editor.modal.set(Some(Modal::BlankVideo)),
@@ -193,7 +193,7 @@ impl Stage {
             Stage::NoPicture(name) => t!("video.no_picture", name = name),
             Stage::NoDecoder(name, codec) => t!("video.no_decoder", name = name, codec = codec),
             Stage::Undecodable(name) => t!("video.undecodable", name = name),
-            Stage::Failed(name, error) => t!("video.failed", name = name, error = error),
+            Stage::Failed(name, why) => t!("video.failed", name = name, error = why.text()),
             Stage::NoSubtitles(why) => t!("video.no_subtitles", missing = missing(why)),
             Stage::NoFonts(names) => t!("video.no_fonts", fonts = names),
         }

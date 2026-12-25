@@ -182,7 +182,7 @@ impl Editor {
                         self.status.set(Status::NoTable(kind, name));
                     }
                 }
-                Err(error) => self.status.set(Status::Failed(error)),
+                Err(error) => self.status.set(Status::Failed(error.into())),
             }
         }
     }

@@ -20,7 +20,7 @@ pub use self::{
     panel::audio,
 };
 use crate::{
-    editor::{Editor, Status},
+    editor::{Editor, Status, Why},
     platform::{files::Place, sound, work},
     settings::kept,
 };
@@ -129,7 +129,7 @@ pub enum Stage {
     NeedsFfmpeg(String, Missing),
     /// It has no sound.
     Silent(String),
-    Failed(String, String),
+    Failed(String, Why),
     /// The machine cannot play it now.
     NoOutput(String),
 }
@@ -144,7 +144,7 @@ impl Stage {
                 t!("audio.needs_ffmpeg", name = name, missing = crate::video::missing(missing))
             }
             Stage::Silent(name) => t!("audio.silent", name = name),
-            Stage::Failed(name, error) => t!("audio.failed", name = name, error = error),
+            Stage::Failed(name, why) => t!("audio.failed", name = name, error = why.text()),
             Stage::NoOutput(error) => t!("audio.no_output", error = error),
         }
     }
@@ -281,8 +281,8 @@ impl Audio {
                 Some(Ok(sound)) => return self.take(Some(place), None, sound),
                 Some(Err(Error::NeedsFfmpeg(missing))) => Stage::NeedsFfmpeg(name, missing),
                 Some(Err(Error::Silent)) => Stage::Silent(name),
-                Some(Err(error)) => Stage::Failed(name, error.to_string()),
-                None => Stage::Failed(name, "it stopped halfway".to_owned()),
+                Some(Err(error)) => Stage::Failed(name, error.to_string().into()),
+                None => Stage::Failed(name, Why::Halfway),
             };
             log::warn!("{stage:?}");
             if !(may_be_silent && matches!(stage, Stage::Silent(_))) {

@@ -312,5 +312,11 @@
   "linked.always": "Open them",
   "linked.never": "Leave them closed",
   "preferences.linked": "Files a script was worked on with",
-  "details.script": "Script size"
+  "details.script": "Script resolution",
+  "language.name": "English",
+  "language.system": "Same as the system",
+  "why.command": "the command broke off",
+  "why.reading": "the file could not be read",
+  "why.original": "the original could not be read",
+  "why.halfway": "it stopped halfway"
 }

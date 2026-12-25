@@ -1,11 +1,8 @@
 //! What the user chose, kept for the next launch.
 
-use nsh_core::{platform::Locale, prelude::*};
+use nsh_core::{i18n::available_locales, platform::Locale, prelude::*};
 
 use crate::{layout::Arrangement, platform, theme::Theme};
-
-/// The languages of the interface, each with its own name for itself.
-pub const LANGUAGES: [(&str, &str); 2] = [("th", "ไทย"), ("en", "English")];
 
 /// How the grid shows override tags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +42,8 @@ impl std::str::FromStr for Tags {
 
 #[derive(Clone, Copy, PartialEq)]
 pub struct Settings {
+    /// The language chosen, or none for the user's own.
+    pub language: Signal<Option<Locale>>,
     pub theme: Signal<Theme>,
     pub panels: Arrangement,
     /// What to do with the files a script names.
@@ -121,12 +120,12 @@ impl Settings {
     /// Reads them and shows the interface in the language chosen last.
     /// Without one it follows the user's own; so does the theme.
     pub fn load() -> Self {
-        if let Some(language) = platform::settings::read("language") {
-            set_locale(Locale::parse(&language));
-        }
+        let language = signal(platform::settings::read("language").and_then(|tag| Locale::parse(&tag)));
+        set_locale(language.get_untracked());
         let theme = signal(platform::settings::read("theme").and_then(|t| Theme::parse(&t)).unwrap_or(Theme::System));
         theme.get_untracked().show();
         Settings {
+            language,
             theme,
             panels: Arrangement::load(),
             linked_files: kept("linked_files", LinkedFiles::Ask),
@@ -156,15 +155,26 @@ impl Settings {
         theme.show();
         platform::settings::write("theme", theme.name().to_owned());
     }
+
+    /// Shows the interface in the language `tag`, or in the user's own.
+    pub fn choose_language(&self, tag: Option<&str>) {
+        let language = tag.and_then(Locale::parse);
+        self.language.set(language);
+        set_locale(language);
+        platform::settings::write("language", tag.unwrap_or_default().to_owned());
+    }
+
+    /// Whether `tag` is the language chosen.
+    pub fn is_language(&self, tag: Option<&str>) -> bool {
+        self.language.get().map(|language| language.to_string()).as_deref() == tag
+    }
 }
 
-pub fn choose_language(tag: &str) {
-    set_locale(Locale::parse(tag));
-    platform::settings::write("language", tag.to_owned());
-}
-
-/// The language showing: the first of ours the shown locale belongs to.
-pub fn language() -> &'static str {
-    let shown = locale();
-    LANGUAGES.iter().find(|(tag, _)| shown.as_str().split('-').next() == Some(tag)).map_or("en", |(tag, _)| tag)
+/// The languages there are, each with its own name for itself.
+pub fn languages() -> Vec<(String, String)> {
+    let named = |tag: String| {
+        let name = t!("language.name", locale = tag);
+        (tag, name)
+    };
+    available_locales().into_iter().map(named).collect()
 }

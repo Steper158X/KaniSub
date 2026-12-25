@@ -102,7 +102,7 @@ fn why(name: &str, error: &Error) -> Status {
         Error::Other => Status::NotMatroska(name.to_owned()),
         Error::Packed => Status::TrackPacked(name.to_owned()),
         Error::Stopped => Status::Ready,
-        Error::Io(error) => Status::Failed(error.to_string()),
+        Error::Io(error) => Status::Failed(error.to_string().into()),
     }
 }
 
@@ -120,7 +120,7 @@ impl Editor {
             match files::pick(vec![(t!("tracks.files"), EXTENSIONS.to_vec())]).await {
                 Ok(Some(place)) => self.take_from(place, Purpose::Script, false).await,
                 Ok(None) => {}
-                Err(error) => self.status.set(Status::Failed(error)),
+                Err(error) => self.status.set(Status::Failed(error.into())),
             }
         });
     }
@@ -133,7 +133,7 @@ impl Editor {
         let tracks = match files::with_file(place.clone(), matroska::tracks).await {
             Ok(Ok(tracks)) => tracks,
             Ok(Err(error)) => return self.status.set(why(&name, &error)),
-            Err(error) => return self.status.set(Status::Failed(error)),
+            Err(error) => return self.status.set(Status::Failed(error.into())),
         };
         if tracks.is_empty() {
             return self.status.set(Status::NoTracks(name));
@@ -218,7 +218,7 @@ impl Editor {
         match taken {
             Ok(Ok(taken)) => return Some(taken),
             Ok(Err(error)) => self.status.set(why(name, &error)),
-            Err(error) => self.status.set(Status::Failed(error)),
+            Err(error) => self.status.set(Status::Failed(error.into())),
         }
         None
     }

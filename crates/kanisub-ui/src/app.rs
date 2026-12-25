@@ -31,7 +31,7 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::Restored(name, lines) => t!("status.restored", name = name, lines = lines),
         Status::Damaged(name, places) => t!("status.damaged", name = name, places = places),
         Status::Saved(name) => t!("status.saved", name = name),
-        Status::Failed(error) => t!("status.failed", error = error),
+        Status::Failed(why) => t!("status.failed", error = why.text()),
         Status::Replaced(lines) => t!("status.replaced", lines = lines),
         Status::NotFound => t!("status.not_found"),
         Status::KeyTaken => t!("status.key_taken"),
@@ -85,6 +85,8 @@ fn title(editor: Editor) -> String {
 
 fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
     command::bind(editor);
+    #[cfg(test)]
+    crate::language::probe(editor);
     let docked = move |dock: Dock| when(move || editor.find.get() == Some(dock), move || find_panel(editor, dock));
     let size = editor.video.size;
     let bars = move || view().flex_none().style_when(move || size.get() == Size::Whole, |s| s.hidden());

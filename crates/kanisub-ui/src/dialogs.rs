@@ -23,7 +23,7 @@ use crate::{
     platform::files::Place,
     recovery,
     scripts::{Discard, Lossy},
-    settings::{LANGUAGES, LinkedFiles, Settings, Tags, choose_language, language},
+    settings::{LinkedFiles, Settings, Tags, languages},
     theme::{self, *},
     tracks::{Purpose, kind},
     video::blank,
@@ -373,33 +373,31 @@ fn blank_video(editor: Editor) -> impl IntoElement {
 /// What is known of the open video, and which fonts its subtitles lack.
 fn details(editor: Editor) -> impl IntoElement {
     let video = editor.video;
-    let row = |name: fn() -> String, value: String| {
+    let row = |name: fn() -> String, value: Reactive<SharedString>| {
         view()
             .flex_row()
             .gap(px(12.0))
             .child(label(name).w(px(130.0)).flex_none().text_color(FAINT))
             .child(label(value).flex_1())
     };
+    let plain = |value: String| value.into_reactive();
     let mut contents = view().gap(px(8.0));
     if let Some(loaded) = video.loaded.get_untracked() {
         let info = &loaded.info;
         let known = video.known.get_untracked();
-        let rate = blank::rate_text(info.rate.unwrap_or((0, 1)));
-        let rate = if known.whole && known.rate.is_variable() {
-            t!("details.variable", rate = format!("{:.3}", known.rate.fps()))
-        } else {
-            rate
+        let is_variable = known.whole && known.rate.is_variable();
+        let (fps, rate) = (known.rate.fps(), info.rate.unwrap_or((0, 1)));
+        let rate = move || {
+            if is_variable { t!("details.variable", rate = format!("{fps:.3}")) } else { blank::rate_text(rate) }
         };
-        let length = untracked(|| video.length());
+        let (length, frames) = (untracked(|| video.length()), known.count);
+        let length = move || t!("details.length_is", time = time::format(length), frames = frames);
         contents = contents
-            .child(row(|| t!("details.file"), loaded.name()))
-            .child(row(|| t!("details.size"), format!("{} × {}", info.width, info.height)))
-            .child(row(|| t!("details.rate"), rate))
-            .child(row(
-                || t!("details.length"),
-                t!("details.length_is", time = time::format(length), frames = known.count),
-            ))
-            .child(row(|| t!("details.keyframes"), untracked(|| video.keyframes()).len().to_string()));
+            .child(row(|| t!("details.file"), plain(loaded.name())))
+            .child(row(|| t!("details.size"), plain(format!("{} × {}", info.width, info.height))))
+            .child(row(|| t!("details.rate"), rate.into_reactive()))
+            .child(row(|| t!("details.length"), length.into_reactive()))
+            .child(row(|| t!("details.keyframes"), plain(untracked(|| video.keyframes()).len().to_string())));
         for (name, file) in [
             (
                 (|| t!("linked.timecodes")) as fn() -> String,
@@ -408,43 +406,47 @@ fn details(editor: Editor) -> impl IntoElement {
             (|| t!("linked.keyframes"), video.keyframe_file.with_untracked(|f| f.as_ref().map(|f| f.name.clone()))),
         ] {
             if let Some(file) = file {
-                contents = contents.child(row(name, file));
+                contents = contents.child(row(name, plain(file)));
             }
         }
         let script = untracked(|| video.script_size(editor));
-        contents = contents.child(row(|| t!("details.script"), format!("{} × {}", script.0, script.1)));
+        contents = contents.child(row(|| t!("details.script"), plain(format!("{} × {}", script.0, script.1))));
         if loaded.place.is_some() {
-            let decoder = if info.hardware { t!("details.hardware") } else { t!("details.software") };
-            let colours = info.colours();
-            let range = if colours.full { t!("details.full") } else { t!("details.limited") };
-            let mut said = format!("{:?}, {range}", colours.matrix);
-            if info.matrix.is_none() {
-                said = t!("details.guessed", colours = said);
-            }
-            if info.wide {
-                said = t!("details.wide", colours = said);
-            }
+            let (is_hardware, colours) = (info.hardware, info.colours());
+            let (is_guessed, is_wide) = (info.matrix.is_none(), info.wide);
+            let decoder = move || if is_hardware { t!("details.hardware") } else { t!("details.software") };
+            let said = move || {
+                let range = if colours.full { t!("details.full") } else { t!("details.limited") };
+                let mut said = format!("{:?}, {range}", colours.matrix);
+                if is_guessed {
+                    said = t!("details.guessed", colours = said);
+                }
+                if is_wide {
+                    said = t!("details.wide", colours = said);
+                }
+                said
+            };
             contents = contents
-                .child(row(|| t!("details.codec"), info.codec.clone()))
-                .child(row(|| t!("details.decoder"), decoder))
-                .child(row(|| t!("details.colours"), said));
+                .child(row(|| t!("details.codec"), plain(info.codec.clone())))
+                .child(row(|| t!("details.decoder"), decoder.into_reactive()))
+                .child(row(|| t!("details.colours"), said.into_reactive()));
         }
     }
     match video.lacking.get_untracked() {
         Some(Err(missing)) => {
-            let why = t!("video.no_subtitles", missing = crate::video::missing(missing));
+            let why = move || t!("video.no_subtitles", missing = crate::video::missing(missing.clone()));
             contents = contents.child(label(why).text_color(ERROR));
         }
         Some(Ok(lacking)) => {
             if !lacking.fonts.is_empty() {
                 contents = contents
-                    .child(row(|| t!("details.fonts"), lacking.fonts.join("\n")))
+                    .child(row(|| t!("details.fonts"), plain(lacking.fonts.join("\n"))))
                     .child(label(|| t!("details.fonts_what")).text_color(FAINT));
             }
             if !lacking.characters.is_empty() {
                 let each: Vec<String> =
                     lacking.characters.iter().take(20).map(|c| format!("{c} (U+{:04X})", u32::from(*c))).collect();
-                contents = contents.child(row(|| t!("details.characters"), each.join(", ")));
+                contents = contents.child(row(|| t!("details.characters"), plain(each.join(", "))));
             }
         }
         None => {}
@@ -511,15 +513,14 @@ fn preferences(editor: Editor, settings: Settings) -> impl IntoElement {
         .child(setting(
             || t!("menu.language"),
             choice(
-                || LANGUAGES.iter().map(|(tag, name)| ((*tag).to_owned(), (*name).to_owned())).collect(),
-                || language().to_owned(),
+                || {
+                    let system = (String::new(), t!("language.system"));
+                    std::iter::once(system).chain(languages()).collect()
+                },
+                move || settings.language.get().map_or_else(String::new, |language| language.to_string()),
                 || t!("menu.language"),
                 px(180.0),
-                |tag| {
-                    if let Some((tag, _)) = LANGUAGES.iter().find(|(t, _)| *t == tag) {
-                        choose_language(tag);
-                    }
-                },
+                move |tag| settings.choose_language(Some(tag).filter(|tag| !tag.is_empty())),
             ),
         ))
         .child(setting(
@@ -822,20 +823,20 @@ fn linked_files(
     answer: Answer<()>,
 ) -> impl IntoElement {
     let every_time = signal(false);
-    let place = |place: Place| place.key().unwrap_or_else(|| place.name());
-    let row = |name: fn() -> String, value: String, colour: AdaptiveColor| {
+    let place = |place: Place| place.key().unwrap_or_else(|| place.name()).into_reactive();
+    let row = |name: fn() -> String, value: Reactive<SharedString>, colour: AdaptiveColor| {
         let name = label(name).w(px(90.0)).flex_none().text_color(FAINT);
         view().flex_row().gap(px(12.0)).child(name).child(label(value).flex_1().text_color(colour))
     };
     let mut rows = view().gap(px(6.0));
     let video = linked.video.map(|video| match video {
         Source::File(file) => place(file),
-        Source::Made(_) => t!("video.blank_name"),
+        Source::Made(_) => (|| t!("video.blank_name")).into_reactive(),
     });
     let audio = linked.audio.map(|audio| match audio {
         Source::File(file) => place(file),
-        Source::Made(Made::Blank) => t!("audio.blank"),
-        Source::Made(Made::Noise) => t!("audio.noise"),
+        Source::Made(Made::Blank) => (|| t!("audio.blank")).into_reactive(),
+        Source::Made(Made::Noise) => (|| t!("audio.noise")).into_reactive(),
     });
     let names: [fn() -> String; 4] =
         [|| t!("linked.video"), || t!("linked.audio"), || t!("linked.timecodes"), || t!("linked.keyframes")];
@@ -846,7 +847,7 @@ fn linked_files(
         }
     }
     for name in missing {
-        rows = rows.child(row(|| t!("linked.missing"), name, ERROR));
+        rows = rows.child(row(|| t!("linked.missing"), name.into_reactive(), ERROR));
     }
     let mut contents = view().gap(px(12.0)).child(label(|| t!("linked.what"))).child(rows);
     if linked.is_far {

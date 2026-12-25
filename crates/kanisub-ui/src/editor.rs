@@ -51,7 +51,7 @@ pub enum Status {
     /// Opened, but so many places in it are not as they should be.
     Damaged(String, usize),
     Saved(String),
-    Failed(String),
+    Failed(Why),
     Replaced(usize),
     NotFound,
     KeyTaken,
@@ -89,6 +89,37 @@ pub enum Status {
     /// The file broke off; so many lines came before that.
     TakenInPart(String, usize),
     Finished,
+}
+
+/// Why something did not work.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Why {
+    /// In the words of the system or of what was asked.
+    Said(String),
+    Command,
+    /// Reading a file, or the original of a script.
+    Reading,
+    Original,
+    /// It stopped halfway.
+    Halfway,
+}
+
+impl From<String> for Why {
+    fn from(said: String) -> Self {
+        Why::Said(said)
+    }
+}
+
+impl Why {
+    pub fn text(self) -> String {
+        match self {
+            Why::Said(said) => said,
+            Why::Command => t!("why.command"),
+            Why::Reading => t!("why.reading"),
+            Why::Original => t!("why.original"),
+            Why::Halfway => t!("why.halfway"),
+        }
+    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -394,7 +425,7 @@ impl Editor {
                 }
                 // The user went on meanwhile: it is done to what is there now.
                 Some((command, ..)) => now(&command),
-                None => self.status.set(Status::Failed("the command failed".to_owned())),
+                None => self.status.set(Status::Failed(Why::Command)),
             }
         });
     }

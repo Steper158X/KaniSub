@@ -213,7 +213,7 @@ impl AudioCommand {
                 match files::pick(kinds).await {
                     Ok(Some(place)) => audio.open(editor, place, None),
                     Ok(None) => {}
-                    Err(error) => editor.status.set(Status::Failed(error)),
+                    Err(error) => editor.status.set(Status::Failed(error.into())),
                 }
             }),
             Blank => audio.open_made(editor, Made::Blank),
