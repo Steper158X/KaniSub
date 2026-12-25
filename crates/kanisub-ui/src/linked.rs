@@ -166,7 +166,7 @@ impl Editor {
         }
         match audio {
             Some(Source::File(place)) => self.audio.open(self, place, None),
-            Some(Source::Made(made)) => self.audio.open_made(made),
+            Some(Source::Made(made)) => self.audio.open_made(self, made),
             None => {}
         }
         for (place, kind) in [(timecodes, TableKind::Timecodes), (keyframes, TableKind::Keyframes)] {

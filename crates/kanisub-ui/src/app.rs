@@ -7,19 +7,16 @@ use nsh_core::{
 };
 
 use crate::{
-    audio::audio,
     bench, command,
     dialogs::dialogs,
-    edit_box::edit_box,
     editor::{Dock, Editor, Status},
     find::find_panel,
-    grid::grid,
+    layout::panels,
     menu::{menu_bar, toolbar},
     platform::{self, files, sound, work},
-    settings::{Layout, Settings},
+    settings::Settings,
     theme::*,
-    translation::translation,
-    video::{Size, TableKind, video},
+    video::{Size, TableKind},
 };
 
 fn status_line(editor: Editor) -> impl IntoElement {
@@ -81,68 +78,11 @@ fn title(editor: Editor) -> String {
     format!("{}{name} – {}", if editor.dirty.get() { "* " } else { "" }, crate::NAME)
 }
 
-/// The picture and what is about the active line, over the lines. A larger
-/// video takes the room of what matters less while it is watched.
-fn panels(editor: Editor, settings: Settings, is_translating: bool) -> impl IntoElement {
-    let size = editor.video.size;
-    let is = move |which: Size| move || size.get() == which;
-    let is_larger = move || size.get() != Size::Beside;
-    let line = view().flex_1().min_w(px(0.0)).style_when(is(Size::Whole), |s| s.hidden());
-    let line = if is_translating {
-        line.style_when(is(Size::Large), |s| s.flex_none().basis(px(230.0))).child(translation(editor, settings))
-    } else {
-        line.style_when(is(Size::Large), |s| s.flex_none().basis(px(170.0)))
-            .child(view().style_when(is(Size::Large), |s| s.hidden()).child(audio(editor)))
-            .child(edit_box(editor, settings))
-    };
-    // Half of a usual window's height, as wide as the picture needs on the
-    // left. The original text takes its room from the grid.
-    let height = move || match size.get() {
-        Size::Beside if is_translating => 0.4,
-        Size::Beside => 0.5,
-        Size::Large => 0.84,
-        Size::Whole => 1.0,
-    };
-    let least = move || match is_translating {
-        true => 230.0,
-        false if settings.show_original.get() => 450.0,
-        false => 340.0,
-    };
-    view()
-        .flex_1()
-        .min_w(px(0.0))
-        .child(
-            view()
-                .h(move || relative(height()))
-                .min_h(move || px(least()))
-                .flex_none()
-                .flex_row()
-                .style_when(is_larger, |s| s.flex_col())
-                .child(
-                    view()
-                        .w(relative(if is_translating { 0.35 } else { 0.42 }))
-                        .flex_none()
-                        .style_when(is_larger, |s| s.w_full().flex_1())
-                        .min_h(px(0.0))
-                        .border_r_1()
-                        .border_color(LINE)
-                        .child(video(editor)),
-                )
-                .child(line),
-        )
-        .child(view().flex_1().min_h(px(0.0)).style_when(is(Size::Whole), |s| s.hidden()).child(grid(
-            editor,
-            settings,
-            is_translating,
-        )))
-}
-
 fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
     command::bind(editor);
     let docked = move |dock: Dock| when(move || editor.find.get() == Some(dock), move || find_panel(editor, dock));
     let size = editor.video.size;
     let bars = move || view().flex_none().style_when(move || size.get() == Size::Whole, |s| s.hidden());
-    let is_translating = computed(move || settings.layout.get() == Layout::Translation);
     view()
         .flex_1()
         .bg(WINDOW)
@@ -153,7 +93,7 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
                 .flex_1()
                 .min_h(px(0.0))
                 .flex_row()
-                .child(dynamic(move || panels(editor, settings, is_translating.get())))
+                .child(dynamic(move || panels(editor, settings, settings.panels.layout.get())))
                 .child(docked(Dock::Right)),
         )
         .child(docked(Dock::Bottom))

@@ -11,8 +11,9 @@ use crate::{
     audio::AudioCommand as Sound,
     editor::{Dock, Editor, Modal, Place},
     icons::Icon,
+    layout::Layout,
     platform::keypad,
-    settings::{Layout, Settings, Tags},
+    settings::{Settings, Tags},
     translation::Translate,
     video::{TableKind, VideoCommand as Picture},
 };
@@ -287,6 +288,9 @@ impl Command {
         (Show(Tags::Show), "grid/tags/show"),
         (Show(Tags::Sign), "grid/tags/simplify"),
         (Show(Tags::Hide), "grid/tags/hide"),
+        (Arrange(Layout::Subtitles), "app/display/subs"),
+        (Arrange(Layout::Video), "app/display/video_subs"),
+        (Arrange(Layout::Audio), "app/display/audio_subs"),
         (Arrange(Layout::Full), "app/display/full"),
         (Arrange(Layout::Translation), "tool/translation_assistant"),
         (Translate(Translate::Commit), "tool/translation_assistant/commit"),
@@ -382,6 +386,9 @@ impl Command {
             Preferences => t!("command.preferences"),
             About => t!("command.about"),
             Audio(command) => command.label(),
+            Arrange(Layout::Subtitles) => t!("layout.subtitles"),
+            Arrange(Layout::Video) => t!("layout.video"),
+            Arrange(Layout::Audio) => t!("layout.audio"),
             Video(command) => command.label(),
             Arrange(Layout::Full) => t!("layout.full"),
             Arrange(Layout::Translation) => t!("layout.translation"),
@@ -457,8 +464,11 @@ impl Command {
             SelectVisible => Icon::Visible,
             MoveToFrame => Icon::ToFrame,
             Audio(command) => command.icon(),
+            Arrange(Layout::Subtitles) => Icon::Subtitles,
+            Arrange(Layout::Video) => Icon::Film,
+            Arrange(Layout::Audio) => Icon::Sound,
+            Arrange(Layout::Full) => Icon::Everything,
             Video(command) => command.icon(),
-            Arrange(Layout::Full) => Icon::Layers,
             Arrange(Layout::Translation) => Icon::Translate,
             Translate(what) => what.icon(),
         }
@@ -510,6 +520,9 @@ impl Command {
             MoveToFrame => &[("mod+6", Everywhere)],
             Preferences => &[("alt+o", Everywhere)],
             // Aegisub has no keys for these.
+            Arrange(Layout::Subtitles) => &[("mod+shift+1", Everywhere)],
+            Arrange(Layout::Video) => &[("mod+shift+2", Everywhere)],
+            Arrange(Layout::Audio) => &[("mod+shift+3", Everywhere)],
             Arrange(Layout::Full) => &[("mod+shift+4", Everywhere)],
             Arrange(Layout::Translation) => &[("mod+shift+5", Everywhere)],
             Translate(what) => match what {
@@ -610,24 +623,10 @@ impl Command {
                     .with(|s| editor.with_document(|d| s.ranges().iter().any(|rows| d.rows(rows.clone()).any(is_sung))))
             }
             FindNext => editor.needle.find.with(|text| !text.is_empty()),
+            Command::Slider => editor.video.is_open() && editor.settings.panels.layout.get().has_video(),
             // As in Aegisub, frames are a video's.
-            InsertAtTime
-            | InsertBeforeAtTime
-            | SplitAtFrame
-            | SplitBefore
-            | SplitAfter
-            | PlayPause
-            | PlayLine
-            | ToStart
-            | ToEnd
-            | Step(_)
-            | NextEdge
-            | PreviousEdge
-            | Jump
-            | Command::Slider
-            | SnapStart
-            | SnapEnd
-            | SelectVisible
+            InsertAtTime | InsertBeforeAtTime | SplitAtFrame | SplitBefore | SplitAfter | PlayPause | PlayLine
+            | ToStart | ToEnd | Step(_) | NextEdge | PreviousEdge | Jump | SnapStart | SnapEnd | SelectVisible
             | MoveToFrame => editor.video.is_open(),
             SnapScene => editor.video.is_open() && !editor.video.keyframes().is_empty(),
             Audio(command) => command.enabled(editor),

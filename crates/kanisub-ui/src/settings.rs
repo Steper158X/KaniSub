@@ -2,7 +2,7 @@
 
 use nsh_core::{platform::Locale, prelude::*};
 
-use crate::{platform, theme::Theme};
+use crate::{layout::Arrangement, platform, theme::Theme};
 
 /// The languages of the interface, each with its own name for itself.
 pub const LANGUAGES: [(&str, &str); 2] = [("th", "ไทย"), ("en", "English")];
@@ -43,36 +43,10 @@ impl std::str::FromStr for Tags {
     }
 }
 
-/// How the main window is laid out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Layout {
-    Full,
-    /// The original and the translation of each line, side by side.
-    Translation,
-}
-
-impl Layout {
-    pub const ALL: [(Layout, &str); 2] = [(Layout::Full, "full"), (Layout::Translation, "translation")];
-}
-
-impl std::fmt::Display for Layout {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(Layout::ALL.iter().find(|(layout, _)| layout == self).map_or("", |(_, name)| name))
-    }
-}
-
-impl std::str::FromStr for Layout {
-    type Err = ();
-
-    fn from_str(text: &str) -> Result<Self, ()> {
-        Layout::ALL.iter().find(|(_, name)| *name == text).map(|(layout, _)| *layout).ok_or(())
-    }
-}
-
 #[derive(Clone, Copy, PartialEq)]
 pub struct Settings {
     pub theme: Signal<Theme>,
-    pub layout: Signal<Layout>,
+    pub panels: Arrangement,
     /// What to do with the files a script names.
     pub linked_files: Signal<LinkedFiles>,
     /// The picture and the sound of each line come with it while translating.
@@ -154,7 +128,7 @@ impl Settings {
         theme.get_untracked().show();
         Settings {
             theme,
-            layout: kept("layout", Layout::Full),
+            panels: Arrangement::load(),
             linked_files: kept("linked_files", LinkedFiles::Ask),
             see_line: kept("see_line", true),
             hear_line: kept("hear_line", false),

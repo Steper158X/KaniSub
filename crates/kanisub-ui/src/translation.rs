@@ -27,9 +27,10 @@ use crate::{
     edit_box::{bar, bind_text_keys, decorations, row_length, script_text},
     editor::{Editor, Place, Status, to_bytes, to_units},
     icons::Icon,
+    layout::Layout,
     menu::with_text_menu,
     platform::{fonts, work},
-    settings::{Layout, Settings},
+    settings::Settings,
     theme::*,
     widgets::{divider, icon_button, small_button, tick},
 };
@@ -77,22 +78,7 @@ fn untranslated(line: &Line, source: Option<&Source>, part: usize, before: &str)
 
 impl Editor {
     pub fn is_translating(&self) -> bool {
-        self.settings.layout.get_untracked() == Layout::Translation
-    }
-
-    pub fn choose_layout(self, layout: Layout) {
-        batch(|| {
-            self.seal();
-            self.settings.layout.set(layout);
-        });
-        if layout == Layout::Translation {
-            self.begin_translation();
-        }
-        // The panels are others from now on.
-        spawn(async move {
-            timer(Duration::from_millis(20)).await;
-            self.focus(Place::Text);
-        });
+        self.settings.panels.layout.get_untracked() == Layout::Translation
     }
 
     /// The part being translated, and how many the line has.
@@ -310,7 +296,7 @@ impl Translate {
     }
 
     pub fn enabled(self, editor: Editor) -> bool {
-        let is_shown = || editor.settings.layout.get() == Layout::Translation;
+        let is_shown = || editor.settings.panels.layout.get() == Layout::Translation;
         match self {
             Translate::FromFile => true,
             Translate::FromText => editor.lacks_original(),

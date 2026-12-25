@@ -199,3 +199,26 @@ fn a_script_for_another_shape_can_be_mended() {
     app.settle();
     assert!(!says(&app));
 }
+
+/// Left with the lines alone, it still shows what is opened with it.
+#[test]
+fn what_opens_with_a_script_gets_its_panel() {
+    let (folder, script) = project("room", "Video File: ep 1.mkv\n", "PlayResX: 320\nPlayResY: 180\n");
+    let has_panel = |app: &Headless| app.screen().layout("label:Position in the video").unwrap().is_some();
+    let mut app = english();
+    key(&mut app, "mod+shift+1");
+    drop(&mut app, &[&script]);
+    soon(&mut app, "the question", |app| app.shows(TITLE));
+    app.press("Not Now").unwrap();
+    app.settle();
+    assert!(!has_panel(&app));
+    drop(&mut app, &[&script]);
+    soon(&mut app, "the question", |app| app.shows(TITLE));
+    app.press("Open").unwrap();
+    soon(&mut app, "the panel", has_panel);
+
+    let mut app = english();
+    key(&mut app, "mod+shift+1");
+    drop(&mut app, &[&folder.0.join("ep 1.mkv"), &script]);
+    soon(&mut app, "the panel, with the script", |app| app.shows("one") && has_panel(app));
+}

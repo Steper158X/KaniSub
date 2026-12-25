@@ -726,8 +726,8 @@ pub fn audio(editor: Editor) -> impl IntoElement {
         });
 
     view()
-        .h(px(203.0))
-        .flex_none()
+        .flex_1()
+        .min_h(px(0.0))
         .bg(WINDOW)
         .font_family(fonts::interface())
         .child(

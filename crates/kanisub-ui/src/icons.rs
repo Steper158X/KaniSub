@@ -43,6 +43,7 @@ icons! {
     CommitNext = "corner-down-left", CommitStay = "circle-check", GoTo = "locate-fixed",
     GoToStart = "arrow-left-to-line", GoToEnd = "arrow-right-to-line", ScrollLeft = "chevrons-left",
     ScrollRight = "chevrons-right", AutoScroll = "scan-line", AutoCommit = "badge-check", AutoNext = "step-forward",
+    Subtitles = "captions", Sound = "audio-lines", Everything = "layout-dashboard",
     Link = "link", LeadBoth = "move-horizontal", Longer = "plus", Shorter = "minus", StartLater = "chevron-right",
     StartEarlier = "chevron-left",
     // KaniSub's own.

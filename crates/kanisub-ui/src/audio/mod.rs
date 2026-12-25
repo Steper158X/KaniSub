@@ -257,6 +257,7 @@ impl Audio {
 
     /// Opens the sound of a file. The one that is open stays until then.
     pub fn open(self, editor: Editor, place: Place, track: Option<usize>) {
+        editor.make_room(false);
         self.open_as(editor, place, track, false);
     }
 
@@ -292,7 +293,8 @@ impl Audio {
     }
 
     /// Aegisub's two and a half hours to time against without a file.
-    pub fn open_made(self, made: Made) {
+    pub fn open_made(self, editor: Editor, made: Made) {
+        editor.make_room(false);
         self.next_turn();
         self.take(None, Some(made), Sound::made(made, 150 * 60));
     }

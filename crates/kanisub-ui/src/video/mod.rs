@@ -215,6 +215,7 @@ impl Video {
     /// Opens a video at one of its frames, with the sound in it or without.
     /// Whether it is open now.
     pub async fn load(self, editor: Editor, place: Place, frame: i32, with_sound: bool) -> bool {
+        editor.make_room(true);
         let turn = self.next_turn();
         let name = place.name();
         self.stage.set(Stage::Opening(name.clone()));
@@ -272,6 +273,7 @@ impl Video {
 
     /// A video of one colour, to time against and to see subtitles on.
     pub fn open_blank(self, editor: Editor, blank: Blank) {
+        editor.make_room(true);
         self.next_turn();
         let (to, mail) = work::mail();
         let output = Arc::new(Output::default());

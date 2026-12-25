@@ -127,6 +127,7 @@ impl VideoCommand {
         }
         let video = editor.video;
         let to = |size| {
+            editor.make_room(true);
             video.size.update(|now| *now = if *now == size { Size::Beside } else { size });
             if video.size.get_untracked() != Size::Beside {
                 editor.focus(Place::Video);
