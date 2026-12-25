@@ -43,6 +43,7 @@ use std::ops::Range;
 
 use crate::{
     document::{Document, Line, Span},
+    original::{ALL_ACCEPTED, Origin},
     selection::Selection,
     tags::{Block, blocks},
     timecodes::{Framerate, Rounding},
@@ -360,6 +361,8 @@ pub fn join(document: &mut Document, selection: &mut Selection, how: Join) {
     }
     let Some(mut span) = document.span(first) else { return };
     let mut joined = String::new();
+    let mut origins = Vec::new();
+    let mut accepted = ALL_ACCEPTED;
     let rows = selection.ranges().iter().flat_map(|rows| document.rows(rows.clone()));
     for (n, (part, line)) in rows.enumerate() {
         match how {
@@ -376,13 +379,26 @@ pub fn join(document: &mut Document, selection: &mut Selection, how: Join) {
             }
         }
         span.end = span.end.max(part.end);
+        // The line shows for as long as all of them did, so it has the
+        // originals of all.
+        origins.push(line.origin.clone());
+        accepted &= line.accepted;
     }
     document.set_span(first, span);
-    document.update(first, |line| line.text = joined.into());
+    document.update(first, |line| {
+        line.text = joined.into();
+        line.origin = Origin::joined(&origins);
+        line.accepted = whole(accepted);
+    });
     let mut rest = selection.ranges().to_vec();
     rest[0].start += 1;
     remove(document, &rest);
     *selection = Selection::at(first);
+}
+
+/// What is left of the parts the user accepted when a line gets others.
+fn whole(accepted: u32) -> u32 {
+    if accepted == ALL_ACCEPTED { ALL_ACCEPTED } else { 0 }
 }
 
 /// Without the spaces and line breaks around it.
@@ -404,6 +420,7 @@ pub fn recombine(document: &mut Document, selection: &mut Selection) {
         row: usize,
         span: Span,
         text: String,
+        origin: Origin,
         gone: bool,
     }
     /// Takes the text of `b` out of `a`, and gives the time of `a` to `b`.
@@ -421,8 +438,9 @@ pub fn recombine(document: &mut Document, selection: &mut Selection) {
     let rows = selection.ranges().iter().cloned().flatten();
     let mut parts: Vec<Part> = rows
         .filter_map(|row| {
-            let text = trimmed(&document.line(row)?.text).to_owned();
-            Some(Part { row, span: document.span(row)?, text, gone: false })
+            let line = document.line(row)?;
+            let (text, origin) = (trimmed(&line.text).to_owned(), line.origin.clone());
+            Some(Part { row, span: document.span(row)?, text, origin, gone: false })
         })
         .collect();
     parts.sort_by_key(|part| part.span.start);
@@ -430,6 +448,7 @@ pub fn recombine(document: &mut Document, selection: &mut Selection) {
     for n in 0..last {
         if parts[n].text == parts[n + 1].text {
             parts[n + 1].span = both(parts[n].span, parts[n + 1].span);
+            parts[n + 1].origin = Origin::joined([&parts[n].origin, &parts[n + 1].origin]);
             parts[n].gone = true;
         } else if parts[n].text.is_empty() {
             parts[n].gone = true;
@@ -459,8 +478,11 @@ pub fn recombine(document: &mut Document, selection: &mut Selection) {
         if document.span(part.row) != Some(part.span) {
             document.set_span(part.row, part.span);
         }
-        if document.line(part.row).is_some_and(|line| *line.text != part.text) {
-            document.update(part.row, |line| line.text = part.text.into());
+        if document.line(part.row).is_some_and(|line| *line.text != part.text || line.origin != part.origin) {
+            document.update(part.row, |line| {
+                line.text = part.text.into();
+                line.origin = part.origin;
+            });
         }
     }
     gone.sort_unstable();
@@ -483,7 +505,8 @@ fn both(a: Span, b: Span) -> Span {
 /// active.
 pub fn split(document: &mut Document, selection: &mut Selection, at: usize, times: Times<'_>) {
     let row = selection.active();
-    let Some((mut span, line)) = document.span(row).zip(document.line(row).cloned()) else { return };
+    let Some((mut span, mut line)) = document.span(row).zip(document.line(row).cloned()) else { return };
+    line.accepted = whole(line.accepted);
     let (first, second) = line.text.split_at(line.text.floor_char_boundary(at));
     let (first, second) = (first.trim_end(), second.trim_start());
     let mut rest = span;
@@ -506,7 +529,7 @@ pub fn split(document: &mut Document, selection: &mut Selection, at: usize, time
     }
     document.insert(row + 1, [(rest, Line { text: second.into(), ..line.clone() })]);
     document.set_span(row, span);
-    document.update(row, |line| line.text = first.into());
+    document.update(row, |old| *old = Line { text: first.into(), kept: old.kept.take(), ..line });
     *selection = Selection::at(row);
 }
 
@@ -522,7 +545,9 @@ pub fn split_karaoke(document: &mut Document, selection: &mut Selection) {
         if syllables.len() < 2 {
             continue;
         }
-        let mut new = syllables.into_iter().map(|(span, text)| (span, Line { text: text.into(), ..line.clone() }));
+        let accepted = whole(line.accepted);
+        let mut new =
+            syllables.into_iter().map(|(span, text)| (span, Line { text: text.into(), accepted, ..line.clone() }));
         if let Some((span, line)) = new.next() {
             document.set_span(row, span);
             document.update(row, |old| *old = line);

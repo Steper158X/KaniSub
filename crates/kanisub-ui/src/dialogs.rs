@@ -7,6 +7,7 @@ use kanisub_core::{
     charset::{self, Candidate, Charset, Detection},
     edit::Field,
     format::{Loss, LossKind},
+    original::Tally,
     plain::Import,
     time,
 };
@@ -775,6 +776,22 @@ fn copies(
     frame(editor, title, 640.0, contents, (|| t!("copies.ok"), ok), others)
 }
 
+fn finish(editor: Editor, answer: Answer<()>) -> impl IntoElement {
+    let (done, all) = Tally::default().of(&editor.document());
+    let place = editor.file.with_untracked(|file| file.original_place().filter(|_| file.has_original));
+    let mut contents = view()
+        .gap(px(12.0))
+        .child(label(move || if done < all { t!("finish.waiting", lines = all - done) } else { t!("finish.all") }));
+    if let Some(name) = place.map(|place| place.name()) {
+        contents = contents.child(label(move || t!("finish.what", name = name.clone())));
+    }
+    let ok = move || {
+        answer.give(());
+        editor.modal.set(None);
+    };
+    frame(editor, || t!("translate.finish"), 440.0, contents, (|| t!("finish.ok"), ok), vec![cancel(editor)])
+}
+
 pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
     // The keyboard goes back to where it was. nsh does this itself on macOS
     // and Linux only.
@@ -799,6 +816,7 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::Charset { file, found, answer } => which_charset(editor, file, &found, answer).into_element(),
             Modal::Import(answer) => import(editor, settings, answer).into_element(),
             Modal::Losses { name, losses: lost, answer } => losses(editor, name, lost, answer).into_element(),
+            Modal::Finish(answer) => finish(editor, answer).into_element(),
             Modal::Copies { crashed, copies: found, answer } => copies(editor, crashed, found, answer).into_element(),
         })
     })

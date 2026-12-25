@@ -6,6 +6,7 @@ pub mod document;
 pub mod edit;
 pub mod format;
 pub mod history;
+pub mod original;
 pub mod peaks;
 pub mod plain;
 pub mod recovery;

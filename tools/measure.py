@@ -24,6 +24,9 @@ until every frame is known; picture, picture_near and picture_far go to the next
 the frames never drawn while it plays (KANISUB_BENCH_SECONDS, 20 unless set) and how far
 the picture was behind the sound.
 
+With --against, another program is measured in turns with the first, so that both have
+the same machine. --layout starts it with that layout of the window.
+
 `start` is from starting the program to the first frame that shows the script,
 `cold` the same with the program's file put out of Windows' cache first.
 """
@@ -135,9 +138,12 @@ def memory(handle):
     return {"set": counters.peak_set / 2**20, "private": counters.peak_pagefile / 2**20}
 
 
-def run(exe, bench, rows, extra, pump=False, media=(), fresh=False):
-    data = OUT / "data"
+def run(exe, bench, rows, extra, pump=False, media=(), fresh=False, layout=None):
+    data = OUT / (f"data-{layout}" if layout else "data")
     data.mkdir(parents=True, exist_ok=True)
+    if layout:
+        (data / "storage.log").unlink(missing_ok=True)
+        (data / "storage.json").write_text(json.dumps({"layout": layout}), "utf-8")
     out = OUT / "result.json"
     out.unlink(missing_ok=True)
     if fresh:
@@ -234,21 +240,27 @@ def main():
     ask.add_argument("--audio", type=pathlib.Path, help="a sound to open too; it is played nowhere")
     ask.add_argument("--video", type=pathlib.Path, help="a video to open too, with its sound")
     ask.add_argument("--fresh", action="store_true", help="read the media anew each time, not from the cache")
+    ask.add_argument("--against", type=pathlib.Path, help="another program, measured in turns with the first")
+    ask.add_argument("--layout", help="full, translation, ...; only the first program knows it for sure")
     args = ask.parse_args()
-    exe = args.exe.resolve()
+    exes = [exe.resolve() for exe in (args.exe, args.against) if exe]
     extra = dict(e.split("=", 1) for e in args.env)
     media = [path.resolve() for path in (args.video, args.audio) if path]
-    print(f"{exe.name} {exe.stat().st_size:,} bytes")
+    for exe in exes:
+        print(f"{exe} {exe.stat().st_size:,} bytes")
     for rows in map(int, args.rows.split(",")):
         for bench in args.bench.split(","):
-            runs = []
+            runs = [[] for _ in exes]
             for _ in range(args.repeat):
-                if bench == "cold":
-                    evict(exe)
-                runs.append(run(exe, "start" if bench == "cold" else bench, rows, extra, args.repaint,
-                                media, args.fresh))
-            (OUT / f"{exe.stem}-{bench}-{rows}.json").write_text(json.dumps(runs, indent=1), "utf-8")
-            print(f"{rows:>6} {bench:<10} {summarise(bench, runs)}", flush=True)
+                for exe, own in zip(exes, runs):
+                    if bench == "cold":
+                        evict(exe)
+                    own.append(run(exe, "start" if bench == "cold" else bench, rows, extra, args.repaint,
+                                   media, args.fresh, args.layout))
+            for n, (exe, own) in enumerate(zip(exes, runs)):
+                (OUT / f"{exe.stem}-{n}-{bench}-{rows}.json").write_text(json.dumps(own, indent=1), "utf-8")
+                name = f"{'other ' if n else ''}{bench}"
+                print(f"{rows:>6} {name:<14} {summarise(bench, own)}", flush=True)
 
 
 if __name__ == "__main__":

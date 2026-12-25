@@ -9,7 +9,8 @@ use crate::{
     editor::{Dock, Editor, Modal, Place},
     icons::Icon,
     platform::keypad,
-    settings::{Settings, Tags},
+    settings::{Layout, Settings, Tags},
+    translation::Translate,
     video::VideoCommand as Picture,
 };
 
@@ -93,6 +94,9 @@ pub enum Command {
     About,
     Audio(Sound),
     Video(Picture),
+    /// How the window is laid out.
+    Arrange(Layout),
+    Translate(Translate),
 }
 
 /// How many frames a long step goes, as in Aegisub.
@@ -108,16 +112,20 @@ pub enum Where {
     /// another thing in each panel.
     Grid,
     Slider,
+    /// While a line is translated beside its original.
+    Translation,
     /// The grid has these keys for itself.
     NotGrid,
 }
 
-use Where::{Everywhere, Grid, NotGrid, NotTyping};
+use Where::{Everywhere, Grid, NotGrid, NotTyping, Translation};
 
 impl Where {
     fn holds(self, place: Option<Place>) -> bool {
         match self {
-            Everywhere | NotTyping => true,
+            Everywhere => true,
+            NotTyping => place != Some(Place::Translation),
+            Translation => place == Some(Place::Translation),
             Grid => place == Some(Place::Grid),
             Where::Slider => place == Some(Place::Video),
             NotGrid => place != Some(Place::Grid),
@@ -264,6 +272,17 @@ impl Command {
         (Show(Tags::Show), "grid/tags/show"),
         (Show(Tags::Sign), "grid/tags/simplify"),
         (Show(Tags::Hide), "grid/tags/hide"),
+        (Arrange(Layout::Full), "app/display/full"),
+        (Arrange(Layout::Translation), "tool/translation_assistant"),
+        (Translate(Translate::Commit), "tool/translation_assistant/commit"),
+        (Translate(Translate::Preview), "tool/translation_assistant/preview"),
+        (Translate(Translate::Next), "tool/translation_assistant/next"),
+        (Translate(Translate::Previous), "tool/translation_assistant/prev"),
+        (Translate(Translate::Insert), "tool/translation_assistant/insert_original"),
+        (Translate(Translate::NextWaiting), "tool/translation_assistant/next/untranslated"),
+        (Translate(Translate::FromFile), "tool/translation_assistant/original/open"),
+        (Translate(Translate::FromText), "tool/translation_assistant/original/current"),
+        (Translate(Translate::Finish), "tool/translation_assistant/finish"),
         (Preferences, "app/options"),
         (About, "app/about"),
     ];
@@ -347,6 +366,9 @@ impl Command {
             About => t!("command.about"),
             Audio(command) => command.label(),
             Video(command) => command.label(),
+            Arrange(Layout::Full) => t!("layout.full"),
+            Arrange(Layout::Translation) => t!("layout.translation"),
+            Translate(what) => what.label(),
         }
     }
 
@@ -417,6 +439,9 @@ impl Command {
             MoveToFrame => Icon::ToFrame,
             Audio(command) => command.icon(),
             Video(command) => command.icon(),
+            Arrange(Layout::Full) => Icon::Layers,
+            Arrange(Layout::Translation) => Icon::Translate,
+            Translate(what) => what.icon(),
         }
     }
 
@@ -446,7 +471,7 @@ impl Command {
             FindNext => &[("f3", Everywhere)],
             Shift => &[("mod+i", Everywhere)],
             PlayPause => &[("mod+p", Everywhere)],
-            PlayLine => &[("mod+r", Everywhere)],
+            PlayLine => &[("mod+r", Everywhere), ("home", Translation)],
             // In the grid Ctrl with an arrow leaves the selection as it is.
             PreviousLine => &[("mod+num8", Everywhere), ("mod+up", NotGrid), ("z", Grid)],
             NextLine => &[("mod+num2", Everywhere), ("mod+down", NotGrid), ("x", Grid)],
@@ -464,13 +489,25 @@ impl Command {
             SnapEnd => &[("mod+4", Everywhere)],
             MoveToFrame => &[("mod+6", Everywhere)],
             Preferences => &[("alt+o", Everywhere)],
+            // Aegisub has no keys for these.
+            Arrange(Layout::Full) => &[("mod+shift+4", Everywhere)],
+            Arrange(Layout::Translation) => &[("mod+shift+5", Everywhere)],
+            Translate(what) => match what {
+                Translate::Commit => &[("enter", Translation)],
+                Translate::Preview => &[("f8", Translation)],
+                Translate::Next => &[("pagedown", Translation)],
+                Translate::Previous => &[("pageup", Translation)],
+                Translate::Insert => &[("insert", Translation)],
+                Translate::NextWaiting => &[("mod+pagedown", Translation)],
+                Translate::FromFile | Translate::FromText | Translate::Finish => &[],
+            },
             // The audio display reads its keys itself. As in Aegisub, the grid
             // passes on those it has no use for.
             Audio(sound) => match sound {
                 Sound::Commit => &[("g", Grid)],
                 Sound::CommitDefault => &[("shift+g", Grid)],
                 Sound::PlayLine => &[("r", Grid)],
-                Sound::PlaySelection => &[("s", Grid), ("space", Grid)],
+                Sound::PlaySelection => &[("s", Grid), ("space", Grid), ("end", Translation)],
                 Sound::PlayBefore => &[("q", Grid)],
                 Sound::PlayAfter => &[("w", Grid)],
                 Sound::PlayFirst => &[("e", Grid)],
@@ -494,15 +531,14 @@ impl Command {
         if let Audio(command) = self {
             return command.keys().map(str::to_owned);
         }
-        let (keys, _) = self.shortcuts().first()?;
-        let names = keys.split('+').map(|key| match key.strip_prefix("num") {
-            Some("add") => "Num +".to_owned(),
-            Some("subtract") => "Num -".to_owned(),
-            Some(digit) => format!("Num {digit}"),
-            None if key == "mod" => "Ctrl".to_owned(),
-            None => key[..1].to_uppercase() + &key[1..],
-        });
-        Some(names.collect::<Vec<_>>().join("+"))
+        Some(printed(self.shortcuts().first()?.0))
+    }
+
+    /// The same while a line is translated, where some have a key of their
+    /// own.
+    pub fn keys_in_translation(self) -> Option<String> {
+        let own = self.shortcuts().iter().find(|(_, place)| *place == Translation);
+        own.map(|(keys, _)| printed(keys)).or_else(|| self.keys())
     }
 
     /// Whether holding its key down goes on with it.
@@ -520,6 +556,7 @@ impl Command {
                 | PreviousEdge
                 | Video(Picture::ZoomIn | Picture::ZoomOut)
                 | Audio(Sound::ScrollLeft | Sound::ScrollRight)
+                | Translate(Translate::Next | Translate::Previous)
         )
     }
 
@@ -573,6 +610,7 @@ impl Command {
             | MoveToFrame => editor.video.is_open(),
             Audio(command) => command.enabled(editor),
             Video(command) => command.enabled(editor),
+            Translate(what) => what.enabled(editor),
             _ => true,
         }
     }
@@ -684,8 +722,24 @@ impl Command {
             About => editor.modal.set(Some(Modal::About)),
             Audio(command) => command.run(editor),
             Video(command) => command.run(editor),
+            Arrange(layout) => editor.choose_layout(layout),
+            Translate(what) => what.run(editor),
         }
     }
+}
+
+/// A keystroke of the table as menus print it.
+fn printed(keys: &str) -> String {
+    let names = keys.split('+').map(|key| match key.strip_prefix("num") {
+        Some(digit) => format!("Num {digit}"),
+        None => match key {
+            "mod" => "Ctrl".to_owned(),
+            "pagedown" => "PageDown".to_owned(),
+            "pageup" => "PageUp".to_owned(),
+            key => key[..1].to_uppercase() + &key[1..],
+        },
+    });
+    names.collect::<Vec<_>>().join("+")
 }
 
 /// Binds the keyboard. Keys do nothing behind an open dialog.
@@ -697,7 +751,7 @@ pub fn bind(editor: Editor) {
     };
     let bind = move |command: Command, keys: &str, place: Where| {
         let options = KeyOptions {
-            when: if matches!(place, Everywhere | NotGrid) { When::Always } else { When::NotEditing },
+            when: if matches!(place, Everywhere | NotGrid | Translation) { When::Always } else { When::NotEditing },
             repeat: command.repeats(),
             // The text field has an undo of its own; the script's includes it.
             over_focused: true.into(),
@@ -744,7 +798,7 @@ mod tests {
     #[test]
     fn no_keystroke_does_two_things() {
         let keys: Vec<_> = Command::ALL.iter().flat_map(|(command, _)| command.shortcuts()).collect();
-        for place in [Place::Grid, Place::Text, Place::Video, Place::Audio] {
+        for place in [Place::Grid, Place::Text, Place::Video, Place::Audio, Place::Translation] {
             let mut here: Vec<_> = keys.iter().filter(|(_, at)| at.holds(Some(place))).map(|(keys, _)| keys).collect();
             let count = here.len();
             here.sort();
@@ -797,6 +851,13 @@ mod tests {
             ("time/shift", "mod+i"),
             ("time/snap/end_video", "mod+4"),
             ("time/snap/start_video", "mod+3"),
+            ("tool/translation_assistant/commit", "enter"),
+            ("tool/translation_assistant/insert_original", "insert"),
+            ("tool/translation_assistant/next", "pagedown"),
+            ("tool/translation_assistant/prev", "pageup"),
+            ("tool/translation_assistant/preview", "f8"),
+            ("audio/play/selection", "end"),
+            ("video/play/line", "home"),
             ("video/focus_seek", "mod+space"),
             ("video/frame/next", "mod+num6"),
             ("video/frame/prev", "mod+num4"),

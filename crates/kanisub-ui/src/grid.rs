@@ -7,8 +7,9 @@ use std::{
 };
 
 use kanisub_core::{
-    Selection, Span,
+    Line, Selection, Span,
     edit::TimePart,
+    original::{Progress, Source, progress},
     tags, time,
     timecodes::Framerate,
     widest::{Measure, Widest},
@@ -230,6 +231,7 @@ fn cell(content: impl IntoReactive<SharedString>, width: impl IntoReactive<Lengt
     text(content).w(width).flex_none().h(move || height.get()).px(px(5.0)).truncate().whitespace_nowrap()
 }
 
+#[allow(clippy::too_many_arguments, reason = "they are what all rows share")]
 fn row(
     editor: Editor,
     columns: Memo<Columns>,
@@ -237,6 +239,7 @@ fn row(
     shown: Memo<u32>,
     active_span: Memo<Span>,
     frame: Memo<Option<(Arc<Framerate>, i32)>>,
+    source: Option<Memo<Origins>>,
     at: Position,
 ) -> impl IntoElement {
     let settings = editor.settings;
@@ -322,7 +325,7 @@ fn row(
             _ => cell,
         }
     };
-    view()
+    let row = view()
         .h(move || height.get())
         .flex_row()
         .bg(move || state.get().background())
@@ -349,27 +352,106 @@ fn row(
                 cells = cells.child(one(column));
             }
             cells
-        }))
+        }));
+    let text = text(move || data.with(|row| row.text.clone()))
+        .flex_1()
+        .min_w(px(0.0))
+        .h(move || height.get())
+        .px(px(5.0))
+        .truncate()
+        .whitespace_nowrap();
+    // Asked once for all rows: in other layouts they have nothing of this.
+    let row = if let Some(source) = source {
+        let beside = beside(source, own, settings);
+        let waits = computed(move || beside.with(|beside| beside.1 == Some(false)));
+        // What still says the same as the original is no translation.
+        row.child(original(beside, height)).child(text.text_color(move || if waits.get() { FAINT } else { TEXT }))
+    } else {
+        row.child(text)
+    };
+    row.child(when(
+        move || state.with(|s| s.active),
+        || view().absolute().inset_0().border_1().border_color(ACCENT).pointer_events(PointerEvents::None),
+    ))
+}
+
+/// What a line is a translation of, as the grid shows it, and whether it is
+/// one already.
+type Beside = (String, Option<bool>);
+
+/// The original of the whole script. There is one for all rows: an edit asks
+/// it once, and tells the rows only when it is another.
+#[derive(Clone, Default)]
+struct Origins(Option<Arc<Source>>);
+
+impl PartialEq for Origins {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.as_ref().map(Arc::as_ptr) == other.0.as_ref().map(Arc::as_ptr)
+    }
+}
+
+fn beside(source: Memo<Origins>, own: Memo<Option<(Span, Line)>>, settings: Settings) -> Memo<Beside> {
+    computed(move || {
+        let tags = settings.tags.get();
+        source.with(|source| {
+            own.with(|own| {
+                let Some(((_, line), source)) = own.as_ref().zip(source.0.as_ref()) else { return Beside::default() };
+                let done = match progress(line, source) {
+                    Progress::Nothing => None,
+                    Progress::Waiting => Some(false),
+                    Progress::Done => Some(true),
+                };
+                (shown_text(&source.text(&line.origin), tags), done)
+            })
+        })
+    })
+}
+
+fn original(shown: Memo<Beside>, height: Memo<Points>) -> impl IntoElement {
+    view()
+        .flex_1()
+        .min_w(px(0.0))
+        .flex_row()
         .child(
-            text(move || data.with(|row| row.text.clone()))
+            text(move || match shown.with(|shown| shown.1) {
+                Some(true) => "✓",
+                Some(false) => "•",
+                None => "",
+            })
+            .w(DONE)
+            .flex_none()
+            .h(move || height.get())
+            .text_center()
+            .text_color(move || if shown.with(|shown| shown.1 == Some(true)) { ACCENT } else { ERROR })
+            .whitespace_nowrap(),
+        )
+        .child(
+            text(move || shown.with(|shown| shown.0.clone()))
                 .flex_1()
                 .min_w(px(0.0))
                 .h(move || height.get())
                 .px(px(5.0))
+                .border_r_1()
+                .border_color(LINE)
                 .truncate()
                 .whitespace_nowrap(),
         )
-        .child(when(
-            move || state.with(|s| s.active),
-            || view().absolute().inset_0().border_1().border_color(ACCENT).pointer_events(PointerEvents::None),
-        ))
 }
+
+/// The width of the sign that a line is translated.
+const DONE: Points = px(20.0);
 
 /// The width of the mark at the start of a row.
 const MARK: Points = px(4.0);
 
-fn header(columns: Memo<Columns>, shown: Memo<u32>, height: Memo<Points>, settings: Settings) -> impl IntoElement {
-    view()
+fn header(
+    columns: Memo<Columns>,
+    shown: Memo<u32>,
+    height: Memo<Points>,
+    settings: Settings,
+    is_translating: bool,
+) -> impl IntoElement {
+    let header = view()
         .h(move || height.get())
         .flex_none()
         .flex_row()
@@ -389,8 +471,13 @@ fn header(columns: Memo<Columns>, shown: Memo<u32>, height: Memo<Points>, settin
                 titles = titles.child(if column.is_number() { title.text_right() } else { title });
             }
             titles
-        }))
-        .child(cell(|| t!("grid.text"), px(200.0), height))
+        }));
+    if !is_translating {
+        return header.child(cell(|| t!("grid.text"), px(200.0), height));
+    }
+    let half = |title: fn() -> String| cell(title, px(0.0), height).flex_1().min_w(px(0.0));
+    let of_original = view().flex_1().min_w(px(0.0)).flex_row().child(view().w(DONE).flex_none());
+    header.child(of_original.child(half(|| t!("translate.original")))).child(half(|| t!("translate.translation")))
 }
 
 /// A press on row `row` with these keys held, as in Aegisub.
@@ -424,7 +511,8 @@ fn spoken(editor: Editor) -> String {
     format!("{row}, {} – {}, {}", time::format(span.start), time::format(span.end), without_tags(&line.text, " "))
 }
 
-pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
+pub fn grid(editor: Editor, settings: Settings, is_translating: bool) -> impl IntoElement {
+    let hidden = if is_translating { settings.hidden_in_translation } else { settings.hidden_columns };
     let measure = RefCell::new(Measure::default());
     let widest = computed(move || {
         let document = editor.history.with(|h| h.document().clone());
@@ -432,7 +520,7 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
     });
     let columns = computed(move || {
         let _ = locale();
-        let (size, hidden) = (settings.grid_text.get(), settings.hidden_columns.get());
+        let (size, hidden) = (settings.grid_text.get(), hidden.get());
         let by_frame = editor.by_frame.get().then(|| editor.video.rate());
         widest.with(|(widest, count)| Columns::of(widest, *count, hidden, by_frame.as_deref(), size))
     });
@@ -446,6 +534,7 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
         let row = editor.active();
         editor.with_document(|d| d.span(row)).unwrap_or_default()
     });
+    let source = is_translating.then(|| computed(move || Origins(editor.with_document(|d| d.source().cloned()))));
     let list_ref = editor.rows_view;
 
     // Keeps the active line in view.
@@ -510,7 +599,7 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
                     editor.select(|s| *s = Selection::at(index));
                 }
             })
-            .child(row(editor, columns, height, shown, active_span, frame, at))
+            .child(row(editor, columns, height, shown, active_span, frame, source, at))
     })
     .element_ref(&list_ref)
     .estimated_item_size(height.get_untracked())
@@ -559,7 +648,7 @@ pub fn grid(editor: Editor, settings: Settings) -> impl IntoElement {
         .min_h(px(60.0))
         .bg(PAPER)
         .font_family(fonts::interface())
-        .child(with_column_menu(editor, settings, header(columns, shown, height, settings)))
+        .child(with_column_menu(editor, hidden, header(columns, shown, height, settings, is_translating)))
         .child(with_line_menu(editor, rows.accessibility_elements_hidden(true)))
 }
 

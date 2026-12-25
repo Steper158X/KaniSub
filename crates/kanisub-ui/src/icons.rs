@@ -50,6 +50,8 @@ icons! {
     PlayFirst = "play-first", PlayLast = "play-last",
     Film = "film", Monitor = "monitor", VideoFile = "file-video", Follow = "link-2", Focus = "focus",
     ZoomIn = "zoom-in", ZoomOut = "zoom-out", Expand = "expand", Fullscreen = "fullscreen", Warning = "triangle-alert",
+    Translate = "book-a", ArrowDown = "arrow-down", ArrowUp = "arrow-up", ToDo = "list-todo",
+    FileInput = "file-input", Flag = "flag",
     CloseGaps = "unfold-horizontal", Tags = "braces", Eye = "eye", EyeOff = "eye-off",
 }
 

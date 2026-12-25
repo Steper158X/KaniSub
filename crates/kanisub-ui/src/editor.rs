@@ -1,12 +1,13 @@
 //! The state all panels share, and what can be done to it.
 
-use std::{ops::Range, rc::Rc, sync::Arc, time::Duration};
+use std::{iter, ops::Range, rc::Rc, sync::Arc, time::Duration};
 
 use kanisub_core::{
     Document, Edit, History, Line, Selection, Span, ass,
     charset::{Charset, Detection},
     edit::{self, Field, Side, TimePart},
     format::Loss,
+    original::{Origin, Source},
     plain::Import,
     search, tags,
     timecodes::Rounding,
@@ -24,6 +25,7 @@ use crate::{
     recovery::{Copy, Keeper},
     scripts::{self, Discard, File, Lossy},
     settings::Settings,
+    translation::Translation,
     video::{self, Video},
 };
 
@@ -60,6 +62,17 @@ pub enum Status {
     Sound(Stage),
     /// About a video.
     Video(video::Stage),
+    /// The original kept with a script: some of it could not be read.
+    OriginalDamaged(String),
+    /// So many lines were changed by another program since.
+    OriginalMatched(String, usize),
+    /// The subtitles were saved but not the original.
+    OriginalNotKept(String),
+    /// Another file is the original, for so many of the lines there are.
+    OriginalTaken(usize, usize),
+    /// No line waits for its translation, or the work on it is over.
+    AllTranslated,
+    Finished,
 }
 
 #[derive(Clone, PartialEq)]
@@ -94,6 +107,8 @@ pub enum Modal {
         copies: Vec<Copy>,
         answer: Answer<Copy>,
     },
+    /// The original would no longer be kept.
+    Finish(Answer<()>),
 }
 
 /// What is looked for, kept while the panel is moved or closed.
@@ -153,6 +168,9 @@ pub struct Editor {
     /// How many menus are open.
     pub menus: Signal<u32>,
     pub text_box: ComponentRef<TextEditor>,
+    pub translation: Translation,
+    /// The lines copied last, for their originals.
+    copied: Signal<Copied>,
     caret_to: Signal<Option<Caret>>,
     retiming: Signal<Option<Retiming>>,
     /// Times show as frames of the video.
@@ -184,6 +202,15 @@ struct Retiming {
     before: Document,
 }
 
+/// The clipboard has only what other programs know of a line. While it has
+/// what was copied here, pasted lines keep their originals too.
+#[derive(Clone, Default)]
+struct Copied {
+    text: String,
+    source: Option<Arc<Source>>,
+    origins: Vec<(Origin, u32)>,
+}
+
 /// The places the work goes on in.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Place {
@@ -191,6 +218,8 @@ pub enum Place {
     Text,
     Video,
     Audio,
+    /// The translation of a line, where it stands beside its original.
+    Translation,
 }
 
 impl Editor {
@@ -224,6 +253,8 @@ impl Editor {
             slider: element_ref(),
             menus: signal(0),
             text_box: component_ref::<TextEditor>(),
+            translation: Translation::new(),
+            copied: signal_with(Copied::default(), never()),
             caret_to: signal(None),
             retiming: signal_with(None, never()),
             by_frame: signal(false),
@@ -328,6 +359,17 @@ impl Editor {
                 None => self.status.set(Status::Failed("the command failed".to_owned())),
             }
         });
+    }
+
+    /// Puts a script made elsewhere from the open one in its place.
+    pub(crate) fn replace(&self, script: Document) {
+        self.seal();
+        self.edit(Edit::Lines, |document| *document = script);
+    }
+
+    /// Changes one line as one of the steps that typing in it makes.
+    pub(crate) fn type_line(&self, row: usize, change: impl FnOnce(&mut Line)) {
+        self.edit(Edit::Typing(row), |document| document.update(row, change));
     }
 
     pub(crate) fn revision(&self) -> u64 {
@@ -502,12 +544,30 @@ impl Editor {
 
     pub fn copy(&self) {
         let lines = self.selection.with_untracked(|s| edit::selected(&self.document(), s));
-        clipboard::write(ass::lines_to_text(lines.iter().map(|(span, line)| (*span, line))));
+        let text = ass::lines_to_text(lines.iter().map(|(span, line)| (*span, line)));
+        self.copied.set(Copied {
+            text: text.clone(),
+            source: self.document().source().cloned(),
+            origins: lines.into_iter().map(|(_, line)| (line.origin, line.accepted)).collect(),
+        });
+        clipboard::write(text);
     }
 
     pub fn paste(self) {
         work::start(async move {
-            let lines = ass::lines_from_text(&clipboard::read().await);
+            let text = clipboard::read().await;
+            let mut lines = ass::lines_from_text(&text);
+            let source = self.document().source().map(Arc::as_ptr);
+            self.copied.with_untracked(|copied| {
+                let is_it = iter::zip(copied.text.lines(), text.lines()).all(|(a, b)| a == b)
+                    && copied.origins.len() == lines.len()
+                    && copied.source.as_ref().map(Arc::as_ptr) == source;
+                if is_it {
+                    for ((_, line), (origin, accepted)) in iter::zip(&mut lines, &copied.origins) {
+                        (line.origin, line.accepted) = (origin.clone(), *accepted);
+                    }
+                }
+            });
             self.run(move |document, selection| edit::paste(document, selection, lines.clone()));
         });
     }
@@ -554,13 +614,22 @@ impl Editor {
         }
     }
 
+    /// The field the active line's text is typed into: all of it, or the part
+    /// that is being translated.
     pub fn text_api(&self) -> Option<Rc<EditorApi>> {
+        if self.is_translating() {
+            return self.translation.field.api::<EditorApi>();
+        }
         self.text_box.api::<EditorApi>()
     }
 
     /// What is selected in the active line's text, in bytes. Without a
     /// selection it is empty and where the caret is.
     pub fn selected_text(&self) -> Range<usize> {
+        if self.is_translating() {
+            let caret = self.caret();
+            return caret..caret;
+        }
         let text = untracked(|| self.active_line()).map_or_else(|| "".into(), |(_, line)| line.text);
         let place = self.text_api().and_then(|field| {
             let one = *field.selections().last()?;
@@ -573,6 +642,9 @@ impl Editor {
 
     /// Where the caret is in the active line's text, in bytes.
     pub fn caret(&self) -> usize {
+        if self.is_translating() {
+            return self.caret_in_translation();
+        }
         let text = untracked(|| self.active_line()).map_or_else(|| "".into(), |(_, line)| line.text);
         let units = self.text_api().and_then(|field| Some(field.position_to_offset(field.selections().last()?.head)));
         units.map_or(text.len(), |units| to_bytes(&text, units))
@@ -613,6 +685,10 @@ impl Editor {
         effect(move || {
             let Some(to) = self.caret_to.get() else { return };
             self.caret_to.set(None);
+            // The field for a translation has a caret of its own.
+            if self.is_translating() {
+                return;
+            }
             let (Some(field), text) = (self.text_api(), line.with_untracked(|line| line.3.clone())) else { return };
             if field.value() != *text {
                 field.set_value(text.to_string());
@@ -670,7 +746,7 @@ impl Editor {
             Place::Video => self.slider.focus(),
             Place::Grid => self.grid.focus(),
             Place::Audio => self.audio.view.focus(),
-            Place::Text => {
+            Place::Text | Place::Translation => {
                 if let Some(text) = self.text_api() {
                     text.focus();
                 }
