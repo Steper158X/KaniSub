@@ -364,9 +364,9 @@ pub(super) fn key_down(editor: Editor, key: &KeyEvent) {
 /// can tell its keys from the digits above the letters.
 pub fn listen(editor: Editor) {
     use crate::platform::keys;
-    // Digits are typed in dialogs and in the find panel.
+    // Digits are typed in dialogs and in tools.
     effect(move || {
-        keys::take(editor.audio.is_open() && editor.modal.with(Option::is_none) && editor.find.get().is_none());
+        keys::take(editor.audio.is_open() && editor.modal.with(Option::is_none) && !editor.tools.has_keyboard.get());
     });
     spawn(async move {
         loop {

@@ -111,6 +111,7 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 | ตรวจ charset | `chardetng` 1.0.0, `encoding_rs` 0.8.44 | Apache-2.0/MIT; มี BSD-3 | build ผ่าน | ใช่; มี test ภาษาไทยกับ Windows-874 ในแพ็กเกจ |
 | อ่านฟอนต์ | `skrifa` 0.50.0, `fontdb` 0.24.0 | MIT/Apache-2.0, MIT | build ผ่าน | อ่านไฟล์ได้; รายชื่อฟอนต์ในเครื่องต้องผ่าน Local Font Access API (Chromium) |
 | regex | `fancy-regex` 0.22.0 | MIT | build ผ่าน | ใช่ |
+| รวมตัวอักษรกับเครื่องหมาย (NFC) ตอนค้นหา | `icu_normalizer` 2.4.0 | Unicode-3.0 | build ผ่าน | ใช่ |
 | Lua เดสก์ท็อป | `mlua` 0.12.3 | MIT | ไม่ใช้ | ไม่ |
 | Lua เว็บ | `omnilua` 0.7.6 | MIT (ไม่มีไฟล์สัญญาในแพ็กเกจ) | build ผ่าน | ต้องทดสอบกับสคริปต์จริงก่อนเลือก |
 | แปลข้อความ | `rust-i18n` ผ่าน `nsh` | MIT | ได้ผ่าน `nsh` | ใช่ |

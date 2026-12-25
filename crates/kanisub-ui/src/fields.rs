@@ -1,7 +1,7 @@
 //! The fields of a line in the edit box. What is typed goes into the selected
 //! lines at once, as in Aegisub, and typing on in a field is one step to undo.
 
-use std::{collections::BTreeSet, sync::Arc};
+use std::{cell::Cell, collections::BTreeSet, sync::Arc};
 
 use kanisub_core::{
     Edit, Line, Span,
@@ -63,13 +63,15 @@ fn typed(old: &str, selected: (usize, usize), new: &str) -> Typed {
 }
 
 /// A time as Aegisub's fields take it: digits go over digits, and Backspace
-/// only goes back.
-fn typed_over(
+/// only goes back. With `from_start` the caret is before the first digit when
+/// the keyboard comes the first time: after the last there is none to go over.
+pub fn time_input(
     label: fn() -> String,
     value: Memo<Option<i32>>,
     take: impl Fn(i32) + Copy + 'static,
-    editor: Editor,
-    settings: Settings,
+    enter: impl Fn() + 'static,
+    left: impl Fn() + 'static,
+    from_start: bool,
 ) -> Input {
     let shown = move || time::format(value.get().unwrap_or(0));
     let held = signal(shown_now(shown));
@@ -84,6 +86,12 @@ fn typed_over(
             this.set_selection(at as u32, at as u32);
         });
     };
+    let is_new = Cell::new(from_start);
+    this.on_focus_in(move || {
+        if is_new.replace(false) {
+            put(0);
+        }
+    });
     one_line(label)
         .element_ref(&this)
         .value(held)
@@ -128,8 +136,8 @@ fn typed_over(
             };
             put(at);
         })
-        .on_submit(move |_: &str| editor.commit(settings.next_on_commit.get_untracked()))
-        .on_blur(move || editor.seal())
+        .on_submit(move |_: &str| enter())
+        .on_blur(left)
 }
 
 fn shown_now(shown: impl Fn() -> String) -> String {
@@ -155,7 +163,8 @@ pub fn time_field(editor: Editor, settings: Settings, label: fn() -> String, par
             })
             .into_element()
         } else {
-            typed_over(label, ms, take, editor, settings).into_element()
+            let enter = move || editor.commit(settings.next_on_commit.get_untracked());
+            time_input(label, ms, take, enter, move || editor.seal(), false).into_element()
         }
     }))
 }

@@ -163,48 +163,6 @@ fn section(name: fn() -> String) -> impl IntoElement {
     label(name).font_weight(FontWeight::BOLD).pb(px(4.0)).border_b_1().border_color(LINE)
 }
 
-fn shift(editor: Editor) -> impl IntoElement {
-    let by = signal(1000);
-    let later = signal(true);
-    let all = signal(editor.selection.with_untracked(|s| s.len() < 2));
-    let side = move |label: fn() -> String, value: bool, of: Signal<bool>| {
-        one_of(label, move || of.get() == value, move || of.set(value))
-    };
-    let contents = view()
-        .gap(px(12.0))
-        .child(setting(
-            || t!("shift.by"),
-            field().w(px(110.0)).child(
-                text_field(
-                    move || time::format(by.get()),
-                    || t!("shift.by"),
-                    move |text| {
-                        if let Some(ms) = time::parse(text) {
-                            by.set(ms);
-                        }
-                    },
-                )
-                .auto_focus(true),
-            ),
-        ))
-        .child(view().flex_row().gap(px(20.0)).child(side(|| t!("shift.later"), true, later)).child(side(
-            || t!("shift.earlier"),
-            false,
-            later,
-        )))
-        .child(view().flex_row().gap(px(20.0)).child(side(|| t!("shift.all"), true, all)).child(side(
-            || t!("shift.selected"),
-            false,
-            all,
-        )));
-    let ok = move || {
-        let by = by.get_untracked();
-        editor.shift(if later.get_untracked() { by } else { -by }, all.get_untracked());
-        editor.modal.set(None);
-    };
-    frame(editor, || t!("command.shift"), 380.0, contents, (|| t!("shift.ok"), ok), vec![cancel(editor)])
-}
-
 /// To a frame of the video, by its number or its time; each follows the other.
 fn jump(editor: Editor) -> impl IntoElement {
     let video = editor.video;
@@ -1007,12 +965,11 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
     effect(move || {
         let open = open.get();
         if was_open.replace(open) && !open {
-            editor.back_to_work(editor.find.get_untracked());
+            editor.back_to_work(editor.tools.asked.get_untracked());
         }
     });
     dynamic(move || {
         editor.modal.get().map(|modal| match modal {
-            Modal::Shift => shift(editor).into_element(),
             Modal::Jump => jump(editor).into_element(),
             Modal::PasteOver => paste_over(editor, settings).into_element(),
             Modal::Preferences => preferences(editor, settings).into_element(),

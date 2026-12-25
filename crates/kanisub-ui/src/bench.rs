@@ -20,7 +20,7 @@ use nsh_core::{element::desktop, element::native, prelude::*};
 use serde_json::{Value, json};
 
 use crate::{
-    editor::Editor,
+    editor::{Editor, Status},
     platform::{files, media::Screen, media_extensions},
 };
 
@@ -208,6 +208,30 @@ async fn until_drawn(times: u32, before: impl Fn(u32), change: impl Fn(u32)) -> 
     result["first_frame"] = spread(first);
     result["frames"] = json!((each * 100.0).round() / 100.0);
     result
+}
+
+/// A tool that works beside the interface: from the press to the screen that
+/// has what it did, or says that nothing was found. Undone after each.
+async fn tool(editor: Editor, times: u32, run: impl Fn(u32)) -> Value {
+    let mut taken = Vec::new();
+    for n in 0..times {
+        nsh_core::element::timer(Duration::from_millis(rest())).await;
+        editor.status.set(Status::Ready);
+        let before = editor.revision();
+        let start = nsh_core::time::now();
+        run(n);
+        let is_done = || editor.revision() != before || editor.status.get_untracked() == Status::NotFound;
+        while !is_done() {
+            nsh_core::element::timer(Duration::from_millis(1)).await;
+        }
+        if let Some(at) = until_shown(mark()).await {
+            taken.push(ms(at - start));
+        }
+        if editor.revision() != before {
+            editor.undo();
+        }
+    }
+    spread(taken)
 }
 
 /// Opens the script of the command line again and again, from the disk to the
@@ -546,6 +570,21 @@ pub(crate) async fn start(editor: Editor) {
         "next" | "wave_next" | "spectrum_next" => until_drawn(100, nothing, |n| editor.go_to(n as usize % rows)).await,
         "shift" => until_drawn(40, nothing, |_| editor.shift(10, true)).await,
         "undo_shift" => until_drawn(40, |_| editor.shift(1000, true), |_| editor.undo()).await,
+        // Nowhere, so in all lines and then in the first again.
+        "find" => {
+            editor.finding.find.set("nowhere to be found".to_owned());
+            tool(editor, 20, |_| editor.find_next()).await
+        }
+        "replace_all" => {
+            editor.finding.find.set("e".to_owned());
+            tool(editor, 20, |n| {
+                editor.finding.with.set(n.to_string());
+                editor.replace_all();
+            })
+            .await
+        }
+        "shift_frames" => tool(editor, 20, |n| editor.shift_by_frames(n as i32 + 1)).await,
+        "post" => tool(editor, 20, |_| crate::post::process(editor, Default::default())).await,
         "drag" | "drag_waits" => until_drawn(100, nothing, drag).await,
         "sound_start" => sounds(editor).await,
         "type_loading" => {

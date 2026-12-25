@@ -98,6 +98,25 @@ impl Selection {
         }
     }
 
+    /// The selected rows that `other` has too, or those it has not.
+    pub(crate) fn parted(&self, other: &Selection, both: bool) -> Vec<Range<usize>> {
+        let mut parts = Vec::new();
+        for mine in &self.ranges {
+            let near = other.ranges.partition_point(|r| r.end <= mine.start);
+            let mut from = mine.start;
+            for theirs in other.ranges[near..].iter().take_while(|r| r.start < mine.end) {
+                let (start, end) = (theirs.start.max(mine.start), theirs.end.min(mine.end));
+                parts.push(if both { start..end } else { from..start });
+                from = end;
+            }
+            if !both {
+                parts.push(from..mine.end);
+            }
+        }
+        parts.retain(|part| !part.is_empty());
+        parts
+    }
+
     fn add(&mut self, new: Range<usize>) {
         self.ranges.push(new);
         self.tidy();

@@ -21,7 +21,7 @@ macro_rules! icons {
 
 icons! {
     New = "file-plus", Open = "folder-open", Save = "save", Undo = "undo-2", Redo = "redo-2",
-    Clock = "clock", Search = "search", Settings = "settings", Play = "play", Pause = "pause",
+    Search = "search", Settings = "settings", Play = "play", Pause = "pause",
     Previous = "skip-back", Next = "skip-forward", Bold = "bold", Italic = "italic",
     Underline = "underline", Strike = "strikethrough", Check = "check",
     Close = "x", Right = "panel-right", Bottom = "panel-bottom",
@@ -31,7 +31,8 @@ icons! {
     Paste = "clipboard-paste", Copy = "copy", Cut = "scissors", Swap = "arrow-down-up",
     SortStart = "arrow-down-narrow-wide", SortEnd = "arrow-down-wide-narrow", SortName = "arrow-down-a-z",
     Layers = "layers", InsertAfter = "between-horizontal-end", InsertBefore = "between-horizontal-start",
-    SaveAs = "save-all", Recover = "file-clock", Charset = "file-type", FindNext = "text-search", SelectAll = "list-checks",
+    SaveAs = "save-all", Recover = "file-clock", Charset = "file-type", FindNext = "text-search", Replace = "replace", Filter = "list-filter",
+    Shift = "clock-plus", Wand = "wand-sparkles", SelectAll = "list-checks",
     FrameNext = "step-forward", FrameBack = "step-back", EdgeNext = "chevron-last",
     EdgeBack = "chevron-first", Forward = "fast-forward", Rewind = "rewind", Locate = "locate", Slider = "text-cursor-input",
     ToFrame = "clock-arrow-right", History = "history", Erase = "eraser", Quote = "text-quote", Quit = "log-out", Info = "info",
