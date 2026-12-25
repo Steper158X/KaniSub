@@ -215,26 +215,24 @@ mod here {
     /// each `.sty` file and what is in it.
     pub async fn aegisubs_styles() -> Result<Vec<(String, Vec<u8>)>, String> {
         let Some(folder) = std::env::var_os("APPDATA") else { return Ok(Vec::new()) };
-        styles_in(Path::new(&folder).join("Aegisub").join("catalog")).await
+        let folder = Path::new(&folder).join("Aegisub").join("catalog");
+        work::run(move || styles_in(&folder)).await.ok_or("the styles could not be read")?
     }
 
-    pub(super) async fn styles_in(folder: PathBuf) -> Result<Vec<(String, Vec<u8>)>, String> {
-        let read = move || {
-            let files = match fs::read_dir(folder) {
-                Ok(files) => files,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-                Err(error) => return Err(failed(error)),
-            };
-            let mut paths: Vec<_> = files.filter_map(|file| Some(file.ok()?.path())).collect();
-            paths.retain(|path| has_one_of(path, &["sty"]));
-            paths.sort();
-            let read = |path: PathBuf| {
-                let name = path.file_stem()?.to_string_lossy().into_owned();
-                Some(fs::read(&path).map(|bytes| (name, bytes)).map_err(failed))
-            };
-            paths.into_iter().filter_map(read).collect()
+    pub(super) fn styles_in(folder: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
+        let files = match fs::read_dir(folder) {
+            Ok(files) => files,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(failed(error)),
         };
-        work::run(read).await.ok_or("the styles could not be read")?
+        let mut paths: Vec<_> = files.filter_map(|file| Some(file.ok()?.path())).collect();
+        paths.retain(|path| has_one_of(path, &["sty"]));
+        paths.sort();
+        let read = |path: PathBuf| {
+            let name = path.file_stem()?.to_string_lossy().into_owned();
+            Some(fs::read(&path).map(|bytes| (name, bytes)).map_err(failed))
+        };
+        paths.into_iter().filter_map(read).collect()
     }
 
     /// Asks where to save, next to `near`. The first of `kinds` is what a
@@ -511,5 +509,18 @@ mod tests {
         for path in ["D:\\subs\\ep 1\\a.mkv", "D:\\a.mkv", "E:\\x\\a.mkv"] {
             assert_eq!(script.named(&written(path)), Some(place(path)));
         }
+    }
+
+    #[test]
+    fn a_folder_gives_its_styles_by_name() {
+        let folder = std::env::temp_dir().join(format!("kanisub-test-catalog-{}", std::process::id()));
+        assert_eq!(here::styles_in(&folder), Ok(Vec::new()));
+        std::fs::create_dir_all(&folder).unwrap();
+        for (name, text) in [("Signs.sty", "b"), ("Default.STY", "a"), ("notes.txt", "c")] {
+            std::fs::write(folder.join(name), text).unwrap();
+        }
+        let found = here::styles_in(&folder);
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(found, Ok(vec![("Default".to_owned(), b"a".to_vec()), ("Signs".to_owned(), b"b".to_vec())]));
     }
 }
