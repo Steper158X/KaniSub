@@ -13,9 +13,10 @@ use crate::{
     find::find_panel,
     layout::panels,
     menu::{menu_bar, toolbar},
-    platform::{files, sound, work},
+    platform::{self, files, sound, work},
     settings::Settings,
     theme::*,
+    video::Size,
 };
 
 fn status_line(editor: Editor) -> impl IntoElement {
@@ -39,6 +40,7 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::NoCopies => t!("status.no_copies"),
         Status::NoCopy => t!("status.no_copy"),
         Status::Sound(stage) => stage.text(),
+        Status::Video(stage) => stage.text(),
         Status::OriginalDamaged(name) => t!("status.original_damaged", name = name),
         Status::OriginalMatched(name, lines) => t!("status.original_matched", name = name, lines = lines),
         Status::OriginalNotKept(error) => t!("status.original_not_kept", error = error),
@@ -74,12 +76,13 @@ fn title(editor: Editor) -> String {
 fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
     command::bind(editor);
     let docked = move |dock: Dock| when(move || editor.find.get() == Some(dock), move || find_panel(editor, dock));
+    let size = editor.video.size;
+    let bars = move || view().flex_none().style_when(move || size.get() == Size::Whole, |s| s.hidden());
     view()
         .flex_1()
         .bg(WINDOW)
         .on_file_drop(move |files: &FileDropEvent| editor.open_dropped(files))
-        .child(menu_bar(editor, settings))
-        .child(toolbar(editor))
+        .child(bars().child(menu_bar(editor, settings)).child(toolbar(editor)))
         .child(
             view()
                 .flex_1()
@@ -89,7 +92,7 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
                 .child(docked(Dock::Right)),
         )
         .child(docked(Dock::Bottom))
-        .child(status_line(editor))
+        .child(bars().child(status_line(editor)))
         .child(dialogs(editor, settings))
         .child(bench::probe())
 }
@@ -106,11 +109,13 @@ pub fn App() -> impl IntoElement {
     desktop::on_quit_request(move || editor.quit());
     // Logging out and shutting down ask first too.
     desktop::set_quit_request_options(QuitRequestOptions::default().system(true));
-    if let Some(place) = files::place_at_start(&sound::EXTENSIONS) {
+    if let Some(place) = files::place_at_start(&platform::video::EXTENSIONS) {
+        editor.video.open(editor, place);
+    } else if let Some(place) = files::place_at_start(&sound::EXTENSIONS) {
         editor.audio.open(editor, place, None);
     }
     spawn(async move {
-        if let Some(opened) = files::at_start(&sound::EXTENSIONS).await {
+        if let Some(opened) = files::at_start(&platform::media_extensions()).await {
             editor.load(opened).await;
         }
         editor.focus(crate::editor::Place::Text);

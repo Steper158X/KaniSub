@@ -1,41 +1,9 @@
-//! Pictures. Until a decoder exists they are made up, and the panel says so.
-//! A decoder replaces [`picture`]; how a picture reaches the screen stays.
+//! Pixels on their way to the screen: pictures of the video, and what the
+//! audio display shows of a sound.
 
 use std::sync::{Arc, Mutex};
 
-use kanisub_core::{
-    Span,
-    timecodes::{Framerate, Rounding},
-};
-
-pub const WIDTH: usize = 1920;
-pub const HEIGHT: usize = 1080;
-/// How long the made-up video lasts, in milliseconds.
-pub const LENGTH: i32 = 10 * 60 * 1000;
-
-/// Pictures of the made-up video in a second.
-pub const FPS: i32 = 60;
-
-/// The times of the video's frames.
-pub fn framerate() -> Framerate {
-    Framerate::constant(f64::from(FPS)).expect("a rate in range")
-}
-
-/// The frame shown at `ms`.
-pub fn frame_at(ms: i32) -> i32 {
-    framerate().frame_at(ms, Rounding::Exact)
-}
-
-/// When `frame` comes on the screen.
-pub fn time_of(frame: i32) -> i32 {
-    framerate().time_at(frame, Rounding::Exact)
-}
-
-/// When a line has to start and end to show in `frame` alone.
-pub fn span_of(frame: i32) -> Span {
-    let rate = framerate();
-    Span { start: rate.time_at(frame, Rounding::Start).max(0), end: rate.time_at(frame, Rounding::End).max(0) }
-}
+pub use kanisub_media::subtitles::Layer;
 
 /// One picture: straight RGBA, rows from the top without padding.
 #[derive(Clone)]
@@ -44,7 +12,23 @@ pub struct Frame {
     pub height: usize,
     /// Another number for another picture.
     pub stamp: i64,
+    /// When it comes in the video, in milliseconds.
+    pub time: i32,
     pub pixels: Arc<Vec<u8>>,
+    /// What goes over it: an edit changes only this.
+    pub over: Arc<Layer>,
+}
+
+impl Frame {
+    /// The picture with what goes over it, for a host that draws one image.
+    pub fn flat(&self) -> Arc<Vec<u8>> {
+        if self.over.is_empty() {
+            return self.pixels.clone();
+        }
+        let mut pixels = self.pixels.to_vec();
+        self.over.over(&mut pixels, self.width);
+        Arc::new(pixels)
+    }
 }
 
 /// The pixels are lent to nsh.
@@ -52,38 +36,6 @@ impl AsRef<[u8]> for Frame {
     fn as_ref(&self) -> &[u8] {
         &self.pixels
     }
-}
-
-/// The picture at `ms`: colour bars with a line that crosses them every two
-/// seconds, so a dropped frame shows as a jump.
-pub fn picture(ms: i32) -> Frame {
-    const BARS: [[u8; 4]; 8] = [
-        [235, 235, 235, 255],
-        [235, 235, 16, 255],
-        [16, 235, 235, 255],
-        [16, 235, 16, 255],
-        [235, 16, 235, 255],
-        [235, 16, 16, 255],
-        [16, 16, 235, 255],
-        [16, 16, 16, 255],
-    ];
-    let line = (ms.rem_euclid(2000) as usize * WIDTH) / 2000;
-    let mut row = Vec::with_capacity(WIDTH * 4);
-    for x in 0..WIDTH {
-        let pixel = if x.abs_diff(line) < 6 { [255, 128, 0, 255] } else { BARS[x * 8 / WIDTH] };
-        row.extend_from_slice(&pixel);
-    }
-    let mut pixels = Vec::with_capacity(row.len() * HEIGHT);
-    for y in 0..HEIGHT {
-        // A grey ramp that moves down, so that every row changes too.
-        if y * 8 / HEIGHT == 7 {
-            let grey = ((y * 4 + ms as usize / 8) % 256) as u8;
-            pixels.extend(std::iter::repeat_n([grey, grey, grey, 255], WIDTH).flatten());
-        } else {
-            pixels.extend_from_slice(&row);
-        }
-    }
-    Frame { width: WIDTH, height: HEIGHT, stamp: ms.into(), pixels: Arc::new(pixels) }
 }
 
 /// A host's own way to show pixels, faster than handing nsh an image each
@@ -135,6 +87,13 @@ impl Screen {
 
     pub fn newest(&self) -> Option<Frame> {
         self.newest.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// There is nothing to draw any more.
+    pub fn clear(&self) {
+        let newest = self.newest.lock().unwrap_or_else(|e| e.into_inner()).take();
+        // Outside of the lock.
+        drop(newest);
     }
 
     pub fn on_new(&self, wake: impl Fn() + Send + 'static) {

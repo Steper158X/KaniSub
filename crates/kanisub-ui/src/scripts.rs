@@ -22,7 +22,7 @@ use crate::{
     layout::Layout,
     platform::{
         files::{self, Opened, Place},
-        settings, sound, work,
+        settings, sound, video, work,
     },
     recovery::Copy,
 };
@@ -242,13 +242,18 @@ impl Editor {
             return;
         }
         // A sound or a video beside a script opens too.
-        let sound = files::dropped_place(event, &sound::EXTENSIONS);
+        let video = files::dropped_place(event, &video::EXTENSIONS);
+        let sound = files::dropped_place(event, &sound::EXTENSIONS).filter(|_| video.is_none());
         let has_script = files::dropped_place(event, &EXTENSIONS).is_some();
+        let is_media = video.is_some() || sound.is_some();
+        if let Some(place) = video {
+            self.video.open(self, place);
+        }
         if let Some(place) = sound {
             self.audio.open(self, place, None);
-            if !has_script {
-                return;
-            }
+        }
+        if is_media && !has_script {
+            return;
         }
         let Some(file) = files::dropped(event, &EXTENSIONS) else { return };
         work::start(async move {

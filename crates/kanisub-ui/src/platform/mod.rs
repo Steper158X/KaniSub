@@ -11,9 +11,15 @@
 //! | [`fonts`] | installed fonts by name | the same names where the browser finds them |
 //! | [`keypad`] | the number pad told from the digits, on Windows | the same keys |
 //! | [`keys`] | the number pad from the host | what nsh tells |
-//! | [`media`] | a generated picture; a decoder goes here | the same |
+//! | [`media`] | pixels for the host's own component | pixels for an image |
 //! | [`sound`] | `kanisub-media` | nothing yet: sounds cannot be opened |
+//! | [`video`] | `kanisub-media` | nothing yet: videos cannot be opened |
 //! | [`work`] | a thread | in place: the web build has one thread |
+
+/// Files that are not scripts.
+pub fn media_extensions() -> Vec<&'static str> {
+    [&video::EXTENSIONS[..], &sound::EXTENSIONS[..]].concat()
+}
 
 pub mod clipboard;
 pub mod files;
@@ -24,4 +30,5 @@ pub mod media;
 pub mod recovery;
 pub mod settings;
 pub mod sound;
+pub mod video;
 pub mod work;

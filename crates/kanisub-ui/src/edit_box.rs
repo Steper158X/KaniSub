@@ -414,10 +414,12 @@ pub fn edit_box(editor: Editor, settings: Settings) -> impl IntoElement {
                             move || !editor.by_frame.get(),
                             move || editor.by_frame.set(false),
                         ))
-                        .child(one_of(
-                            || t!("edit.by_frame"),
-                            move || editor.by_frame.get(),
-                            move || editor.by_frame.set(true),
+                        .child(view().opacity(move || if editor.video.is_open() { 1.0_f32 } else { 0.45 }).child(
+                            one_of(
+                                || t!("edit.by_frame"),
+                                move || editor.by_frame.get(),
+                                move || editor.by_frame.set(untracked(|| editor.video.is_open())),
+                            ),
                         ))
                         .child(view().w(px(6.0)))
                         .child(tick(

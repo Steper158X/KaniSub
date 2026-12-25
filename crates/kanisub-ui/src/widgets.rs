@@ -36,6 +36,11 @@ pub fn icon_button(
         .child(dynamic(move || icon(shown())))
 }
 
+/// `button` as it looks when it is switched on.
+pub fn pressed(button: impl IntoElement, is_on: impl Fn() -> bool + 'static) -> impl IntoElement {
+    view().rounded(px(3.0)).border_1().border_color(move || if is_on() { ACCENT } else { WINDOW }).child(button)
+}
+
 pub fn text_button(
     label: impl IntoReactive<SharedString>,
     main: bool,

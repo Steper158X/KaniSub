@@ -114,3 +114,16 @@ fn nothing_to_play_is_over_at_once() {
     player.play(500, 500);
     assert_eq!(player.position(), None);
 }
+
+#[test]
+fn a_start_right_after_a_stop_goes_on() {
+    let sound = Arc::new(open("cbr.mp3"));
+    for _ in 0..5 {
+        let player = player(&sound);
+        sleep(Duration::from_millis(20));
+        player.stop();
+        player.play(0, i64::MAX);
+        // Longer than what is decoded ahead.
+        wait_until(|| player.position() > Some(44_100 / 2));
+    }
+}

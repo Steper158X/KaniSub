@@ -9,7 +9,6 @@ use std::{cell::Cell, ops::Range, rc::Rc, sync::Arc, time::Duration};
 
 use kanisub_core::{
     Sight, Span, Timing,
-    timecodes::Rounding,
     timing::{Around, End, Others},
 };
 use kanisub_media::{Error, Made, Missing, Sound, Spectrum, Track, Wave};
@@ -21,7 +20,7 @@ pub use self::{
 };
 use crate::{
     editor::{Editor, Status},
-    platform::{files::Place, media, sound, work},
+    platform::{files::Place, sound, work},
     settings::kept,
 };
 
@@ -136,15 +135,7 @@ impl Stage {
             Stage::Empty | Stage::Open => String::new(),
             Stage::Opening(name) => t!("status.loading", name = name),
             Stage::NeedsFfmpeg(name, missing) => {
-                let why = match missing {
-                    Missing::Files(folder) => t!("ffmpeg.no_files", folder = folder.display()),
-                    Missing::Broken(file, error) => t!("ffmpeg.broken", file = file.display(), error = error),
-                    Missing::Version { library, wanted, found } => {
-                        t!("ffmpeg.version", library = library, wanted = wanted, found = found)
-                    }
-                    Missing::License(license) => t!("ffmpeg.license", license = license),
-                };
-                t!("audio.needs_ffmpeg", name = name, missing = why)
+                t!("audio.needs_ffmpeg", name = name, missing = crate::video::missing(missing))
             }
             Stage::Silent(name) => t!("audio.silent", name = name),
             Stage::Failed(name, error) => t!("audio.failed", name = name, error = error),
@@ -246,6 +237,17 @@ impl Audio {
 
     /// Opens the sound of a file. The one that is open stays until then.
     pub fn open(self, editor: Editor, place: Place, track: Option<usize>) {
+        editor.make_room(false);
+        self.open_as(editor, place, track, false);
+    }
+
+    /// Opens the sound of a video that was opened. One without a sound is as
+    /// good.
+    pub fn open_with_video(self, editor: Editor, place: Place) {
+        self.open_as(editor, place, None, true);
+    }
+
+    fn open_as(self, editor: Editor, place: Place, track: Option<usize>, may_be_silent: bool) {
         let turn = self.next_turn();
         let name = place.name();
         self.stage.set(Stage::Opening(name.clone()));
@@ -263,7 +265,9 @@ impl Audio {
                 None => Stage::Failed(name, "it stopped halfway".to_owned()),
             };
             log::warn!("{stage:?}");
-            editor.status.set(Status::Sound(stage.clone()));
+            if !(may_be_silent && matches!(stage, Stage::Silent(_))) {
+                editor.status.set(Status::Sound(stage.clone()));
+            }
             self.stage.set(if self.is_open_now() { Stage::Open } else { stage });
         });
     }
@@ -452,8 +456,10 @@ impl Audio {
         let sight = self.sight.get_untracked();
         let near = (NEAR * sight.density * sight.per_pixel()) as i32;
         // The edges of the shown picture.
-        let (rate, frame) = (media::framerate(), media::frame_at(editor.time.get_untracked()));
-        let stops = [rate.time_at(frame, Rounding::Start), rate.time_at(frame, Rounding::End)];
+        let stops = untracked(|| {
+            let span = editor.video.span_of(editor.video.frame_at(editor.time.get()));
+            if editor.video.is_open() { vec![span.start, span.end] } else { Vec::new() }
+        });
         batch(|| {
             editor.history.with_untracked(|history| {
                 let others = untracked(|| self.options.others());

@@ -128,7 +128,7 @@ impl Line {
 }
 
 enum Command {
-    Play(i64),
+    Play,
     /// There may be more to decode than before.
     Longer,
     Stop,
@@ -188,7 +188,7 @@ impl Player {
             line.playing = from < until;
             (line.heard, line.started, line.asked) = (None, None, Instant::now());
         }
-        let _ = self.commands.send(Command::Play(from));
+        let _ = self.commands.send(Command::Play);
     }
 
     /// Moves the end of what is playing. An end that has passed stops it.
@@ -299,8 +299,13 @@ impl Feeder {
                 _ => Duration::from_secs(5),
             };
             match inbox.recv_timeout(wait) {
-                Ok(Command::Play(from)) => {
-                    self.next = from;
+                Ok(Command::Play) => {
+                    // Not from where this command said: when it was followed
+                    // by another at once, the first took up what that wants.
+                    {
+                        let line = lock(&self.line);
+                        self.next = line.head + line.ready.len() as i64;
+                    }
                     // A little first: the rest while that is heard.
                     self.fill(i64::from(self.sound.rate()) / 20);
                     self.go();

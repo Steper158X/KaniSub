@@ -22,7 +22,7 @@ use crate::{
     settings::Settings,
     theme::*,
     translation::translation,
-    video::video,
+    video::{Size, video},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -181,6 +181,7 @@ impl Editor {
         batch(|| {
             self.seal();
             self.settings.panels.layout.set(layout);
+            self.video.size.set(Size::Beside);
         });
         store::write(LAYOUT, layout.name().to_owned());
         if layout == Layout::Translation {
@@ -191,6 +192,22 @@ impl Editor {
         spawn(async move {
             timer(Duration::from_millis(20)).await;
             self.focus(Place::Text);
+        });
+    }
+
+    /// Shows the panel of the video, or that of the sound, when one is opened
+    /// in a layout without it.
+    pub(crate) fn make_room(&self, for_video: bool) {
+        let layout = self.settings.panels.layout;
+        let to = match (layout.get_untracked(), for_video) {
+            (Layout::Subtitles, true) => Layout::Video,
+            (Layout::Subtitles, false) => Layout::Audio,
+            (Layout::Audio, true) | (Layout::Video, false) => Layout::Full,
+            _ => return,
+        };
+        batch(|| {
+            self.seal();
+            layout.set(to);
         });
     }
 
@@ -222,6 +239,9 @@ impl Editor {
         batch(|| {
             self.settings.panels.sizes.set(sizes);
             self.settings.panels.layout.set(layout);
+            if !layout.has_video() {
+                self.video.size.set(Size::Beside);
+            }
         });
         row
     }
@@ -265,7 +285,7 @@ fn edge(
     label: fn() -> String,
     panel: &Measured,
     resize: impl Fn(Option<f32>) + 'static,
-) -> impl IntoElement {
+) -> View {
     let panel = panel.clone();
     let from = Cell::new(None::<(f32, f32)>);
     let last_press = Cell::new(None::<Instant>);
@@ -318,37 +338,45 @@ fn within(size: f32, least: f32, room: f32) -> f32 {
 /// The panels of a layout: what is about the active line, over the lines.
 ///
 /// A window too small for the sizes set takes from the panels over the lines
-/// first, down to where something would be cut off.
+/// first, down to where something would be cut off. A larger video takes the
+/// room of what matters less while it is watched.
 pub fn panels(editor: Editor, settings: Settings, layout: Layout) -> impl IntoElement {
     let arrangement = settings.panels;
+    let size = editor.video.size;
+    let is = move |which: Size| move || size.get() == which;
+    let is_larger = move || size.get() != Size::Beside;
     let (whole, top, left, sound) = <(Measured, Measured, Measured, Measured)>::default();
     let least = move || layout.least(settings.show_original.get());
+    // An edge between panels that stand as the user set them.
+    let when_beside = move |edge: View| edge.style_when(is_larger, |s| s.hidden());
 
-    let mut line = view().flex_1().min_w(px(LEAST_TEXT_WIDTH));
+    let below = if layout == Layout::Translation { 230.0 } else { 170.0 };
+    let mut line = view()
+        .flex_1()
+        .min_w(px(LEAST_TEXT_WIDTH))
+        .style_when(is(Size::Large), move |s| s.flex_none().basis(px(below)))
+        .style_when(is(Size::Whole), |s| s.hidden());
     if layout.has_audio() {
         let above = top.clone();
-        line = line
-            .child(
-                sound.of(view()
-                    .h(move || px(arrangement.sizes().audio))
-                    .flex_shrink(1.0)
-                    .min_h(px(LEAST_AUDIO))
-                    .child(audio(editor))),
-            )
-            .child(edge(
-                editor,
-                false,
-                || t!("layout.audio_edge"),
-                &sound,
-                move |size| {
-                    let room = above.0.get().1 - EDGE - untracked(|| layout.least(settings.show_original.get()))
-                        + LEAST_AUDIO
-                        + EDGE;
-                    arrangement.change(|sizes| {
-                        sizes.audio = size.map_or(Sizes::of(layout).audio, |size| within(size, LEAST_AUDIO, room));
-                    });
-                },
-            ));
+        let panel = view()
+            .h(move || px(arrangement.sizes().audio))
+            .flex_shrink(1.0)
+            .min_h(px(LEAST_AUDIO))
+            .style_when(is_larger, |s| s.hidden())
+            .child(audio(editor));
+        let resize = move |size: Option<f32>| {
+            let of_text = untracked(least) - LEAST_AUDIO - EDGE;
+            let room = above.0.get().1 - EDGE - of_text;
+            let height = size.map_or(Sizes::of(layout).audio, |size| within(size, LEAST_AUDIO, room));
+            arrangement.change(|sizes| sizes.audio = height);
+        };
+        line = line.child(sound.of(panel)).child(when_beside(edge(
+            editor,
+            false,
+            || t!("layout.audio_edge"),
+            &sound,
+            resize,
+        )));
     }
     line = if layout == Layout::Translation {
         line.child(translation(editor, settings))
@@ -356,52 +384,57 @@ pub fn panels(editor: Editor, settings: Settings, layout: Layout) -> impl IntoEl
         line.child(edit_box(editor, settings))
     };
 
-    let mut over =
-        view().h(move || relative(arrangement.sizes().top)).flex_shrink(1.0).min_h(move || px(least())).flex_row();
+    let height = move || match size.get() {
+        Size::Beside => arrangement.sizes().top,
+        Size::Large => 0.84,
+        Size::Whole => 1.0,
+    };
+    let mut over = view()
+        .h(move || relative(height()))
+        .flex_shrink(1.0)
+        .min_h(move || px(least()))
+        .flex_row()
+        .style_when(is_larger, |s| s.flex_col());
     if layout.has_video() {
         let across = whole.clone();
-        over = over
-            .child(
-                left.of(view()
-                    .w(move || relative(arrangement.sizes().left))
-                    .flex_shrink(1.0)
-                    .min_w(px(LEAST_WIDTH))
-                    .child(video(editor))),
-            )
-            .child(edge(
-                editor,
-                true,
-                || t!("layout.video_edge"),
-                &left,
-                move |size| {
-                    let width = across.0.get().0.max(1.0);
-                    arrangement.change(|sizes| {
-                        sizes.left = size.map_or(Sizes::of(layout).left, |size| {
-                            within(size, LEAST_WIDTH, width - EDGE - LEAST_TEXT_WIDTH) / width
-                        });
-                    });
-                },
-            ));
+        let panel = view()
+            .w(move || relative(arrangement.sizes().left))
+            .flex_shrink(1.0)
+            .min_w(px(LEAST_WIDTH))
+            .min_h(px(0.0))
+            .style_when(is_larger, |s| s.w_full().flex_1())
+            .child(video(editor));
+        let resize = move |size: Option<f32>| {
+            let width = across.0.get().0.max(1.0);
+            let of_text = EDGE + LEAST_TEXT_WIDTH;
+            let share = |size| within(size, LEAST_WIDTH, width - of_text) / width;
+            arrangement.change(|sizes| sizes.left = size.map_or(Sizes::of(layout).left, share));
+        };
+        over = over.child(left.of(panel)).child(when_beside(edge(
+            editor,
+            true,
+            || t!("layout.video_edge"),
+            &left,
+            resize,
+        )));
     }
 
     let all = whole.clone();
-    whole.of(view()
+    let resize = move |size: Option<f32>| {
+        let height = all.0.get().1.max(1.0);
+        let share = |size| within(size, untracked(least), height - EDGE - LEAST_LINES) / height;
+        arrangement.change(|sizes| sizes.top = size.map_or(Sizes::of(layout).top, share));
+    };
+    let lines = view().flex_1().min_h(px(LEAST_LINES)).style_when(is(Size::Whole), |s| s.hidden()).child(grid(
+        editor,
+        settings,
+        layout == Layout::Translation,
+    ));
+    let panels = view()
         .flex_1()
         .min_w(px(0.0))
         .child(top.of(over.child(line)))
-        .child(edge(
-            editor,
-            false,
-            || t!("layout.top_edge"),
-            &top,
-            move |size| {
-                let height = all.0.get().1.max(1.0);
-                arrangement.change(|sizes| {
-                    sizes.top = size.map_or(Sizes::of(layout).top, |size| {
-                        within(size, untracked(least), height - EDGE - LEAST_LINES) / height
-                    });
-                });
-            },
-        ))
-        .child(view().flex_1().min_h(px(LEAST_LINES)).child(grid(editor, settings, layout == Layout::Translation))))
+        .child(when_beside(edge(editor, false, || t!("layout.top_edge"), &top, resize)))
+        .child(lines);
+    whole.of(panels)
 }

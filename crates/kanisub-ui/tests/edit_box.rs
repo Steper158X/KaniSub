@@ -1,25 +1,14 @@
 //! The edit box on nsh's headless engine.
 
-use nsh_core::{Size, geometry::px, platform::Os};
-use nsh_engine::{EngineConfig, Root};
-use nsh_testing::{Headless, MemoryStorage};
+mod common;
 
-fn start() -> Headless {
-    let root = Root::of::<kanisub_ui::App>().translations(kanisub_ui::translations());
-    let mut config = EngineConfig::new(root);
-    config.ui_sets = vec![nsh_base::registry()];
-    config.viewport = Size { width: px(1586.0), height: px(862.0) };
-    config.environment.os = Os::Windows;
-    config.storage = Some(MemoryStorage::new([("language".to_owned(), "en".to_owned())]));
-    let mut app = Headless::start(config).expect("the app starts");
-    app.first_render().unwrap();
-    app.wait_for("File").unwrap();
-    app
-}
+use common::{english, open_blank_video};
+use nsh_core::{Size, geometry::px};
+use nsh_testing::Headless;
 
 /// An app of one line that says `text`, the caret at its end.
 fn with_line(text: &str) -> Headless {
-    let mut app = start();
+    let mut app = english();
     app.set_clipboard(Some(format!("Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{text}\n")));
     app.press("Edit").unwrap();
     app.press("Paste lines").unwrap();
@@ -115,7 +104,7 @@ fn keys_go_and_delete_by_thai_words() {
 
 /// Two lines, both selected and the first active, and an empty one.
 fn two_lines() -> Headless {
-    let mut app = start();
+    let mut app = english();
     app.set_clipboard(Some(
         "Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,one\n\
          Dialogue: 0,0:00:04.00,0:00:06.00,Default,Bob,0,0,0,,two\n"
@@ -291,6 +280,7 @@ fn the_caret_stays_at_its_character() {
 #[test]
 fn times_show_as_frames() {
     let mut app = first_line();
+    open_blank_video(&mut app);
     app.press("Frame").unwrap();
     app.settle();
     enter(&mut app, "End");

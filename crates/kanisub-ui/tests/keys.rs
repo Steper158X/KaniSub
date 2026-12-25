@@ -1,20 +1,18 @@
 //! What keys do in each panel, on nsh's headless engine.
 
-use nsh_core::{Size, geometry::px, platform::Os};
-use nsh_engine::{EngineConfig, Root};
-use nsh_testing::{DragOptions, Headless, MemoryStorage};
+mod common;
 
-/// An app of three lines, at 1, 4 and 7 seconds.
+use common::{english, open_blank_video};
+use nsh_testing::{DragOptions, Headless};
+
+/// An app of three lines, at 1, 4 and 7 seconds, with a video of sixty
+/// pictures a second.
 fn app() -> Headless {
-    let root = Root::of::<kanisub_ui::App>().translations(kanisub_ui::translations());
-    let mut config = EngineConfig::new(root);
-    config.ui_sets = vec![nsh_base::registry()];
-    config.viewport = Size { width: px(1586.0), height: px(862.0) };
-    config.environment.os = Os::Windows;
-    config.storage = Some(MemoryStorage::new([("language".to_owned(), "en".to_owned())]));
-    let mut app = Headless::start(config).expect("the app starts");
-    app.first_render().unwrap();
-    app.wait_for("File").unwrap();
+    let mut app = english();
+    open_blank_video(&mut app);
+    // Out of the video's panel, to the text.
+    wait(&mut app);
+    app.press_key("ctrl+space").unwrap();
     let lines = [(1, 3, "one"), (4, 6, "two"), (7, 9, "three")];
     let lines =
         lines.map(|(from, to, text)| format!("Dialogue: 0,0:00:0{from}.00,0:00:0{to}.00,Default,,0,0,0,,{text}\n"));

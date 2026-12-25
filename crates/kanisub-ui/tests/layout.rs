@@ -8,7 +8,7 @@ use common::*;
 use nsh_core::{Point, Size, geometry::px};
 use nsh_testing::{Headless, MemoryStorage, TouchAction, TouchPointer};
 
-const VIDEO: &str = "Test picture: video files cannot be opened yet";
+const VIDEO: &str = "No video is open. Open one, or time against a blank video.";
 const AUDIO: &str = "No audio is open. Open an audio file, or a video for its sound.";
 const TOP: &str = "Height of the panels over the lines. Double-click to reset";
 
@@ -170,4 +170,20 @@ fn nothing_is_cut_off_in_a_small_window() {
             assert!(height - edge >= 110.0, "{keys} at {width} × {height}: the lines begin at {edge}");
         }
     }
+}
+
+#[test]
+fn a_video_brings_its_panel_and_leaves_with_its_size() {
+    let mut app = english();
+    panels(&mut app, "mod+shift+1");
+    choose(&mut app, &["Video", "Blank Video…"]);
+    app.press("Open").unwrap();
+    app.settle();
+    assert!(app.screen().layout("label:Position in the video").unwrap().is_some());
+    assert!(!app.shows(AUDIO));
+    choose(&mut app, &["Video", "Video Fills the Window (Esc to leave)"]);
+    app.settle();
+    app.press_key("mod+shift+1").unwrap();
+    app.settle();
+    assert!(app.shows("Comment"), "a layout without a video is never hidden by it");
 }

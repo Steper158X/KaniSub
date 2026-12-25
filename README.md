@@ -1,7 +1,7 @@
 # KaniSub
 
 A subtitle editor for Windows, written in Rust on [Native Shell](https://nsh.dev) (nsh). Early work: scripts open, edit and
-save, and lines are timed against the sound of audio and video files; the picture is a test signal until video is in.
+save, lines are timed against the sound of audio and video files, and videos play with the subtitles on the picture.
 
 ## Run
 
@@ -12,7 +12,7 @@ installs itself. From this folder:
 cargo run --release
 ```
 
-The first build takes a few minutes. A script and a sound can be given on the command line: `cargo run --release -- subtitles.ass episode.mkv`.
+The first build takes a few minutes. A script and a video or a sound can be given on the command line: `cargo run --release -- subtitles.ass episode.mkv`.
 
 Theme and language are in the View menu.
 
@@ -44,7 +44,7 @@ the sound for the web.
 ## Measure
 
 `python tools/measure.py --rows 100000 --bench page,type` measures the release build with large scripts; `docs/nsh-findings.md` has the
-results and what they mean. With `--audio FILE` it opens a sound too, played nowhere; `KANISUB_AUDIO=nowhere` does the same for any run.
+results and what they mean. With `--audio FILE` or `--video FILE` it opens that too, its sound played nowhere; `KANISUB_AUDIO=nowhere` does the same for any run.
 
 ## Layout
 

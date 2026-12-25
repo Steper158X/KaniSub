@@ -9,7 +9,7 @@ use nsh_platform_windows::windows::Win32::{
     Foundation::{LPARAM, LRESULT, WPARAM},
     System::Threading::GetCurrentThreadId,
     UI::{
-        Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_F1, VK_MENU, VK_NUMPAD0},
+        Input::KeyboardAndMouse::{GetKeyState, VK_ADD, VK_CONTROL, VK_F1, VK_MENU, VK_NUMPAD0, VK_SUBTRACT},
         WindowsAndMessaging::{
             CallNextHookEx, HC_ACTION, MSG, PM_REMOVE, SetWindowsHookExW, WH_GETMESSAGE, WM_KEYDOWN, WM_KEYUP,
         },
@@ -18,11 +18,13 @@ use nsh_platform_windows::windows::Win32::{
 
 /// The key that stands for `key`, if it is one of those of the number pad.
 fn stand_in(key: usize) -> Option<usize> {
-    let of = |(digit, function): &(u8, u8)| {
-        (key == usize::from(VK_NUMPAD0.0) + usize::from(*digit))
-            .then_some(usize::from(VK_F1.0) + usize::from(*function) - 1)
+    let of = |name: &str| match name {
+        "numadd" => Some(VK_ADD.0),
+        "numsubtract" => Some(VK_SUBTRACT.0),
+        _ => Some(VK_NUMPAD0.0 + name.strip_prefix("num")?.parse::<u16>().ok()?),
     };
-    STAND_INS.iter().find_map(of)
+    let (_, function) = STAND_INS.iter().find(|(name, _)| of(name).map(usize::from) == Some(key))?;
+    Some(usize::from(VK_F1.0) + usize::from(*function) - 1)
 }
 
 unsafe extern "system" fn look(what: i32, removed: WPARAM, message: LPARAM) -> LRESULT {

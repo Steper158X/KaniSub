@@ -10,7 +10,7 @@ use gpui::{
 };
 use kanisub_ui::{
     bench,
-    platform::media::{HEIGHT, Screen, WIDTH},
+    platform::media::{Layer, Screen},
 };
 use nsh_core::{JsonValue as Value, element::Root};
 use nsh_platform_gpui::{AppOptions, AppSource, ComponentContext, Components, NativeComponent, run_app, set_ui_sets};
@@ -19,26 +19,26 @@ use nsh_platform_gpui::{AppOptions, AppSource, ComponentContext, Components, Nat
 /// no way to fill one again.
 struct Picture {
     screen: &'static Screen,
-    shown: Option<(Arc<RenderImage>, i64)>,
+    shown: Option<(Arc<RenderImage>, i64, Arc<Layer>)>,
 }
 
 impl NativeComponent for Picture {
     fn render(&mut self, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
         let frame = self.screen.newest()?;
-        if self.shown.as_ref().is_none_or(|(_, stamp)| *stamp != frame.stamp) {
+        if self.shown.as_ref().is_none_or(|(_, stamp, over)| *stamp != frame.stamp || !Arc::ptr_eq(over, &frame.over)) {
             // GPUI takes blue first.
-            let mut pixels = frame.pixels.to_vec();
+            let mut pixels = frame.flat().to_vec();
             for pixel in pixels.as_chunks_mut::<4>().0 {
                 pixel.swap(0, 2);
             }
-            let buffer = image::RgbaImage::from_raw(WIDTH as u32, HEIGHT as u32, pixels)?;
+            let buffer = image::RgbaImage::from_raw(frame.width as u32, frame.height as u32, pixels)?;
             let image = Arc::new(RenderImage::new(vec![image::Frame::new(buffer)]));
-            if let Some((old, _)) = self.shown.replace((image, frame.stamp)) {
+            if let Some((old, ..)) = self.shown.replace((image, frame.stamp, frame.over.clone())) {
                 cx.drop_image(old, Some(window));
             }
-            bench::drew_picture(Screen::VIDEO);
+            bench::drew_picture(Screen::VIDEO, frame.time);
         }
-        let (image, _) = self.shown.as_ref()?;
+        let (image, ..) = self.shown.as_ref()?;
         Some(div().size_full().child(img(image.clone()).size_full().object_fit(ObjectFit::Contain)).into_any_element())
     }
 

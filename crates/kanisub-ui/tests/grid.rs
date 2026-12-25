@@ -1,20 +1,13 @@
 //! The grid on nsh's headless engine.
 
-use nsh_core::{Size, geometry::px, platform::Os};
-use nsh_engine::{EngineConfig, Root};
-use nsh_testing::{Headless, MemoryStorage};
+mod common;
+
+use common::{english, open_blank_video};
+use nsh_testing::Headless;
 
 /// An app of these lines, each its fields from the layer on.
 fn with_lines(lines: &[&str]) -> Headless {
-    let root = Root::of::<kanisub_ui::App>().translations(kanisub_ui::translations());
-    let mut config = EngineConfig::new(root);
-    config.ui_sets = vec![nsh_base::registry()];
-    config.viewport = Size { width: px(1586.0), height: px(862.0) };
-    config.environment.os = Os::Windows;
-    config.storage = Some(MemoryStorage::new([("language".to_owned(), "en".to_owned())]));
-    let mut app = Headless::start(config).expect("the app starts");
-    app.first_render().unwrap();
-    app.wait_for("File").unwrap();
+    let mut app = english();
     app.set_clipboard(Some(lines.iter().map(|line| format!("Dialogue: {line}\n")).collect()));
     app.press("Edit").unwrap();
     app.press("Paste lines").unwrap();
@@ -118,6 +111,7 @@ fn gaps_between_lines_close() {
 #[test]
 fn times_show_as_frames_in_every_row() {
     let mut app = with_lines(&THREE);
+    open_blank_video(&mut app);
     app.press("Frame").unwrap();
     app.settle();
     let texts = app.screen().texts();

@@ -228,10 +228,7 @@ impl AudioCommand {
             PlayFirst => play(|span| span.start..span.end.min(span.start + BESIDE), false),
             PlayLast => play(|span| span.start.max(span.end - BESIDE)..span.end, false),
             PlayToEnd => play(|span| span.start..i32::MAX, false),
-            Stop => {
-                editor.playing.set(false);
-                audio.stop();
-            }
+            Stop => editor.stop_playing(),
             Commit => audio.commit(editor, options.next.get_untracked(), false),
             CommitDefault => audio.commit(editor, true, true),
             CommitNext => audio.commit(editor, true, false),
