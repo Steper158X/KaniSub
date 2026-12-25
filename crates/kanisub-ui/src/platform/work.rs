@@ -7,6 +7,8 @@ use std::{
     time::Duration,
 };
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use kanisub_media::step_up;
 use nsh_core::prelude::*;
 
 /// Runs `task` to its end. `spawn` alone ends it with whatever started it: a
@@ -38,6 +40,7 @@ impl Alarm {
         let (set, waits) = std::sync::mpsc::channel();
         let (ring, rings) = mail();
         let run = move || {
+            step_up();
             while let Ok(wait) = waits.recv() {
                 std::thread::sleep(wait);
                 ring.send(());

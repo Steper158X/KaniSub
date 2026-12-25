@@ -398,7 +398,16 @@ fn judged(editor: Editor, pictures: &[(Instant, i32)], heard: &[(Instant, f64)])
     });
     let behind: Vec<f64> = behind.collect();
     let ahead = behind.iter().copied().fold(0.0, f64::min);
-    json!({ "frames": all, "missing": all - numbers.len() as i32, "behind": spread(behind), "ahead": ahead,
+    // Where in the video some were left out, in seconds, and how many there.
+    let mut lost: Vec<(i32, i32)> = Vec::new();
+    for pair in numbers.windows(2).filter(|pair| pair[1] - pair[0] > 1) {
+        let second = untracked(|| editor.video.time_of(pair[0])) / 1000;
+        match lost.last_mut() {
+            Some(last) if last.0 == second => last.1 += pair[1] - pair[0] - 1,
+            _ => lost.push((second, pair[1] - pair[0] - 1)),
+        }
+    }
+    json!({ "frames": all, "missing": all - numbers.len() as i32, "lost": lost, "behind": spread(behind), "ahead": ahead,
         "gaps": gaps(&pictures.iter().map(|p| p.0).collect::<Vec<_>>()) })
 }
 

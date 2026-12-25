@@ -169,7 +169,7 @@ impl Shared {
         let run = |name: &str, work: fn(&Shared) -> Result<(), Error>| {
             let shared = self.clone();
             let work = move || {
-                step_back();
+                crate::priority::step_back();
                 if let Err(e) = work(&shared) {
                     log::warn!("cannot read {}: {e}", shared.sound.path().display());
                 }
@@ -306,21 +306,5 @@ impl Shared {
                 log::warn!("cannot keep the waveform: {e}");
             }
         }
-    }
-}
-
-/// Lets everything else go before this thread, typing above all.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn step_back() {
-    #[cfg(windows)]
-    {
-        #[link(name = "kernel32")]
-        unsafe extern "system" {
-            fn GetCurrentThread() -> *mut std::ffi::c_void;
-            fn SetThreadPriority(thread: *mut std::ffi::c_void, priority: i32) -> i32;
-        }
-        const BELOW_NORMAL: i32 = -1;
-        // SAFETY: this thread's own handle, and a value the function knows.
-        unsafe { SetThreadPriority(GetCurrentThread(), BELOW_NORMAL) };
     }
 }

@@ -114,8 +114,13 @@ pub unsafe fn convert(image: &Image, colours: Colours, out: &mut [u8]) {
         let first = rest.next();
         for (number, out) in rest {
             let part = &part;
-            // SAFETY: the caller's promise.
-            scope.spawn(move || unsafe { part.draw(number * rows, out) });
+            scope.spawn(move || {
+                // As the one that waits for it.
+                #[cfg(not(target_arch = "wasm32"))]
+                crate::priority::step_up();
+                // SAFETY: the caller's promise.
+                unsafe { part.draw(number * rows, out) }
+            });
         }
         if let Some((_, out)) = first {
             // SAFETY: the caller's promise.
