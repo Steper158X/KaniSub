@@ -58,10 +58,8 @@ fn goes_through_the_script_with_the_keyboard() {
     key(&mut app, "enter");
     soon(&mut app, "the Thai one", |app| active(app).starts_with("Line 3 of"));
     assert!(app.shows("โรงเรียน"), "{:?}", app.screen().texts());
-    app.press("โรงเรียน >> nth=0").unwrap();
     key(&mut app, "enter");
     soon(&mut app, "the last line", |app| active(app).starts_with("Line 4 of"));
-    app.press("tomorrow >> nth=0").unwrap();
     app.press("Replace all").unwrap();
     soon(&mut app, "the last word", |app| app.shows("evryone"));
     assert_eq!(grid(&app, &ALL), ["I see you tomorrow", "Fine", "เราไปโรงเรียนกัน", "Not tomorrow, evryone"]);

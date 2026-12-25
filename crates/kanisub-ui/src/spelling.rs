@@ -528,8 +528,8 @@ fn suggestions(editor: Editor) -> impl IntoElement {
                 }
                 let now = time::now();
                 let is_second = last.replace(Some((n, now))).is_some_and(|(of, then)| of == n && now - then < TWICE);
+                choose_it();
                 if is_second {
-                    choose_it();
                     editor.replace_word();
                 }
             };
@@ -595,6 +595,24 @@ pub fn panel(editor: Editor) -> AnyElement {
         .rounded(px(2.0))
         .bg(PAPER)
         .child(scroll().child(suggestions(editor)));
+    // The suggestion that had the keyboard is gone with its word, or the button
+    // has nothing more to do: it goes to the first of the next suggestions.
+    let (before_field, before_list) = (element_ref(), element_ref());
+    let is_first = Cell::new(true);
+    effect(move || {
+        let has_fixes = spelling.stage.with(|stage| matches!(stage, Stage::At(found) if !found.fixes.is_empty()));
+        if is_first.replace(false) {
+            return;
+        }
+        spawn(async move {
+            timer(Duration::from_millis(20)).await;
+            if !editor.tools.has_keyboard.get_untracked() && editor.keyboard.get_untracked().is_none() {
+                if has_fixes { before_list } else { before_field }.focus_past(None, true);
+            }
+        });
+    });
+    let with = view().child(view().element_ref(&before_field)).child(with);
+    let list = view().child(view().element_ref(&before_list)).child(list);
     let contents = view()
         .gap(px(10.0))
         .child(when(is_over, move || text(said).text_size(px(12.0)).text_color(TEXT)))

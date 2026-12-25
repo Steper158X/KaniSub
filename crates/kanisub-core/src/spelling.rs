@@ -350,7 +350,10 @@ impl Speller {
             }
         }
         found.sort_by_key(|(cost, _)| *cost);
-        found.into_iter().map(|(_, suggestion)| suggestion).take(SUGGESTIONS).collect()
+        // The same word may go in place of more or less: the best one is meant.
+        let mut words = HashSet::new();
+        let found = found.into_iter().map(|(_, suggestion)| suggestion);
+        found.filter(|suggestion| words.insert(suggestion.word.clone())).take(SUGGESTIONS).collect()
     }
 
     /// The next misspelled word at or after `from`, a row and a place in its
