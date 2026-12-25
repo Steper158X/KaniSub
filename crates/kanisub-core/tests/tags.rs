@@ -651,6 +651,60 @@ fn break_hints_only_between_thai_words() {
     assert_eq!(words::with_break_hints("เด็กๆ go home"), "เด็กๆ go home");
 }
 
+/// The rows of `text` in a field `width` letters wide, marks not counted.
+fn rows(text: &str, width: usize) -> Vec<&str> {
+    let ends = words::row_ends(text);
+    let (mut rows, mut start) = (Vec::new(), 0);
+    loop {
+        let wide = |c: &char| !matches!(c, '\u{E31}' | '\u{E34}'..='\u{E3A}' | '\u{E47}'..='\u{E4E}');
+        let mut letters = text[start..].char_indices().filter(|(_, c)| wide(c)).skip(width);
+        let Some((full, _)) = letters.find(|(_, c)| !c.is_whitespace()) else {
+            rows.push(&text[start..]);
+            return rows;
+        };
+        // Unicode's rules break after spaces.
+        let row = start..start + full;
+        let space = text[row.clone()].rfind(' ').map(|at| row.start + at + 1);
+        let end = words::row_end(text, &ends, row, space).unwrap_or(start + full);
+        rows.push(&text[start..end]);
+        start = end;
+    }
+}
+
+#[test]
+fn rows_end_between_thai_words() {
+    for (width, expected) in [
+        (14, "ผมไม่เคยเห็นเธอ|ยิ้มแบบนี้มาก่อนเลย|นะ"),
+        (12, "คุณสมชายกับ|ก๊วยเตี๋ยวร้านป้า"),
+        (10, "เปิดไฟล์ |Aegisubแล้ว|กด Ctrl+S |ก่อนนะ"),
+        (12, "{\\i1}รีบไปกัน|เถอะ\\Nเดี๋ยวก็|สาย{\\i0}"),
+        (8, "เด็กๆ วิ่ง|เร็วมาก ๆ"),
+        (9, "ฮิโรชิกับ|ซากุระไป|เกียวโต"),
+    ] {
+        let text = expected.replace('|', "");
+        assert_eq!(rows(&text, width).join("|"), expected, "{text}");
+    }
+}
+
+#[test]
+fn rows_of_a_narrow_field_keep_syllables_whole() {
+    let text = "เจ้าหน้าที่โรงพยาบาลมหาวิทยาลัยธรรมศาสตร์เฉลิมพระเกียรติประชุมเรื่องอุตสาหกรรมกับคุณเอกอัครราชทูต";
+    for width in 3..60 {
+        for row in rows(text, width) {
+            let first = row.chars().next().unwrap();
+            assert!(!matches!(first, 'ะ'..='ฺ' | 'ๅ' | '็'..='๎'), "{width}: {row}");
+            assert!(!row.ends_with(['เ', 'แ', 'โ', 'ใ', 'ไ']), "{width}: {row}");
+        }
+    }
+}
+
+#[test]
+fn a_double_click_takes_one_word() {
+    let run = "ไปโรงเรียนกัน";
+    let word = |before: &str| &run[words::word_at(run, before.len())];
+    assert_eq!((word(""), word("ไป"), word("ไปโรง"), word(run)), ("ไป", "โรงเรียน", "โรงเรียน", "กัน"));
+}
+
 #[test]
 fn mistakes_are_found_where_they_are() {
     use ProblemKind::*;

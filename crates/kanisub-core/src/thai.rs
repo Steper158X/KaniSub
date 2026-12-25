@@ -39,6 +39,12 @@ fn may_split(before: u8, after: u8) -> bool {
     !leads && !follows
 }
 
+/// The same between two characters of a text, both Thai.
+pub fn may_split_at(before: char, after: char) -> bool {
+    let letter = |c: char| (u32::from(c) & 0x7F) as u8;
+    is_thai(before) && is_thai(after) && may_split(letter(before), letter(after))
+}
+
 /// A word with one byte a letter; `None` when some are not Thai.
 pub fn key(word: &str) -> Option<Vec<u8>> {
     let key: Option<Vec<u8>> = word.chars().map(|c| is_thai(c).then_some((u32::from(c) & 0x7F) as u8)).collect();

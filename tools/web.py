@@ -1,0 +1,95 @@
+"""Builds KaniSub's web page with the changed nsh-base (vendor/README.md).
+
+    python tools/web.py [--nsh PATH] [--out DIR]
+
+`nsh package` refuses an app that patches one of nsh's crates, so it is given
+a copy of the sources that does not, in .nsh/web, and Cargo takes the patch
+from a configuration file beside that copy.
+"""
+
+import argparse
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+COPY = ROOT / ".nsh" / "web"
+PATCH = '[patch.crates-io]\nnsh-base = { path = "vendor/nsh-base" }\n'
+# nsh-base 0.11.0 as published: what Cargo.lock says without the patch.
+PUBLISHED = """name = "nsh-base"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "18e38a6f4836e9b9fce877570f4fa155694b3a4881c60e9cf5f4fc4ca929cde3"
+"""
+PATCHED = 'name = "nsh-base"\nversion = "0.11.0"\n'
+
+
+def without(text, old, new, name):
+    if text.count(old) != 1:
+        sys.exit(f"{name} does not hold what this script expects: {old!r}")
+    return text.replace(old, new)
+
+
+def sources():
+    """The files of the workspace: tracked or new, not ignored."""
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+         "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates", "vendor"],
+        cwd=ROOT, check=True, capture_output=True).stdout
+    names = {name for name in listed.decode().split("\0") if name}
+    return {name: ROOT / name for name in names if (ROOT / name).is_file()}
+
+
+def write(path, data):
+    """Leaves a file alone that is the same, so Cargo builds only what changed."""
+    if path.is_file() and path.read_bytes() == data:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+def copy():
+    files = {name: path.read_bytes() for name, path in sources().items()}
+    text = lambda name: files[name].decode().replace("\r\n", "\n")
+    files["Cargo.toml"] = without(text("Cargo.toml"), PATCH, "", "Cargo.toml").encode()
+    files["Cargo.lock"] = without(text("Cargo.lock"), PATCHED, PUBLISHED, "Cargo.lock").encode()
+    files[".cargo/config.toml"] = PATCH.encode()
+    for name, data in files.items():
+        write(COPY / name, data)
+    # What was deleted here goes there too; nsh's own .nsh folders stay.
+    for top in ("crates", "vendor"):
+        for folder, folders, names in os.walk(COPY / top):
+            folders[:] = [f for f in folders if f not in (".nsh", "target")]
+            for name in names:
+                path = pathlib.Path(folder, name)
+                if path.relative_to(COPY).as_posix() not in files:
+                    path.unlink()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--nsh", default=shutil.which("nsh"), help="the nsh program, 0.11.0")
+    parser.add_argument("--out", type=pathlib.Path, default=ROOT / ".nsh" / "page")
+    args = parser.parse_args()
+    if not args.nsh:
+        sys.exit("nsh is not on the path: give it with --nsh")
+    copy()
+    command = [str(pathlib.Path(args.nsh).resolve()), "package", "--target", "web",
+               "--out", str(args.out.resolve())]
+    app = COPY / "crates" / "kanisub-ui"
+    code = subprocess.run(command, cwd=app).returncode
+    if code:
+        return code
+    locks = list((app / ".nsh").glob("*/Cargo.lock"))
+    for lock in locks:
+        entry = re.search(r'name = "nsh-base"\nversion = "[^"]+"\n(source)?', lock.read_text())
+        if entry and entry[1]:
+            sys.exit(f"{lock} took nsh-base from crates.io, without KaniSub's changes")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

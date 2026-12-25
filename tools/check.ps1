@@ -25,6 +25,10 @@ try {
     } else {
         $failed += 'licences (run: cargo install cargo-deny --locked)'
     }
+    # The patch has to say all that was changed in the copy of nsh-base.
+    Write-Host '== nsh-base.patch'
+    & git apply --reverse --check vendor/nsh-base.patch
+    if ($LASTEXITCODE -ne 0) { $failed += 'nsh-base.patch' }
     # These have to run in a browser too. rust-toolchain.toml installs the target.
     Invoke-Check 'core for the web' @('build', '-p', 'kanisub-core', '-p', 'kanisub-media', '--target', 'wasm32-unknown-unknown')
     if ($Gpui) { Invoke-Check 'GPUI host' @('clippy', '-p', 'kanisub-gpui', '--', '-D', 'warnings') }
