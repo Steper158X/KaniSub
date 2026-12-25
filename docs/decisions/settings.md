@@ -54,7 +54,7 @@
 | Interface | Overwrite in time boxes | ไม่มี | พิมพ์ทับเสมอ ตามค่าเริ่มต้น |
 | Interface | Shift+Enter adds \n | มี | |
 | Interface | Enable syntax highlighting | มี | อยู่ในหน้าสี |
-| Interface | Dictionaries path | ภายหลัง | มากับงานตรวจคำสะกด |
+| Interface | Dictionaries path | ภายหลัง | มากับพจนานุกรมภาษาอื่น ไทยและอังกฤษอยู่ในโปรแกรมแล้ว |
 | Interface | ฟอนต์ช่องแก้ไข | มี | ฟอนต์และขนาด |
 | Interface | Maximum characters per line, CPS warning/error | มี | |
 | Interface | Ignore whitespace, ignore punctuation | มี | ถามกลับด้านว่า “นับ” |

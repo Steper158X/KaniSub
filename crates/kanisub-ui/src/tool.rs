@@ -20,11 +20,12 @@ pub enum Tool {
     Select,
     Shift,
     Post,
+    Spelling,
 }
 
 impl Tool {
     #[cfg(test)]
-    pub const ALL: [Tool; 4] = [Tool::Find, Tool::Select, Tool::Shift, Tool::Post];
+    pub const ALL: [Tool; 5] = [Tool::Find, Tool::Select, Tool::Shift, Tool::Post, Tool::Spelling];
 }
 
 /// Where a tool sits.
@@ -72,14 +73,14 @@ impl Editor {
 
 /// A button at the end of a tool.
 pub struct Action {
-    pub label: fn() -> String,
+    pub label: Box<dyn Fn() -> String>,
     pub enabled: Box<dyn Fn() -> bool>,
     pub run: Box<dyn Fn()>,
 }
 
 impl Action {
-    pub fn new(label: fn() -> String, run: impl Fn() + 'static) -> Self {
-        Action { label, enabled: Box::new(|| true), run: Box::new(run) }
+    pub fn new(label: impl Fn() -> String + 'static, run: impl Fn() + 'static) -> Self {
+        Action { label: Box::new(label), enabled: Box::new(|| true), run: Box::new(run) }
     }
 
     pub fn when(self, enabled: impl Fn() -> bool + 'static) -> Self {
@@ -185,6 +186,7 @@ pub fn tools(editor: Editor, settings: Settings, dock: Dock) -> impl IntoElement
             Tool::Select => crate::select::panel(editor),
             Tool::Shift => crate::shift::panel(editor, settings),
             Tool::Post => crate::post::panel(editor),
+            Tool::Spelling => crate::spelling::panel(editor),
         })
     })
 }

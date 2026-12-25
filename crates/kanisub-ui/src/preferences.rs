@@ -200,6 +200,10 @@ pub fn table(editor: Editor) -> Vec<Setting> {
         "preferences.count_spaces", Tick, settings.count_spaces, more "preferences.count_more";
         "preferences.count_punctuation", Tick, settings.count_punctuation, more "preferences.count_more";
     }
+    add! { Interface, "preferences.spelling":
+        "preferences.spell_check", Tick, editor.spelling.marks, more "preferences.spell_more";
+        "spelling.skip_uppercase", Tick, editor.spelling.skip_uppercase;
+    }
     add! { Interface, "preferences.grid":
         "preferences.font", Font, settings.grid_font;
         "preferences.text_size", Number, settings.grid_text;

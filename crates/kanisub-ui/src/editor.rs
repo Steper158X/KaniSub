@@ -33,6 +33,7 @@ use crate::{
     select::Choosing,
     settings::Settings,
     shift::Shifting,
+    spelling::Spelling,
     tool::Tools,
     tracks::Purpose,
     translation::Translation,
@@ -228,6 +229,7 @@ pub struct Editor {
     pub choosing: Choosing,
     pub shifting: Shifting,
     pub posting: Posting,
+    pub spelling: Spelling,
     /// The time of the shown picture, in milliseconds.
     pub time: Signal<i32>,
     pub playing: Signal<bool>,
@@ -328,6 +330,7 @@ impl Editor {
             choosing: Choosing::load(settings),
             shifting: Shifting::load(),
             posting: Posting::load(),
+            spelling: Spelling::load(),
             time: signal(0),
             playing: signal(false),
             audio: Audio::new(),

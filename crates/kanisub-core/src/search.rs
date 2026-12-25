@@ -477,7 +477,7 @@ impl Template {
 }
 
 /// How many lines are looked at between two questions whether to go on.
-const TURN: usize = 256;
+pub(crate) const TURN: usize = 256;
 
 /// The next place after `from`, a row and a place in its text, going round
 /// the end. Only in the selected lines when `within` has more than one. What
