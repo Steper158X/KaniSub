@@ -48,7 +48,7 @@
 | Video | Default zoom | ไม่มี | ภาพพอดีกับแผงและจำขนาดแผง |
 | Video | Fast jump step | มี | |
 | Video | Screenshot save path | ภายหลัง | ยังไม่มีการบันทึกภาพ |
-| Video | Script/Layout resolution, match video resolution, matrix | ไม่มี | แถบใต้ภาพเสนอให้แก้เมื่อไม่ตรง และตั้งได้ในคุณสมบัติสคริปต์ |
+| Video | Script/Layout resolution, match video resolution, matrix | ภายหลัง | ตั้งต่อไฟล์ในคุณสมบัติสคริปต์ และเอาจากวิดีโอได้เมื่อกด ยังไม่ถามเองเมื่อไม่ตรงกับวิดีโอ |
 | Interface | Enable call tips | ภายหลัง | ยังไม่มีคำใบ้ของแท็ก |
 | Interface | Overwrite in time boxes | ไม่มี | พิมพ์ทับเสมอ ตามค่าเริ่มต้น |
 | Interface | Shift+Enter adds \n | มี | |

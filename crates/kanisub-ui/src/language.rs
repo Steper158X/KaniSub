@@ -289,5 +289,19 @@ fn nothing_stays_in_the_old_language() {
             app.settle();
         }
         switch(&mut app, &format!("dialog {dialog}"));
+        if !app.shows(&say("preferences.program")) {
+            continue;
+        }
+        for page in ["audio", "video", "interface", "colours", "keys"] {
+            // Some are menus too.
+            let name = say(&format!("preferences.{page}"));
+            let press = |app: &mut Headless, which: &str| app.press(&format!("{name}{which}"));
+            press(&mut app, "")
+                .or_else(|_| press(&mut app, " >> nth=0"))
+                .or_else(|_| press(&mut app, " >> nth=1"))
+                .unwrap();
+            app.settle();
+            switch(&mut app, page);
+        }
     }
 }

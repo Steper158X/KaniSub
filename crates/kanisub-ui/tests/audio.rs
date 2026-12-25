@@ -69,6 +69,10 @@ fn with_sound(name: &str) -> (Folder, Headless) {
     let sound = tone(&folder, 60);
     drop(&mut app, &sound);
     soon(&mut app, "the sound", |app| !app.shows(NONE));
+    // Until the display knows how wide it is.
+    app.settle();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    app.settle();
     (folder, app)
 }
 

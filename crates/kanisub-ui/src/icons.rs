@@ -32,7 +32,7 @@ icons! {
     SortStart = "arrow-down-narrow-wide", SortEnd = "arrow-down-wide-narrow", SortName = "arrow-down-a-z",
     Layers = "layers", InsertAfter = "between-horizontal-end", InsertBefore = "between-horizontal-start",
     SaveAs = "save-all", Recover = "file-clock", Charset = "file-type", FindNext = "text-search", Replace = "replace", Filter = "list-filter",
-    Shift = "clock-plus", Wand = "wand-sparkles", SelectAll = "list-checks",
+    Shift = "clock-plus", Wand = "wand-sparkles", Menu = "menu", SelectAll = "list-checks",
     FrameNext = "step-forward", FrameBack = "step-back", EdgeNext = "chevron-last",
     EdgeBack = "chevron-first", Forward = "fast-forward", Rewind = "rewind", Locate = "locate", Slider = "text-cursor-input",
     ToFrame = "clock-arrow-right", History = "history", Erase = "eraser", Quote = "text-quote", Quit = "log-out", Info = "info",
@@ -54,7 +54,7 @@ icons! {
     ZoomIn = "zoom-in", ZoomOut = "zoom-out", Expand = "expand", Fullscreen = "fullscreen", Warning = "triangle-alert",
     Translate = "book-a", ArrowDown = "arrow-down", ArrowUp = "arrow-up", ToDo = "list-todo",
     FileInput = "file-input", Flag = "flag",
-    Keyframes = "key-round", Timecodes = "timer", TimecodesClose = "timer-off", Scene = "clapperboard",
+    Break = "wrap-text", Space = "space", Keyframes = "key-round", Timecodes = "timer", TimecodesClose = "timer-off", Scene = "clapperboard",
     Visible = "scan-eye",
     CloseGaps = "unfold-horizontal", Tags = "braces", Eye = "eye", EyeOff = "eye-off",
 }

@@ -8,9 +8,10 @@ use nsh_core::{
 };
 
 use crate::{
-    bench, command,
+    bench,
     dialogs::dialogs,
     editor::{Editor, Status},
+    hotkeys,
     layout::panels,
     menu::{menu_bar, toolbar},
     platform::{self, files, sound, work},
@@ -42,7 +43,7 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::TooSlow => t!("status.too_slow"),
         Status::Backwards(row) => t!("post.backwards", row = row),
         Status::NotFound => t!("status.not_found"),
-        Status::KeyTaken => t!("status.key_taken"),
+        Status::KeyTaken(stroke) => t!("status.key_taken", key = stroke.label()),
         Status::NotText(name) => t!("status.not_text", name = name),
         Status::Unreadable(name) => t!("status.unreadable", name = name),
         Status::NoCopies => t!("status.no_copies"),
@@ -93,7 +94,7 @@ fn title(editor: Editor) -> String {
 }
 
 fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
-    command::bind(editor);
+    hotkeys::bind(editor);
     #[cfg(test)]
     {
         crate::language::probe(editor);
@@ -121,6 +122,7 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
         .child(tools(editor, settings, Dock::Bottom))
         .child(bars().child(status_line(editor)))
         .child(dialogs(editor, settings))
+        .child(when(platform::keys::are_here, || native(platform::keys::LISTENER).absolute().size(px(1.0))))
         .child(bench::probe())
 }
 
@@ -139,7 +141,7 @@ pub fn App() -> impl IntoElement {
     }
     editor.run_clock();
     editor.follow_line();
-    command::bind_everywhere(editor, settings);
+    hotkeys::bind_everywhere(editor, settings);
     desktop::on_quit_request(move || editor.quit());
     // Logging out and shutting down ask first too.
     desktop::set_quit_request_options(QuitRequestOptions::default().system(true));

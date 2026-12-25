@@ -89,8 +89,8 @@ impl VideoCommand {
         }
     }
 
-    pub fn shortcuts(self) -> &'static [(&'static str, crate::command::Where)] {
-        use crate::command::Where::{Everywhere, Grid, Slider};
+    pub fn shortcuts(self) -> &'static [(&'static str, crate::hotkeys::Where)] {
+        use crate::hotkeys::Where::{Everywhere, Grid, Slider};
         match self {
             ZoomIn => &[("mod+numadd", Everywhere)],
             ZoomOut => &[("mod+numsubtract", Everywhere)],

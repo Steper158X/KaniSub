@@ -74,7 +74,7 @@ fn arrows_move_the_picture_in_the_grid() {
 fn the_grid_passes_keys_on_to_the_audio_display() {
     let mut app = app();
     // Letters are the text's while it is typed.
-    after(&mut app, "ctrl+f13");
+    after(&mut app, "ctrl+down");
     after(&mut app, "x");
     assert!(app.shows("Line 2 of 4, selected: 1"));
     click(&mut app, "three");
@@ -91,9 +91,7 @@ fn arrows_are_the_texts_in_the_edit_box() {
     for keys in ["right", "left", "alt+right", "ctrl+right"] {
         assert_eq!(after(&mut app, keys), shown, "{keys}");
     }
-    // The number pad with Ctrl works there too: a frame on, a line on.
-    assert_ne!(after(&mut app, "ctrl+f16"), shown);
-    after(&mut app, "ctrl+f13");
+    after(&mut app, "ctrl+down");
     assert!(app.shows("Line 2 of 4, selected: 1"));
     after(&mut app, "ctrl+up");
     assert!(app.shows("Line 1 of 4, selected: 1"));

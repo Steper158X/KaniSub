@@ -24,6 +24,7 @@ use nsh_core::{TouchEvent, TouchPhase, element::StyleRefinement, prelude::*};
 use crate::{
     audio::AudioCommand,
     command::Command,
+    command::with_keys,
     edit_box::{bar, bind_text_keys, coloured, row_length, script_text},
     editor::{Editor, Place, Status, to_bytes, to_units},
     icons::Icon,
@@ -499,10 +500,7 @@ pub fn translation(editor: Editor, settings: Settings) -> impl IntoElement {
     });
 
     let button = move |command: Command| {
-        let label = move || match command.keys_in_translation() {
-            Some(keys) => format!("{} ({keys})", command.label()),
-            None => command.label(),
-        };
+        let label = move || with_keys(command.label(), command.keys_in_translation(editor));
         icon_button(
             move || command.icon(),
             label,

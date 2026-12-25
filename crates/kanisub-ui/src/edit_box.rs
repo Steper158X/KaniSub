@@ -156,13 +156,6 @@ fn bind_key(editor: Editor, keys: &'static str, run: fn(Editor)) {
 /// runs while the field has the keyboard.
 pub fn bind_text_keys(editor: Editor) {
     let bind = |keys, run| bind_key(editor, keys, run);
-    bind("shift+enter", |editor| {
-        if let Some(text) = editor.text_api() {
-            let is_soft = editor.settings.soft_break.get_untracked();
-            text.insert(if is_soft { "\\n" } else { "\\N" }.into());
-        }
-    });
-    bind("mod+shift+space", |editor| editor.insert_text("\\h"));
     macro_rules! with_text {
         ($run:expr) => {
             |editor: Editor| {
@@ -189,8 +182,6 @@ fn text_box(editor: Editor) -> impl IntoElement {
 
     effect(move || {
         if focused.get() {
-            bind_key(editor, "enter", |editor| editor.commit(editor.settings.next_on_commit.get_untracked()));
-            bind_key(editor, "mod+enter", |editor| editor.commit(false));
             bind_text_keys(editor);
         }
     });

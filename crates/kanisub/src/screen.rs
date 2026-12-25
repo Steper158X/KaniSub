@@ -6,6 +6,7 @@ use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use kanisub_ui::{
     bench,
+    platform::keys::LISTENER,
     platform::media::{Frame, Layer, Screen},
 };
 use nsh_core::JsonValue as Value;
@@ -165,15 +166,20 @@ impl NativeComponent for Probe {
 pub fn components() -> Components {
     let components = Components::default();
     components.register(bench::PROBE, Rc::new(|_: ComponentContext| Box::new(Probe(0))));
+    components.register(
+        LISTENER,
+        Rc::new(|_: ComponentContext| {
+            // Components are made on the window's thread, this one with it.
+            crate::keys::listen();
+            Box::new(Probe(0))
+        }),
+    );
     if std::env::var_os("KANISUB_PICTURE_AS_IMAGE").is_none() {
         for name in Screen::EACH {
             let screen = Screen::provide(name);
             components.register(
                 name,
                 Rc::new(move |context: ComponentContext| {
-                    // Components are made on the window's thread.
-                    crate::keys::listen();
-                    crate::numpad::tell_apart();
                     screen.on_new(move || context.redraw());
                     Box::new(Picture { screen, shown: RefCell::default() })
                 }),

@@ -11,6 +11,7 @@ use kanisub_core::tags::Ignore;
 use nsh_core::{i18n::available_locales, platform::Locale, prelude::*};
 
 use crate::{
+    hotkeys::Hotkeys,
     layout::Arrangement,
     platform::{self, settings::write},
     preferences::Page,
@@ -252,6 +253,8 @@ pub struct Settings {
     /// line.
     pub detailed_grid: Kept<bool>,
     pub global_play_key: Kept<bool>,
+    /// What the user changed of the keys.
+    pub hotkeys: Kept<Hotkeys>,
     /// The fields pasting over changes, a bit for each.
     pub paste_over: Kept<u32>,
     /// How a plain text was imported last.
@@ -310,6 +313,7 @@ impl Settings {
             grid_takes_keyboard: kept("grid_takes_keyboard", true),
             detailed_grid: kept("detailed_grid", false),
             global_play_key: kept("global_play_key", false),
+            hotkeys: kept("hotkeys", Hotkeys::default()),
             // The text.
             paste_over: kept("paste_over", 1 << 10),
             import_actor: kept("import_actor", ":".to_owned()),

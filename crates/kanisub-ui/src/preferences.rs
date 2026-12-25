@@ -13,6 +13,7 @@ use crate::{
     command::Command,
     dialogs::{button, label, shell},
     editor::Editor,
+    hotkey_list::{self, hotkey_list},
     icons::Icon,
     platform::fonts,
     settings::{LinkedFiles, Tags, Value, by_name, languages, limits},
@@ -313,23 +314,6 @@ fn rows(editor: Editor, found: &[Setting], fonts: Signal<Vec<String>>, with_page
     rows
 }
 
-/// The keys of the commands.
-fn keys() -> View {
-    let mut rows = view().gap(px(7.0)).mt(px(12.0));
-    for (command, _) in Command::ALL.iter().copied() {
-        if let Some(keys) = command.keys() {
-            rows = rows.child(
-                view()
-                    .flex_row()
-                    .justify_between()
-                    .child(label(move || command.label()))
-                    .child(label(keys).text_color(FAINT)),
-            );
-        }
-    }
-    rows
-}
-
 pub fn preferences(editor: Editor) -> impl IntoElement {
     let page = editor.settings.page;
     let wanted = signal(String::new());
@@ -365,20 +349,31 @@ pub fn preferences(editor: Editor) -> impl IntoElement {
         );
     }
 
+    let words = computed(move || {
+        wanted.with(|text| text.to_lowercase().split_whitespace().map(str::to_owned).collect::<Vec<_>>())
+    });
     let shown = dynamic(move || {
-        let (page, wanted) = (page.get(), wanted.with(|text| text.to_lowercase()));
-        let words: Vec<String> = wanted.split_whitespace().map(str::to_owned).collect();
+        let (page, words) = (page.get(), words.get());
+        let is_page = words.is_empty();
         let mut found = untracked(|| table(editor));
-        if words.is_empty() {
-            found.retain(|setting| setting.page == page);
-            let rows = rows(editor, &found, fonts, false);
-            return if page == Page::Keys { rows.child(keys()) } else { rows };
+        untracked(|| found.retain(|one| if is_page { one.page == page } else { one.is_about(&words) }));
+        let has_keys = if is_page { page == Page::Keys } else { untracked(|| hotkey_list::knows(editor, &words)) };
+        let has_settings = !found.is_empty();
+        let found = match (has_settings, has_keys) {
+            (false, false) => view().child(label(|| t!("preferences.nothing")).text_color(FAINT)),
+            _ => rows(editor, &found, fonts, !is_page),
+        };
+        let mut both = view().flex_1().min_h(px(0.0));
+        if has_settings || !has_keys {
+            let place = scroll().child(view().px(px(14.0)).pb(px(14.0)).child(found));
+            // The list below has a part of its own that scrolls.
+            both = both.child(if has_keys {
+                place.flex_grow(0.0).flex_shrink(1.0).max_h(relative(0.4))
+            } else {
+                place.flex_1().min_h(px(0.0))
+            });
         }
-        untracked(|| found.retain(|setting| setting.is_about(&words)));
-        if found.is_empty() {
-            return view().child(label(|| t!("preferences.nothing")).text_color(FAINT));
-        }
-        rows(editor, &found, fonts, true)
+        if has_keys { both.child(hotkey_list(editor, words)) } else { both }
     });
     let search = field().mx(px(14.0)).mt(px(12.0)).child(
         one_line(|| t!("preferences.search"))
@@ -393,26 +388,28 @@ pub fn preferences(editor: Editor) -> impl IntoElement {
         .min_h(px(0.0))
         .flex_row()
         .child(view().flex_none().border_r_1().border_color(LINE).child(scroll().flex_1().child(pages)))
-        .child(
-            view()
-                .flex_1()
-                .min_w(px(0.0))
-                .child(search)
-                .child(scroll().flex_1().min_h(px(0.0)).child(view().px(px(14.0)).pb(px(14.0)).child(shown))),
-        );
+        .child(view().flex_1().min_w(px(0.0)).child(search).child(shown));
 
     // Asks first: what is lost cannot be brought back.
-    let text_button = move |name: fn() -> String, run: fn(Editor)| {
+    let text_button = move |name: Rc<dyn Fn() -> String>, run: Rc<dyn Fn()>| {
         let press = move || {
-            run(editor);
+            run();
             is_asking.update(|asks| *asks = !*asks);
         };
-        button(editor, crate::widgets::text_button(name, false, press))
+        button(editor, crate::widgets::text_button(move || name(), false, press))
     };
-    let all_back = |editor| table(editor).iter().for_each(|setting| setting.value.reset());
+    let on_keys = move || page.get() == Page::Keys && words.with(Vec::is_empty);
+    let all_back = move || {
+        if untracked(on_keys) {
+            return editor.keys.reset_all();
+        }
+        table(editor).iter().for_each(|setting| setting.value.reset());
+    };
+    let reset_all = move || if on_keys() { t!("keys.reset_all") } else { t!("preferences.reset_all") };
+    let reset_ask = move || if on_keys() { t!("keys.reset_ask") } else { t!("preferences.reset_ask") };
     let aside = view().flex_1().min_w(px(0.0)).flex_row().items_center().gap(px(8.0)).child(dynamic(move || {
         if !is_asking.get() {
-            return text_button(|| t!("preferences.reset_all"), |_| ()).into_element();
+            return text_button(Rc::new(reset_all), Rc::new(|| ())).into_element();
         }
         view()
             .flex_1()
@@ -420,9 +417,9 @@ pub fn preferences(editor: Editor) -> impl IntoElement {
             .flex_row()
             .items_center()
             .gap(px(8.0))
-            .child(label(|| t!("preferences.reset_ask")).flex_1().min_w(px(0.0)))
-            .child(text_button(|| t!("preferences.reset_yes"), all_back))
-            .child(text_button(|| t!("dialog.cancel"), |_| ()))
+            .child(label(reset_ask).flex_1().min_w(px(0.0)))
+            .child(text_button(Rc::new(|| t!("preferences.reset_yes")), Rc::new(all_back)))
+            .child(text_button(Rc::new(|| t!("dialog.cancel")), Rc::new(|| ())))
             .into_element()
     }));
     let close = move || editor.modal.set(None);
