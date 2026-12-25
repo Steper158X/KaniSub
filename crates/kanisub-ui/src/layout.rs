@@ -253,7 +253,7 @@ impl Editor {
 
 /// The least heights and widths of the panels.
 const LEAST_AUDIO: f32 = 118.0;
-const LEAST_TEXT: f32 = 160.0;
+const LEAST_TEXT: f32 = 168.0;
 const LEAST_LINES: f32 = 110.0;
 const LEAST_WIDTH: f32 = 230.0;
 /// The fields beside the picture wrap down to this.
