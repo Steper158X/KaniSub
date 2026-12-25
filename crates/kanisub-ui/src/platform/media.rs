@@ -106,11 +106,17 @@ impl Screen {
         SCREENS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|screen| screen.name == name).copied()
     }
 
+    /// Has the window draw this now, whatever else it does.
     pub fn show(&self, frame: Frame) {
-        *self.newest.lock().unwrap_or_else(|e| e.into_inner()) = Some(frame);
+        self.keep(frame);
         if let Some(wake) = &*self.wake.lock().unwrap_or_else(|e| e.into_inner()) {
             wake();
         }
+    }
+
+    /// For the next time the component is drawn.
+    pub fn keep(&self, frame: Frame) {
+        *self.newest.lock().unwrap_or_else(|e| e.into_inner()) = Some(frame);
     }
 
     pub fn newest(&self) -> Option<Frame> {

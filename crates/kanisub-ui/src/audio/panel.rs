@@ -40,12 +40,16 @@ const FOOT: Points = px(6.0);
 /// Pixels as the host shows them best.
 fn screen(name: &'static str, frame: Signal<Option<Frame>>) -> AnyElement {
     if let Some(screen) = Screen::provided(name) {
-        effect(move || {
-            if let Some(frame) = frame.get() {
-                screen.show(frame);
-            }
-        });
-        native(name).size_full().into_element()
+        // The property has the window draw it, together with the marks and
+        // whatever else changed with it.
+        let stamp = move || {
+            frame.with(|frame| {
+                let frame = frame.as_ref()?;
+                screen.keep(frame.clone());
+                Some(frame.stamp)
+            })
+        };
+        native(name).prop("stamp", move || nsh_core::JsonValue::from(stamp())).size_full().into_element()
     } else {
         let source = move || frame.get().map(|f| ImageSrc::rgba(f.width as u32, f.height as u32, f));
         view().size_full().child(dynamic(move || source().map(|s| image(s).size_full()))).into_element()
@@ -57,15 +61,18 @@ fn screen(name: &'static str, frame: Signal<Option<Frame>>) -> AnyElement {
 fn lines_at_rest(editor: Editor) -> Memo<Lines> {
     let audio = editor.audio;
     computed(move || {
+        // What is chosen and the script are read as they were followed: on
+        // their own they would have the sound drawn once more.
+        audio.followed.get();
         let (from, until) = audio.sight.with(Sight::times);
         let others = audio.options.others();
         audio.timing.with(|timing| {
             let Some((active, _)) = timing.active() else { return Lines::default() };
             let moved: Vec<_> = timing.taken().collect();
             let mut lines: Vec<_> = editor
-                .with_document(|document| others.within(document, active, from, until))
+                .with_document_now(|document| others.within(document, active, from, until))
                 .into_iter()
-                .filter(|(row, _)| !editor.selection.with(|s| s.contains(*row)))
+                .filter(|(row, _)| !editor.selection.with_untracked(|s| s.contains(*row)))
                 .map(|(row, span)| moved.iter().find(|(r, _)| *r == row).copied().unwrap_or((row, span)))
                 .map(|(_, span)| (span, Kind::Inactive))
                 .collect();
@@ -368,6 +375,7 @@ fn scrollbar(audio: Audio, has_focus: Signal<bool>) -> impl IntoElement {
                 .right(move || relative(1.0 - part(line.get().end)))
                 .min_w(px(1.0))
                 .bg(TEXT_SELECTED)
+                .opacity(move || if audio.is_open() { 1.0_f32 } else { 0.0 })
                 .pointer_events(PointerEvents::None),
         )
         .child(

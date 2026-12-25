@@ -409,7 +409,7 @@ pub(crate) async fn start(editor: Editor) {
             until_drawn(40, before, |_| editor.undo()).await
         }
         "select" => until_drawn(100, nothing, |n| editor.go_to(n as usize * 3 % rows)).await,
-        "next" => until_drawn(100, nothing, |n| editor.go_to(n as usize % rows)).await,
+        "next" | "wave_next" | "spectrum_next" => until_drawn(100, nothing, |n| editor.go_to(n as usize % rows)).await,
         "shift" => until_drawn(40, nothing, |_| editor.shift(10, true)).await,
         "undo_shift" => until_drawn(40, |_| editor.shift(1000, true), |_| editor.undo()).await,
         "drag" | "drag_waits" => until_drawn(100, nothing, drag).await,

@@ -146,3 +146,12 @@ fn the_lines_of_a_script_opened_later_are_timed() {
     app.press_key("g").unwrap();
     assert_eq!(times(&app), ["0:00:01.20", "0:00:02.00", "0:00:03.00", "0:00:04.00"]);
 }
+
+#[test]
+fn the_time_under_the_pointer_is_told() {
+    let (_folder, mut app) = with_sound("pointer");
+    let labels = |app: &Headless| app.screen().texts().iter().filter(|t| t.starts_with("0:")).count();
+    let before = labels(&app);
+    app.hover(WAVE).unwrap();
+    assert_eq!(labels(&app), before + 1, "{:?}", app.screen().texts());
+}

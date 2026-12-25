@@ -12,7 +12,7 @@ use kanisub_core::{
     timecodes::Rounding,
     timing::{Around, End, Others},
 };
-use kanisub_media::{Error, Made, Sound, Spectrum, Track, Wave};
+use kanisub_media::{Error, Made, Missing, Sound, Spectrum, Track, Wave};
 use nsh_core::{element::SignalEquals, prelude::*};
 
 pub use self::{
@@ -121,7 +121,7 @@ pub enum Stage {
     Opening(String),
     Open,
     /// The file, and what is missing of FFmpeg.
-    NeedsFfmpeg(String, String),
+    NeedsFfmpeg(String, Missing),
     /// It has no sound.
     Silent(String),
     Failed(String, String),
@@ -135,7 +135,17 @@ impl Stage {
         match self.clone() {
             Stage::Empty | Stage::Open => String::new(),
             Stage::Opening(name) => t!("status.loading", name = name),
-            Stage::NeedsFfmpeg(name, missing) => t!("audio.needs_ffmpeg", name = name, missing = missing),
+            Stage::NeedsFfmpeg(name, missing) => {
+                let why = match missing {
+                    Missing::Files(folder) => t!("ffmpeg.no_files", folder = folder.display()),
+                    Missing::Broken(file, error) => t!("ffmpeg.broken", file = file.display(), error = error),
+                    Missing::Version { library, wanted, found } => {
+                        t!("ffmpeg.version", library = library, wanted = wanted, found = found)
+                    }
+                    Missing::License(license) => t!("ffmpeg.license", license = license),
+                };
+                t!("audio.needs_ffmpeg", name = name, missing = why)
+            }
             Stage::Silent(name) => t!("audio.silent", name = name),
             Stage::Failed(name, error) => t!("audio.failed", name = name, error = error),
             Stage::NoOutput(error) => t!("audio.no_output", error = error),
@@ -152,6 +162,8 @@ pub struct Audio {
     /// ends.
     turn: Signal<u32>,
     pub timing: Signal<Timing>,
+    /// Grows once `timing` has what changed in the script and the selection.
+    followed: Signal<u32>,
     pub sight: Signal<Sight>,
     /// What is playing now, in milliseconds.
     pub played: Signal<Option<i32>>,
@@ -172,6 +184,16 @@ pub struct Audio {
     /// How far the wheel turned since the last step of the zoom.
     turned: Signal<f32>,
     pub view: ElementRef,
+}
+
+/// What a drawing of the sound had to go by.
+#[derive(Clone, Copy)]
+struct Seen {
+    /// The sound, the times showing, and whether its places are the exact ones.
+    what: (*const Loaded, i32, i32, bool),
+    revisions: (u32, u32),
+    /// Nothing was left to come.
+    is_all: bool,
 }
 
 /// The first of the next frame and a moment: a display that sleeps has no
@@ -196,6 +218,7 @@ impl Audio {
             stage: signal(Stage::Empty),
             turn: signal(0),
             timing: signal(Timing::default()),
+            followed: signal(0),
             sight: signal(sight),
             played: signal(None),
             follows: signal(false),
@@ -317,7 +340,8 @@ impl Audio {
         }
         self.watching.set(true);
         work::start(async move {
-            let mut seen = None;
+            // What the last drawing had to go by, and whether that is all.
+            let mut seen: Option<Seen> = None;
             while let Some(loaded) = self.sound() {
                 if loaded.wave.whole() && !loaded.settled.replace(true) {
                     if !loaded.sound.exact() {
@@ -326,15 +350,25 @@ impl Audio {
                     }
                     self.sight.update(|s| s.length = loaded.length().into());
                 }
-                let now = Some((Rc::as_ptr(&loaded), loaded.wave.revision(), loaded.spectrum.revision()));
-                if now != seen {
-                    seen = now;
-                    batch(|| {
-                        self.percent.set(loaded.wave.percent());
-                        self.fresh.update(|n| *n += 1);
-                    });
-                }
                 let lacks = self.lacks.get_untracked();
+                let (from, until) = self.sight.with_untracked(Sight::times);
+                let is_all = match self.options.spectrum.get_untracked() {
+                    true => !lacks,
+                    false => loaded.wave.settled(loaded.sample(from)..loaded.sample(until)),
+                };
+                let revisions = (loaded.wave.revision(), loaded.spectrum.revision());
+                let what = (Rc::as_ptr(&loaded), from, until, loaded.settled.get());
+                // Reading on elsewhere changes nothing that shows.
+                let is_same = seen.is_some_and(|was| was.what == what && (was.is_all || was.revisions == revisions));
+                batch(|| {
+                    self.percent.set(loaded.wave.percent());
+                    if !is_same {
+                        self.fresh.update(|n| *n += 1);
+                    }
+                });
+                if !is_same {
+                    seen = Some(Seen { what, revisions, is_all });
+                }
                 if loaded.settled.get() && !lacks {
                     break;
                 }
@@ -369,7 +403,15 @@ impl Audio {
             let is_same = of.replace(Some(opened)) == Some(opened);
             let mut timing = if is_same { self.timing.get_untracked() } else { Timing::default() };
             editor.with_document(|d| editor.selection.with(|s| timing.follow(d, s)));
-            self.timing.set(timing);
+            // Together, so that the sound is drawn once.
+            batch(|| {
+                let is_moved = timing.active() != self.timing.with_untracked(Timing::active);
+                self.timing.set(timing);
+                self.followed.update(|n| *n += 1);
+                if is_moved && self.dragging.get_untracked().is_none() {
+                    self.show_line();
+                }
+            });
         });
         let line = computed(move || self.timing.with(Timing::active));
         effect(move || {

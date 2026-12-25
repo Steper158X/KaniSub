@@ -1,7 +1,7 @@
 # KaniSub
 
 A subtitle editor for Windows, written in Rust on [Native Shell](https://nsh.dev) (nsh). Early work: scripts open, edit and
-save; the picture and the sound are test signals until the decoders are in.
+save, and lines are timed against the sound of audio and video files; the picture is a test signal until video is in.
 
 ## Run
 
@@ -12,7 +12,7 @@ installs itself. From this folder:
 cargo run --release
 ```
 
-The first build takes a few minutes. A script can be given on the command line: `cargo run --release -- subtitles.ass`.
+The first build takes a few minutes. A script and a sound can be given on the command line: `cargo run --release -- subtitles.ass episode.mkv`.
 
 Theme and language are in the View menu.
 
@@ -22,7 +22,8 @@ AAC, Opus, AC-3 and the sound of video files need FFmpeg, which is not in the re
 powershell -ExecutionPolicy Bypass -File tools\ffmpeg\fetch.ps1
 ```
 
-Without it KaniSub starts and says what is missing when such a file is opened.
+From the source tree KaniSub finds it when `KANISUB_FFMPEG` names the folder `.tools\ffmpeg\bin`; an installed one looks in `ffmpeg` beside the
+program. Without it KaniSub starts and says what is missing when such a file is opened.
 
 ## Check
 
@@ -36,7 +37,7 @@ the sound for the web.
 ## Measure
 
 `python tools/measure.py --rows 100000 --bench page,type` measures the release build with large scripts; `docs/nsh-findings.md` has the
-results and what they mean.
+results and what they mean. With `--audio FILE` it opens a sound too, played nowhere; `KANISUB_AUDIO=nowhere` does the same for any run.
 
 ## Layout
 
