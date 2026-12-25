@@ -9,6 +9,7 @@ words in scripts without spaces, such as Thai. Everything changed is in `nsh-bas
 
 - `src/editor/words.rs` is new
 - `src/editor/mod.rs`, `display.rs` and `movement.rs` call it
+- `src/plot.rs` stands in for the charts with nothing in it, because `nsh package` may ask for them by itself
 - `Cargo.toml` has no `[[test]]`, because the tests are not here
 
 Left out without other changes: `tests`, `fonts` and the modules KaniSub does not build (`rich_editor`, `plot`, `term`, `emoji_picker`).

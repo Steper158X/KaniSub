@@ -3,6 +3,8 @@
 //!
 //! Nothing here knows the interface, and nothing here may run on its thread
 //! except what says it is quick.
+// The web page has no threads to read sound on yet (W-2 in docs/roadmap.md).
+#![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 
 mod cache;
 #[cfg(not(target_arch = "wasm32"))]

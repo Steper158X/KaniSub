@@ -116,7 +116,10 @@ impl Line {
             return None;
         }
         let Some((sample, at)) = self.heard else { return Some(self.from) };
-        let gone = (now.saturating_duration_since(at).as_secs_f64() * f64::from(rate)) as i64;
+        // Most of the time it is heard only later, and what is heard now was
+        // given before it.
+        let gone = now.saturating_duration_since(at).as_secs_f64() - at.saturating_duration_since(now).as_secs_f64();
+        let gone = (gone * f64::from(rate)) as i64;
         // Not past what was given, when more of it comes late.
         let position = (sample + gone).min(self.head).max(self.from);
         self.from = position;
@@ -260,8 +263,13 @@ enum Device {
 
 impl Feeder {
     fn run(mut self, inbox: &Receiver<Command>) {
-        // Ready before the first line is played.
+        self.reader = self.sound.reader().ok();
+        // Ready before the first line is played: opened, and run once with
+        // nothing to play, as the very first start takes 50 ms longer.
         self.open();
+        if let Some(Device::Cpal(stream)) = &self.stream {
+            let _ = stream.play();
+        }
         let mut idle: Option<Instant> = Some(Instant::now());
         loop {
             let (is_playing, is_lost) = {
@@ -294,7 +302,7 @@ impl Feeder {
                 Ok(Command::Play(from)) => {
                     self.next = from;
                     // A little first: the rest while that is heard.
-                    self.fill(i64::from(self.sound.rate()) / 50);
+                    self.fill(i64::from(self.sound.rate()) / 20);
                     self.go();
                 }
                 Ok(Command::Longer | Command::Stop) | Err(RecvTimeoutError::Timeout) => {}
@@ -379,7 +387,7 @@ impl Feeder {
             line.from = at;
             self.next = at;
         }
-        self.fill(i64::from(self.sound.rate()) / 50);
+        self.fill(i64::from(self.sound.rate()) / 20);
         self.go();
     }
 
@@ -499,5 +507,36 @@ mod tests {
         assert!(middle[0] > 0.0 && middle[0] == middle[1]);
         let left = both(&[0.0, 0.0, 1.0, 0.0]);
         assert!(left[0] > 0.0 && left[1] == 0.0);
+    }
+
+    #[test]
+    fn what_waits_in_the_device_is_not_heard_yet() {
+        let now = Instant::now();
+        let ms = Duration::from_millis;
+        let mut line = Line {
+            ready: VecDeque::new(),
+            head: 1000,
+            until: 1480,
+            playing: true,
+            volume: 1.0,
+            // At 1000 samples a second: the last 20 were given at `now`, and
+            // are heard after the 40 that wait in the device.
+            heard: Some((980, now + ms(40))),
+            from: 900,
+            given: 0,
+            late: 0,
+            asked: now,
+            started: None,
+            trouble: None,
+            lost: false,
+            keep: None,
+        };
+        assert_eq!(line.position(now, 1000), Some(940));
+        assert_eq!(line.position(now + ms(40), 1000), Some(980));
+        // Nothing more was given: it waits there.
+        assert_eq!(line.position(now + ms(90), 1000), Some(1000));
+        // Before the first sample is heard it has not moved.
+        (line.from, line.heard) = (980, Some((980, now + ms(40))));
+        assert_eq!(line.position(now, 1000), Some(980));
     }
 }
