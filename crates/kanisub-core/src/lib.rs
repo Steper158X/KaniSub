@@ -32,6 +32,7 @@ mod thai;
 pub mod time;
 pub mod timecodes;
 pub mod timing;
+pub mod visual;
 pub mod widest;
 pub mod zip;
 
