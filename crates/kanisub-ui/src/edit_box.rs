@@ -49,7 +49,7 @@ fn look(highlight: Highlight) -> Option<(AdaptiveColor, bool)> {
 }
 
 /// The colours of the tags in `text`, at places in UTF-16 as the field counts.
-pub fn decorations(text: &str, karaoke: bool) -> Vec<EditorDecoration> {
+fn decorations(text: &str, karaoke: bool) -> Vec<EditorDecoration> {
     // Most lines have nothing to colour.
     if !karaoke && !text.contains(['{', '}', '\\']) {
         return Vec::new();
@@ -74,6 +74,11 @@ pub fn decorations(text: &str, karaoke: bool) -> Vec<EditorDecoration> {
         found.push(piece);
     }
     found
+}
+
+/// The same, as far as the user wants colours.
+pub fn coloured(settings: Settings, text: &str, karaoke: bool) -> Vec<EditorDecoration> {
+    if settings.colour_tags.get() { decorations(text, karaoke) } else { Vec::new() }
 }
 
 /// Tells nsh's editor about Thai words: where rows end and what a double
@@ -153,7 +158,8 @@ pub fn bind_text_keys(editor: Editor) {
     let bind = |keys, run| bind_key(editor, keys, run);
     bind("shift+enter", |editor| {
         if let Some(text) = editor.text_api() {
-            text.insert("\\N".into());
+            let is_soft = editor.settings.soft_break.get_untracked();
+            text.insert(if is_soft { "\\n" } else { "\\N" }.into());
         }
     });
     bind("mod+shift+space", |editor| editor.insert_text("\\h"));
@@ -177,6 +183,7 @@ pub fn bind_text_keys(editor: Editor) {
 }
 
 fn text_box(editor: Editor) -> impl IntoElement {
+    let settings = editor.settings;
     let shown = active(editor, |_, line| line.text.to_string());
     let focused = signal(false);
 
@@ -203,14 +210,14 @@ fn text_box(editor: Editor) -> impl IntoElement {
             }
         })
         .child(
-            script_text()
+            script_text(settings)
                 .component_ref(&editor.text_box)
                 .value(move || Some(SharedString::from(shown.get().unwrap_or_default())))
                 .on_change(move |text: &SharedString| {
                     // A line of the script is one line of the file.
                     editor.type_text(&text.replace("\r\n", "\\N").replace(['\n', '\r'], "\\N"));
                 })
-                .decorations(move || decorations(&shown.get().unwrap_or_default(), karaoke.get() == Some(true)))
+                .decorations(move || coloured(settings, &shown.get().unwrap_or_default(), karaoke.get() == Some(true)))
                 .on_focus(move || {
                     focused.set(true);
                     editor.has_keyboard(Place::Text, true);
@@ -226,7 +233,7 @@ fn text_box(editor: Editor) -> impl IntoElement {
 }
 
 /// nsh's editor with nothing of a code editor about it.
-pub fn script_text() -> nsh_base::EditorElement {
+pub fn script_text(settings: Settings) -> nsh_base::EditorElement {
     let part = |style: StyleRefinement| Style::from(style).into();
     let mut styles = EditorStyles::default();
     styles.caret = Some(part(StyleRefinement::default().bg(TEXT).w(px(1.5))));
@@ -234,9 +241,9 @@ pub fn script_text() -> nsh_base::EditorElement {
     styles.line = Some(part(StyleRefinement::default().text_color(TEXT)));
     nsh_base::editor()
         .styles(styles)
-        .font_family(fonts::interface())
-        .font_size(px(14.0))
-        .line_height(px(22.0))
+        .font_family(move || SharedString::from(settings.edit_font.get()))
+        .font_size(move || px(settings.edit_text.get() as f32))
+        .line_height(move || px((settings.edit_text.get() as f32 * 1.57).round()))
         .soft_wrap(true)
         .line_numbers(false)
         .folding(false)
@@ -250,6 +257,7 @@ pub fn script_text() -> nsh_base::EditorElement {
 
 /// The text as it was before it was edited, and what to do with it.
 fn original(editor: Editor) -> impl IntoElement {
+    let settings = editor.settings;
     let shown = move || editor.original.with(ToString::to_string);
     let run = move |command: Command| {
         small_button(move || command.label(), move || command.enabled(editor), move || command.run(editor))
@@ -259,9 +267,9 @@ fn original(editor: Editor) -> impl IntoElement {
         .min_h(px(70.0))
         .child(
             view().flex_1().min_h(px(40.0)).mx(px(3.0)).mt(px(3.0)).border_1().border_color(FIELD_LINE).child(
-                script_text()
+                script_text(settings)
                     .value(move || Some(SharedString::from(shown())))
-                    .decorations(move || decorations(&shown(), false))
+                    .decorations(move || coloured(settings, &shown(), false))
                     .read_only(true)
                     .accessibility_label(|| Some(SharedString::from(t!("edit.original"))))
                     .flex_1(),
@@ -287,7 +295,7 @@ fn group() -> View {
 
 /// The characters in the longest row, marked when they are too many.
 pub fn row_length(editor: Editor, settings: Settings) -> impl IntoElement {
-    let longest = active(editor, |_, line| tags::longest_row(&line.text, tags::Ignore::ALL));
+    let longest = active(editor, move |_, line| tags::longest_row(&line.text, editor.settings.ignored()));
     let too_long = computed(move || longest.get().unwrap_or(0) > settings.row_limit.get() as usize);
     let limit = move || t!("edit.too_long", limit = settings.row_limit.get());
     view().w(px(28.0)).tooltip(hint(limit)).child(dynamic(move || {

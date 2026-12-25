@@ -21,9 +21,10 @@ use crate::{
     editor::{Editor, Modal},
     linked::{Linked, Source},
     platform::files::Place,
+    preferences::preferences,
     recovery,
     scripts::{Discard, Lossy},
-    settings::{LinkedFiles, Settings, Tags, languages},
+    settings::{Kept, LinkedFiles, Settings},
     theme::{self, *},
     tracks::{Purpose, kind},
     video::blank,
@@ -49,14 +50,27 @@ const FIELDS: [(Field, fn() -> String); 11] = [
 /// A button beside a dialog's main one, and what it does.
 type Choice = (fn() -> String, Box<dyn Fn()>);
 
-/// A dialog's frame: title, contents that scroll when the window is too low
-/// for them, buttons: `ok`, then the others. Escape closes it; Enter does
-/// `ok`.
+/// A dialog whose contents scroll when the window is too low for them.
 fn frame(
     editor: Editor,
     title: impl Fn() -> String + Clone + 'static,
     width: f32,
     contents: impl IntoElement,
+    ok: (fn() -> String, impl Fn() + Clone + 'static),
+    others: Vec<Choice>,
+) -> impl IntoElement {
+    let contents = scroll().flex_shrink(1.0).flex_grow(0.0).child(view().p(px(14.0)).gap(px(12.0)).child(contents));
+    shell(editor, title, width, contents, view(), ok, others)
+}
+
+/// What all dialogs have: title, contents, buttons: what is `aside`, `ok`,
+/// then the others. Escape closes it; Enter does `ok`.
+pub fn shell(
+    editor: Editor,
+    title: impl Fn() -> String + Clone + 'static,
+    width: f32,
+    contents: impl IntoElement,
+    aside: impl IntoElement,
     ok: (fn() -> String, impl Fn() + Clone + 'static),
     others: Vec<Choice>,
 ) -> impl IntoElement {
@@ -89,6 +103,7 @@ fn frame(
         .p(px(12.0))
         .border_t_1()
         .border_color(LINE)
+        .child(aside)
         .child(text_button(editor, ok_label, true, ok));
     for (label, run) in others {
         buttons = buttons.child(text_button(editor, label, false, run));
@@ -123,7 +138,7 @@ fn frame(
                         .border_b_1()
                         .border_color(LINE),
                 )
-                .child(scroll().flex_shrink(1.0).flex_grow(0.0).child(view().p(px(14.0)).gap(px(12.0)).child(contents)))
+                .child(contents)
                 .child(buttons),
         )
 }
@@ -141,26 +156,27 @@ fn text_button(
     main: bool,
     run: impl Fn() + 'static,
 ) -> impl IntoElement {
+    button(editor, widgets::text_button(label, main, run))
+}
+
+/// `button` keeps Enter while it has the keyboard.
+pub fn button(editor: Editor, button: impl IntoElement) -> impl IntoElement {
     let place = element_ref();
     place.on_focus_in(move || editor.on_button.set(true));
     place.on_focus_out(move || editor.on_button.set(false));
-    view().element_ref(&place).child(widgets::text_button(label, main, run))
+    view().element_ref(&place).child(button)
 }
 
 fn cancel(editor: Editor) -> Choice {
     (|| t!("dialog.cancel"), Box::new(move || editor.modal.set(None)))
 }
 
-fn label(content: impl IntoReactive<SharedString>) -> Text {
+pub fn label(content: impl IntoReactive<SharedString>) -> Text {
     text(content).text_size(px(12.0)).text_color(TEXT)
 }
 
 fn setting(name: fn() -> String, control: impl IntoElement) -> impl IntoElement {
     view().flex_row().items_center().justify_between().gap(px(12.0)).child(label(name).flex_1()).child(control)
-}
-
-fn section(name: fn() -> String) -> impl IntoElement {
-    label(name).font_weight(FontWeight::BOLD).pb(px(4.0)).border_b_1().border_color(LINE)
 }
 
 fn shift(editor: Editor) -> impl IntoElement {
@@ -485,108 +501,6 @@ fn paste_over(editor: Editor, settings: Settings) -> impl IntoElement {
     frame(editor, || t!("command.paste_over"), 400.0, contents, (|| t!("paste_over.ok"), ok), vec![cancel(editor)])
 }
 
-fn whole(value: Signal<u32>, name: fn() -> String, least: u32, most: u32) -> impl IntoElement {
-    setting(
-        name,
-        field().w(px(70.0)).child(text_field(
-            move || value.get().to_string(),
-            name,
-            move |text| {
-                if let Ok(new) = text.trim().parse::<u32>() {
-                    value.set(new.clamp(least, most));
-                }
-            },
-        )),
-    )
-}
-
-fn preferences(editor: Editor, settings: Settings) -> impl IntoElement {
-    let flag = |name: fn() -> String, value: Signal<bool>| tick(name, move || value.get(), move |on| value.set(on));
-    let theme_name = |theme: Theme| match theme {
-        Theme::System => t!("theme.system"),
-        Theme::Light => t!("theme.light"),
-        Theme::Dark => t!("theme.dark"),
-    };
-    let mut contents = view()
-        .gap(px(11.0))
-        .child(section(|| t!("preferences.interface")))
-        .child(setting(
-            || t!("menu.language"),
-            choice(
-                || {
-                    let system = (String::new(), t!("language.system"));
-                    std::iter::once(system).chain(languages()).collect()
-                },
-                move || settings.language.get().map_or_else(String::new, |language| language.to_string()),
-                || t!("menu.language"),
-                px(180.0),
-                move |tag| settings.choose_language(Some(tag).filter(|tag| !tag.is_empty())),
-            ),
-        ))
-        .child(setting(
-            || t!("menu.theme"),
-            choice(
-                move || Theme::ALL.iter().map(|(theme, name)| ((*name).to_owned(), theme_name(*theme))).collect(),
-                move || settings.theme.get().name().to_owned(),
-                || t!("menu.theme"),
-                px(180.0),
-                move |name| settings.choose_theme(Theme::parse(name).unwrap_or(Theme::System)),
-            ),
-        ))
-        .child(section(|| t!("preferences.grid")))
-        .child(whole(settings.grid_text, || t!("preferences.grid_text"), 9, 20))
-        .child(whole(settings.cps_warning, || t!("preferences.cps_warning"), 1, 99))
-        .child(whole(settings.cps_error, || t!("preferences.cps_error"), 1, 99))
-        .child(setting(
-            || t!("preferences.tags"),
-            choice(
-                || {
-                    vec![
-                        ("show".to_owned(), t!("command.show_tags")),
-                        ("sign".to_owned(), t!("command.simplify_tags")),
-                        ("hide".to_owned(), t!("command.hide_tags")),
-                    ]
-                },
-                move || settings.tags.get().to_string(),
-                || t!("preferences.tags"),
-                px(180.0),
-                move |name| settings.tags.set(name.parse().unwrap_or(Tags::Sign)),
-            ),
-        ))
-        .child(section(|| t!("preferences.editing")))
-        .child(whole(settings.row_limit, || t!("preferences.row_limit"), 1, 999))
-        .child(flag(|| t!("preferences.next_on_commit"), settings.next_on_commit));
-    if !cfg!(target_arch = "wasm32") {
-        contents = contents.child(setting(
-            || t!("preferences.linked"),
-            choice(
-                || LinkedFiles::ALL.map(|(what, name)| (name.to_owned(), links_name(what))).into(),
-                move || settings.linked_files.get().to_string(),
-                || t!("preferences.linked"),
-                px(180.0),
-                move |name| settings.linked_files.set(name.parse().unwrap_or(LinkedFiles::Ask)),
-            ),
-        ));
-    }
-    if nsh_core::element::is_desktop() && !cfg!(target_arch = "wasm32") {
-        contents = contents.child(flag(|| t!("preferences.global_play_key"), settings.global_play_key));
-    }
-    contents = contents.child(section(|| t!("preferences.keys")));
-    for (command, _) in crate::command::Command::ALL.iter().copied() {
-        if let Some(keys) = command.keys() {
-            contents = contents.child(
-                view()
-                    .flex_row()
-                    .justify_between()
-                    .child(label(move || command.label()))
-                    .child(label(keys).text_color(FAINT)),
-            );
-        }
-    }
-    let ok = move || editor.modal.set(None);
-    frame(editor, || t!("command.preferences"), 460.0, contents, (|| t!("dialog.close"), ok), Vec::new())
-}
-
 fn about(editor: Editor) -> impl IntoElement {
     let contents = view()
         .gap(px(8.0))
@@ -689,7 +603,7 @@ fn which_charset(
 }
 
 fn import(editor: Editor, settings: Settings, answer: Answer<Import>) -> impl IntoElement {
-    let live = |value: Signal<String>, name: fn() -> String| {
+    let live = |value: Kept<String>, name: fn() -> String| {
         setting(
             name,
             field().w(px(70.0)).child(text_field(move || value.get(), name, move |text| value.set(text.to_owned()))),
@@ -804,14 +718,6 @@ fn copies(
     let others = if crashed { vec![later] } else { vec![cancel(editor)] };
     let title = move || if crashed { t!("copies.crashed_title") } else { t!("command.open_copy") };
     frame(editor, title, 640.0, contents, (|| t!("copies.ok"), ok), others)
-}
-
-fn links_name(what: LinkedFiles) -> String {
-    match what {
-        LinkedFiles::Ask => t!("linked.ask"),
-        LinkedFiles::Always => t!("linked.always"),
-        LinkedFiles::Never => t!("linked.never"),
-    }
 }
 
 /// What a script names, all of it in one question.
@@ -1016,7 +922,7 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::Shift => shift(editor).into_element(),
             Modal::Jump => jump(editor).into_element(),
             Modal::PasteOver => paste_over(editor, settings).into_element(),
-            Modal::Preferences => preferences(editor, settings).into_element(),
+            Modal::Preferences => preferences(editor).into_element(),
             Modal::About => about(editor).into_element(),
             Modal::BlankVideo => blank_video(editor).into_element(),
             Modal::Details => details(editor).into_element(),

@@ -24,13 +24,13 @@ use nsh_core::{TouchEvent, TouchPhase, element::StyleRefinement, prelude::*};
 use crate::{
     audio::AudioCommand,
     command::Command,
-    edit_box::{bar, bind_text_keys, decorations, row_length, script_text},
+    edit_box::{bar, bind_text_keys, coloured, row_length, script_text},
     editor::{Editor, Place, Status, to_bytes, to_units},
     icons::Icon,
     layout::Layout,
     menu::with_text_menu,
     platform::{fonts, work},
-    settings::Settings,
+    settings::{Kept, Settings},
     theme::*,
     widgets::{divider, icon_button, small_button, tick},
 };
@@ -226,7 +226,7 @@ impl Editor {
 
     /// Whether the video goes to each line: a choice of its own while
     /// translating.
-    pub fn follows_line(&self) -> Signal<bool> {
+    pub fn follows_line(&self) -> Kept<bool> {
         if self.is_translating() { self.settings.see_line } else { self.video.scroll }
     }
 
@@ -389,7 +389,7 @@ fn original_box(editor: Editor) -> impl IntoElement {
     let marked = move || {
         own.with(|own| {
             let Some((text, now)) = own else { return Vec::new() };
-            let mut found = decorations(text, false);
+            let mut found = coloured(editor.settings, text, false);
             if let Some((start, end)) = now.filter(|(start, end)| start < end) {
                 let place = |at: usize| EditorPosition::new(0, to_units(&text[..at]));
                 let mut piece = EditorDecoration::default();
@@ -411,7 +411,7 @@ fn original_box(editor: Editor) -> impl IntoElement {
         .child(when(
             move || is_there.get(),
             move || {
-                script_text()
+                script_text(editor.settings)
                     .value(move || Some(SharedString::from(shown())))
                     .decorations(marked)
                     .read_only(true)
@@ -464,11 +464,11 @@ fn translation_box(editor: Editor) -> impl IntoElement {
             }
         })
         .child(
-            script_text()
+            script_text(editor.settings)
                 .component_ref(&editor.translation.field)
                 .value(move || Some(SharedString::from(shown.get())))
                 .on_change(move |text: &SharedString| editor.type_part(text))
-                .decorations(move || decorations(&shown.get(), false))
+                .decorations(move || coloured(editor.settings, &shown.get(), false))
                 .read_only(move || !has_part.get())
                 .on_focus(move || {
                     focused.set(true);

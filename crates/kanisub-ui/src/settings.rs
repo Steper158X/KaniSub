@@ -1,8 +1,44 @@
 //! What the user chose, kept for the next launch.
 
+use std::{
+    cell::{Cell, RefCell},
+    fmt::Display,
+    ops::Deref,
+    str::FromStr,
+};
+
+use kanisub_core::tags::Ignore;
 use nsh_core::{i18n::available_locales, platform::Locale, prelude::*};
 
-use crate::{layout::Arrangement, platform, theme::Theme};
+use crate::{
+    layout::Arrangement,
+    platform::{self, settings::write},
+    preferences::Page,
+    theme::{FONT, Theme},
+};
+
+/// Values that are kept by the names in their `ALL`.
+macro_rules! by_name {
+    ($type:ty) => {
+        impl std::fmt::Display for $type {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(<$type>::ALL.iter().find(|(value, _)| value == self).map_or("", |(_, name)| name))
+            }
+        }
+
+        impl std::str::FromStr for $type {
+            type Err = ();
+
+            fn from_str(text: &str) -> Result<Self, ()> {
+                <$type>::ALL.iter().find(|(_, name)| *name == text).map(|(value, _)| *value).ok_or(())
+            }
+        }
+    };
+}
+pub(crate) use by_name;
+
+by_name!(Tags);
+by_name!(LinkedFiles);
 
 /// How the grid shows override tags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,7 +50,7 @@ pub enum Tags {
 }
 
 impl Tags {
-    const ALL: [(Tags, &str); 3] = [(Tags::Show, "show"), (Tags::Sign, "sign"), (Tags::Hide, "hide")];
+    pub const ALL: [(Tags, &str); 3] = [(Tags::Show, "show"), (Tags::Sign, "sign"), (Tags::Hide, "hide")];
 
     /// In the order Aegisub goes through them.
     pub fn next(self) -> Self {
@@ -26,52 +62,202 @@ impl Tags {
     }
 }
 
-impl std::fmt::Display for Tags {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(Tags::ALL.iter().find(|(tags, _)| tags == self).map_or("", |(_, name)| name))
+/// Raised when what is stored under a key means something else than before.
+const VERSION: u32 = 1;
+
+/// The least and the most of the numbers.
+const LIMITS: [(&str, i64, i64); 14] = [
+    ("recent_files", 0, 50),
+    ("row_limit", 1, 999),
+    ("cps_warning", 1, 99),
+    ("cps_error", 1, 99),
+    ("grid_text", 9, 24),
+    ("edit_text", 9, 32),
+    ("line_length", 100, 60_000),
+    ("video_step", 2, 1000),
+    ("audio_others", 0, 3),
+    ("audio_near", 0, 50),
+    ("audio_height", 1, 100),
+    ("audio_volume", 1, 100),
+    ("audio_lead_in", 0, 10_000),
+    ("audio_lead_out", 0, 10_000),
+];
+
+/// What the number under `key` may be.
+pub fn limits(key: &str) -> Option<(i64, i64)> {
+    LIMITS.iter().find(|(name, ..)| *name == key).map(|(_, least, most)| (*least, *most))
+}
+
+/// A value that is still there at the next launch.
+#[derive(Debug)]
+pub struct Kept<T: 'static> {
+    key: &'static str,
+    value: Signal<T>,
+    /// What it is until the user changes it.
+    first: Signal<T>,
+}
+
+impl<T> Clone for Kept<T> {
+    fn clone(&self) -> Self {
+        *self
     }
 }
 
-impl std::str::FromStr for Tags {
-    type Err = ();
+impl<T> Copy for Kept<T> {}
 
-    fn from_str(text: &str) -> Result<Self, ()> {
-        Tags::ALL.iter().find(|(_, name)| *name == text).map(|(tags, _)| *tags).ok_or(())
+impl<T> PartialEq for Kept<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key
     }
+}
+
+impl<T> Deref for Kept<T> {
+    type Target = Signal<T>;
+
+    fn deref(&self) -> &Signal<T> {
+        &self.value
+    }
+}
+
+/// A kept value as the text it is stored as.
+pub trait Value {
+    fn key(&self) -> &'static str;
+    fn text(&self) -> String;
+    /// Takes `text` over if it is one of its values.
+    fn put(&self, text: &str) -> bool;
+    fn is_first(&self) -> bool;
+    fn reset(&self);
+}
+
+/// What `text` says, if it may be under `key`.
+fn read<T: FromStr>(key: &str, text: &str) -> Option<T> {
+    let fits = |(least, most)| text.parse().is_ok_and(|number: i64| (least..=most).contains(&number));
+    text.parse().ok().filter(|_| limits(key).is_none_or(fits))
+}
+
+impl<T: Clone + PartialEq + Display + FromStr + 'static> Value for Kept<T> {
+    fn key(&self) -> &'static str {
+        self.key
+    }
+
+    fn text(&self) -> String {
+        self.value.with(ToString::to_string)
+    }
+
+    fn put(&self, text: &str) -> bool {
+        let value = read(self.key, text);
+        let is_one = value.is_some();
+        value.into_iter().for_each(|value| self.value.set(value));
+        is_one
+    }
+
+    fn is_first(&self) -> bool {
+        self.value.with(|value| self.first.with(|first| value == first))
+    }
+
+    fn reset(&self) {
+        self.value.set(self.first.get_untracked());
+    }
+}
+
+thread_local! {
+    /// The keys of stored values that could not be read.
+    static UNREAD: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+}
+
+/// A value kept under `key`.
+pub fn kept<T: Clone + PartialEq + Display + FromStr + 'static>(key: &'static str, first: T) -> Kept<T> {
+    let stored = platform::settings::read(key);
+    let value = stored.as_ref().and_then(|text| read(key, text));
+    if stored.is_some() && value.is_none() {
+        log::warn!("the setting {key} cannot be {stored:?}");
+        UNREAD.with_borrow_mut(|unread| unread.push(key));
+    }
+    let kept = Kept { key, value: signal(value.unwrap_or_else(|| first.clone())), first: signal(first) };
+    let is_start = Cell::new(true);
+    effect(move || {
+        let text = kept.text();
+        if !is_start.replace(false) {
+            write(key, text);
+        }
+    });
+    kept
+}
+
+/// Called once all were read. If some could not be, or were written by a newer
+/// KaniSub and may mean something else, a copy of all stays beside them; this
+/// one goes on with what it understands. Whether that was so.
+pub fn look_after() -> bool {
+    let version = platform::settings::read("settings_version");
+    let is_newer = version.as_ref().and_then(|text| text.parse::<u32>().ok()).is_some_and(|version| version > VERSION);
+    let unread = UNREAD.take();
+    let is_other = is_newer || !unread.is_empty();
+    if is_other {
+        platform::settings::keep_copy();
+        unread.into_iter().for_each(platform::settings::forget);
+    }
+    if version != Some(VERSION.to_string()) {
+        write("settings_version", VERSION.to_string());
+    }
+    is_other
 }
 
 #[derive(Clone, Copy, PartialEq)]
 pub struct Settings {
-    /// The language chosen, or none for the user's own.
-    pub language: Signal<Option<Locale>>,
-    pub theme: Signal<Theme>,
+    /// The tag of the language chosen, or nothing for the user's own.
+    pub language: Kept<String>,
+    pub theme: Kept<Theme>,
     pub panels: Arrangement,
+    pub toolbar: Kept<bool>,
+    /// The page of the settings that was open last.
+    pub page: Kept<Page>,
     /// What to do with the files a script names.
-    pub linked_files: Signal<LinkedFiles>,
+    pub linked_files: Kept<LinkedFiles>,
+    /// How many files the menu remembers.
+    pub recent_files: Kept<u32>,
     /// The picture and the sound of each line come with it while translating.
-    pub see_line: Signal<bool>,
-    pub hear_line: Signal<bool>,
-    pub next_on_commit: Signal<bool>,
+    pub see_line: Kept<bool>,
+    pub hear_line: Kept<bool>,
+    pub next_on_commit: Kept<bool>,
+    /// Shift+Enter breaks a row with `\n` instead of `\N`.
+    pub soft_break: Kept<bool>,
+    /// The tags in the edit box have colours.
+    pub colour_tags: Kept<bool>,
+    pub edit_font: Kept<String>,
+    pub edit_text: Kept<u32>,
+    /// How long a new line is, in milliseconds.
+    pub line_length: Kept<i32>,
     /// How the grid shows override tags.
-    pub tags: Signal<Tags>,
+    pub tags: Kept<Tags>,
     /// The columns of the grid the user hid, a bit for each.
-    pub hidden_columns: Signal<u32>,
+    pub hidden_columns: Kept<u32>,
     /// The same while translating, which needs the room for two texts.
-    pub hidden_in_translation: Signal<u32>,
+    pub hidden_in_translation: Kept<u32>,
     /// Shows the text a line had before it was edited.
-    pub show_original: Signal<bool>,
+    pub show_original: Kept<bool>,
     /// Rows with more characters are too long.
-    pub row_limit: Signal<u32>,
-    pub global_play_key: Signal<bool>,
-    pub cps_warning: Signal<u32>,
-    pub cps_error: Signal<u32>,
-    pub grid_text: Signal<u32>,
+    pub row_limit: Kept<u32>,
+    pub cps_warning: Kept<u32>,
+    pub cps_error: Kept<u32>,
+    /// What counts as a character, for both.
+    pub count_spaces: Kept<bool>,
+    pub count_punctuation: Kept<bool>,
+    pub grid_font: Kept<String>,
+    pub grid_text: Kept<u32>,
+    /// Rows that show in the picture stand out.
+    pub mark_in_frame: Kept<bool>,
+    /// A press on a row gives the grid the keyboard.
+    pub grid_takes_keyboard: Kept<bool>,
+    /// The rows and cells are there for screen readers, not only the active
+    /// line.
+    pub detailed_grid: Kept<bool>,
+    pub global_play_key: Kept<bool>,
     /// The fields pasting over changes, a bit for each.
-    pub paste_over: Signal<u32>,
+    pub paste_over: Kept<u32>,
     /// How a plain text was imported last.
-    pub import_actor: Signal<String>,
-    pub import_comment: Signal<String>,
-    pub import_blank: Signal<bool>,
+    pub import_actor: Kept<String>,
+    pub import_comment: Kept<String>,
+    pub import_blank: Kept<bool>,
 }
 
 /// Whether the video, the sound and the others that a script was last worked
@@ -88,85 +274,56 @@ impl LinkedFiles {
         [(LinkedFiles::Ask, "ask"), (LinkedFiles::Always, "always"), (LinkedFiles::Never, "never")];
 }
 
-impl std::fmt::Display for LinkedFiles {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(LinkedFiles::ALL.iter().find(|(what, _)| what == self).map_or("", |(_, name)| name))
-    }
-}
-
-impl std::str::FromStr for LinkedFiles {
-    type Err = ();
-
-    fn from_str(text: &str) -> Result<Self, ()> {
-        LinkedFiles::ALL.iter().find(|(_, name)| *name == text).map(|(what, _)| *what).ok_or(())
-    }
-}
-
-/// A value kept under `key`.
-pub fn kept<T: PartialEq + ToString + std::str::FromStr + 'static>(key: &'static str, default: T) -> Signal<T> {
-    let value = platform::settings::read(key).and_then(|v| v.parse().ok()).unwrap_or(default);
-    let value = signal(value);
-    let first = std::cell::Cell::new(true);
-    effect(move || {
-        let text = value.with(ToString::to_string);
-        if !first.replace(false) {
-            platform::settings::write(key, text);
-        }
-    });
-    value
-}
-
 impl Settings {
-    /// Reads them and shows the interface in the language chosen last.
-    /// Without one it follows the user's own; so does the theme.
+    /// Reads them and shows the interface in the language and the theme
+    /// chosen.
     pub fn load() -> Self {
-        let language = signal(platform::settings::read("language").and_then(|tag| Locale::parse(&tag)));
-        set_locale(language.get_untracked());
-        let theme = signal(platform::settings::read("theme").and_then(|t| Theme::parse(&t)).unwrap_or(Theme::System));
-        theme.get_untracked().show();
-        Settings {
-            language,
-            theme,
+        let settings = Settings {
+            language: kept("language", String::new()),
+            theme: kept("theme", Theme::System),
             panels: Arrangement::load(),
+            toolbar: kept("toolbar", true),
+            page: kept("preferences_page", Page::General),
             linked_files: kept("linked_files", LinkedFiles::Ask),
+            recent_files: kept("recent_files", 16),
             see_line: kept("see_line", true),
             hear_line: kept("hear_line", false),
             next_on_commit: kept("next_on_commit", true),
+            soft_break: kept("soft_break", false),
+            colour_tags: kept("colour_tags", true),
+            edit_font: kept("edit_font", FONT.to_owned()),
+            edit_text: kept("edit_text", 14),
+            line_length: kept("line_length", kanisub_core::edit::DURATION),
             tags: kept("grid_tags", Tags::Sign),
             hidden_columns: kept("hidden_columns", 0),
             // Number, start, reading speed and actor stay.
             hidden_in_translation: kept("hidden_in_translation", !0b0101_0101 & 0x7ff),
             show_original: kept("show_original", false),
             row_limit: kept("row_limit", 40),
-            global_play_key: kept("global_play_key", false),
             cps_warning: kept("cps_warning", 15),
             cps_error: kept("cps_error", 30),
+            count_spaces: kept("count_spaces", false),
+            count_punctuation: kept("count_punctuation", false),
+            grid_font: kept("grid_font", FONT.to_owned()),
             grid_text: kept("grid_text", 11),
+            mark_in_frame: kept("mark_in_frame", true),
+            grid_takes_keyboard: kept("grid_takes_keyboard", true),
+            detailed_grid: kept("detailed_grid", false),
+            global_play_key: kept("global_play_key", false),
             // The text.
             paste_over: kept("paste_over", 1 << 10),
             import_actor: kept("import_actor", ":".to_owned()),
             import_comment: kept("import_comment", "#".to_owned()),
             import_blank: kept("import_blank", false),
-        }
+        };
+        effect(move || set_locale(settings.language.with(|tag| Locale::parse(tag))));
+        effect(move || settings.theme.get().show());
+        settings
     }
 
-    pub fn choose_theme(&self, theme: Theme) {
-        self.theme.set(theme);
-        theme.show();
-        platform::settings::write("theme", theme.name().to_owned());
-    }
-
-    /// Shows the interface in the language `tag`, or in the user's own.
-    pub fn choose_language(&self, tag: Option<&str>) {
-        let language = tag.and_then(Locale::parse);
-        self.language.set(language);
-        set_locale(language);
-        platform::settings::write("language", tag.unwrap_or_default().to_owned());
-    }
-
-    /// Whether `tag` is the language chosen.
-    pub fn is_language(&self, tag: Option<&str>) -> bool {
-        self.language.get().map(|language| language.to_string()).as_deref() == tag
+    /// What does not count in the length of a row and in reading speeds.
+    pub fn ignored(&self) -> Ignore {
+        Ignore { whitespace: !self.count_spaces.get(), punctuation: !self.count_punctuation.get(), blocks: true }
     }
 }
 

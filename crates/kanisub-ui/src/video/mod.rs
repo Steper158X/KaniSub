@@ -35,7 +35,7 @@ use crate::{
         video::{self as platform, Known, News, Output},
         work::{self, Receiver},
     },
-    settings::kept,
+    settings::{Kept, kept},
 };
 
 /// An open video. It closes when this goes.
@@ -109,11 +109,17 @@ pub struct Video {
     pub lacking: Signal<Option<Result<Lacking, Missing>>>,
     pub size: Signal<Size>,
     /// The video goes to the line that becomes the active one.
-    pub scroll: Signal<bool>,
+    pub scroll: Kept<bool>,
     /// The next line that becomes the active one leaves the picture alone.
     pub stays: Signal<bool>,
     /// The blank video made last, in Aegisub's words for one.
-    pub blank: Signal<String>,
+    pub blank: Kept<String>,
+    /// A video brings its sound.
+    pub with_sound: Kept<bool>,
+    /// The slider shows where scenes begin.
+    pub slider_keyframes: Kept<bool>,
+    /// The frames of a long step.
+    pub step: Kept<u32>,
     zoom: Signal<Zoom>,
     /// Of the panel, in pixels of the screen.
     room: Signal<zoom::Size>,
@@ -140,6 +146,9 @@ impl Video {
             scroll: kept("video_scroll", true),
             stays: signal(false),
             blank: kept("blank_video", String::new()),
+            with_sound: kept("video_sound", true),
+            slider_keyframes: kept("slider_keyframes", true),
+            step: kept("video_step", 10),
             zoom: signal(Zoom::default()),
             room: signal((0.0, 0.0)),
             image: signal_with(None, SignalEquals::Never),
@@ -208,7 +217,7 @@ impl Video {
     /// then.
     pub fn open(self, editor: Editor, place: Place) {
         work::start(async move {
-            self.load(editor, place, 0, true).await;
+            self.load(editor, place, 0, self.with_sound.get_untracked()).await;
         });
     }
 

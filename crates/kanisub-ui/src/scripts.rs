@@ -37,9 +37,6 @@ fn with_videos() -> Vec<&'static str> {
     [&EXTENSIONS[..], &tracks::EXTENSIONS].concat()
 }
 
-/// As many as Aegisub remembers.
-const MOST_RECENT: usize = 16;
-
 /// The file the open script is in.
 #[derive(Clone, Default)]
 pub struct File {
@@ -515,7 +512,7 @@ impl Editor {
         self.recent.update(|recent| {
             recent.retain(|other| *other != key);
             recent.insert(0, key);
-            recent.truncate(MOST_RECENT);
+            recent.truncate(self.settings.recent_files.get_untracked() as usize);
         });
         self.keep_recent();
     }

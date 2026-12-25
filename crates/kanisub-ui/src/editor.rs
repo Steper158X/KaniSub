@@ -88,6 +88,8 @@ pub enum Status {
     TracksNotHere,
     /// The file broke off; so many lines came before that.
     TakenInPart(String, usize),
+    /// Kept settings could not be read, or are of a newer KaniSub.
+    SettingsUnread,
     Finished,
 }
 
@@ -676,8 +678,9 @@ impl Editor {
             } else {
                 // However long the lines before it last.
                 let start = self.active_line().map_or(0, |(span, _)| span.end);
+                let length = self.settings.line_length.get_untracked();
                 self.run(move |document, selection| {
-                    edit::insert_at(document, selection, Side::After, start, edit::DURATION);
+                    edit::insert_at(document, selection, Side::After, start, length);
                 });
             }
         }

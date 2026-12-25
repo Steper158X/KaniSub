@@ -15,7 +15,7 @@ use nsh_core::{
 };
 
 use super::{
-    Audio, AudioCommand, Loaded, NEAR, Options, Stage,
+    Audio, AudioCommand, Loaded, Options, Stage,
     command::key_down,
     paint::{self, Kind, Lines, Marks, Palette},
 };
@@ -119,7 +119,7 @@ fn draw(editor: Editor, height: Signal<usize>) -> [Signal<Option<Frame>>; 2] {
     let audio = editor.audio;
     let frames = [(); 2].map(|()| signal_with(None::<Frame>, SignalEquals::Never));
     let lines = lines_at_rest(editor);
-    let palette = computed(move || Rc::new(Palette::new(audio.options.spectrum.get(), dark())));
+    let palette = computed(move || Rc::new(Palette::new(audio.options.colours(), dark())));
     let stamp = std::cell::Cell::new(0);
     effect(move || {
         audio.fresh.get();
@@ -425,8 +425,8 @@ fn upright_slider(
 
 fn sliders(audio: Audio) -> impl IntoElement {
     let options = audio.options;
-    let value = |value: Signal<u32>| move || value.get() as i32;
-    let set = |value: Signal<u32>| move |to: i32| value.set(to.clamp(1, 100) as u32);
+    let value = |value: crate::settings::Kept<u32>| move || value.get() as i32;
+    let set = |value: crate::settings::Kept<u32>| move |to: i32| value.set(to.clamp(1, 100) as u32);
     let volume = move || if options.link.get() { options.tall.get() } else { options.loud.get() } as i32;
     let link = icon_button(
         || Icon::Link,
@@ -593,7 +593,7 @@ pub fn audio(editor: Editor) -> impl IntoElement {
         audio.dragging.get().is_some()
             || audio.pointer.get().is_some_and(|x| {
                 let sight = audio.sight.get();
-                let grip = (NEAR * sight.density * sight.per_pixel()) as i32;
+                let grip = (f64::from(options.near.get()) * sight.density * sight.per_pixel()) as i32;
                 audio.timing.with(|t| t.is_near(sight.time(x), grip))
             })
     });

@@ -15,7 +15,7 @@ use kanisub_core::{
     widest::{Measure, Widest},
 };
 use nsh_core::{
-    AccessibilityValue, TouchEvent, TouchPhase,
+    AccessibilityRole, AccessibilityState, AccessibilityValue, TouchEvent, TouchPhase,
     keymap::{Keystroke, Modifiers},
     prelude::*,
 };
@@ -24,7 +24,6 @@ use crate::{
     editor::{Editor, Place},
     fields::frames,
     menu::{with_column_menu, with_line_menu},
-    platform::fonts,
     settings::{Settings, Tags},
     theme::*,
 };
@@ -140,8 +139,8 @@ impl State {
 struct Columns([Points; 11]);
 
 impl Columns {
-    fn of(widest: &Widest, count: usize, hidden: u32, by_frame: Option<&Framerate>, size: u32) -> Self {
-        let font = format!("{size}px {FONT}");
+    fn of(widest: &Widest, count: usize, hidden: u32, by_frame: Option<&Framerate>, (font, size): (&str, u32)) -> Self {
+        let font = format!("{size}px \"{font}\"");
         let bold = format!("bold {font}");
         let width = |font: &str, text: &str| measure_text(font, text) + px(11.0);
         let number = |n: i32| (n != 0).then(|| "0".repeat(n.to_string().len()));
@@ -250,12 +249,12 @@ fn row(
         editor.with_document(|d| d.span(index).zip(d.line(index).cloned()))
     });
     let data = computed(move || {
-        let (shown, tags) = (shown.get(), settings.tags.get());
+        let (shown, tags, ignored) = (shown.get(), settings.tags.get(), settings.ignored());
         let by_frame = editor.by_frame.get().then(|| editor.video.rate());
         own.with(|own| {
             let Some((span, line)) = own else { return Row::default() };
             let span = *span;
-            let cps = tags::cps(&line.text, span.duration(), tags::Ignore::ALL);
+            let cps = tags::cps(&line.text, span.duration(), ignored);
             // Nothing where Aegisub shows nothing.
             let number = |n: i32| if n == 0 { String::new() } else { n.to_string() };
             let time = |ms: i32, part| match &by_frame {
@@ -282,7 +281,7 @@ fn row(
     let state = computed(move || {
         let index = at.index();
         let (selected, active) = editor.selection.with(|s| (s.contains(index), s.active()));
-        let (now, other) = (frame.get(), active_span.get());
+        let (now, other, marks) = (frame.get(), active_span.get(), settings.mark_in_frame.get());
         own.with(|own| {
             let Some((span, line)) = own else { return State::default() };
             State {
@@ -290,6 +289,7 @@ fn row(
                 active: index == active,
                 comment: line.comment,
                 in_frame: !line.comment
+                    && marks
                     && now.as_ref().is_some_and(|(rate, now)| {
                         frames(rate, *span, TimePart::Start) <= *now && *now <= frames(rate, *span, TimePart::End)
                     }),
@@ -521,8 +521,9 @@ pub fn grid(editor: Editor, settings: Settings, is_translating: bool) -> impl In
     let columns = computed(move || {
         let _ = locale();
         let (size, hidden) = (settings.grid_text.get(), hidden.get());
+        let font = settings.grid_font.get();
         let by_frame = editor.by_frame.get().then(|| editor.video.rate());
-        widest.with(|(widest, count)| Columns::of(widest, *count, hidden, by_frame.as_deref(), size))
+        widest.with(|(widest, count)| Columns::of(widest, *count, hidden, by_frame.as_deref(), (&font, size)))
     });
     let shown = computed(move || columns.with(Columns::shown));
     let frame = computed(move || {
@@ -567,7 +568,9 @@ pub fn grid(editor: Editor, settings: Settings, is_translating: bool) -> impl In
                 let index = at.index();
                 match touch.phase {
                     TouchPhase::Start => {
-                        editor.grid.focus();
+                        if settings.grid_takes_keyboard.get_untracked() {
+                            editor.grid.focus();
+                        }
                         drag.set(Some((index, point.page.y - point.location.y + scrolled.get().0)));
                         editor.select(|s| press(s, index, touch.modifiers));
                         let now = std::time::Duration::from_secs_f64(touch.timestamp.max(0.0) / 1000.0);
@@ -598,6 +601,12 @@ pub fn grid(editor: Editor, settings: Settings, is_translating: bool) -> impl In
                 if mouse.button == Some(MouseButton::Right) && !editor.selection.with_untracked(|s| s.contains(index)) {
                     editor.select(|s| *s = Selection::at(index));
                 }
+            })
+            // For screen readers, if they are to have the rows.
+            .role(move || if settings.detailed_grid.get() { AccessibilityRole::Row } else { AccessibilityRole::None })
+            .accessibility_state(move || AccessibilityState {
+                selected: settings.detailed_grid.get() && editor.selection.with(|s| s.contains(at.index())),
+                ..AccessibilityState::default()
             })
             .child(row(editor, columns, height, shown, active_span, frame, source, at))
     })
@@ -647,9 +656,9 @@ pub fn grid(editor: Editor, settings: Settings, is_translating: bool) -> impl In
         .flex_1()
         .min_h(px(60.0))
         .bg(PAPER)
-        .font_family(fonts::interface())
-        .child(with_column_menu(editor, hidden, header(columns, shown, height, settings, is_translating)))
-        .child(with_line_menu(editor, rows.accessibility_elements_hidden(true)))
+        .font_family(move || SharedString::from(settings.grid_font.get()))
+        .child(with_column_menu(editor, *hidden, header(columns, shown, height, settings, is_translating)))
+        .child(with_line_menu(editor, rows.accessibility_elements_hidden(move || !settings.detailed_grid.get())))
 }
 
 #[cfg(test)]

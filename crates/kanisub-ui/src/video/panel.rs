@@ -137,9 +137,10 @@ fn draw_keyframes(video: Video, width: Points) -> Painter {
     let mut p = Painter::new().fill_color(now(FAINT));
     let width = f32::from(width);
     let last = video.last_frame();
+    let frames = if video.slider_keyframes.get() { video.keyframes() } else { Default::default() };
     let mut before = -1.0;
     // A file of keyframes can go on after the video ends.
-    for frame in video.keyframes().iter().take_while(|frame| **frame <= last) {
+    for frame in frames.iter().take_while(|frame| **frame <= last) {
         let x = (*frame as f32 / last.max(1) as f32 * width).floor();
         if x > before {
             p = std::mem::take(&mut p).fill_rect(px(x), px(0.0), px(1.0), px(5.0));
