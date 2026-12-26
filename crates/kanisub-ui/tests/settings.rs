@@ -20,7 +20,7 @@ fn with_folder(values: &[(&str, &str)], folder: Option<&Folder>) -> Headless {
     let all = kept.chain(values.iter().copied()).map(|(key, value)| (key.to_owned(), value.to_owned()));
     let storage = MemoryStorage::new(all.collect::<Vec<_>>());
     let mut app = start_in(&storage, folder.map(|folder| folder.0.as_path()));
-    app.settle();
+    wait_for_the_keyboard(&mut app);
     app
 }
 

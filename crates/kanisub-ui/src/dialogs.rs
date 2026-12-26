@@ -918,8 +918,7 @@ fn taking(editor: Editor, name: String, share: Signal<u32>, answer: Answer<()>) 
 }
 
 pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
-    // The keyboard goes back to where it was. nsh does this itself on macOS
-    // and Linux only.
+    // The keyboard goes back to where it was.
     let open = computed(move || editor.modal.with(Option::is_some));
     let (was_open, of_tool) = (std::cell::Cell::new(false), std::cell::Cell::new(false));
     effect(move || {

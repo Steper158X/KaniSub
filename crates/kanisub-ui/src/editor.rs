@@ -900,12 +900,16 @@ impl Editor {
     /// was chosen opened a dialog or a tool, of which `asked` were opened
     /// before: they take the keyboard themselves.
     pub fn back_to_work(self, asked: u32) {
+        self.back_to(move || self.last_place.get_untracked(), asked);
+    }
+
+    fn back_to(self, place: impl Fn() -> Place + 'static, asked: u32) {
         spawn(async move {
             // Not the next frame: a display that sleeps has none.
             timer(Duration::from_millis(20)).await;
             let is_taken = self.modal.with_untracked(Option::is_some) || self.tools.asked.get_untracked() != asked;
             if !is_taken && self.menus.get_untracked() == 0 {
-                self.focus(self.last_place.get_untracked());
+                self.focus(place());
             }
         });
     }
@@ -921,7 +925,12 @@ impl Editor {
                     }
                 });
             }
-            None => self.back_to_work(self.tools.asked.get_untracked()),
+            // nsh gives the keyboard back too, to what had it when it drew the
+            // dialog: not always where the press that opened it had brought it.
+            None => {
+                let (place, asked) = (self.last_place.get_untracked(), self.tools.asked.get_untracked());
+                self.back_to(move || place, asked);
+            }
         };
     }
 

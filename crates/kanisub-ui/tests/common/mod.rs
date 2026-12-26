@@ -8,7 +8,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-use nsh_core::{Point, Size, geometry::px, platform::Os, time::Clock};
+use nsh_core::{Command, Point, Size, geometry::px, platform::Os, time::Clock};
 use nsh_engine::{EngineConfig, Root};
 use nsh_testing::{Headless, MemoryStorage, TouchAction, TouchPointer};
 
@@ -44,6 +44,13 @@ pub fn start_root(root: Root, os: Os, storage: &Arc<MemoryStorage>, folder: Opti
     app
 }
 
+/// Until the program gave the keyboard to where the work is, as it does at its
+/// start and after a dialog. A key pressed before is nobody's.
+pub fn wait_for_the_keyboard(app: &mut Headless) {
+    soon(app, "the keyboard", |app| app.screen().sent(&Command::Focus));
+    app.settle();
+}
+
 pub fn choose(app: &mut Headless, path: &[&str]) {
     for item in path {
         app.press(item).unwrap();
@@ -60,11 +67,11 @@ pub fn storage(language: &str) -> Arc<MemoryStorage> {
 pub fn open_blank_video(app: &mut Headless) {
     app.press("Blank Video…").unwrap();
     app.settle();
+    app.clear_commands();
     app.press("Open").unwrap();
     soon(app, "the video", |app| !app.shows("No video is open. Open one, or time against a blank video."));
     // The keyboard comes back from the dialog a moment later.
-    std::thread::sleep(Duration::from_millis(40));
-    app.settle();
+    wait_for_the_keyboard(app);
 }
 
 pub fn english() -> Headless {
