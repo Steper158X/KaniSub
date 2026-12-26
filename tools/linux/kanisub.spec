@@ -10,10 +10,11 @@ Requires:       gtk4 >= 4.14
 Recommends:     xdg-desktop-portal
 Recommends:     font(:lang=th)
 
+# The private part of glibc that the FFmpeg here has a name of is not asked for.
 # FFmpeg and libass are for KaniSub alone: no other package gets them from
 # here, and these are not to be looked for elsewhere.
 %global __provides_exclude_from ^/usr/lib/kanisub/.*$
-%global __requires_exclude ^lib(avcodec|avformat|avutil|swresample)\\.so.*$
+%global __requires_exclude ^lib(avcodec|avformat|avutil|swresample)\\.so.*$|GLIBC_PRIVATE
 %global debug_package %{nil}
 %global __os_install_post %{nil}
 %global _build_id_links none

@@ -85,15 +85,24 @@ mkdir -p "$deb/DEBIAN" "$deb/usr/share/doc/kanisub"
     printf 'Files: usr/lib/kanisub/libass/*\nCopyright: 2006-2026 the libass contributors\nLicense: ISC\n The text is in /usr/lib/kanisub/licences/libass/libass.txt.\n'
 } > "$deb/usr/share/doc/kanisub/copyright"
 # Which packages have the libraries it is linked with, and from which version.
+# FFmpeg is left out: it needs only libgcc and a glibc older than the program does,
+# and has a part of glibc's resolver in it, for which the deb would refuse every
+# glibc but the one it is made on.
+for library in "$own"/ffmpeg/*.so.*; do
+    other=$(objdump -p "$library" | sed -n 's/^ *NEEDED *//p' | grep -Ev '^(lib(c|m|mvec|dl|rt|pthread|gcc_s)|ld-linux-x86-64|lib(av[a-z]*|swresample))\.so\.[0-9]*$' || true)
+    [ -z "$other" ] || stop "$library needs $other, which the deb does not declare."
+done
 mkdir -p "$work/shlibdeps/debian"
 printf 'Source: kanisub\n\nPackage: kanisub\nArchitecture: amd64\n' > "$work/shlibdeps/debian/control"
-needs=$(cd "$work/shlibdeps" && dpkg-shlibdeps -O --ignore-missing-info -l"$own/ffmpeg" -l"$own/libass" \
-    -x kanisub "$own/kanisub" "$own"/libass/*.so.* "$own"/ffmpeg/*.so.* 2>"$work/shlibdeps/said" | sed -n 's/^shlibs:Depends=//p')
+needs=$(cd "$work/shlibdeps" && dpkg-shlibdeps -O --ignore-missing-info -l"$own/libass" \
+    -xkanisub "$own/kanisub" "$own"/libass/*.so.* 2>"$work/shlibdeps/said" | sed -n 's/^shlibs:Depends=//p')
+# nsh asks for a newer GTK than what is linked with shows.
+needs=$(echo "$needs" | sed 's/libgtk-4-1 ([^)]*)/libgtk-4-1 (>= 4.14)/')
 [ -n "$needs" ] || { cat "$work/shlibdeps/said" >&2; stop 'What the deb depends on was not found.'; }
 case $needs in *libgtk-4-1*) ;; *) stop "GTK is not among what the deb depends on: $needs" ;; esac
 {
     printf 'Package: kanisub\nVersion: %s\nArchitecture: amd64\nMaintainer: KaniSub contributors\n' "$version"
-    printf 'Installed-Size: %s\nDepends: %s, libgtk-4-1 (>= 4.14)\n' "$size" "$needs"
+    printf 'Installed-Size: %s\nDepends: %s\n' "$size" "$needs"
     printf 'Recommends: xdg-desktop-portal, fonts-noto-core | fonts-thai-tlwg\nSection: video\nPriority: optional\n'
     printf 'Description: Edit, time and translate subtitles\n'
     printf ' KaniSub is a subtitle editor: it opens ASS, SSA and SRT, times lines against\n'
