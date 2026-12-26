@@ -1,15 +1,15 @@
-# เพิ่มภาษาให้ KaniSub
+# Adding a language to KaniSub
 
-ต้องเพิ่มไฟล์เดียว ไม่ต้องแก้โค้ด
+It takes one new file and no change to the code.
 
-1. คัดลอก `crates/kanisub-ui/locales/en.json` เป็นชื่อรหัสภาษา เช่น `ja.json` หรือ `pt-BR.json`
-2. แปลข้อความหลัง `:` ทุกบรรทัด ไม่แก้ key ข้างหน้า
-   - `language.name` คือชื่อภาษาในภาษานั้นเอง เช่น `日本語`
-   - `%{name}` และคำอื่นใน `%{ }` คือค่าที่โปรแกรมเติม ย้ายที่ในประโยคได้ แต่ต้องมีครบและสะกดเดิม
-   - `\n` คือขึ้นแถวใหม่
-3. รัน `cargo test -p kanisub-ui --lib` ถ้าขาดหรือเกิน เทสต์จะบอก key
-4. เปิดโปรแกรม ภาษาใหม่อยู่ในเมนูมุมมอง → ภาษา และในหน้าตั้งค่า ดูว่าไม่มีข้อความถูกตัดที่หน้าต่าง 1280 × 720
+1. Copy `crates/kanisub-ui/locales/en.json` to a file named after the language code, such as `ja.json` or `pt-BR.json`
+2. Translate the text after the `:` on every line. Do not change the keys before it
+   - `language.name` is the name of the language in that language itself, such as `日本語`
+   - `%{name}` and other words in `%{ }` are values the program fills in. They can move within the sentence, but all of them must be there, spelled the same
+   - `\n` starts a new row
+3. Run `cargo test -p kanisub-ui --lib`. If anything is missing or extra, the test names the key
+4. Open the program. The new language is in the menu View > Language and in the preferences. Look that no text is cut off in a window of 1280 × 720
 
-ใช้คำเดียวกับสิ่งเดียวกันทุกที่ ถ้านำข้อความมาจาก `po/` ของ Aegisub ให้อ่าน[เงื่อนไข](aegisub/i18n.md#ใช้คำแปลของ-aegisub-ได้ไหม)ก่อน
+Use the same word for the same thing everywhere. If you take texts from the `po/` of Aegisub, read the [conditions](aegisub/i18n.md#can-aegisubs-translations-be-used) first.
 
-ฟอนต์ของหน้าจอคือ Tahoma ตัวอักษรที่ไม่มีใน Tahoma จะใช้ฟอนต์อื่นของ Windows
+The font of the interface is Tahoma. Letters that are not in Tahoma come from another font of Windows.

@@ -63,7 +63,7 @@ Both programs were measured on the same computer with the same files. It is one 
 | Two hours of FLAC, until the sound is seen | 4.27 s (once) | 0.41 s (7 times) |
 | Jump far in a 1080p video | 166 ms (20 times) | 60 ms (100 times) |
 
-The values are medians; those that say "once" were measured a single time. The computer has a Ryzen 9 5900X, an RTX 3080 Ti and 32 GB of memory, with Windows 11 and other programs running. The video is H.264 with a keyframe every ten seconds. The two times for media count from starting the program or from the command until it is drawn. How all this was measured, and where KaniSub misses its own goals, is in [docs/performance.md](docs/performance.md) (in Thai).
+The values are medians; those that say "once" were measured a single time. The computer has a Ryzen 9 5900X, an RTX 3080 Ti and 32 GB of memory, with Windows 11 and other programs running. The video is H.264 with a keyframe every ten seconds. The two times for media count from starting the program or from the command until it is drawn. How all this was measured, and where KaniSub misses its own goals, is in [docs/performance.md](docs/performance.md).
 
 ## Build it on Windows
 
@@ -82,7 +82,7 @@ The first build takes a few minutes. Linux, the web version, tests and packages 
 - [CHANGELOG.md](CHANGELOG.md): what is new in each version
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to report a fault and send a change
 - [SECURITY.md](SECURITY.md): how to report a security problem in private
-- [docs](docs): studies, measurements and decisions, mostly in Thai
+- [docs](docs): studies, measurements and decisions
 
 ## Licence
 

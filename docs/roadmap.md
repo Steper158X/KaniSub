@@ -1,80 +1,80 @@
-# งานที่เหลือของ KaniSub
+# What is left to do in KaniSub
 
-รุ่น 0.1.0 ทำงานแปล จับเวลา คาราโอเกะ และเครื่องมือบนภาพได้แล้ว เหตุผลของแต่ละเรื่องอยู่ใน [decisions](decisions) หน้านี้มีเฉพาะที่ยังไม่ได้ทำ ลำดับยังเปลี่ยนได้ ถ้าอยากช่วยข้อไหน เปิด issue คุยกันก่อน ([CONTRIBUTING.md](../CONTRIBUTING.md#ไทย))
+Version 0.1.0 can already be used for translating, timing, karaoke and the tools on the picture. The reasons behind each part are in [decisions](decisions). This page only has what is not done yet, and the order can still change. If you want to help with something here, open an issue to talk about it first ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
-## ทุกงานต้องผ่าน
+## Every piece of work must pass
 
-1. `tools/check.ps1` หรือ `tools/check.sh`
-2. UI thread ไม่อ่านไฟล์ ถอดสื่อ หรือวนทุกบรรทัดต่อการพิมพ์
-3. ข้อความใหม่มีทั้งไทยและอังกฤษ และหน้าจอดูได้ทั้งธีมสว่างและมืด
-4. งานที่กระทบความเร็วแนบผลวัดตาม [performance.md](performance.md)
-5. dependency ใหม่ผ่านเกณฑ์ใน [licensing.md](licensing.md) โค้ดที่พอร์ตมีประกาศครบ
+1. `tools/check.ps1` or `tools/check.sh`
+2. The UI thread does not read files, decode media, or loop over every line for a keystroke
+3. New texts are in both Thai and English, and the screen looks right in both the light and the dark theme
+4. Work that affects speed comes with measurements as in [performance.md](performance.md)
+5. New dependencies meet the rules in [licensing.md](licensing.md), and ported code has all its notices
 
-## เดสก์ท็อป
+## Desktop
 
-### T-2 Resample และ matrix
+### T-2 Resampling and matrices
 
-- **ขอบเขต**: แปลงความละเอียดทั้งไฟล์ และเตือน HDR
-- **ดูใน Aegisub**: `src/resolution_resampler.cpp`, `libaegisub/common/ycbcr.cpp`
-- **เสร็จเมื่อ**: ผลตรงกับ Aegisub บนไฟล์ตัวอย่าง
+- **Scope**: change the resolution of a whole file, and warn about HDR
+- **See in Aegisub**: `src/resolution_resampler.cpp`, `libaegisub/common/ycbcr.cpp`
+- **Done when**: the results match Aegisub's on the sample files
 
 ### T-5 Lua automation
 
-- **ขอบเขต**: เทียบ `mlua` กับ `omnilua` ด้วยสคริปต์จริง แล้วทำ API ของ Aegisub
-- **ดูใน Aegisub**: `src/auto4_lua.cpp`, `src/auto4_lua_assfile.cpp`, `src/auto4_lua_dialog.cpp`, `automation/include/`
-- **เสร็จเมื่อ**: สคริปต์ที่มากับ Aegisub ให้ผลเท่ากัน; สคริปต์ค้างแล้วยกเลิกได้
+- **Scope**: compare `mlua` with `omnilua` using real scripts, then make Aegisub's API
+- **See in Aegisub**: `src/auto4_lua.cpp`, `src/auto4_lua_assfile.cpp`, `src/auto4_lua_dialog.cpp`, `automation/include/`
+- **Done when**: the scripts that come with Aegisub give the same results; a script that hangs can be canceled
 
-### T-6 รูปแบบไฟล์ที่เหลือและตัวกรอง
+### T-6 The other file formats, and filters
 
-- **ขอบเขต**: MicroDVD, TTXT, EBU STL, แปลง fps
-- **ดูใน Aegisub**: `src/subtitle_format_microdvd.cpp`, `src/subtitle_format_ttxt.cpp`, `src/subtitle_format_ebu3264.cpp`, `src/export_framerate.cpp`
-- **เสร็จเมื่อ**: ไฟล์ตัวอย่างไป-กลับเท่าเดิม
+- **Scope**: MicroDVD, TTXT, EBU STL, changing the fps
+- **See in Aegisub**: `src/subtitle_format_microdvd.cpp`, `src/subtitle_format_ttxt.cpp`, `src/subtitle_format_ebu3264.cpp`, `src/export_framerate.cpp`
+- **Done when**: the sample files come back the same after a round trip
 
-### T-7 แก้สีและคำพ้อง
+### T-7 Changing colors, and a thesaurus
 
-- **ขอบเขต**: เลือกชุดสี spectrum แก้สีทีละค่า คำพ้องไทยและอังกฤษ
-- **ดูใน Aegisub**: `src/preferences.cpp`, `libaegisub/common/thesaurus.cpp`
-- **เสร็จเมื่อ**: สีที่แก้ผ่านเกณฑ์อ่านออกหรือมีคำเตือน
+- **Scope**: choosing the color scheme of the spectrum, changing colors one by one, a Thai and English thesaurus
+- **See in Aegisub**: `src/preferences.cpp`, `libaegisub/common/thesaurus.cpp`
+- **Done when**: changed colors meet the rule for being readable, or there is a warning
 
-### T-8 คำสั่งที่เหลือ
+### T-8 The other commands
 
-- **ขอบเขต**: เลือกสีและฟอนต์ให้ข้อความที่เลือก, บันทึกและคัดลอกภาพจากวิดีโอ, บันทึกเสียงของบรรทัด, บันทึก keyframe และ timecode, อัตราส่วนภาพ, ตัวช่วยไล่ใส่สไตล์
-- **ดูใน Aegisub**: `src/command/edit.cpp`, `src/command/video.cpp`, `src/command/audio.cpp`, `src/dialog_styling_assistant.cpp`
-- **เสร็จเมื่อ**: คำสั่งใน [features.md](aegisub/features.md) ที่ไม่ได้ข้ามมีครบ
+- **Scope**: picking a color and a font for the selected text, saving and copying a picture from the video, saving the audio of a line, saving keyframes and timecodes, the aspect ratio, a styling assistant
+- **See in Aegisub**: `src/command/edit.cpp`, `src/command/video.cpp`, `src/command/audio.cpp`, `src/dialog_styling_assistant.cpp`
+- **Done when**: every command in [features.md](aegisub/features.md) that is not skipped is there
 
 ### macOS
 
-- **ขอบเขต**: หน้าต่าง วิดีโอ เสียง และแพ็กเกจ
-- **เสร็จเมื่อ**: ทำได้เท่ากับบน Windows และ Linux
+- **Scope**: windows, video, audio and packages
+- **Done when**: it does as much as on Windows and Linux
 
-## เว็บ
+## Web
 
-### W-1 เปิดแอปบนเว็บ
+### W-1 Open the app on the web
 
-- **ขอบเขต**: `kanisub-web` กับ `Files`, `Store` (OPFS), `Jobs`; แก้ซับได้โดยไม่มีสื่อ
-- **ดูใน Aegisub**: ไม่มี
-- **เสร็จเมื่อ**: เปิด แก้ บันทึก บน Chrome, Firefox, Safari; ไม่มีหน้าต่าง OS เพิ่ม; พิมพ์ ≤ 4 ms
+- **Scope**: `kanisub-web` with `Files`, `Store` (OPFS), `Jobs`; subtitles can be edited without media
+- **See in Aegisub**: nothing
+- **Done when**: opening, editing and saving work in Chrome, Firefox and Safari; no extra OS windows; typing ≤ 4 ms
 
-### W-2 เสียงบนเว็บ
+### W-2 Audio on the web
 
-- **ขอบเขต**: Symphonia, ยอดคลื่นใน Worker, เสียงออก
-- **ดูใน Aegisub**: ไม่มี
-- **เสร็จเมื่อ**: เสียง 2 ชั่วโมงไม่ทำให้หน้าเว็บค้างเกิน 50 ms
+- **Scope**: Symphonia, waveform peaks in a Worker, sound output
+- **See in Aegisub**: nothing
+- **Done when**: 2 hours of audio do not freeze the page for more than 50 ms
 
-### W-3 วิดีโอบนเว็บ
+### W-3 Video on the web
 
-- **ขอบเขต**: แยก MKV และ MP4, WebCodecs, เฟรมตรง, บอก codec ที่เล่นไม่ได้
-- **ดูใน Aegisub**: ไม่มี
-- **เสร็จเมื่อ**: เลขเฟรมตรงกับเดสก์ท็อปในไฟล์ชุด M-7
+- **Scope**: splitting MKV and MP4, WebCodecs, exact frames, saying which codecs cannot be played
+- **See in Aegisub**: nothing
+- **Done when**: frame numbers match the desktop's in the files of set M-7
 
-### W-4 วาดซับบนเว็บ
+### W-4 Drawing subtitles on the web
 
-- **ขอบเขต**: libass แบบ WASM เป็นไฟล์แยก, ฟอนต์ที่ผู้ใช้เพิ่ม
-- **ดูใน Aegisub**: ไม่มี
-- **เสร็จเมื่อ**: ภาพตรงกับเดสก์ท็อปเมื่อใช้ฟอนต์เดียวกัน; มีวิธี build และ source ตาม LGPL
+- **Scope**: libass as WASM in a separate file, fonts added by the user
+- **See in Aegisub**: nothing
+- **Done when**: the picture matches the desktop's with the same fonts; the way to build it and the source are there, as the LGPL asks
 
-### W-5 ปุ่มบนเว็บ
+### W-5 Hotkeys on the web
 
-- **ขอบเขต**: ชุดปุ่มแทนปุ่มที่เบราว์เซอร์จอง
-- **ดูใน Aegisub**: ไม่มี
-- **เสร็จเมื่อ**: ทุกคำสั่งรุ่นแรกเรียกได้โดยไม่ชนเบราว์เซอร์
+- **Scope**: a set of keys in place of those the browser keeps for itself
+- **See in Aegisub**: nothing
+- **Done when**: every command of the first version can be reached without clashing with the browser

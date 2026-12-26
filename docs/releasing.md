@@ -1,24 +1,24 @@
-# ออกรุ่นใหม่
+# Releasing a new version
 
-ทำตามลำดับ ทุกแพ็กเกจต้องมาจาก commit เดียวกัน สคริปต์ในหน้านี้ไม่เผยแพร่อะไรเอง ตัวอย่างใช้รุ่น 0.1.0
+Follow the order. Every package has to come from the same commit. The scripts on this page publish nothing by themselves. The examples use version 0.1.0.
 
-## 1. ข้อความและเลขรุ่น
+## 1. Texts and version number
 
-- เลขรุ่นอยู่ใน `Cargo.toml` และ `crates/kanisub-ui/nsh.json` ชื่อไฟล์ที่มีเลขรุ่นอยู่ใน `README.md`, `README.th.md`, `docs/linux-install.md`, `docs/windows-warning.md` และ `.github/ISSUE_TEMPLATE/problem.yml`
-- เขียน `CHANGELOG.md` ทั้งสองภาษา ใส่ว่ายังไม่เผยแพร่ไว้ก่อน และเขียน `docs/release/<รุ่น>.md`
+- The version number is in `Cargo.toml` and `crates/kanisub-ui/nsh.json`. File names with the version in them are in `README.md`, `README.th.md`, `docs/linux-install.md`, `docs/windows-warning.md` and `.github/ISSUE_TEMPLATE/problem.yml`.
+- Write `CHANGELOG.md` in both languages, saying for now that it is not published yet, and write `docs/release/<version>.md`.
 
-## 2. ตรวจ
+## 2. Check
 
-commit ให้ครบ แล้วรันกับ commit นั้น ต้องผ่านทั้งคู่ ถ้าแก้อะไรหลังจากนี้ ให้เริ่มข้อนี้ใหม่
+Commit everything, then run these on that commit. Both have to pass. If anything is changed after this, start this step again.
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\check.ps1
 xvfb-run -a tools/check.sh
 ```
 
-## 3. ทำแพ็กเกจ
+## 3. Make the packages
 
-บน Windows และบน Ubuntu 24.04 ใน clone ที่ commit เดียวกัน ([เครื่องต้องมีอะไร](building.md#the-packages)):
+On Windows and on Ubuntu 24.04, in clones at the same commit ([what the computer needs](building.md#the-packages)):
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\win\release.ps1
@@ -26,31 +26,31 @@ tools/linux/release.sh
 python tools/lgpl_sources.py
 ```
 
-รวมทุกไฟล์ไว้ใน `dist\release` ที่เดียว ต้องได้เก้าไฟล์: ตัวติดตั้ง, zip, AppImage, deb, rpm, `lgpl-sources.tar` และ `SHA256SUMS.txt` สามไฟล์ จด commit ไว้ใช้ในข้อ 7
+Put all files together in one `dist\release`. There have to be nine: the installer, the zip, the AppImage, the deb, the rpm, `lgpl-sources.tar` and three `SHA256SUMS.txt`. Write down the commit for step 7.
 
-## 4. ดูไฟล์ที่ได้
+## 4. Look at the files
 
-- ผลรวมตรงทุกไฟล์ และบรรทัดแรกของ `Read me.txt` ใน zip มีรุ่นกับ commit ที่ถูก
-- ขนาดตรงกับตารางใน `docs/release/<รุ่น>.md` ทั้งสองภาษา ถ้าไม่ตรง แก้ใน commit ถัดไป ไม่ต้องทำแพ็กเกจใหม่
-- แพ็กเกจใหม่ต้องมี `lgpl-sources.tar` ที่ทำจาก commit เดียวกันอยู่ข้างกันเสมอ ([เหตุผล](licensing.md#เงื่อนไข-lgpl))
+- The sums of all files match, and the first line of `Read me.txt` in the zip has the right version and commit.
+- The sizes match the table in `docs/release/<version>.md` in both languages. If they do not, correct it in the next commit; the packages need not be made again.
+- New packages always need an `lgpl-sources.tar` made from the same commit beside them ([why](licensing.md#lgpl-conditions)).
 
-## 5. ลอง
+## 5. Try them
 
-- **ตัวติดตั้งและ zip**: ใน Windows Sandbox อย่าลองตัวติดตั้งจริงบนเครื่องที่ใช้งาน ([วิธี](decisions/release-packages.md#ทดลองแล้ว))
-- **deb** บน Ubuntu, **rpm** บน Fedora, **AppImage** บนทั้งสอง: `tools/linux/try_package.py`
+- **The installer and the zip**: in Windows Sandbox. Do not try the real installer on a computer in use ([how](decisions/release-packages.md#tried)).
+- **The deb** on Ubuntu, **the rpm** on Fedora, **the AppImage** on both: `tools/linux/try_package.py`
 
-## 6. ใส่วันที่
+## 6. Put in the date
 
-ใส่วันที่ใน `CHANGELOG.md` ทั้งสองภาษาแทนคำว่ายังไม่เผยแพร่ ถ้าเป็นรุ่นทดลองให้บอกไว้ด้วย แก้ได้เฉพาะข้อความ แล้วรัน `tools\check.ps1` อีกครั้งก่อน commit นี้เข้า `main`
+In `CHANGELOG.md`, in both languages, put the date in place of the words saying it is not published yet. If it is a test version, say so too. Only texts may be changed. Then run `tools\check.ps1` once more before this commit goes into `main`.
 
-## 7. ทำเองบน GitHub
+## 7. By hand on GitHub
 
-1. push เฉพาะ `main` และ tag อย่าใช้ `--all` หรือ `--mirror`: `git push origin main` แล้วตั้ง tag ที่ commit ของแพ็กเกจ ไม่ใช่ commit ล่าสุด: `git tag v0.1.0 <commit>` และ `git push origin v0.1.0`
-2. Releases > Draft a new release เลือก tag นั้น วางข้อความจาก `docs/release/<รุ่น>.md` และแนบทั้งเก้าไฟล์จากข้อ 3
-3. **รุ่นทดลอง**: ติ๊ก **Set as a pre-release**
-4. ตรวจในร่างว่าไฟล์ครบ แล้วกด Publish release
-5. เปิดทุกลิงก์ในหน้านั้นจากหน้าต่างส่วนตัวที่ไม่ได้เข้าสู่ระบบ โหลดหนึ่งไฟล์กลับมาเทียบผลรวม
+1. Push only `main` and the tag, and do not use `--all` or `--mirror`: `git push origin main`, then put the tag on the commit of the packages, not on the latest commit: `git tag v0.1.0 <commit>` and `git push origin v0.1.0`
+2. Releases > Draft a new release: choose that tag, paste the text from `docs/release/<version>.md`, and attach all nine files from step 3.
+3. **A test version**: tick **Set as a pre-release**
+4. Check in the draft that all files are there, then press Publish release.
+5. Open every link on that page from a private window that is not signed in. Download one file again and compare its sum.
 
-**ลิงก์ไปหน้าดาวน์โหลด** ใช้ `https://github.com/Steper158X/KaniSub/releases` เท่านั้น อย่าใช้ที่อยู่ "latest release" ของ GitHub (`/releases/latest`) เพราะไม่พาไปรุ่นที่ติ๊ก pre-release
+**Links to the download page** use only `https://github.com/Steper158X/KaniSub/releases`. Do not use GitHub's "latest release" address (`/releases/latest`), because it does not lead to a version ticked as a pre-release.
 
-ไฟล์ที่เผยแพร่แล้วห้ามแก้หรือสลับ ถ้าผิด ให้ออกเลขรุ่นใหม่
+Files that are published must never be changed or swapped. If one is wrong, publish a new version number.

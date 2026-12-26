@@ -42,7 +42,7 @@ Rust or the Visual C++ runtime. Run it again after changes, with KaniSub closed.
 
 ## The packages
 
-All steps of a release are in [releasing.md](releasing.md), in Thai.
+All steps of a release are in [releasing.md](releasing.md).
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\win\release.ps1
@@ -77,7 +77,7 @@ python tools/lgpl_sources.py
 
 Puts the exact source of every part of the packages that is under the LGPL, with the scripts that built it, into
 `KaniSub-<version>-lgpl-sources.tar` in `dist/release`, checked against the commits and sums it was built from. It goes beside the packages of
-each release ([why](licensing.md#เงื่อนไข-lgpl)). It publishes nothing.
+each release ([why](licensing.md#lgpl-conditions)). It publishes nothing.
 
 ## The web page
 
@@ -116,4 +116,4 @@ results and what they mean. With `--audio FILE` or `--video FILE` it opens that 
 | `crates/kanisub` | The program, on nsh's own backends: Direct2D in `src/windows`, GTK 4 in `src/linux`. |
 | `crates/kanisub-gpui` | The same interface on nsh's GPUI backend, for comparison. |
 | `tools` | Checks and measurements. |
-| `docs` | Studies, decisions and plans, mostly in Thai. |
+| `docs` | Studies, decisions and plans. |
