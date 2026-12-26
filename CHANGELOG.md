@@ -5,6 +5,8 @@
 ## 0.2.0 (not released yet)
 
 - **An AI program such as Claude can propose translations.** It reads the subtitles you have open, and each proposal stands beside its line in the translation view until you take it, change it or throw it away. Nothing changes in the subtitles by itself. It is off at first: Preferences > AI Programs has the switch, and what to enter in Claude Code or Claude Desktop. The text of the subtitles then goes to the AI service you use. Not in the Flatpak yet.
+- **A glossary for the series you translate**: names, places and terms with their translation, and for each character what they call themselves and others, their endings and how that differs by who they speak to. In the translation view the words of the line are underlined, a click or Alt+G puts the translation in, and the way the speaker talks is shown beside it. A “≠” in the list marks a line that does not follow the glossary; turn it off for that line or for the word. The glossary is one file beside the subtitles that the next episodes find by themselves, and nothing of it gets into them. Begin with Tools > Glossary (F6), or select a word and press Ctrl+Shift+G. It goes to and comes from Excel and Google Sheets as CSV.
+- An AI program gets the glossary entries that its lines need, is told which of its translations do not follow them, and can propose new entries for you to take.
 - The installer can update and remove KaniSub while an AI program is connected to it.
 
 ## 0.1.0 (2026-12-26, test version)
@@ -51,6 +53,8 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 ### 0.2.0 (ยังไม่ออก)
 
 - **ให้โปรแกรม AI เช่น Claude เสนอคำแปลได้** โปรแกรมจะอ่านซับที่เปิดอยู่ แล้วคำแปลที่เสนอจะขึ้นข้างบรรทัดนั้นในมุมมองแปล จนกว่าคุณจะรับ แก้ หรือทิ้ง ซับจะไม่เปลี่ยนเอง ตอนแรกปิดไว้ เปิดได้ที่ การตั้งค่า > โปรแกรม AI ซึ่งมีข้อความให้คัดลอกไปใส่ใน Claude Code หรือ Claude Desktop เมื่อเปิดแล้ว ข้อความในซับจะถูกส่งไปยังบริการ AI ที่คุณใช้ ใน Flatpak ยังใช้ไม่ได้
+- **คลังศัพท์สำหรับซีรีส์ที่แปล** เก็บชื่อ สถานที่ และศัพท์พร้อมคำแปล และตัวละครแต่ละคนว่าเรียกตัวเองและคนอื่นว่าอะไร ลงท้ายอย่างไร พูดกับใครต่างไปอย่างไร ในมุมมองแปล คำที่อยู่ในคลังศัพท์จะมีเส้นใต้ คลิกหรือกด Alt+G เพื่อใส่คำแปล และเห็นวิธีพูดของตัวละครอยู่ข้าง ๆ บรรทัดที่แปลไม่ตรงกับคลังศัพท์จะมี “≠” ในตาราง ปิดได้เฉพาะบรรทัดหรือทั้งคำ คลังศัพท์เป็นไฟล์เดียวอยู่ข้างซับ ตอนถัดไปจะเจอเอง และไม่มีอะไรจากคลังศัพท์เข้าไปในไฟล์ซับ เริ่มได้ที่ เครื่องมือ > คลังศัพท์ (F6) หรือเลือกคำแล้วกด Ctrl+Shift+G นำเข้าและส่งออกเป็น CSV กับ Excel และ Google Sheets ได้
+- โปรแกรม AI ได้รายการในคลังศัพท์ที่บรรทัดนั้นต้องใช้ รู้ว่าคำแปลไหนไม่ตรง และเสนอรายการใหม่ให้คุณเลือกรับได้
 - ตัวติดตั้งอัปเดตและถอน KaniSub ได้แม้มีโปรแกรม AI เชื่อมต่ออยู่
 
 ### 0.1.0 (2026-12-26 รุ่นทดลอง)

@@ -8,6 +8,7 @@ pub mod edit;
 pub mod faces;
 pub mod fonts;
 pub mod format;
+pub mod glossary;
 pub mod history;
 pub mod kanji;
 pub mod karaoke;

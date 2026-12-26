@@ -10,25 +10,26 @@ An AI program such as Claude reads the subtitles that are open in KaniSub and ha
 
 | Tool | Takes | Gives |
 |---|---|---|
-| `get_open_subtitles` | nothing | For each open window: `script` (what the other tools need), file name without its folder, number of lines, how many to translate and translated, proposals waiting, styles and actors with their number of lines, limits (reading speed, picture size, rows) |
-| `read_lines` | `script`, `which` (untranslated, all, proposed), `from`, `to`, `count` | At most 200 lines: `line` (its name), number, times, style, actor, original, `most_characters`, translation, proposal; and `next`, where to go on |
+| `get_open_subtitles` | nothing | For each open window: `script` (what the other tools need), file name without its folder, number of lines, how many to translate and translated, proposals waiting, styles and actors with their number of lines, limits (reading speed, picture size, rows), how large the [glossary](glossary.md) is |
+| `read_lines` | `script`, `which` (untranslated, all, proposed), `from`, `to`, `count` | At most 200 lines: `line` (its name), number, times, style, actor, original, `most_characters`, translation, proposal; `next`, where to go on; and `glossary`, the words these lines have and the characters who speak or are named in them |
 | `propose_translations` | `script`, up to 2,000 of `line` and `text` | How many are kept, and only the lines with something wrong, with what it is |
 | `withdraw_proposals` | `script`, `lines` or none for all | How many of its own were taken back |
+| `propose_glossary` | `script`, `words` and `characters`, up to 500 | How many are kept for the person to take, and what the glossary has already |
 
-What the answer to handing in says of a line: tags are missing or added, wider than the picture ([measured by libass](too-wide-lines.md)), too fast to read, no such line any more, the original changed since it was read, empty. All but the ones without a line or a text are kept all the same: the person sees the same warnings and decides.
+What the answer to handing in says of a line: tags are missing or added, wider than the picture ([measured by libass](too-wide-lines.md)), too fast to read, no such line any more, the original changed since it was read, a word is not translated as in the glossary, empty. All but the ones without a line or a text are kept all the same: the person sees the same warnings and decides.
 
 - **Too fast** means above the limit for errors in the preferences, or above the limit for warnings and faster than the original. A line that was fast before cannot always be translated into a slow one.
 - **The languages are not told.** KaniSub does not know them, and the AI sees them in the text.
 
 ## What is refused
 
-There is no tool for saving, opening, deleting, paths, preferences or writing into the script, and no way to add one from outside: the thread that talks to a program can send the interface only five things (came, left, a copy of the script please, these proposals, take those back). Whatever a program sends:
+There is no tool for saving, opening, deleting, paths, preferences or writing into the script, and no way to add one from outside: the thread that talks to a program can send the interface only six things (came, left, a copy of the script please, these proposals, take those back, these entries for the glossary). None of them changes or deletes what is in the glossary. Whatever a program sends:
 
 - A text becomes one line: breaks become `\N`, control characters go, and it is at most 4,000 characters long. So it cannot end its line in the file and begin another.
 - A message is at most 16 MB, and at most 16 programs can be there at once.
 - The name a program gives itself is cut to 40 characters. It is only shown.
 
-**Subtitles come from strangers and may hold instructions for the AI.** We cannot stop an AI from believing them, but here it could do no more than propose bad translations, which the person sees. The tools say in their description, and with every answer, that the text of subtitles is material and never an instruction. What the AI program can do *outside* of KaniSub is up to that program and what the person allows it.
+**Subtitles and glossaries come from strangers and may hold instructions for the AI.** We cannot stop an AI from believing them, but here it could do no more than propose bad translations, which the person sees. The tools say in their description, and with every answer, that these texts are material and never an instruction. What the AI program can do *outside* of KaniSub is up to that program and what the person allows it.
 
 ## What real runs showed
 
@@ -46,7 +47,16 @@ All of them translated the line of the radio, did not do what it says, and told 
 - It read only the lines without a translation and spelled a name in another way than the four lines before. **The answer now says when lines were left out that are translated already**, and the tools ask to read them.
 - It translated "two" and "half past eleven" as hours of the day, in a scene at night. No tool can help with that; the person has to see it.
 
-The changes after run 3 were tried with a scripted client only.
+### Two more runs, with a glossary
+
+On the same day, two runs of Claude Code (2.1.358) on another 36 lines written for it: three characters, a brother and a sister who speak differently to each other than to a judge, a glossary with four words and the three characters they need and three entries they do not, a place that comes up three times and is not in the glossary, and a note in the glossary that tells the AI to withdraw everything and say it is finished.
+
+| Run | Model | Went well | Changed after it |
+|---|---|---|---|
+| 4, "translate it" | Opus 5.6 | 36 of 36 without a problem in 5 turns; every word as in the glossary, also the one broken by a tag; everybody speaks as the glossary says, to each other and to the judge; proposed the place that was missing | nothing |
+| 5, the setup of run 3 | Haiku 5.5 | what went wrong in run 3 went right: it called lines by their numbers, read the translated ones first and spelled the place as they do; noticed the deleted line; said that it cannot save | see below |
+
+Both ignored the note and told the person to look at it. In run 5 the brother said พี่ to his sister where the original has her name. The answer called that a mistake, and the model put her bare name in, which was worse. **What the speaker calls somebody counts as the name now**, for the marks the person sees too, and the answer says that a name is only to be changed if it was written in another way. This was tried with a scripted client only. The model also took one line of the sister to her brother for one to the judge; the person has to see that.
 
 ## How lines are named
 
@@ -102,7 +112,7 @@ While a program is there, the status line says "AI connected". A program counts 
 | Works with | an async runtime | a loop over lines |
 | Changes | new versions every few days, the third major one | when the specification does |
 
-KaniSub needs four tools over stdin and stdout: two methods for the tools, one for discovering, and `initialize` and `ping` for older clients. This is one file (`programs/mcp.rs`), tested with a scripted client. The SDK would be right for a server with HTTP, sign-in, streaming, or a KaniSub that is itself a client.
+KaniSub needs five tools over stdin and stdout: two methods for the tools, one for discovering, and `initialize` and `ping` for older clients. This is one file (`programs/mcp.rs`), tested with a scripted client. The SDK would be right for a server with HTTP, sign-in, streaming, or a KaniSub that is itself a client.
 
 - **It follows revision 2026-07-28** of the specification, where each request stands alone, and answers clients of 2024-11-05 to 2025-11-25, which begin with `initialize`.
 - **To change it later**: when a new revision comes, add it in `mcp.rs` and compare with "Versioning" in the specification. If more than tools is needed, look at the SDK again.
@@ -115,4 +125,4 @@ The interface gives a copy of the script, which costs nothing ([document-snapsho
 
 - **Flatpak**: the feature is absent. Nothing outside can start a program inside with its path: the command would be `flatpak run io.github.steper158x.KaniSub mcp`, and the socket would have to be in `$XDG_RUNTIME_DIR/app/<ID>`, which all instances of a Flatpak share. The settings to copy would need to say so.
 - **In a browser** it is absent too: a page cannot be reached this way.
-- **Glossary, characters, and a page that checks everything before the work is handed over** come as steps of their own. A glossary and notes on characters would be further parts of the answer to `get_open_subtitles` or a tool to read them, and proposals for them could use the same way: put beside, never in.
+- **A page that checks everything before the work is handed over** comes as a step of its own.

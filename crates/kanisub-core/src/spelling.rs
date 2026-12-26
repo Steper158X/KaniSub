@@ -103,15 +103,15 @@ impl Default for Speller {
 
 /// A text whose vowels ำ are one letter each. Some keyboards and files have a
 /// circle and า, which look the same.
-struct Composed {
-    text: String,
+pub(crate) struct Composed {
+    pub(crate) text: String,
     /// Where each byte was.
-    places: Vec<usize>,
+    pub(crate) places: Vec<usize>,
 }
 
 impl Composed {
     /// `None` when there is nothing to change.
-    fn new(line: &str) -> Option<Self> {
+    pub(crate) fn new(line: &str) -> Option<Self> {
         const CIRCLE: char = '\u{E4D}';
         const AA: char = 'า';
         const AM: char = 'ำ';

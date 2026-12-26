@@ -1,12 +1,13 @@
 //! `cargo bench -p kanisub-core`: the operations whose cost a user feels in a
 //! very large file, at 10,000 and 100,000 lines.
 
-use std::{hint::black_box, time::Duration};
+use std::{hint::black_box, sync::Arc, time::Duration};
 
 use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use kanisub_core::{
     Document, Edit, History, Line, Selection, Span, ass, edit,
     edit::{Join, SortBy},
+    glossary::{Checker, Glossary, Word},
     peaks::Peaks,
     spelling::Speller,
     tags,
@@ -166,9 +167,30 @@ fn drawing(c: &mut Criterion) {
     }
 }
 
+/// 2,000 entries, and lines with one of them, with two, and with none.
+fn glossary(c: &mut Criterion) {
+    let parts = ["ka", "lor", "en", "mi", "dra", "vel", "tho", "ran", "sei", "bur", "os", "ith", "魔王", "城"];
+    let name = |n: usize| [n % 14, n / 14 % 14, n / 196].map(|at| parts[at]).concat();
+    let word = |n: usize| Word {
+        spellings: vec![name(n)], translations: vec!["ลอร์เวล".into()], ..Word::default()
+    };
+    let all = Arc::new(Glossary { words: (0..2000).map(word).collect(), ..Glossary::default() });
+    let mut group = c.benchmark_group("glossary_2000");
+    group.bench_function("ready", |b| b.iter(|| Checker::new(black_box(all.clone()))));
+    let checker = Checker::new(all);
+    for (kind, text) in [
+        ("none", "Where are we going? I told you already.".to_owned()),
+        ("two", format!("I saw {{\\i1}}{}{{\\i0}} with {} yesterday.", name(700), name(1200))),
+    ] {
+        group.bench_function(BenchmarkId::new("misses", kind), |b| {
+            b.iter(|| checker.misses(black_box(&text), "Ann", "เมื่อวานฉันเห็นลอร์เวลอยู่กับลอร์"));
+        });
+    }
+}
+
 criterion_group! {
     name = benches;
     config = Criterion::default().warm_up_time(Duration::from_millis(500)).measurement_time(Duration::from_secs(2));
-    targets = line_commands, editing, files, typing, drawing
+    targets = line_commands, editing, files, typing, drawing, glossary
 }
 criterion_main!(benches);

@@ -407,7 +407,19 @@ fn row(
         let is_old = move || proposal.with(|one| one.as_ref().is_some_and(|(_, is_old)| *is_old));
         let half = view().flex_1().min_w(px(0.0)).flex_row().items_center();
         let mark = when(move || proposal.with(Option::is_some), move || crate::programs::badge(is_old));
-        row.child(original(beside, height)).child(half.child(mark).child(text).child(sign))
+        // Whether the glossary would have it otherwise. A line that did not
+        // change is not looked at again.
+        let is_off = computed(move || {
+            editor.glossary.checker.with(|checker| {
+                let Some(checker) = checker else { return false };
+                source.with(|_| ());
+                own.with(|own| {
+                    let is_off = |line| editor.with_document_now(|d| !checker.line_misses(d, line).is_empty());
+                    own.as_ref().is_some_and(|(_, line)| is_off(line))
+                })
+            })
+        });
+        row.child(original(beside, is_off, height)).child(half.child(mark).child(text).child(sign))
     } else {
         row.child(text).child(sign)
     };
@@ -449,13 +461,17 @@ fn beside(source: Memo<Origins>, own: Memo<Option<(Span, Line)>>, settings: Sett
     })
 }
 
-fn original(shown: Memo<Beside>, height: Memo<Points>) -> impl IntoElement {
+/// `is_off`: the translation is not as the glossary has it. That is told in the
+/// text that is there for every line: a sign of its own, coming and going with
+/// the rows, made turning the wheel slower.
+fn original(shown: Memo<Beside>, is_off: Memo<bool>, height: Memo<Points>) -> impl IntoElement {
     view()
         .flex_1()
         .min_w(px(0.0))
         .flex_row()
         .child(
             text(move || match shown.with(|shown| shown.1) {
+                Some(true) if is_off.get() => "≠",
                 Some(true) => "✓",
                 Some(false) => "•",
                 None => "",
@@ -464,7 +480,7 @@ fn original(shown: Memo<Beside>, height: Memo<Points>) -> impl IntoElement {
             .flex_none()
             .h(move || height.get())
             .text_center()
-            .text_color(move || if shown.with(|shown| shown.1 == Some(true)) { ACCENT } else { ERROR })
+            .text_color(move || if shown.with(|shown| shown.1 == Some(true)) && !is_off.get() { ACCENT } else { ERROR })
             .whitespace_nowrap(),
         )
         .child(
@@ -553,6 +569,10 @@ fn spoken(editor: Editor, is_wide: bool) -> String {
     let mut said = format!("{row}, {} – {}, ", time::format(span.start), time::format(span.end));
     if is_wide {
         said.push_str(&t!("wide.name"));
+        said.push_str(", ");
+    }
+    if editor.glossary.here.with(|here| here.words.iter().any(|word| word.is_missed)) {
+        said.push_str(&t!("glossary.off_name"));
         said.push_str(", ");
     }
     said + &without_tags(&line.text, " ")

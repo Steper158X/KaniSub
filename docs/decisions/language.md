@@ -50,3 +50,5 @@ Aegisub's `po/th.po` was used as a source of terms. No sentences were copied. On
 | script properties | คุณสมบัติสคริปต์ | As in `th.po` |
 | proposal, take, throw away | คำแปลที่เสนอ, รับ, ทิ้ง | From an AI program. Not "ข้อเสนอ", which is an offer |
 | AI program | โปรแกรม AI | |
+| glossary | คลังศัพท์ | Not "อภิธานศัพท์", which nobody says while working |
+| mark (a line that does not follow the glossary) | เตือน | |

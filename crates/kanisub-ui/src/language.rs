@@ -103,6 +103,8 @@ fn every() -> Vec<Modal> {
         Modal::Properties,
         Modal::Attachments,
         Modal::Fit,
+        Modal::Glossary(None),
+        Modal::Term(crate::glossary::Draft::default()),
         Modal::Fonts,
         Modal::Kanji,
         Modal::KaraokeHelp,
@@ -150,9 +152,11 @@ fn number(modal: &Modal) -> usize {
         Modal::Kanji => 25,
         Modal::KaraokeHelp => 26,
         Modal::Missed { .. } => 27,
+        Modal::Glossary(_) => 28,
+        Modal::Term(_) => 29,
     }
 }
-const DIALOGS: usize = 28;
+const DIALOGS: usize = 30;
 
 /// Something of each kind that says more than its own words.
 fn statuses() -> Vec<Status> {

@@ -17,9 +17,13 @@ use kanisub_core::{
 };
 use nsh_base::{
     Editor as TextEditor,
-    editor::{EditorContextMenuEvent, EditorDecoration, EditorPosition, EditorRange, EditorSelection},
+    editor::{EditorApi, EditorContextMenuEvent, EditorDecoration, EditorPosition, EditorRange, EditorSelection},
 };
-use nsh_core::{TouchEvent, TouchPhase, element::StyleRefinement, prelude::*};
+use nsh_core::{
+    TouchEvent, TouchPhase,
+    element::{SignalEquals, StyleRefinement},
+    prelude::*,
+};
 
 use crate::{
     audio::AudioCommand,
@@ -27,9 +31,10 @@ use crate::{
     command::with_keys,
     edit_box::{bar, bind_text_keys, coloured, row_length, script_text},
     editor::{Editor, Place, Status, to_bytes, to_units},
+    glossary::{self, Term},
     icons::Icon,
     layout::Layout,
-    menu::with_text_menu,
+    menu::{with_original_menu, with_text_menu},
     platform::{fonts, work},
     programs::{Review, proposal_box},
     settings::{Kept, Settings},
@@ -42,6 +47,10 @@ use crate::{
 #[derive(Clone, Copy, PartialEq)]
 pub struct Translation {
     pub field: ComponentRef<TextEditor>,
+    /// The field of the original, which is only read.
+    pub original: ComponentRef<TextEditor>,
+    /// The right button on its text.
+    pub pressed: Signal<Option<EditorContextMenuEvent>>,
     /// A row and which part of its text. Of another row it is the first.
     at: Signal<(usize, usize)>,
     /// The user emptied the field, and nothing changed since that revision.
@@ -54,6 +63,8 @@ impl Translation {
     pub fn new() -> Self {
         Translation {
             field: component_ref::<TextEditor>(),
+            original: component_ref::<TextEditor>(),
+            pressed: signal_with(None, SignalEquals::Never),
             at: signal((0, 0)),
             emptied: signal(None),
             done: signal((0, 0)),
@@ -402,6 +413,7 @@ fn original_box(editor: Editor) -> impl IntoElement {
         own.with(|own| {
             let Some((text, now)) = own else { return Vec::new() };
             let mut found = coloured(editor.settings, text, false);
+            found.extend(glossary::marks(editor, text));
             if let Some((start, end)) = now.filter(|(start, end)| start < end) {
                 let place = |at: usize| EditorPosition::new(0, to_units(&text[..at]));
                 let mut piece = EditorDecoration::default();
@@ -413,7 +425,15 @@ fn original_box(editor: Editor) -> impl IntoElement {
         })
     };
     let is_there = computed(move || own.with(Option::is_some));
-    view()
+    // What was selected in the line before is not meant any more.
+    let whole = computed(shown);
+    effect(move || {
+        whole.with(|_| ());
+        if let Some(field) = editor.translation.original.api::<EditorApi>() {
+            field.set_selections(vec![EditorSelection::caret(EditorPosition::new(0, 0))]);
+        }
+    });
+    let place = view()
         .flex_1()
         .min_h(px(40.0))
         .mx(px(3.0))
@@ -424,6 +444,8 @@ fn original_box(editor: Editor) -> impl IntoElement {
             move || is_there.get(),
             move || {
                 script_text(editor.settings)
+                    .component_ref(&editor.translation.original)
+                    .on_context_menu(move |event: &EditorContextMenuEvent| editor.translation.pressed.set(Some(*event)))
                     .value(move || Some(SharedString::from(shown())))
                     .decorations(marked)
                     .read_only(true)
@@ -439,7 +461,8 @@ fn original_box(editor: Editor) -> impl IntoElement {
                 };
                 caption(why).px(px(8.0)).py(px(6.0))
             },
-        ))
+        ));
+    with_original_menu(editor, place).into_element()
 }
 
 fn translation_box(editor: Editor) -> impl IntoElement {
@@ -556,7 +579,7 @@ pub fn translation(editor: Editor, settings: Settings) -> impl IntoElement {
             move || command.enabled(editor),
             move || {
                 command.run(editor);
-                if !matches!(command, Command::Translate(Translate::FromFile | Translate::Finish)) {
+                if !matches!(command, Command::Translate(Translate::FromFile | Translate::Finish) | Command::Term(_)) {
                     editor.focus(Place::Text);
                 }
             },
@@ -601,6 +624,7 @@ pub fn translation(editor: Editor, settings: Settings) -> impl IntoElement {
                 .child(text(count).text_size(SMALL).text_color(TEXT))
                 .child(of(Translate::NextWaiting))
                 .child(waiting(editor))
+                .child(glossary::waiting(editor))
                 .child(divider())
                 .child(tick(
                     || t!("translate.see"),
@@ -613,12 +637,20 @@ pub fn translation(editor: Editor, settings: Settings) -> impl IntoElement {
                     move |on| settings.hear_line.set(on),
                 )),
         )
-        .child(caption_row().child(caption(|| t!("translate.original")).flex_1()).child(caption(part)))
+        .child(
+            caption_row()
+                .h(auto())
+                .min_h(px(18.0))
+                .child(caption(|| t!("translate.original")))
+                .child(glossary::chips(editor))
+                .child(caption(part)),
+        )
         .child(original_box(editor))
         .child(proposal_box(editor))
         .child(
             caption_row()
-                .child(caption(|| t!("translate.translation")).flex_1())
+                .child(caption(|| t!("translate.translation")))
+                .child(view().flex_1().min_w(px(0.0)).flex_row().child(glossary::speech(editor)))
                 .child(wide::note(editor, px(17.0)))
                 .child(row_length(editor, settings)),
         )
@@ -634,6 +666,9 @@ pub fn translation(editor: Editor, settings: Settings) -> impl IntoElement {
                 .child(divider())
                 .child(button(Command::PlayLine))
                 .child(button(Command::Audio(AudioCommand::PlaySelection)))
+                .child(divider())
+                .child(button(Command::Term(Term::Open)))
+                .child(button(Command::Term(Term::Add)))
                 .child(divider())
                 .child(of(Translate::FromFile))
                 .child(when(

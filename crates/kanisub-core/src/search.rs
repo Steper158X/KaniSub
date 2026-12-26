@@ -94,7 +94,7 @@ pub struct Finder {
 
 /// Letters without their case, as Unicode folds them: `ß` is `ss`, and all
 /// forms of one Greek letter are one.
-fn fold(c: char, mut take: impl FnMut(char)) {
+pub(crate) fn fold(c: char, mut take: impl FnMut(char)) {
     match c {
         '\0'..='\u{7F}' => take(c.to_ascii_lowercase()),
         // Thai has no case; and a Turkish i without its dot stays another one.

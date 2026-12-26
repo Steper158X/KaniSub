@@ -479,6 +479,7 @@ impl Editor {
         self.carried.follow_script(self, None);
         self.remember_view();
         work::start(self.programs.keep(self));
+        work::start(self.glossary.keep());
         let row = self.recall_view(&file);
         file.is_translation |= self.settings.panels.layout.get_untracked() == Layout::Translation;
         batch(|| {
@@ -504,6 +505,7 @@ impl Editor {
             self.file.set(file);
         });
         self.programs.opened(self);
+        self.glossary.opened(self);
     }
 
     /// Puts the open file at the top of the recent ones.
@@ -648,6 +650,7 @@ impl Editor {
             self.dirty.set(self.revision() != state.1);
             self.keeper.saved(&self.file.with_untracked(Clone::clone), state.1);
             self.programs.keep(self).await;
+            self.glossary.saved(self);
             self.remember();
         }
         self.status.set(match failed {
@@ -782,7 +785,8 @@ impl Editor {
     pub fn quit(self) {
         self.remember_view();
         // A browser lets a page go only when it is told at once.
-        if !self.dirty.get_untracked() && !self.saving.get_untracked() && !untracked(|| self.keeper.is_on()) {
+        let is_kept = !untracked(|| self.keeper.is_on()) && !self.glossary.is_due();
+        if !self.dirty.get_untracked() && !self.saving.get_untracked() && is_kept {
             return nsh_core::element::desktop::quit();
         }
         work::start(async move {
@@ -795,6 +799,7 @@ impl Editor {
             }
             self.dirty.set(false);
             self.programs.keep(self).await;
+            self.glossary.keep().await;
             self.keeper.end().await;
             nsh_core::element::desktop::quit();
         });

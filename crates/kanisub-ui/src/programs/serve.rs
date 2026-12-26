@@ -12,7 +12,10 @@ use std::{
     time::Duration,
 };
 
-use kanisub_core::proposals::{LineId, Places};
+use kanisub_core::{
+    glossary::{Glossary, merge::merge},
+    proposals::{LineId, Places},
+};
 use nsh_core::prelude::*;
 use serde_json::{Value, json};
 
@@ -43,6 +46,9 @@ enum Letter {
     Propose(String, Arc<str>, Vec<(LineId, String)>, Reply<bool>),
     /// Takes back those for these lines, or all from there.
     Withdraw(String, String, Option<Vec<LineId>>, Reply<usize>),
+    /// What waits for the glossary, as it was and with what a program
+    /// proposes, and how many entries that are.
+    Offer(String, String, Box<[Arc<Glossary>; 2]>, usize, Reply<bool>),
 }
 
 /// What a program calls itself, short enough for the interface.
@@ -131,6 +137,17 @@ fn answer(question: &Value, by: &str, tell: &Sender<Letter>) -> Option<Value> {
             let count = have(tell, |reply| Letter::Withdraw(look.script.clone(), by.to_owned(), lines, reply))?;
             json!({ "withdrawn": count })
         }
+        Wish::Offer(words, characters) => {
+            let (waiting, done) = tools::offer(&look, words, characters, by);
+            let count = done["kept"].as_u64().unwrap_or_default() as usize;
+            if count > 0 {
+                let (both, by) = (Box::new([look.offered.clone(), Arc::new(waiting)]), by.to_owned());
+                if !have(tell, |reply| Letter::Offer(look.script.clone(), by, both, count, reply))? {
+                    return other();
+                }
+            }
+            done
+        }
     };
     Some(json!({ "ok": done }))
 }
@@ -186,6 +203,15 @@ impl Editor {
                 }
                 let _ = reply.send(count);
             }
+            Letter::Offer(script, by, both, count, reply) => {
+                let is_open = is_open(&script);
+                if is_open {
+                    let [before, after] = *both;
+                    self.glossary.change_offers(self, |now| *now = merge(&before, &after, now));
+                    self.status.set(Status::EntriesCame(by, count));
+                }
+                let _ = reply.send(is_open);
+            }
         }
     }
 
@@ -200,6 +226,8 @@ impl Editor {
             pace: self.pace(),
             picture,
             widths,
+            glossary: self.glossary.checker.get(),
+            offered: self.glossary.offered.get(),
         }
     }
 }

@@ -15,6 +15,7 @@ mod edit_box;
 mod editor;
 mod fields;
 mod find;
+mod glossary;
 mod grid;
 mod hotkey_list;
 mod hotkeys;

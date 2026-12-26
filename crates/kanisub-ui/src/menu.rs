@@ -9,7 +9,9 @@ use kanisub_core::{
     karaoke::Kind,
 };
 use nsh_base::{
-    ContextMenuEvents, MenuEvent, context_menu, editor::EditorCommand, menu, menu_item, menu_separator, submenu,
+    ContextMenuEvents, MenuEvent, context_menu,
+    editor::{EditorApi, EditorCommand, EditorContextMenuEvent},
+    menu, menu_item, menu_separator, submenu,
 };
 use nsh_core::{keymap::When, overlay::Align, prelude::*};
 
@@ -20,6 +22,7 @@ use crate::{
         LONG,
     },
     editor::Editor,
+    glossary::{Term, original_items},
     grid::Column,
     icons::{Icon, icon},
     layout::Layout,
@@ -276,6 +279,10 @@ const TOOLS: &[Entry] = &[
     Do(Command::Translate(Translate::Finish)),
     More(|| t!("menu.proposals"), PROPOSALS),
     Line,
+    Do(Command::Term(Term::Open)),
+    Do(Command::Term(Term::Add)),
+    Do(Command::Term(Term::Insert)),
+    Line,
     Do(Preferences),
 ];
 const ORIGINAL: &[Entry] = &[Do(Command::Translate(Translate::FromFile)), Do(Command::Translate(Translate::FromText))];
@@ -311,6 +318,7 @@ const LINES: &[Entry] = &[
     Do(Recombine),
     More(|| t!("menu.sort_selected"), &sorting(true)),
     More(|| t!("menu.proposals"), PROPOSALS),
+    Do(Command::Term(Term::Leave)),
     Line,
     Do(Cut),
     Do(Copy),
@@ -709,7 +717,19 @@ pub fn with_column_menu(editor: Editor, hidden: Signal<u32>, about: impl IntoEle
 /// nsh's editor keeps a press on its text for itself and only tells of it, so
 /// there is a second menu for that, about a spot that goes to the pointer.
 pub fn with_text_menu(editor: Editor, about: impl IntoElement) -> impl IntoElement {
-    let pressed = editor.spelling.pressed;
+    let (area, spot, marker) = pointed(editor.spelling.pressed);
+    view().element_ref(&area).flex_1().child(text_menu(editor, None, about)).child(text_menu(
+        editor,
+        Some(spot),
+        marker,
+    ))
+}
+
+type Spot = Signal<Option<Point<Points>>>;
+
+/// Where in the area that comes first the text was `pressed`, and what goes
+/// there for a menu to be about.
+fn pointed(pressed: Signal<Option<EditorContextMenuEvent>>) -> (ElementRef, Spot, View) {
     let (area, spot) = (element_ref(), signal(None::<Point<Points>>));
     effect(move || {
         let Some(event) = pressed.get() else { return };
@@ -724,12 +744,52 @@ pub fn with_text_menu(editor: Editor, about: impl IntoElement) -> impl IntoEleme
     });
     let left = move || spot.get().map_or(px(0.0), |spot| spot.x);
     let top = move || spot.get().map_or(px(0.0), |spot| spot.y);
-    let marker = view().absolute().left(left).top(top).size(px(1.0));
-    view().element_ref(&area).flex_1().child(text_menu(editor, None, about)).child(text_menu(
-        editor,
-        Some(spot),
-        marker,
-    ))
+    (area, spot, view().absolute().left(left).top(top).size(px(1.0)))
+}
+
+/// The original with a menu about its text: the word of the glossary that was
+/// pressed, a new one, and copying.
+pub fn with_original_menu(editor: Editor, about: impl IntoElement) -> impl IntoElement {
+    let pressed = editor.translation.pressed;
+    let (area, spot, marker) = pointed(pressed);
+    let follow = follow_menu(editor);
+    let is_open = computed(move || spot.with(Option::is_some));
+    effect(move || {
+        if is_open.get() {
+            follow(true);
+        }
+    });
+    let copy = move || {
+        if let Some(field) = editor.translation.original.api::<EditorApi>() {
+            field.run(EditorCommand::Copy);
+        }
+    };
+    let copy = menu_item().on_select(copy).focus(|s| s.bg(HOVER)).child(row(
+        icon(Icon::Copy).into_element(),
+        || t!("text.copy"),
+        text("Ctrl+C").text_size(SMALL).text_color(FAINT).into_element(),
+        computed(|| true),
+    ));
+    let menu = context_menu()
+        .popup_style(|s| popup(s).min_w(px(230.0)))
+        .on_open_change(move |event: &ContextMenuEvents| {
+            if let ContextMenuEvents::OpenChange(false, _) = event {
+                spot.set(None);
+                follow(false);
+            }
+        })
+        .trigger(marker)
+        .child(dynamic(move || {
+            spot.with(Option::is_some).then_some(())?;
+            let field = editor.translation.original.api::<EditorApi>()?;
+            let at = field.position_to_offset(pressed.get_untracked()?.position);
+            let at = crate::editor::to_bytes(&field.value(), at);
+            Some(original_items(editor, at)?.child(separator()))
+        }))
+        .child(item(editor, Command::Term(Term::Add)))
+        .child(copy)
+        .open(move || Some(is_open.get()));
+    view().element_ref(&area).flex_1().child(about).child(menu)
 }
 
 fn text_menu(editor: Editor, spot: Option<Signal<Option<Point<Points>>>>, about: impl IntoElement) -> impl IntoElement {
@@ -768,7 +828,7 @@ fn text_menu(editor: Editor, spot: Option<Signal<Option<Point<Points>>>>, about:
         .child(of_text(Icon::Paste, || t!("text.paste"), "Ctrl+V", EditorCommand::Paste))
         .child(of_text(Icon::SelectAll, || t!("text.select_all"), "Ctrl+A", EditorCommand::SelectAll))
         .child(separator());
-    for inside in [Do(SplitKeep), Do(SplitEstimate), Do(SplitAtFrame)] {
+    for inside in [Do(Command::Term(Term::Add)), Do(SplitKeep), Do(SplitEstimate), Do(SplitAtFrame)] {
         let Do(command) = inside else { continue };
         menu = menu.child(item(editor, command));
     }
@@ -795,7 +855,7 @@ fn nested(before: Option<Icon>, label: impl IntoReactive<SharedString>) -> View 
 
 /// For a menu to tell whether it opened or closed. The keyboard goes back to
 /// the work once none is open, unless what was chosen took it.
-fn follow_menu(editor: Editor) -> impl Fn(bool) + std::marker::Copy {
+pub fn follow_menu(editor: Editor) -> impl Fn(bool) + std::marker::Copy {
     let asked = signal(0);
     move |open| {
         editor.menus.update(|n| *n = if open { *n + 1 } else { n.saturating_sub(1) });

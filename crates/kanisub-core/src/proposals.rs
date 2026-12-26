@@ -493,7 +493,7 @@ mod tests {
         }
         assert!(history.edit(Edit::Lines, |d| assert_eq!(proposals.answer(d, 0..600, Answer::Take), 600)));
         assert_eq!(text(history.document(), 599), "คำแปล 599");
-        assert_eq!(proposals.rows(history.document()), []);
+        assert!(proposals.rows(history.document()).is_empty());
         history.undo();
         assert_eq!(text(history.document(), 599), "Line 599");
         assert_eq!(proposals.rows(history.document()).len(), 600);
@@ -575,11 +575,11 @@ mod tests {
         proposals.answer(&mut document, [1], Answer::Take);
         assert_eq!(proposals.kept(&document, false), []);
         let kept = proposals.kept(&document, true);
-        assert_eq!(Proposals::restore(kept.clone(), &numbered(3)).0.rows(&numbered(3)), []);
+        assert!(Proposals::restore(kept.clone(), &numbered(3)).0.rows(&numbered(3)).is_empty());
         let before = numbered(3);
         assert_eq!(Proposals::restore(kept.clone(), &before).0.rows(&before), [1]);
         // With what came of it, there is nothing to bring back.
-        assert_eq!(Proposals::restore(kept, &document).0.rows(&document), []);
+        assert!(Proposals::restore(kept, &document).0.rows(&document).is_empty());
     }
 
     proptest! {

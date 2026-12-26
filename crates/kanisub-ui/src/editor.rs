@@ -7,6 +7,7 @@ use kanisub_core::{
     charset::{Charset, Detection},
     edit::{self, Field, Side, TimePart},
     format::Loss,
+    glossary::Entry,
     matroska::Track,
     original::{Origin, Source},
     plain::Import,
@@ -27,6 +28,7 @@ use crate::{
     carried::Carried,
     collector::Collecting,
     find::Finding,
+    glossary::{Draft, Glossaries},
     hotkeys::{Keys, Stroke},
     linked::Linked,
     platform::{clipboard, export::Written, work},
@@ -121,6 +123,21 @@ pub enum Status {
     ProposalsTaken(usize, usize),
     ProposalsThrownAway(usize),
     NoProposals,
+    /// Of a glossary so many entries could not be read, or nothing of it.
+    GlossaryDamaged(String, usize),
+    NoGlossary(String),
+    /// It is in this file now.
+    GlossaryMoved(String),
+    GlossaryNotKept(String),
+    GlossaryAdded(String),
+    /// A program proposed so many entries.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code, reason = "none come there"))]
+    EntriesCame(String, usize),
+    /// The translation has every word of the glossary there is.
+    NothingToInsert,
+    /// So many marks were taken away, or there was none.
+    MarksLeft(usize),
+    NothingToLeave,
     NotMatroska(String),
     TrackPacked(String),
     NoTracks(String),
@@ -193,6 +210,10 @@ pub enum Modal {
     Attachments,
     /// Break every line that is wider than the picture.
     Fit,
+    /// The glossary, at this entry.
+    Glossary(Option<Entry>),
+    /// A new entry of it.
+    Term(Draft),
     Fonts,
     /// The Kanji Timer.
     Kanji,
@@ -327,6 +348,7 @@ pub struct Editor {
     pub text_box: ComponentRef<TextEditor>,
     pub translation: Translation,
     pub programs: Programs,
+    pub glossary: Glossaries,
     /// The lines copied last, for their originals.
     copied: Signal<Copied>,
     caret_to: Signal<Option<Caret>>,
@@ -429,6 +451,7 @@ impl Editor {
             text_box: component_ref::<TextEditor>(),
             translation: Translation::new(),
             programs: Programs::load(),
+            glossary: Glossaries::new(),
             copied: signal_with(Copied::default(), never()),
             caret_to: signal(None),
             retiming: signal_with(None, never()),

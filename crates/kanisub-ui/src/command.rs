@@ -11,6 +11,7 @@ use nsh_core::prelude::*;
 use crate::{
     audio::AudioCommand as Sound,
     editor::{Editor, Modal},
+    glossary::Term,
     hotkeys::{Stroke, Where},
     icons::Icon,
     layout::Layout,
@@ -137,6 +138,7 @@ pub enum Command {
     Arrange(Layout),
     Translate(Translate),
     Review(Review),
+    Term(Term),
 }
 
 /// How many frames a long step goes.
@@ -352,6 +354,10 @@ impl Command {
         (Review(Review::TakeAll), "tool/proposal/take/all"),
         (Review(Review::ThrowAwayChosen), "tool/proposal/throw_away/selected"),
         (Review(Review::ThrowAwayAll), "tool/proposal/throw_away/all"),
+        (Term(Term::Open), "tool/glossary"),
+        (Term(Term::Add), "tool/glossary/add"),
+        (Term(Term::Insert), "tool/glossary/insert"),
+        (Term(Term::Leave), "tool/glossary/leave"),
         (Preferences, "app/options"),
         (GoToMenus, "app/menus"),
         (Video(Picture::Visual(Visual::Help)), "help/video"),
@@ -465,6 +471,7 @@ impl Command {
             Arrange(Layout::Translation) => t!("layout.translation"),
             Translate(what) => what.label(),
             Review(what) => what.label(),
+            Term(what) => what.label(),
         }
     }
 
@@ -579,6 +586,7 @@ impl Command {
             Arrange(Layout::Translation) => Icon::Translate,
             Translate(what) => what.icon(),
             Review(what) => what.icon(),
+            Term(what) => what.icon(),
         }
     }
 
@@ -649,6 +657,7 @@ impl Command {
                 Translate::FromFile | Translate::FromText | Translate::Finish => &[],
             },
             Review(what) => what.shortcuts(),
+            Term(what) => what.shortcuts(),
             Audio(command) => command.shortcuts(),
             Video(command) => command.shortcuts(),
             _ => &[],
@@ -745,6 +754,7 @@ impl Command {
             Video(command) => command.enabled(editor),
             Translate(what) => what.enabled(editor),
             Review(what) => what.enabled(editor),
+            Term(what) => what.enabled(editor),
             _ => true,
         }
     }
@@ -904,6 +914,7 @@ impl Command {
             Arrange(layout) => editor.choose_layout(layout),
             Translate(what) => what.run(editor),
             Review(what) => what.run(editor),
+            Term(what) => what.run(editor),
         }
     }
 }

@@ -79,6 +79,15 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::ProposalsTaken(count, old) => t!("status.proposals_taken_but_old", count = count, old = old),
         Status::ProposalsThrownAway(count) => t!("status.proposals_thrown_away", count = count),
         Status::NoProposals => t!("status.no_proposals"),
+        Status::GlossaryDamaged(name, count) => t!("status.glossary_damaged", name = name, count = count),
+        Status::NoGlossary(name) => t!("status.no_glossary", name = name),
+        Status::GlossaryMoved(place) => t!("status.glossary_moved", place = place),
+        Status::GlossaryNotKept(error) => t!("status.glossary_not_kept", error = error),
+        Status::GlossaryAdded(name) => t!("status.glossary_added", name = name),
+        Status::EntriesCame(name, count) => t!("status.entries_came", name = name, count = count),
+        Status::NothingToInsert => t!("status.nothing_to_insert"),
+        Status::MarksLeft(count) => t!("status.marks_left", count = count),
+        Status::NothingToLeave => t!("status.nothing_to_leave"),
         Status::SettingsUnread => t!("status.settings_unread"),
         Status::NoStyles => t!("status.no_styles"),
         Status::StylesRead(count) => t!("status.styles_read", count = count),
@@ -161,6 +170,7 @@ pub fn App() -> impl IntoElement {
     editor.wide.follow(editor);
     editor.follow_styles();
     editor.programs.follow(editor);
+    editor.follow_glossary();
     hotkeys::bind_everywhere(editor, settings);
     desktop::on_quit_request(move || editor.quit());
     // Logging out and shutting down ask first too.

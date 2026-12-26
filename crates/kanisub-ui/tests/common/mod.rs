@@ -2,6 +2,8 @@
 
 #![allow(dead_code, reason = "no test uses all of it")]
 
+pub mod programs;
+
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Once},
