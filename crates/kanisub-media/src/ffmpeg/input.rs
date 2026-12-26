@@ -5,6 +5,7 @@ use std::path::Path;
 use std::ptr::{null, null_mut};
 
 use super::abi::{self, Opaque, Rational, codec, field, format, input, parameters, set_field, stream};
+use super::lean::Lean;
 use super::{Ffmpeg, text};
 use crate::sound::Error;
 
@@ -18,19 +19,23 @@ pub type Ptr = *mut Opaque;
 pub struct Input {
     pub ffmpeg: &'static Ffmpeg,
     pub at: Ptr,
+    /// What it is read through, if not by FFmpeg itself.
+    _lean: Option<Lean>,
 }
 
 impl Input {
     pub fn open(ffmpeg: &'static Ffmpeg, path: &Path) -> Result<Self, Error> {
         // Said to be a file, or a name such as "concat:a" is an instruction.
         let name = CString::new(format!("file:{}", path.display())).map_err(|e| Error::Unknown(e.to_string()))?;
-        let mut at = null_mut();
-        // SAFETY: opening allocates `at`, or leaves it null on failure.
+        let lean = Lean::open(ffmpeg, path);
+        let mut at = lean.as_ref().map_or(null_mut(), Lean::context);
+        // SAFETY: opening allocates `at` where it is null, and frees it on
+        // failure. What it is read through is kept as long.
         let result = unsafe { (ffmpeg.call.avformat_open_input)(&mut at, name.as_ptr(), null(), null_mut()) };
         if result < 0 {
             return Err(Error::Unknown(ffmpeg.explain(result)));
         }
-        let input = Input { ffmpeg, at };
+        let input = Input { ffmpeg, at, _lean: lean };
         // SAFETY: `at` is open.
         let result = unsafe { (ffmpeg.call.avformat_find_stream_info)(at, null_mut()) };
         if result < 0 { Err(Error::Unknown(ffmpeg.explain(result))) } else { Ok(input) }
@@ -88,7 +93,7 @@ impl Input {
 
 impl Drop for Input {
     fn drop(&mut self) {
-        // SAFETY: open, and closed only here.
+        // SAFETY: open, and closed only here, before what it is read through.
         unsafe { (self.ffmpeg.call.avformat_close_input)(&mut self.at) }
     }
 }

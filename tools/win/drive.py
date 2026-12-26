@@ -68,8 +68,9 @@ class Hidden:
 
 
 class App:
-    def __init__(self, name, *files, exe=ROOT / "target/quick/kanisub.exe", size=(1600, 900), bare=False, first=False, **settings):
-        """`bare` starts it in its own folder with nothing in the environment but Windows, `first` without any settings."""
+    def __init__(self, name, *files, exe=ROOT / "target/quick/kanisub.exe", size=(1600, 900), bare=False, first=False, appdata=None, **settings):
+        """`bare` starts it in its own folder with nothing in the environment but Windows, `first` without any settings.
+        With `appdata` it chooses its folder by itself, as for a user with that %APPDATA%, and finds what is there."""
         enter()
         data = OUT / f"data-{name}"
         shutil.rmtree(data, ignore_errors=True)
@@ -84,6 +85,9 @@ class App:
             env = {"SystemRoot": windows, "windir": windows, "SystemDrive": windows[:2], "PATH": f"{windows}\\system32;{windows}",
                    **{name: str(data) for name in ("APPDATA", "LOCALAPPDATA", "USERPROFILE", "TEMP", "TMP")},
                    **{name: env[name] for name in ("KANISUB_DATA", "KANISUB_BACKGROUND", "KANISUB_AUDIO", "RUST_LOG")}}
+        if appdata:
+            env["APPDATA"] = str(appdata)
+            del env["KANISUB_DATA"]
         self.data, self.log = data, open(OUT / f"{name}.log", "wb")
         self.p = Hidden([str(exe), *map(str, files)], env, self.log, str(pathlib.Path(exe).parent) if bare else None)
         end = time.time() + 20

@@ -6,6 +6,7 @@
 
 pub mod abi;
 mod input;
+mod lean;
 pub(crate) mod pictures;
 mod source;
 

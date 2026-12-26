@@ -287,7 +287,10 @@ fn nothing_stays_in_the_old_language() {
     for (key, empty) in [("video.blank", "video.empty"), ("audio.blank", "audio.empty")] {
         app.press(&say(key)).unwrap();
         app.settle();
-        app.press_key("enter").unwrap();
+        // Its button, for the keyboard reaches a dialog a moment later.
+        if app.shows(&say("blank.rate")) {
+            app.press(&say("blank.ok")).unwrap();
+        }
         for _ in 0..500 {
             app.settle();
             if !app.shows(&say(empty)) && !app.shows(&say("blank.rate")) {

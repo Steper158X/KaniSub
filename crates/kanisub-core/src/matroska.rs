@@ -55,6 +55,8 @@ mod id {
     pub const FILE_NAME: u32 = 0x466E;
     pub const FILE_KIND: u32 = 0x4660;
     pub const FILE_DATA: u32 = 0x465C;
+    /// Space that is not used.
+    pub const VOID: u8 = 0xEC;
 }
 
 /// No track description and no subtitle is as large as this; a number that
@@ -563,27 +565,7 @@ const LARGEST_CONTENTS: u64 = 1 << 20;
 /// None of them is read.
 pub fn attachments(file: impl Read + Seek, mut go_on: impl FnMut() -> bool) -> Result<Attached, Error> {
     let mut walk = Walk::new(file)?;
-    let first = walk.element().map_err(|_| Error::Other)?;
-    if first.id != id::EBML {
-        return Err(Error::Other);
-    }
-    walk.skip(first.size.ok_or(Error::Other)?).map_err(|_| Error::Other)?;
-    let mut search = Search::default();
-    let until_pictures = search.walk(&mut walk, true, &mut go_on)?;
-    let mut at = 0;
-    while let Some(&place) = search.places.get(at) {
-        at += 1;
-        if search.visited.contains(&place) {
-            continue;
-        }
-        match walk.go(place).and_then(|()| Ok((place, walk.element()?))) {
-            Ok((_, Element { id: id::ATTACHMENTS | id::SEEK_HEAD, size: Some(_) })) => {
-                walk.go(place)?;
-                search.one(&mut walk)?;
-            }
-            _ => search.is_wrong = true,
-        }
-    }
+    let (mut search, until_pictures) = Search::quick(&mut walk, &mut go_on)?;
     if let Some(pictures) = until_pictures
         && (search.is_wrong || !search.has_contents)
         && search.found.files.is_empty()
@@ -594,10 +576,68 @@ pub fn attachments(file: impl Read + Seek, mut go_on: impl FnMut() -> bool) -> R
     Ok(search.found)
 }
 
+/// Bytes to read in a file instead of those that are there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Instead {
+    pub at: u64,
+    pub bytes: Vec<u8>,
+}
+
+/// What makes the attached files of a file unused space, and moves nothing
+/// else: for a reader that would take all of them into memory. Only those
+/// before the pictures or in the table of contents, for no reader looks
+/// further.
+pub fn without_attachments(file: impl Read + Seek) -> Result<Vec<Instead>, Error> {
+    let (search, _) = Search::quick(&mut Walk::new(file)?, &mut || true)?;
+    Ok(search.sections.into_iter().map(|(at, inside, size)| unused(at, inside - at, size)).collect())
+}
+
+/// The start of unused space as long as an element of this `size` after a
+/// `head` of at least five bytes.
+fn unused(at: u64, head: u64, size: u64) -> Instead {
+    let digits = (head - 1).min(8);
+    let size = size + head - 1 - digits;
+    let mut bytes = vec![id::VOID];
+    bytes.extend_from_slice(&(size | 1 << (7 * digits)).to_be_bytes()[8 - digits as usize..]);
+    Instead { at, bytes }
+}
+
+impl Search {
+    /// Looks before the pictures and where the table of contents says. Where
+    /// the pictures start, if there are any.
+    fn quick(walk: &mut Walk<impl Read + Seek>, go_on: &mut dyn FnMut() -> bool) -> Result<(Self, Option<u64>), Error> {
+        let first = walk.element().map_err(|_| Error::Other)?;
+        if first.id != id::EBML {
+            return Err(Error::Other);
+        }
+        walk.skip(first.size.ok_or(Error::Other)?).map_err(|_| Error::Other)?;
+        let mut search = Search::default();
+        let until_pictures = search.walk(walk, true, go_on)?;
+        let mut at = 0;
+        while let Some(&place) = search.places.get(at) {
+            at += 1;
+            if search.visited.contains(&place) {
+                continue;
+            }
+            match walk.go(place).and_then(|()| Ok((place, walk.element()?))) {
+                Ok((_, Element { id: id::ATTACHMENTS | id::SEEK_HEAD, size: Some(_) })) => {
+                    walk.go(place)?;
+                    search.one(walk)?;
+                }
+                _ => search.is_wrong = true,
+            }
+        }
+        Ok((search, until_pictures))
+    }
+}
+
 /// A search for attachments.
 #[derive(Default)]
 struct Search {
     found: Attached,
+    /// Where each section of them starts, where its inside does, and the size
+    /// of that.
+    sections: Vec<(u64, u64, u64)>,
     /// Where the inside of the segment starts, which places are counted from.
     base: u64,
     /// Where the table of contents says there is more, and where this was.
@@ -652,6 +692,9 @@ impl Search {
             (id::ATTACHMENTS, Some(size)) => {
                 self.visited.push(start);
                 let end = walk.at.checked_add(size).ok_or_else(broken)?;
+                if end <= walk.len {
+                    self.sections.push((start, walk.at, size));
+                }
                 self.files(walk, end)?;
             }
             (_, Some(size)) => walk.skip(size)?,
@@ -991,6 +1034,48 @@ mod tests {
             assert_eq!(found.files[0].read(Cursor::new(&file)).unwrap(), b"one");
         }
         assert!(names(&segment(&[contents(id::TRACKS, 0), clusters])).is_empty());
+    }
+
+    #[test]
+    fn attached_files_as_unused_space() {
+        let fonts = element(id::ATTACHMENTS, &attached("a.ttf", "font/ttf", &[5; 300]));
+        let (head, clusters) = (contents(id::ATTACHMENTS, 0).len(), cluster(9));
+        let before = segment(&[fonts.clone(), clusters.clone()]);
+        let after = segment(&[contents(id::ATTACHMENTS, (head + clusters.len()) as u64), clusters.clone(), fonts]);
+        for file in [before, after] {
+            let instead = without_attachments(Cursor::new(&file)).unwrap();
+            let [Instead { at, bytes }] = &instead[..] else { panic!("{instead:?}") };
+            let mut changed = file.clone();
+            changed[*at as usize..][..bytes.len()].copy_from_slice(bytes);
+            // The same elements, with the space in place of the files.
+            let parts = |file: &[u8]| {
+                let mut walk = Walk::new(Cursor::new(file.to_vec())).unwrap();
+                let mut parts = Vec::new();
+                while !walk.is_at_end().unwrap() {
+                    let start = walk.at;
+                    let Element { id, size } = walk.element().unwrap();
+                    if id != id::SEGMENT {
+                        walk.skip(size.unwrap()).unwrap();
+                    }
+                    parts.push((start, if id == id::ATTACHMENTS { id::VOID.into() } else { id }));
+                }
+                parts
+            };
+            assert_eq!(parts(&changed), parts(&file));
+            assert!(names(&changed).is_empty());
+        }
+        assert!(without_attachments(Cursor::new(segment(&[clusters]))).unwrap().is_empty());
+        // However long the head is that they have.
+        for digits in 1..=8_u32 {
+            let size = 100_u64;
+            let Instead { bytes, .. } = unused(0, 4 + u64::from(digits), size);
+            let mut whole = bytes;
+            whole.resize((4 + u64::from(digits) + size) as usize, 0);
+            let all = whole.len() as u64;
+            let mut walk = Walk::new(Cursor::new(whole)).unwrap();
+            let Element { id, size } = walk.element().unwrap();
+            assert_eq!((id, walk.at + size.unwrap()), (id::VOID.into(), all));
+        }
     }
 
     #[test]

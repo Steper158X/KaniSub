@@ -72,7 +72,8 @@ impl Open {
 
 #[test]
 fn every_picture_is_found_by_number_and_by_time() {
-    for name in ["h264.mp4", "variable.mkv", "hevc.mkv", "av1.mp4", "vp9.mkv", "counted.avi"] {
+    let names = ["h264.mp4", "variable.mkv", "hevc.mkv", "av1.mp4", "vp9.mkv", "counted.avi"];
+    for name in names.into_iter().chain(["attached.mkv", "attached-last.mkv"]) {
         // Machines without a graphics card check the same thing twice.
         for hardware in [false, true] {
             let open = open(name, hardware);
