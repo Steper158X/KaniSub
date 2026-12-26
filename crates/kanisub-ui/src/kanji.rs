@@ -333,7 +333,7 @@ pub fn kanji_timer(editor: Editor) -> impl IntoElement {
     let accepted = text(move || t!("kanji.accepted", lines = timer.count())).text_size(SMALL).text_color(FAINT);
     let dialog = shell_closing(
         editor,
-        || t!("command.kanji_timer"),
+        || t!("command.kanji_timer").trim_end_matches('.').to_owned(),
         (640.0, Side::Middle),
         contents,
         view().flex_1().justify_center().child(accepted),
