@@ -65,7 +65,7 @@ Version 0.1.0 can already be used for translating, timing, karaoke and the tools
 
 - **Scope**: splitting MKV and MP4, WebCodecs, exact frames, saying which codecs cannot be played
 - **See in Aegisub**: nothing
-- **Done when**: frame numbers match the desktop's in the files of set M-7
+- **Done when**: frame numbers match the desktop's in files with constant and with variable frame rates and with B-frames, such as those `tools/bench/compare_video.py` checks
 
 ### W-4 Drawing subtitles on the web
 

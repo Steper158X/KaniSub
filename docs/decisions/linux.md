@@ -30,7 +30,7 @@
 | Type | 13.2 (13.0–13.4) | 3.8 |
 | Scroll one page | 15.6 (15.5–16.7) | 4.9 |
 
-**These numbers are from a virtual machine without a real screen or a graphics card.** GTK therefore paints every pixel of the 1920×1080 window with the CPU, and a game was running on the same computer. Typing and paging are slower than a real computer should be, but nobody has measured that yet.
+**These numbers are from a virtual machine without a real screen or a graphics card.** GTK therefore paints every pixel of the 1920×1080 window with the CPU, and another program was running on the same computer. Typing and paging are slower than a real computer should be, but nobody has measured that yet. The Windows column is from the [first round](../nsh-findings.md). A later round of measuring gave 4.1–4.9 ms for typing ([performance.md](../performance.md#typing-with-media-open-the-cause-and-the-result-of-the-fix)).
 
 ## Not tried yet
 

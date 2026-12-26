@@ -37,7 +37,7 @@ Read from `src/preferences.cpp` at commit `b8896988`.
 | Audio | Maximum snap distance | yes | Is also the distance for taking hold of a line |
 | Audio | Show inactive lines | yes | |
 | Audio | Include commented inactive lines | later | Comment lines are not shown yet |
-| Audio | Show keyframes in dialogue/karaoke mode | yes | One setting; karaoke is put off |
+| Audio | Show keyframes in dialogue/karaoke mode | yes | One setting for each mode, since karaoke came ([karaoke.md](karaoke.md)) |
 | Audio | Show cursor time, video position, seconds boundaries | no | Always shown; they do not cover the audio |
 | Audio | Waveform style | later | There is only one |
 | Audio | Audio label font | no | There are no labels on the audio |

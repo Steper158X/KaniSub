@@ -13,7 +13,7 @@ What does not pass yet, or is not known yet:
 - Scrolling the grid by a whole page takes 4.9 ms, over the limit of 4 ms (Aegisub 9.7 ms). Turning the wheel takes 2.7 ms.
 - The frame rate on a real screen has not been measured, because the monitor was off the whole time.
 
-## The limits of P-2 with 100,000 lines
+## Our limits with 100,000 lines
 
 | Limit | Win32 result | Passes |
 |---|---:|---|
@@ -21,6 +21,8 @@ What does not pass yet, or is not known yet:
 | Type ≤ 4 ms | 3.82 ms (3.77–4.11) | Yes, but with little room left |
 | Wheel, 3 rows ≤ 4 ms | 2.65 ms (2.53–2.66) | Yes |
 | Scroll a whole page ≤ 4 ms | 4.86 ms (4.70–5.44) | **No** |
+
+A later round of measuring gave 4.1–4.9 ms for typing, which is over the limit ([performance.md](performance.md#typing-with-media-open-the-cause-and-the-result-of-the-fix)).
 
 **Why scrolling a whole page takes so long**: about 2.3 ms is work of nsh's engine (laying out about 75 new texts with DirectWrite), and about 2.5 ms more is painting on the window's thread. KaniSub's own code takes less than 0.3 ms. It is already down from 12.5 ms.
 

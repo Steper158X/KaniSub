@@ -6,4 +6,4 @@
 - **Letter keys**: the letter on the key counts. If the keyboard is in Thai, the position of the key counts instead, so there is no need to switch the language before timing. In Aegisub there is.
 - **Numeric keypad**: times lines even with the cursor in a text box, like Aegisub, but only when audio is open and no dialog or find panel is. nsh does not say which part of the keyboard a digit is from, so the program on Windows reads the messages of its own window thread (`crates/kanisub/src/windows/keys.rs`). It does not listen to other programs.
 - **Different from Aegisub**: the track is chosen in the Audio menu. Options that Aegisub hides in its preferences (snapping, other lines, the mouse wheel) are in the Audio menu too.
-- **To change it later**: keys can be set when the page for changing keys is done.
+- **To change it later**: keys can be set on the page for changing keys, which came later ([hotkeys.md](hotkeys.md)).
