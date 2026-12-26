@@ -11,7 +11,7 @@ Everybody is welcome, in English or Thai, and not only with code:
 
 ## Changing the code
 
-Good places to start are the issues marked [good first issue](https://github.com/Steper158X/KaniSub/labels/good%20first%20issue). [docs/architecture.md](docs/architecture.md) shows where things are and follows a small change from start to end. The plans are in [docs/roadmap.md](docs/roadmap.md).
+To find something to do, look at [what KaniSub does not do yet](README.md#what-it-does-not-do-yet) and at the plans in [docs/roadmap.md](docs/roadmap.md). [docs/architecture.md](docs/architecture.md) shows where things are and follows a small change from start to end.
 
 A small fix needs no issue first. For anything larger, open one, so that nobody does the work twice or for nothing.
 
@@ -45,7 +45,7 @@ The owner of the project decides what goes in, and may say no, also to good work
 
 ### แก้โค้ด
 
-เริ่มจาก issue ที่ติดป้าย [good first issue](https://github.com/Steper158X/KaniSub/labels/good%20first%20issue) ได้ [docs/architecture.md](docs/architecture.md) (ภาษาอังกฤษ) บอกว่าอะไรอยู่ตรงไหน และพาแก้เรื่องเล็ก ๆ ตั้งแต่ต้นจนจบ แผนงานอยู่ใน [docs/roadmap.md](docs/roadmap.md)
+หาเรื่องที่อยากทำได้จาก[สิ่งที่ KaniSub ยังทำไม่ได้](README.th.md#ยังทำอะไรไม่ได้) และแผนงานใน [docs/roadmap.md](docs/roadmap.md) ส่วน [docs/architecture.md](docs/architecture.md) (ภาษาอังกฤษ) บอกว่าอะไรอยู่ตรงไหน และพาแก้เรื่องเล็ก ๆ ตั้งแต่ต้นจนจบ
 
 เรื่องเล็กส่งมาได้เลย ไม่ต้องเปิด issue ก่อน เรื่องที่ใหญ่กว่านั้นเปิดคุยกันก่อน จะได้ไม่ทำซ้ำกันหรือเสียแรงเปล่า
 
