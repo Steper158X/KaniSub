@@ -79,13 +79,13 @@ th.AssGroup=ไฟล์ซับ (ไม่เลือกก็ยังมี
 en.AssKept=Windows keeps the program you chose earlier for .ass files.%n%nTo change it: right-click an .ass file, choose Open with > Choose another app, then {#Name} and Always.
 th.AssKept=ไฟล์ .ass ยังเปิดด้วยโปรแกรมที่คุณเคยเลือกไว้ใน Windows%n%nถ้าต้องการเปลี่ยน: คลิกขวาที่ไฟล์ .ass เลือก เปิดด้วย > เลือกแอปอื่น แล้วเลือก {#Name} และ เสมอ
 en.Open={#Name} is open
-en.OpenHow=Save your work, close it, and choose Try again. Nothing was changed yet.
+en.OpenHow=Save your work, close it, and choose Try again. Nothing was changed yet.%n%nIf you see no window of {#Name}, an AI program such as Claude may be using it. Close that program too.
 en.Again=&Try again
 th.Open={#Name} เปิดอยู่
-th.OpenHow=บันทึกงานแล้วปิดโปรแกรม จากนั้นกดลองอีกครั้ง ยังไม่มีอะไรเปลี่ยน
+th.OpenHow=บันทึกงานแล้วปิดโปรแกรม จากนั้นกดลองอีกครั้ง ยังไม่มีอะไรเปลี่ยน%n%nถ้าไม่เห็นหน้าต่าง {#Name} อาจมีโปรแกรม AI เช่น Claude ใช้อยู่ ให้ปิดโปรแกรมนั้นด้วย
 th.Again=ลองอีกครั้ง
-en.StillOpen={#Name} is open. Close it, then run this setup again.
-th.StillOpen={#Name} เปิดอยู่ ปิดโปรแกรมแล้วเปิดตัวติดตั้งนี้อีกครั้ง
+en.StillOpen={#Name} is open, or an AI program such as Claude is using it. Close it, then run this setup again.
+th.StillOpen={#Name} เปิดอยู่ หรือมีโปรแกรม AI เช่น Claude ใช้อยู่ ปิดโปรแกรมแล้วเปิดตัวติดตั้งนี้อีกครั้ง
 en.About=Subtitle editor
 th.About=โปรแกรมแก้ไขซับ
 
@@ -212,13 +212,44 @@ begin
   if Boxes <> 0 then UnhookWindowsHookEx(Boxes);
 end;
 
-{ A program that runs cannot be opened for writing. }
-function IsOpen(): Boolean;
+{ --- Whether KaniSub runs --- }
+
+function OpenEvent(Rights: Longword; Inherits: Boolean; Name: String): Longword;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(Event: Longword): Boolean;
+  external 'SetEvent@kernel32.dll stdcall';
+function CloseHandle(Handle: Longword): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+{ What AI programs start of KaniSub shows no window, has nothing to save and
+  waits for this: see crates/kanisub/src/windows/programs.rs. True if one was
+  there. }
+function EndsForAI(Exe: String): Boolean;
 var
-  Exe: String;
+  Event: Longword;
+  At: Integer;
+begin
+  StringChangeEx(Exe, '\', '/', True);
+  { Lowercase has its own ways with letters that are not English, and those do
+    not reach Windows as they are either. }
+  for At := 1 to Length(Exe) do
+    if (Ord(Exe[At]) >= 65) and (Ord(Exe[At]) <= 90) then
+      Exe[At] := Chr(Ord(Exe[At]) + 32)
+    else if Ord(Exe[At]) > 126 then
+      Exe[At] := '_';
+  { EVENT_MODIFY_STATE }
+  Event := OpenEvent(2, False, 'Local\KaniSub-mcp-ends-' + Copy(Exe, Length(Exe) - 199, 200));
+  Result := Event <> 0;
+  if Result then begin
+    SetEvent(Event);
+    CloseHandle(Event);
+  end;
+end;
+
+{ A program that runs cannot be opened for writing. }
+function IsInUse(Exe: String): Boolean;
 begin
   Result := False;
-  Exe := ExpandConstant('{app}\KaniSub.exe');
   if FileExists(Exe) then
     try
       TFileStream.Create(Exe, fmOpenReadWrite or fmShareExclusive).Free;
@@ -227,10 +258,25 @@ begin
     end;
 end;
 
+function IsOpen(Exe: String): Boolean;
+var
+  Tries: Integer;
+begin
+  Result := IsInUse(Exe);
+  if Result and EndsForAI(Exe) then
+    for Tries := 1 to 20 do begin
+      Sleep(100);
+      Result := IsInUse(Exe);
+      if not Result then Exit;
+    end;
+end;
+
+{ --- }
+
 { Asks until KaniSub is closed; never closes it. }
 function IsClosed(): Boolean;
 begin
-  while IsOpen() do
+  while IsOpen(ExpandConstant('{app}\KaniSub.exe')) do
     { With its own words on the buttons: a plain box has those of Windows. }
     if SuppressibleTaskDialogMsgBox(CustomMessage('Open'), CustomMessage('OpenHow'), mbInformation,
       MB_RETRYCANCEL, [CustomMessage('Again'), SetupMessage(msgButtonCancel)], 0, IDCANCEL) = IDCANCEL then begin

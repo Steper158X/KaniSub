@@ -132,7 +132,7 @@ A file of 20,000 lines in the translation view, on a desktop that is not shown, 
 | Scroll, longest | 19.50 | 17.95 | 14.74 |
 
 - **A program at work cannot be told from one that is not**: reading and checking happen in its own thread.
-- **Proposals on the screen cost 0.5 to 1 ms for each frame.** Looking them up only once for each key, and leaving out the mark in the rows or the box above them, each changed less than the runs differ among themselves. So it is most likely all that is drawn together.
+- **Proposals on the screen cost 0.5 to 1 ms for each frame.** Leaving out one part after the other showed where most of it goes: the small sign “AI” in each row, 0.5 ms (typing 7.6 to 6.9, scrolling 5.7 to 5.2). It is not its frame but its text: one more text in each of about 25 rows to lay out and paint. The italics, the color and the box above the translation cost less than the runs differ among themselves. It stays as it is: the sign tells a proposal from a translation without color, and a frame has 16 ms.
 - **Answers**: 200 lines are read in 7 ms (43 at most). 2,000 proposals take 2.0 s, nearly all of it for measuring with libass whether they fit into the picture; the same ones again take 0.03 s.
 
 ### Getting subtitles out of MKV

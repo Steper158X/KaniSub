@@ -24,6 +24,8 @@ fn main() -> impl std::process::Termination {
     // An AI program started this to reach the KaniSub that is open.
     let mut words = std::env::args_os().skip(1);
     if words.next().is_some_and(|word| word == kanisub_ui::mcp::WORD) && words.next().is_none() {
+        #[cfg(windows)]
+        host::programs::end_when_told();
         kanisub_ui::mcp::Bridge::new(host::programs::find).run(std::io::stdin().lock(), std::io::stdout().lock());
         std::process::exit(0);
     }

@@ -37,7 +37,7 @@ use windows::{
                 ConnectNamedPipe, CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
                 PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
             },
-            Threading::{GetCurrentProcess, OpenProcessToken},
+            Threading::{CreateEventW, GetCurrentProcess, INFINITE, OpenProcessToken, WaitForSingleObject},
         },
     },
     core::{HSTRING, PWSTR},
@@ -209,6 +209,35 @@ fn listen_at(name: &str, meet: Meet) -> io::Result<Closer> {
             log::warn!("AI programs are still connected: {error}");
         }
     }))
+}
+
+/// Ends this program when the installer says so. An AI program starts it and
+/// keeps it for as long as it runs itself, and Windows replaces and deletes no
+/// program that runs. Nobody could see what has to be closed: there is no
+/// window. `tools/win/setup.iss` makes the same name.
+pub fn end_when_told() {
+    let Ok(exe) = std::env::current_exe() else { return };
+    // In English letters only, a sign for each unit of UTF-16 as there, and no
+    // longer than the name of an event may be.
+    let sign = |unit| match u8::try_from(unit).map(|byte| byte.to_ascii_lowercase()) {
+        Ok(b'\\') => '/',
+        Ok(byte) if byte <= 126 => char::from(byte),
+        _ => '_',
+    };
+    let exe: Vec<char> = exe.to_string_lossy().encode_utf16().map(sign).collect();
+    let last: String = exe[exe.len().saturating_sub(200)..].iter().collect();
+    let name = HSTRING::from(format!("Local\\KaniSub-mcp-ends-{last}"));
+    let _ = thread::Builder::new().name("end".into()).spawn(move || {
+        // SAFETY: one event for all that run from this file, which closes with
+        // the last of them.
+        let told = unsafe {
+            let Ok(event) = CreateEventW(None, true, false, &name) else { return };
+            WaitForSingleObject(event, INFINITE)
+        };
+        if told.0 == 0 {
+            process::exit(0);
+        }
+    });
 }
 
 /// Looks which windows of KaniSub let programs in, and goes to those that are

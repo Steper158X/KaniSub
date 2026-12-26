@@ -62,6 +62,10 @@ With the portable zip: close KaniSub, extract the new version beside the old one
 folder data from the old folder into the new one before you open it. When all is well, delete
 the old folder.
 
+If Windows says that KaniSub.exe is still open, although you see no window of it: an AI program
+such as Claude is using it. Close that program, then try again. The installer does that part by
+itself; after it, open the AI program again to have the tools of KaniSub there.
+
 
 To remove it
 
