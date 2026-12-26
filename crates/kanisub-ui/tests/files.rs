@@ -148,8 +148,14 @@ fn nothing_replaces_unsaved_changes_without_asking() {
     asks(&mut app, "open");
     app.drop_files("CPS", vec![uri(&second)]).unwrap();
     asks(&mut app, "drop");
-    let recent = second.to_str().unwrap().to_owned();
-    choose(&mut app, &["File", "Recent Files", &recent]);
+    // The middle of a long path is left out, and the folder of temporary files
+    // is deep on some machines.
+    let choose_recent = |app: &mut Headless| {
+        choose(app, &["File", "Recent Files"]);
+        let shown = app.screen().texts().into_iter().rfind(|text| text.ends_with("second.srt")).unwrap().to_string();
+        app.press(&shown).unwrap();
+    };
+    choose_recent(&mut app);
     asks(&mut app, "recent");
     choose(&mut app, &["File", "Reopen with Another Charset…"]);
     asks(&mut app, "reopen");
@@ -160,7 +166,8 @@ fn nothing_replaces_unsaved_changes_without_asking() {
     assert!(!app.quit());
 
     // Let go of, they are gone and the file is as it was.
-    choose(&mut app, &["File", "Recent Files", &recent, "Do Not Save"]);
+    choose_recent(&mut app);
+    app.press("Do Not Save").unwrap();
     app.wait_for("Opened second.srt, lines: 2").unwrap();
     assert_eq!(std::fs::read_to_string(&first).unwrap(), THAI);
 
