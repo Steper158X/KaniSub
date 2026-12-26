@@ -47,7 +47,7 @@ It takes about 0.15 milliseconds per line. A smaller picture is not much faster,
 - **Grid**: a warning triangle and the words "Too wide" at the right of the row, so it can be seen without telling colors apart. Screen readers say "wider than the picture". In the translation view it is in the column of the translation.
 - **Edit box and translation view**: a button of the same kind beside the number of characters. Press it to break that line. While you type, the mark stays until the new answer is known, so it does not flicker.
 - **Menus**: Subtitle > Too-Wide Lines, and the right-click menu of the grid. They are in a submenu because the Subtitle menu had become too long for a low window.
-- **Keys**: `F4` goes to the next line that is too wide, `Ctrl+Shift+Enter` breaks the selected lines. Aegisub's defaults use neither, and both work while typing.
+- **Keys**: `F4` goes to the next line that is too wide, `Ctrl+Shift+Enter` breaks the selected lines. Both work while typing.
 - **Can be turned off**: Preferences > "Mark lines that are wider than the picture". It is on at first.
 - **Without a video**: the script resolution is used.
 - **Web**: there is no libass yet, so there is no warning and the commands cannot be pressed.
@@ -93,7 +93,7 @@ Nearly all that are wrong are foreign names written in Thai letters. **The limit
 - Answers are remembered by text, style, margins and effect. Equal lines are measured only once, and editing a line measures only that line again. It starts over for the whole file when styles, fonts or the resolution change.
 - The measurements are in [performance.md](../performance.md).
 
-## Seen in Aegisub 3.5.1
+## Checked in Aegisub
 
 `python tools/bench/compare_widths.py <private copy>/aegisub.exe <empty folder>` lets KaniSub break and save with the keyboard, then lets Aegisub draw every line: of 8 lines, 7 were too wide before and **0 after**. The line that fitted already did not change.
 

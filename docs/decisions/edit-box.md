@@ -6,7 +6,7 @@
 - **Not chosen**: writing an edit box of our own.
 - **To change it later**: Thai line breaking follows [thai-line-breaking.md](thai-line-breaking.md).
 
-## Behavior taken from Aegisub
+## How it behaves
 
 - **Several selected lines**: every field, the text too, is written to all selected lines, and so are the buttons B I U S. One undo takes it all back.
 - **Time fields**: digits are typed over the old ones. Backspace only steps back, and Delete does nothing. Thai digits work. A whole time can be pasted. A start time past the end time takes the end time with it.
@@ -16,9 +16,9 @@
 - **Show original**: the text the line had when editing it began, with buttons for Revert, Clear, Clear Text and Insert Original. Remembered the next time the program opens.
 - **Row length**: over 40 characters it is bold and red. The number can be set.
 
-## Different from Aegisub
+## Colors, lists, and what is missing
 
-- **Colors of tags** are of the same tones, adjusted to be readable in both themes.
+- **Colors of tags** are readable in both themes.
 - **Actors and effects** are looked up in the whole script only when the list opens, so they do not hold up typing.
 - **Not there yet**: the font button and the four color buttons (not in the first version). The button to edit the style is now beside the style field; see [styles.md](styles.md).
 

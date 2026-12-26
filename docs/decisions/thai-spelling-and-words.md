@@ -8,5 +8,5 @@
 - **Paid for with**: about 33 % of words with one wrong character are found, down from about 60 %, because the rest can be split into other real words or cannot be told from names. When one is found, the right word is among the suggestions in 85 %. Here a wrong warning counts as worse than a missed one.
 - **Japanese and Western names written in Thai** can still be marked. In a small set we wrote ourselves, 30 sentences with nothing but names, 5 were marked. The user can select the whole name and add it to the dictionary.
 - **ํ + า** (also with a tone mark between them) count as ำ, because they look the same. A word with a tag in the middle counts as right if it is right when joined.
-- **Different from Aegisub**: Thai and English can be checked in the same line, one user dictionary serves all languages, and words in letters without a dictionary are not marked.
+- **Both languages at once**: Thai and English can be checked in the same line, one user dictionary serves all languages, and words in letters without a dictionary are not marked.
 - **To change it later**: make `crates/kanisub-core/data/thai.fst` again as in `data/README.md` in that folder, or change the weights in `thai.rs`.

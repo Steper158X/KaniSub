@@ -19,12 +19,12 @@ Error messages that come from Windows or FFmpeg are shown as they are, not trans
 
 ## Writing rules
 
-- **Names** in English, that is commands, menus, buttons and dialog titles, use Title Case like Aegisub: `Save Subtitles as…`. Small words such as `a`, `the`, `of`, `to`, `with` are in lower case unless they come first.
+- **Names** in English, that is commands, menus, buttons and dialog titles, use Title Case: `Save Subtitles as…`. Small words such as `a`, `the`, `of`, `to`, `with` are in lower case unless they come first.
 - **Everything else** in English, that is labels, checkboxes, choices, tooltips and messages, has a capital only on the first word and on proper names: `Show the toolbar`. If a checkbox is also a command in a menu, it has the same name as in the menu.
 - **`…`** ends a command that still asks something before it acts, such as opening a dialog or choosing a file, the same in every language. Do not use `...`, and do not use it in dialog titles or in messages saying that something is going on.
 - **Spelling** in English is American, by the en_US dictionary that comes with the program.
 - A command has one name everywhere: menus, tooltips, the list of hotkeys and the preferences. The list of hotkeys puts the name of the menu in front when the name alone is too short: `Sort All Lines › Start Time`
-- Names that Aegisub users will look for are Aegisub's.
+- Tools keep the names subtitle makers already know, such as Timing Post-Processor.
 
 ## Words used in Thai
 
@@ -45,6 +45,6 @@ Aegisub's `po/th.po` was used as a source of terms. No sentences were copied. On
 | charset | ชุดอักขระ | As in `th.po` |
 | character | อักขระ | When counting. "ตัวอักษร" is for their looks and size |
 | hotkey | ปุ่มลัด | As in `th.po` |
-| lead-in, lead-out | เผื่อเวลาต้นบรรทัด, ท้ายบรรทัด | The English word is in brackets for Aegisub users |
+| lead-in, lead-out | เผื่อเวลาต้นบรรทัด, ท้ายบรรทัด | The English word is in brackets for people who know it |
 | preferences | การตั้งค่า | As in `th.po` |
 | script properties | คุณสมบัติสคริปต์ | As in `th.po` |

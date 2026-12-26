@@ -28,7 +28,7 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 - Translation view with the original beside the translation
 - Recovery copies of unsaved work
 - Light and dark theme, menus in Thai and English
-- Aegisub's hotkeys, which can be changed or copied from your Aegisub
+- Familiar hotkeys, which can be changed or copied from Aegisub
 
 **Not there yet**: Lua scripts and karaoke templates, changing the resolution of a script, MicroDVD, TTXT and EBU STL. The [README](README.md#what-it-does-not-do-yet) has the whole list.
 
@@ -62,6 +62,6 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 - มุมมองแปล ต้นฉบับอยู่ข้างคำแปล
 - สำเนากู้คืนของงานที่ยังไม่บันทึก
 - ธีมสว่างและมืด เมนูภาษาไทยและอังกฤษ
-- ปุ่มลัดแบบ Aegisub เปลี่ยนเองหรือคัดลอกจาก Aegisub ของคุณได้
+- ปุ่มลัดที่คุ้นมือ เปลี่ยนเองหรือคัดลอกจาก Aegisub ได้
 
 **ยังไม่มี**: สคริปต์ Lua และเทมเพลตคาราโอเกะ การเปลี่ยนความละเอียดของซับทั้งไฟล์ MicroDVD, TTXT และ EBU STL รายการทั้งหมดอยู่ใน [README](README.th.md#ยังทำอะไรไม่ได้)

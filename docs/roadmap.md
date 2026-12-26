@@ -10,37 +10,39 @@ Version 0.1.0 can already be used for translating, timing, karaoke and the tools
 4. Work that affects speed comes with measurements as in [performance.md](performance.md)
 5. New dependencies meet the rules in [licensing.md](licensing.md), and ported code has all its notices
 
+Where a task names a **source to port from**, the paths are in the [source of Aegisub](https://github.com/TypesettingTools/Aegisub) at commit `b8896988`. Porting from it is allowed when the notices come along.
+
 ## Desktop
 
 ### T-2 Resampling and matrices
 
 - **Scope**: change the resolution of a whole file, and warn about HDR
-- **See in Aegisub**: `src/resolution_resampler.cpp`, `libaegisub/common/ycbcr.cpp`
-- **Done when**: the results match Aegisub's on the sample files
+- **Source to port from**: `src/resolution_resampler.cpp`, `libaegisub/common/ycbcr.cpp`
+- **Done when**: the sample files come out as Aegisub converts them
 
 ### T-5 Lua automation
 
-- **Scope**: compare `mlua` with `omnilua` using real scripts, then make Aegisub's API
-- **See in Aegisub**: `src/auto4_lua.cpp`, `src/auto4_lua_assfile.cpp`, `src/auto4_lua_dialog.cpp`, `automation/include/`
+- **Scope**: compare `mlua` with `omnilua` using real scripts, then offer the API that scripts for Aegisub use
+- **Source to port from**: `src/auto4_lua.cpp`, `src/auto4_lua_assfile.cpp`, `src/auto4_lua_dialog.cpp`, `automation/include/`
 - **Done when**: the scripts that come with Aegisub give the same results; a script that hangs can be canceled
 
 ### T-6 The other file formats, and filters
 
 - **Scope**: MicroDVD, TTXT, EBU STL, changing the fps
-- **See in Aegisub**: `src/subtitle_format_microdvd.cpp`, `src/subtitle_format_ttxt.cpp`, `src/subtitle_format_ebu3264.cpp`, `src/export_framerate.cpp`
+- **Source to port from**: `src/subtitle_format_microdvd.cpp`, `src/subtitle_format_ttxt.cpp`, `src/subtitle_format_ebu3264.cpp`, `src/export_framerate.cpp`
 - **Done when**: the sample files come back the same after a round trip
 
 ### T-7 Changing colors, and a thesaurus
 
 - **Scope**: changing colors one by one, a Thai and English thesaurus
-- **See in Aegisub**: `src/preferences.cpp`, `libaegisub/common/thesaurus.cpp`
+- **Source to port from**: `src/preferences.cpp`, `libaegisub/common/thesaurus.cpp`
 - **Done when**: changed colors meet the rule for being readable, or there is a warning
 
 ### T-8 The other commands
 
-- **Scope**: picking a color and a font for the selected text, saving and copying a picture from the video, saving the audio of a line, saving keyframes and timecodes, the aspect ratio, a styling assistant
-- **See in Aegisub**: `src/command/edit.cpp`, `src/command/video.cpp`, `src/command/audio.cpp`, `src/dialog_styling_assistant.cpp`
-- **Done when**: every command in [features.md](aegisub/features.md) that is not skipped is there
+- **Scope**: picking a color and a font for the selected text, saving and copying a picture from the video, saving the audio of a line, saving keyframes and timecodes, the aspect ratio and an overscan mask, a styling assistant, hints for the values of tags, exporting with filters, recent video, audio, keyframe and timecode files, a manual on `F1`, a log, checking for a new version
+- **Source to port from**: `src/command/edit.cpp`, `src/command/video.cpp`, `src/command/audio.cpp`, `src/dialog_styling_assistant.cpp`
+- **Done when**: each of these is there, or a [note](decisions/README.md) says why not
 
 ### macOS
 
@@ -52,29 +54,24 @@ Version 0.1.0 can already be used for translating, timing, karaoke and the tools
 ### W-1 Open the app on the web
 
 - **Scope**: `kanisub-web` with `Files`, `Store` (OPFS), `Jobs`; subtitles can be edited without media
-- **See in Aegisub**: nothing
 - **Done when**: opening, editing and saving work in Chrome, Firefox and Safari; no extra OS windows; typing ≤ 4 ms
 
 ### W-2 Audio on the web
 
 - **Scope**: Symphonia, waveform peaks in a Worker, sound output
-- **See in Aegisub**: nothing
 - **Done when**: 2 hours of audio do not freeze the page for more than 50 ms
 
 ### W-3 Video on the web
 
 - **Scope**: splitting MKV and MP4, WebCodecs, exact frames, saying which codecs cannot be played
-- **See in Aegisub**: nothing
 - **Done when**: frame numbers match the desktop's in files with constant and with variable frame rates and with B-frames, such as those `tools/bench/compare_video.py` checks
 
 ### W-4 Drawing subtitles on the web
 
 - **Scope**: libass as WASM in a separate file, fonts added by the user
-- **See in Aegisub**: nothing
 - **Done when**: the picture matches the desktop's with the same fonts; the way to build it and the source are there, as the LGPL asks
 
 ### W-5 Hotkeys on the web
 
 - **Scope**: a set of keys in place of those the browser keeps for itself
-- **See in Aegisub**: nothing
 - **Done when**: every command of the first version can be reached without clashing with the browser

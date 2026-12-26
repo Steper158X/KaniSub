@@ -4,13 +4,13 @@ nsh 0.11.0, Rust 1.100.1, measured on 25 December 2026
 
 ## The answer
 
-- **nsh is fast enough to go on with.** Everything in the table below is faster than Aegisub with 100,000 lines.
+- **nsh is fast enough to go on with**, also with 100,000 lines. The numbers are below.
 - **The target on Windows is Win32/Direct2D**, which is nsh's default. GPUI is not used, because it draws Thai wrong.
 - **One set of interface code works on both Windows and the web.** What has to be written separately is files and showing video.
 
 What does not pass yet, or is not known yet:
 
-- Scrolling the grid by a whole page takes 4.9 ms, over the limit of 4 ms (Aegisub 9.7 ms). Turning the wheel takes 2.7 ms.
+- Scrolling the grid by a whole page takes 4.9 ms, over the limit of 4 ms. Turning the wheel takes 2.7 ms.
 - The frame rate on a real screen has not been measured, because the monitor was off the whole time.
 
 ## Our limits with 100,000 lines
@@ -36,33 +36,32 @@ The choices for getting below 4 ms:
 
 ## The numbers side by side
 
-In ms. The middle value of the medians of all runs, with the range of the medians in brackets. A file of 100,000 lines. Aegisub's are from [performance.md](performance.md).
+In ms. The middle value of the medians of all runs, with the range of the medians in brackets. A file of 100,000 lines. More are in [performance.md](performance.md).
 
-| Work | Aegisub | Win32 (5 runs) | GPUI (3 runs) | Web (2–3 runs) | Goal |
-|---|---:|---:|---:|---:|---:|
-| Start the program with the file | 856* | 350 (336–443) | 387 (384–403) | 550** | ≤ 400 |
-| Start after the exe is driven out of the cache | 956* | 338 (328–364) | - | - | ≤ 600 |
-| Open the file | 356 | 88 (74–105) | 75 (72–82) | - | ≤ 150 |
-| Save (3 runs) | 89.9 | 37 (35–37) | - | - | ≤ 60 |
-| Split lines by karaoke, whole file (1 run) | - | 264 | - | - | no freeze |
-| Duplicate every other line (1 run) | - | 93 | - | - | no freeze |
-| Scroll one page | 9.70 | 4.86 (4.70–5.44) | 6.69 (6.55–6.83) | 10.2 (9.9–10.3) | ≤ 4 |
-| Wheel, 3 rows | - | 2.65 (2.53–2.66) | 3.59 (3.44–3.81) | 5.2 (5.1–5.2) | ≤ 4 |
-| Type | 10.1 | 3.82 (3.77–4.11) | 4.29 (3.85–4.36) | 5.2 (5.1–5.3) | ≤ 4 |
-| Undo typing | 86.2 | 3.60 (3.56–4.68) | - | - | ≤ 8 |
-| Next line | 13.6 | 5.89 (5.78–6.57) | 9.12 (9.10–9.43) | 9.2 (8.9–9.2) | ≤ 8 |
-| Select every line | - | 3.93 (3.86–4.24) | - | - | - |
-| Shift the times of every line | 42.4 | 6.58 (6.12–7.61) | 11.1 (10.4–12.0) | 10.5 | ≤ 35 |
-| Undo the shift | 79.4 | 5.77 (5.55–6.04) | - | - | ≤ 8 |
-| Drag a marker on the waveform | - | 3.95 (3.69–3.96) | 8.25 (7.50–9.03) | 5.6 (5.5–5.6) | - |
-| One 1920×1080 picture | - | 3.52 (3.35–4.24) | 3.62*** | see the section on the web | - |
-| Program size | - | 39.5 MB | 52.4 MB | 6.5 MB (Brotli 2.0) | - |
+| Work | Win32 (5 runs) | GPUI (3 runs) | Web (2–3 runs) | Goal |
+|---|---:|---:|---:|---:|
+| Start the program with the file | 350 (336–443) | 387 (384–403) | 550* | ≤ 400 |
+| Start after the exe is driven out of the cache | 338 (328–364) | - | - | ≤ 600 |
+| Open the file | 88 (74–105) | 75 (72–82) | - | ≤ 150 |
+| Save (3 runs) | 37 (35–37) | - | - | ≤ 60 |
+| Split lines by karaoke, whole file (1 run) | 264 | - | - | no freeze |
+| Duplicate every other line (1 run) | 93 | - | - | no freeze |
+| Scroll one page | 4.86 (4.70–5.44) | 6.69 (6.55–6.83) | 10.2 (9.9–10.3) | ≤ 4 |
+| Wheel, 3 rows | 2.65 (2.53–2.66) | 3.59 (3.44–3.81) | 5.2 (5.1–5.2) | ≤ 4 |
+| Type | 3.82 (3.77–4.11) | 4.29 (3.85–4.36) | 5.2 (5.1–5.3) | ≤ 4 |
+| Undo typing | 3.60 (3.56–4.68) | - | - | ≤ 8 |
+| Next line | 5.89 (5.78–6.57) | 9.12 (9.10–9.43) | 9.2 (8.9–9.2) | ≤ 8 |
+| Select every line | 3.93 (3.86–4.24) | - | - | - |
+| Shift the times of every line | 6.58 (6.12–7.61) | 11.1 (10.4–12.0) | 10.5 | ≤ 35 |
+| Undo the shift | 5.77 (5.55–6.04) | - | - | ≤ 8 |
+| Drag a marker on the waveform | 3.95 (3.69–3.96) | 8.25 (7.50–9.03) | 5.6 (5.5–5.6) | - |
+| One 1920×1080 picture | 3.52 (3.35–4.24) | 3.62** | see the section on the web | - |
+| Program size | 39.5 MB | 52.4 MB | 6.5 MB (Brotli 2.0) | - |
 
 Saving, splitting and duplicating run off the interface thread. The longest time the interface did not answer was 16.5, 20.6 and 18.6 ms in that order. The first save, which also keeps a copy of the old file, took 35–38 ms.
 
-\* Aegisub was timed without opening a file, while KaniSub's time includes opening 100,000 lines
-\** From starting to load the page from the same computer, without real network time
-\*** GPUI's p95 jumps to 481 ms with the monitor off, so nothing can be concluded about smoothness
+\* From starting to load the page from the same computer, without real network time
+\** GPUI's p95 jumps to 481 ms with the monitor off, so nothing can be concluded about smoothness
 
 The slowest parts on Win32 (100,000 lines):
 
@@ -82,7 +81,7 @@ Core without the interface (`cargo bench -p kanisub-core --bench core`, 100,000 
 ## How it was measured
 
 - Computer: Ryzen 9 5900X, RAM 32 GB, RTX 3080 Ti, monitor 1920×1080 60 Hz, Windows 11 Pro 26300, without admin rights
-- Release builds, one at a time, with the files from `tools/bench/gen_samples.py` that Aegisub was measured with
+- Release builds, one at a time, with the files from `tools/bench/gen_samples.py`
 - **Times** count from giving the change until the picture with the result is painted, without the keyboard, the compositor and the monitor. Each run repeats it 30–200 times (opening a file 7 times)
 - The measuring tool waits until more than 88 % of the CPU is free before it starts, and warns if it cannot. Some of the runs that start the program and open a file with 100,000 lines began with 23–28 % of the CPU in use
 - GPUI does not paint at all when the monitor is off, so it was asked to paint every 2 ms (`--repaint`). GPUI's values can therefore be up to 2 ms too slow, which is close to many of the differences. The main reason for not choosing GPUI is therefore Thai, not speed
@@ -121,7 +120,7 @@ Gaps found in nsh:
 
 ### Waveform
 
-**Works.** On Windows we draw the pixels ourselves into a Direct2D bitmap. The markers and the play line are nsh views on top of it, so dragging a marker does not draw the waveform again. The measurements are in [performance.md](performance.md#kanisub-with-2-hours-of-audio).
+**Works.** On Windows we draw the pixels ourselves into a Direct2D bitmap. The markers and the play line are nsh views on top of it, so dragging a marker does not draw the waveform again. The measurements are in [performance.md](performance.md#long-audio-2-hours).
 
 - `on_touch` is the left button only. Dragging with the right button has to be put together from `on_context_menu`, `on_mouse_move` and `on_mouse_up`, and mouse movement is no longer received once it leaves the panel
 - A picture sent with `redraw()` reaches the screen one frame before everything else. Sent as a property of the component, it appears together with the rest, and going to the next line is 2–3 ms faster

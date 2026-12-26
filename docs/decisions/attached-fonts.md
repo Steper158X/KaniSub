@@ -19,7 +19,7 @@
 ## Saving to a folder
 
 - **File names come from strangers**: `/ \ : * ? " < > |`, control characters and characters that reverse the direction of text become `_`; dots and spaces at the end are cut; `_` goes in front of device names such as `CON`; and the length is limited. So a name can never lead out of the chosen folder. Equal names get a number at the end.
-- **Different from Aegisub**: Aegisub does not save files with unsafe names. KaniSub saves them under the corrected name, because the user still gets the font.
+- **A file with an unsafe name is saved under the corrected name**, not skipped, because the user still gets the font.
 - **Files that exist already**: left alone if the content is the same. If it differs, KaniSub asks first, and the main button leaves them as they are.
 - What is in an attachment is **never run and never installed**, in any case.
 

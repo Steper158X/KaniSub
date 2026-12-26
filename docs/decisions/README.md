@@ -32,7 +32,7 @@ Why KaniSub is as it is: what was chosen, what was not, and what would change it
 
 | Note | |
 |---|---|
-| [The subtitle grid](grid.md) | The list of lines: columns, colors, selecting as in Aegisub |
+| [The subtitle grid](grid.md) | The list of lines: columns, colors, selecting |
 | [Row height of the grid](grid-row-height.md) | Why a row is 1.7 times as high as its letters |
 | [The grid and screen readers](grid-accessibility.md) | Why screen readers get one control and not every cell |
 | [The edit box](edit-box.md) | The text and the other fields of a line, and what Backspace deletes in Thai |
@@ -60,7 +60,7 @@ Why KaniSub is as it is: what was chosen, what was not, and what would change it
 | [Decoding audio right to the sample](audio-decoding.md) | Decoding to the exact sample: which formats Symphonia and which FFmpeg reads |
 | [Reading the waveform and the spectrum in the background](waveform-and-spectrum.md) | Reading a sound in the background, and the cache on disk |
 | [The audio display](audio-display.md) | How waveform, spectrum and marks are drawn, and their colors |
-| [Timing on the audio display](audio-timing.md) | Timing lines with the mouse and the keys, as in Aegisub |
+| [Timing on the audio display](audio-timing.md) | Timing lines with the mouse and the keys |
 | [Playing audio, and the clock](playback.md) | Playing, and the clock that the video follows |
 | [Karaoke](karaoke.md) | Splitting and timing syllables, also Thai and Japanese, and the Kanji Timer |
 

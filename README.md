@@ -39,7 +39,7 @@ KaniSub has no digital signature yet, so Windows warns when you open it for the 
 - **Fonts**: uses those attached to a video, and collects the ones a script needs.
 - **Recovery**: a copy of unsaved work is written within a minute, and offered after a crash.
 
-The hotkeys start out as Aegisub's. You can change them, or copy your own from Aegisub, in Tools > Preferences.
+The layout and the hotkeys are familiar if you have made subtitles before. You can change the hotkeys, or copy your own from Aegisub, in Tools > Preferences.
 
 ## What it does not do yet
 
@@ -51,19 +51,9 @@ The hotkeys start out as Aegisub's. You can change them, or copy your own from A
 - A styling assistant and a thesaurus
 - Video and sound in a browser. The web version can only be built from the source so far, and edits subtitles alone.
 
-## Beside Aegisub
+## How fast it is
 
-Both programs were measured on the same computer with the same files. It is one computer, so take this as a hint, not a promise.
-
-| | Aegisub 3.5.1 | KaniSub |
-|---|---:|---:|
-| Start the program | 856 ms (15 times) | 472 ms (6 times) |
-| Open 100,000 lines | 357 ms (5 times) | 77 ms (42 times) |
-| Shift the times of 100,000 lines | 42 ms (5 times) | 12 ms (80 times) |
-| Two hours of FLAC, until the sound is seen | 4.27 s (once) | 0.41 s (7 times) |
-| Jump far in a 1080p video | 166 ms (20 times) | 60 ms (100 times) |
-
-The values are medians; those that say "once" were measured a single time. The computer has a Ryzen 9 5900X, an RTX 3080 Ti and 32 GB of memory, with Windows 11 and other programs running. The video is H.264 with a keyframe every ten seconds. The two times for media count from starting the program or from the command until it is drawn. How all this was measured, and where KaniSub misses its own goals, is in [docs/performance.md](docs/performance.md).
+KaniSub starts in 0.47 seconds, opens a file of 100,000 lines in 77 ms, shows the waveform of a two-hour FLAC 0.41 seconds after the start, and jumps far in a 1080p video in 60 ms. These are medians from one computer (Ryzen 9 5900X, RTX 3080 Ti, 32 GB of memory, Windows 11, other programs running), so take them as a hint, not a promise. [docs/performance.md](docs/performance.md) says how they were measured, and where KaniSub misses its own goals.
 
 ## Build it on Windows
 
@@ -86,7 +76,7 @@ Everybody is welcome, in English or Thai. [CONTRIBUTING.md](CONTRIBUTING.md) say
 - [CHANGELOG.md](CHANGELOG.md): what is new in each version
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to report a fault and send a change
 - [SECURITY.md](SECURITY.md): how to report a security problem in private
-- [docs](docs): studies, measurements and decisions
+- [docs](docs): measurements, decisions, and how the code is laid out
 
 ## License
 

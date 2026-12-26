@@ -1,6 +1,6 @@
 # Subtitles in MKV
 
-- **Chosen**: a Matroska reader of our own (`kanisub-core/src/matroska.rs`), written from RFC 9559 and RFC 8794, without code from Aegisub or a ready-made crate.
+- **Chosen**: a Matroska reader of our own (`kanisub-core/src/matroska.rs`), written from RFC 9559 and RFC 8794, not from the code of another program and without a ready-made crate.
 
 ## Reasons
 

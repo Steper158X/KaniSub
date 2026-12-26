@@ -6,15 +6,15 @@
 - **Storages are kept with the settings** (`style_storages`), so that they work the same on the web. Aegisub's files are read only when the user asks and are never written over. A single storage can be opened or saved as `.sty`.
 - **Several styles at once**: ordering, deleting, copying and pasting work on all selected styles. Rows that are not edited keep their text in the file.
 
-## Different from Aegisub on purpose
+## Choices
 
-| Matter | Aegisub | KaniSub | Reason |
-|---|---|---|---|
-| Renaming a style that lines use | Asks after OK | A checkbox under the name that gives the number of lines, ticked at first | You see the effect before pressing, and are not asked again |
-| Deleting or sorting the styles of the script | Asks first | Does it | It can be undone. In a storage it cannot, so there it still asks |
-| Copying over a name that exists | Asks for each name | Asks once: replace, keep the old ones, or cancel | Copying many styles does not need many answers |
-| The storage used last | Written into the script | Read from the script but not written | Looking at the panel must not change the file |
-| Fonts in the list | The name only | A sample in Thai and English beside the name | You see which fonts have Thai letters |
+| Matter | What KaniSub does | Reason |
+|---|---|---|
+| Renaming a style that lines use | A checkbox under the name that gives the number of lines, ticked at first | You see the effect before pressing, and are not asked again |
+| Deleting or sorting the styles of the script | Done without asking | It can be undone. In a storage it cannot, so there it still asks |
+| Copying over a name that exists | Asks once: replace, keep the old ones, or cancel | Copying many styles does not need many answers |
+| The storage used last | Read from the script but not written | Looking at the panel must not change the file |
+| Fonts in the list | A sample in Thai and English beside the name | You see which fonts have Thai letters |
 
 ## Not there yet
 

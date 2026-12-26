@@ -61,6 +61,16 @@ Reading the source to understand what it does and then writing your own does not
 - The name Aegisub in the name of the program or in its short description. Elsewhere it may be used to state facts, such as "opens files from Aegisub" or measurements with how they were made, as long as it is said that KaniSub is not connected with that project.
 - Logos, icons and pictures in `src/bitmaps/`
 
+### Translations
+
+`po/th.po` may be used: its header puts it under the license of Aegisub, which is BSD-3-Clause. Whoever takes texts from it has to
+
+- keep the copyright line, and name the translators as the header does (`Language-Team: Jibrill`)
+- include the text of BSD-3-Clause in `THIRD-PARTY-NOTICES`
+- leave out the texts of the installer, because some say that the program is under GPLv2
+
+Many files of other languages have no license line, and the headers of `el` and `ru` still say `PACKAGE`. Ask the project before using those. It is better to take a translation as a source of terms and to write the texts anew, because the interface and the sentences differ.
+
 ## Aegisub's dependencies, and what KaniSub uses instead
 
 Versions are from `subprojects/*.wrap` and `meson.build`. Licenses were read in the license files of the original projects, except in rows marked †, whose license files have not been opened and read yet.

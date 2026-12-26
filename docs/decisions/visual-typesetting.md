@@ -1,8 +1,8 @@
 # The tools on the picture
 
-Place, drag, rotate, scale and clip subtitles with the mouse or the keyboard on the video, writing the same tags as Aegisub.
+Place, drag, rotate, scale and clip subtitles with the mouse or the keyboard on the video. The result is written as tags into the line.
 
-- **The part that computes** is in `kanisub-core` (`visual/`) and does not know the screen. It gets the document, the selection, the frame and the place of the picture, and answers what the text will be. Ported from `src/visual_tool*.cpp`, `spline*.cpp` (ISC), keeping the 32-bit `float` and the order of the multiplications, so the last digits in the tags agree.
+- **The part that computes** is in `kanisub-core` (`visual/`) and does not know the screen. It gets the document, the selection, the frame and the place of the picture, and answers what the text will be. Ported from Aegisub's `src/visual_tool*.cpp`, `spline*.cpp` (ISC), keeping the 32-bit `float` and the order of the multiplications, so the last digits in the tags agree.
 - **The part that shows** is in `kanisub-ui` (`video/visual/`): the toolbar, the mouse and keys, and drawing the handles.
 - **Coordinates** are converted in one place (`Frame`), from the real pixels of the panel to script coordinates. It works when zoomed, when the picture is moved, when the script resolution does not match the video, and when pixels are not square.
 
@@ -15,7 +15,7 @@ Place, drag, rotate, scale and clip subtitles with the mouse or the keyboard on 
 
 ## Keyboard
 
-The keys `A S D F G H J` choose a tool like in Aegisub. The arrow keys on the video still move by frames as before.
+The keys `A S D F G H J` choose a tool. The arrow keys on the video still move by frames as before.
 
 `K` (KaniSub's own key, which can be changed) or `Tab` goes to the picture and gives the keyboard to the handles: arrow keys move by 1, with `Shift` by 10, `PageUp`/`PageDown` change the point, `Enter` places or adds a point, `Delete` deletes a point, `Esc` goes back to the slider. Presses in a row count as one undo step. A pause of one second begins a new one.
 
@@ -23,7 +23,7 @@ Screen readers hear the name of the tool and the present value.
 
 ## The toolbar
 
-- It is at the left of the picture, in Aegisub's order. The sub-buttons of "Drag" and "Clip to a Shape" are in the next column. A low panel gets several columns instead of overflowing.
+- It is at the left of the picture. The sub-buttons of "Drag" and "Clip to a Shape" are in the next column. A low panel gets several columns instead of overflowing.
 - It can be hidden in the Video menu. When it is hidden, the picture is only for watching, so people who only translate do not edit by accident. Choosing a tool from the menu or by hotkey brings the bar back.
 - Commands that cannot be pressed give the reason: no video is open, the line is not on this picture, or the browser cannot open videos yet. It is in the tooltip of the button and after the name in the menu.
 - All icons are Lucide. We drew none of them.
@@ -32,7 +32,7 @@ Screen readers hear the name of the tool and the present value.
 
 At 1280×720: [dragging the position](../images/visual-drag-1280.webp), [clipping to a shape](../images/visual-vector-clip-1280.webp)
 
-## Compared with Aegisub 3.5.1
+## Compared with Aegisub
 
 `tools/bench/compare_visual.py` presses, drags and releases at the same pixels in the real program (a private copy on a hidden desktop, with Aegisub's blank video), then compares the saved text.
 
@@ -52,15 +52,15 @@ The real program corrected two things we had understood from the source: there i
 
 ## Different on purpose
 
-The tags come out different from Aegisub's (the four cases above):
+The tags come out different from those of the original in the four cases above:
 
-1. **Changing `\pos` to `\move`** uses the real end time of the line. Aegisub uses the start time for both values, so the end time becomes negative.
-2. **Clicking a handle without dragging** (two cases) does not silently change the time of `\move`. Aegisub remembers the shifted time and writes it on the next drag, so the start can come after the end.
+1. **Changing `\pos` to `\move`** uses the real end time of the line. The original uses the start time for both values, so its end time becomes negative.
+2. **Clicking a handle without dragging** (two cases) does not silently change the time of `\move`. Otherwise the shifted time is written on the next drag, and the start can come after the end.
 3. **Deleting the last point of one shape** does not move the first point of the next shape.
 
 Edits the text more carefully, but the values of the tags are the same:
 
-4. **Only the tool's own tags are edited**, and everything else stays in every byte. Aegisub takes the whole block of tags apart and writes it again, so spaces and strange text are dropped.
+4. **Only the tool's own tags are edited**, and everything else stays in every byte. Writing the whole block of tags again would drop spaces and strange text.
 5. **Tags inside `\t(...)` do not belong to the line**, so they are not deleted or read as the starting value.
 6. Dragging a box to select points in a shape does not write `\clip` again.
 7. Dragging several lines does not add up the rounding of `\org`.
@@ -68,17 +68,17 @@ Edits the text more carefully, but the values of the tags are the same:
 
 In use:
 
-9. Small points can be taken within a larger radius, and the nearest one is chosen. A triangle is taken right where it is seen. Aegisub takes it a little above.
+9. Small points can be taken within a larger radius, and the nearest one is chosen. A triangle is taken right where it is seen.
 10. Clicking the point of another line leaves the picture where it is, and does not jump to the start of that line.
 11. Every line and point has a light and a dark edge, so it is seen on both light and dark pictures. The crosshair is white with a black edge instead of inverted colors, and the numbers have a black background.
-12. Fast clicks while clipping to a shape add a point every time. Aegisub swallows the second click.
+12. Fast clicks while clipping to a shape add a point every time.
 13. Choosing a sub-tool of the shape clip chooses the main tool too.
 
-Kept as in Aegisub, though surprising: a mere click with rotate, scale or clip writes a tag at once; a click on an empty place leaves only one line selected when there are several handles (hold Alt to keep them); deleting every point leaves `\clip()`; and taking an end of `\move` gives that end the time of the frame you see.
+Kept from the original, though surprising: a mere click with rotate, scale or clip writes a tag at once; a click on an empty place leaves only one line selected when there are several handles (hold Alt to keep them); deleting every point leaves `\clip()`; and taking an end of `\move` gives that end the time of the frame you see.
 
 ## Colors and sizes
 
-The four colors and the opacity have Aegisub's defaults and can be set in Preferences, on the page of colors. On the video page there is an option to show handles only while the mouse is over the picture. The size of the handles scales with the display setting of Windows, so there is no field for it.
+The four colors and the opacity can be set in Preferences, on the page of colors. On the video page there is an option to show handles only while the mouse is over the picture. The size of the handles scales with the display setting of Windows, so there is no field for it.
 
 ## To check it again
 

@@ -1,21 +1,21 @@
 # The subtitle grid
 
-- **Chosen**: columns, selection and state colors as in Aegisub, with the colors of our own themes.
+- **Chosen**: the columns, the ways of selecting and the marked states that people know from subtitle editors, in the colors of our own themes.
 - **Reason**: people who move over can go on at once, and it is readable in both the light and the dark theme.
 - **Not chosen**: letting users set the colors in the first version.
 - **To change it later**: column widths are worked out from the widest text. They cannot be dragged yet.
 
-## Behavior taken from Aegisub
+## Columns and selecting
 
 - **Columns**: one that is empty in every line hides itself. Right-click the header to hide or show them. Remembered the next time the program opens.
-- **Selection**: clicking, dragging, `Ctrl`, `Shift`, `Alt` and the arrow keys work as before. Dragging past the edge scrolls the grid along.
+- **Selection**: clicking, dragging, `Ctrl`, `Shift`, `Alt` and the arrow keys select. Dragging past the edge scrolls the grid along.
 - **Tags**: shown in full, shown as a sign, or hidden.
 - **CPS**: the background shades from the warning value to the highest value. They can be set.
 
-## Different from Aegisub
+## How lines are shown
 
 - **CPS at the highest value or above** is bold too, so it does not depend on color alone.
-- **The sign for a tag** is `◦` in place of `☀`, because it is narrower and in most fonts.
+- **The sign for a tag** is `◦`, because it is narrow and in most fonts.
 - **A `{` that is not closed** is shown as it is, so users see that something was left out.
 - **A line whose text is wider than the picture** has an icon and the words "Too wide" at the right ([too-wide-lines.md](too-wide-lines.md)).
 - **Comments** are in italics, and do not count as on the picture or as overlapping, because they are never shown.

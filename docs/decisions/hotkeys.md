@@ -1,7 +1,7 @@
 # Hotkeys
 
-- **Chosen**: one key does different things depending on the panel that has the keyboard, as in Aegisub's defaults. Every command with its name, icon and keys is in one table in `command.rs`.
-- **Reason**: the arrow keys in the grid and at the video move the picture, but in a text box they move the cursor. People coming from Aegisub can keep their habits.
+- **Chosen**: one key does different things depending on the panel that has the keyboard. The keys start out as Aegisub's. Every command with its name, icon and keys is in one table in `command.rs`.
+- **Reason**: the arrow keys in the grid and at the video move the picture, but in a text box they move the cursor. People who make subtitles already can keep their habits.
 - **Not chosen**: one set of keys used everywhere, because `Ctrl` with an arrow key means something else in the grid.
 - **To change it later**: a command is added with one line in `Command::ALL` and one in `shortcuts`. The menus, the tooltips and the page for changing keys follow by themselves.
 
@@ -16,24 +16,24 @@
 
 ## The grid and the audio panel
 
-- Letter keys and `Space`, which the grid does not use, work there as in the audio panel, as in Aegisub. So you can play and commit without taking the keyboard away from the grid.
+- Letter keys and `Space`, which the grid does not use, work there as in the audio panel. So you can play and commit without taking the keyboard away from the grid.
 - `Enter` in the grid still goes to the text box, and the left and right arrows still move the picture.
 - `Num +` and `Num -` without `Ctrl` work in the audio panel and in the grid.
 
 ## Changing the keys
 
-- **Chosen**: a single list in the preferences, divided by panel like Aegisub's contexts. Every command is in it even if it has no key. Search by name (Thai or English) or by pressing a key, then change, add or remove in one row under the list.
+- **Chosen**: a single list in the preferences, divided by panel. Every command is in it even if it has no key. Search by name (Thai or English) or by pressing a key, then change, add or remove in one row under the list.
 - **Reason**: commands and keys are seen together, and it works with the keyboard alone: arrow keys to choose, `Enter` and then the new key, `Tab` to the "Change" button, `Delete` to remove.
-- **Not chosen**: a table where you type the names of commands and keys, like Aegisub's, because it can be typed wrong and does not tell when a key is taken twice.
+- **Not chosen**: a table where you type the names of commands and keys, because it can be typed wrong and does not tell when a key is taken twice.
 - **To change it later**: only what the user changed is stored, by panel and command name. New defaults in a later version therefore reach people who already use it, and names this version does not know stay in the file.
 
-The order in which a command is looked for is Aegisub's: "Always, before the panels", then the panel that has the keyboard, then "Everywhere". The grid passes on to the audio panel before "Everywhere". The translation view uses the keys of the edit box too.
+A command is looked for in this order: "Always, before the panels", then the panel that has the keyboard, then "Everywhere". The grid passes on to the audio panel before "Everywhere". The translation view uses the keys of the edit box too.
 
-- One key in one place can have only one command. If it is taken, the page first names the command that has it. When you confirm, that command loses the key. Aegisub keeps both and runs only one of them without telling.
+- One key in one place can have only one command. If it is taken, the page first names the command that has it. When you confirm, that command loses the key.
 - The same key can be used in different places. The page says in which panel the key belongs to another command.
-- These cannot be changed: `Esc`, `Tab`, `F11`, `Alt+F4`, the keys for moving and editing in text boxes, and the keys for moving between lines in the grid. They belong to the box or to Windows. They cannot be set in Aegisub either.
+- These cannot be changed: `Esc`, `Tab`, `F11`, `Alt+F4`, the keys for moving and editing in text boxes, and the keys for moving between lines in the grid. They belong to the box or to Windows.
 - A key that types a letter cannot be given to the edit box. It has to be held with `Ctrl` or `Alt`.
-- `Shift+Enter`, `Ctrl+Shift+Space`, `Enter` and `Ctrl+Enter` in the edit box are commands now. In Aegisub the first two cannot be changed.
+- `Shift+Enter`, `Ctrl+Shift+Space`, `Enter` and `Ctrl+Enter` in the edit box are commands now.
 - Keys from any program are another place in the list. The default is `Ctrl+Alt+P`, and it only works when it is ticked on.
 
 ### Copying from Aegisub
@@ -42,11 +42,12 @@ The order in which a command is looked for is Aegisub's: "Always, before the pan
 - Keys of commands that KaniSub has replace the old ones. Keys that KaniSub added stay if they do not clash. Commands KaniSub does not have yet are skipped.
 - Commands whose whole entry the user deleted from the file keep their old keys, because the file does not say that they were deleted.
 
-## Different from Aegisub
+## Keys that are KaniSub's own
 
-- `Ctrl` with the up and down arrows outside the grid, and `Ctrl+R` to play the line, are keys KaniSub added.
-- `F4` to go to the next line that is wider than the picture, and `Ctrl+Shift+Enter` to break the selected lines to fit, are keys KaniSub added ([too-wide-lines.md](too-wide-lines.md)).
-- Going to the end of a line shows the last frame on which the line is seen, like Aegisub. KaniSub used to show the frame after that.
+- `Ctrl` with the up and down arrows outside the grid, and `Ctrl+R` to play the line.
+- `F4` to go to the next line that is wider than the picture, and `Ctrl+Shift+Enter` to break the selected lines to fit ([too-wide-lines.md](too-wide-lines.md)).
+
+Going to the end of a line shows the last frame on which the line is seen, not the one after it.
 
 ## Keys of the first version that wait for other parts
 
