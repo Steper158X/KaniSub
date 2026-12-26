@@ -149,7 +149,7 @@ def main():
     if args.beside:
         other = pictures(args.beside.read_bytes())
         sheet([(label, [(of[side], f"{side}") for side in (16, 20, 24, 32)]) for label, of in
-               (("Now: the whole drawing at every size", all_of_them), ("The plain K up to 24, the whole drawing from 32", other))], "small.png")
+               ((exe.name, all_of_them), (args.beside.name, other))], "small.png")
 
 
 if __name__ == "__main__":

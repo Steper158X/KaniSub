@@ -60,8 +60,8 @@ results and what they mean. With `--audio FILE` or `--video FILE` it opens that 
 
 ## Icon
 
-`crates/kanisub-ui/assets/logo/kanisub.svg` is the drawing. After a change to it, `cargo run -p kanisub-ui --example icons` makes the sizes beside it
-again; `-- --small OTHER.svg` takes another drawing up to 24 pixels.
+`crates/kanisub-ui/assets/logo/kanisub.svg` is the drawing, and `kanisub-small.svg` beside it the one up to 24 pixels. After a change to either,
+`cargo run -p kanisub-ui --example icons` makes all sizes again.
 
 ## Layout
 

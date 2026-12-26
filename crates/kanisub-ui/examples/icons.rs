@@ -1,10 +1,10 @@
-//! Draws every size of KaniSub's icon from `kanisub.svg`, each from the
-//! vector itself:
+//! Draws every size of KaniSub's icon, each from the vector itself: up to 24
+//! pixels from `kanisub-small.svg`, where the frame and the rows of
+//! `kanisub.svg` would run together, and from that one above.
 //!
 //!     cargo run -p kanisub-ui --example icons [-- --small OTHER.svg] [--out FOLDER]
 //!
-//! `--small` is another drawing for the sizes up to 24 pixels, where the
-//! first may be too fine. Without `--out` the files go beside the SVG, where
+//! `--small` tries another drawing for the small sizes. Without `--out` the files go beside the SVG, where
 //! the program, `tools/web.py` and the README take them from.
 
 use std::{env, fs, path::PathBuf};
@@ -110,7 +110,7 @@ fn main() {
     }
     let read = |path: PathBuf| fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     let svg = read(home.join("kanisub.svg"));
-    let small = small.map_or_else(|| svg.clone(), read);
+    let small = read(small.unwrap_or_else(|| home.join("kanisub-small.svg")));
     fs::create_dir_all(&out).unwrap();
     let png = |pixels: Pixmap| pixels.encode_png().unwrap();
     for (name, data) in [

@@ -100,8 +100,9 @@ def icons(page):
 
     html, manifest = page / "index.html", page / "manifest.webmanifest"
     before = '<link rel="manifest" '
+    # A tab draws the SVG at 16 pixels: the plain K, as in the .ico.
     links = (f'<link rel="icon" type="image/png" sizes="32x32" href="{add("32.png")}">\n'
-             f'<link rel="icon" type="image/svg+xml" sizes="any" href="{add("kanisub.svg")}">\n')
+             f'<link rel="icon" type="image/svg+xml" sizes="any" href="{add("kanisub-small.svg")}">\n')
     again(html, without(html.read_text("utf-8"), before, links + before, html.name))
     whole = json.loads(manifest.read_text("utf-8"))
     whole["icons"] = [{"src": add(name), "sizes": size, "type": "image/png", "purpose": purpose} for name, size, purpose in (
