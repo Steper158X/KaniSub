@@ -4,11 +4,14 @@
 //! has no dark version, nsh's GPUI target has none to give, and a browser
 //! tab has none either. One bar serves all three.
 
-use kanisub_core::edit::{Join, SortBy};
+use kanisub_core::{
+    edit::{Join, SortBy},
+    karaoke::Kind,
+};
 use nsh_base::{
     ContextMenuEvents, MenuEvent, context_menu, editor::EditorCommand, menu, menu_item, menu_separator, submenu,
 };
-use nsh_core::{keymap::When, prelude::*};
+use nsh_core::{keymap::When, overlay::Align, prelude::*};
 
 use crate::{
     audio::AudioCommand as Sound,
@@ -25,7 +28,7 @@ use crate::{
     theme::{self, *},
     translation::Translate,
     video::{TableKind, VideoCommand as Picture, VisualCommand as Visual},
-    widgets::{divider, icon_button, popup},
+    widgets::{divider, hint, icon_button, popup},
 };
 
 /// What a menu is made of.
@@ -149,11 +152,14 @@ const AUDIO_MENU: &[Entry] = &[
     Do(Audio(Sound::GoToStart)),
     Do(Audio(Sound::GoToEnd)),
     Line,
+    Do(Audio(Sound::Karaoke)),
+    Line,
     Do(Audio(Sound::AutoCommit)),
     Do(Audio(Sound::AutoNext)),
     Do(Audio(Sound::AutoScroll)),
     Switch(|| t!("audio.snap"), |editor| editor.audio.options.snap),
     Switch(|| t!("audio.keyframes"), |editor| editor.audio.options.keyframes),
+    Switch(|| t!("audio.karaoke_keyframes"), |editor| editor.audio.options.karaoke_keyframes),
     Switch(|| t!("audio.wheel_zooms"), |editor| editor.audio.options.wheel_zooms),
     Switch(|| t!("audio.hover_focus"), |editor| editor.audio.options.focus),
     Others,
@@ -564,6 +570,76 @@ fn with_menu(editor: Editor, about: impl IntoElement, entries: &'static [Entry])
         .trigger(about);
     for inside in entries {
         menu = menu.child(entry(editor, inside));
+    }
+    menu
+}
+
+/// The tag of all syllables, one of three.
+fn tags(editor: Editor) -> Vec<AnyElement> {
+    let audio = editor.audio;
+    let heading = view().px(px(8.0)).py(px(4.0)).child(text(|| t!("karaoke.tag")).text_size(SMALL).text_color(FAINT));
+    let mut items = vec![heading.into_element()];
+    for kind in Kind::EACH {
+        let is_on = move || audio.karaoke.with(|karaoke| karaoke.kind() == kind);
+        let label = move || match kind {
+            Kind::K => t!("karaoke.k"),
+            Kind::Kf => t!("karaoke.kf"),
+            Kind::Ko => t!("karaoke.ko"),
+        };
+        items.push(option(label, is_on, nothing(), move || audio.tag_syllables(editor, kind)).into_element());
+    }
+    items
+}
+
+/// The row of syllables with the menu of their tags.
+pub fn with_tag_menu(editor: Editor, about: impl IntoElement) -> View {
+    let follow = follow_menu(editor);
+    let mut menu = context_menu()
+        .popup_style(|s| popup(s).min_w(px(200.0)))
+        .on_open_change(move |event: &ContextMenuEvents| {
+            if let ContextMenuEvents::OpenChange(open, _) = event {
+                follow(*open);
+            }
+        })
+        .trigger(about);
+    for item in tags(editor) {
+        menu = menu.child(item);
+    }
+    view().child(menu)
+}
+
+/// The same menu where it is seen, on a button that says which tag it is.
+pub fn tag_button(editor: Editor) -> impl IntoElement {
+    let follow = follow_menu(editor);
+    let shown = move || editor.audio.karaoke.with(|karaoke| karaoke.kind().tag().to_owned());
+    let button = view()
+        .h(FIELD)
+        .flex_none()
+        .flex_row()
+        .items_center()
+        .gap(px(3.0))
+        .px(px(6.0))
+        .rounded(px(3.0))
+        .border_1()
+        .border_color(FIELD_LINE)
+        .text_color(TEXT)
+        .hover(|s| s.bg(HOVER))
+        .focus_visible(|s| s.border_color(ACCENT))
+        .tooltip(hint(|| t!("karaoke.tag")))
+        .child(text(shown).text_size(SMALL))
+        .child(icon(Icon::Down));
+    // It is at the right edge of the window.
+    let mut menu = menu()
+        .align(Align::End)
+        .popup_style(|s| popup(s).min_w(px(200.0)))
+        .on_open_change(move |event: &MenuEvent| {
+            if let MenuEvent::OpenChange(open, _) = event {
+                follow(*open);
+            }
+        })
+        .trigger(button);
+    for item in tags(editor) {
+        menu = menu.child(item);
     }
     menu
 }

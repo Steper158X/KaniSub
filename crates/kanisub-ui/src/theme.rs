@@ -75,6 +75,8 @@ colours! {
     /// Where scenes of the video begin.
     KEYFRAME = 0xb800b8, 0xff50ff;
     PLAYHEAD = 0x000000, 0xffffff;
+    /// Between the syllables of a karaoke.
+    SYLLABLE = 0x8a6500, 0xffff00;
     START = 0xb3261e, 0xff8a7e;
     END = 0x0a62ad, 0x74b6f2;
 

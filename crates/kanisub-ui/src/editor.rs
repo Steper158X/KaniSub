@@ -674,6 +674,18 @@ impl Editor {
         });
     }
 
+    /// Gives a line the syllables set on the sound, and the times they are in.
+    /// More of the same join until [`seal`](Self::seal).
+    pub(crate) fn sing(&self, row: usize, span: Span, text: Arc<str>) {
+        batch(|| {
+            self.hold_caret();
+            self.edit(Edit::Dragging(row), |document| {
+                document.set_span(row, span);
+                document.update(row, |line| line.text = text);
+            });
+        });
+    }
+
     /// What is typed or dragged next is a step of its own.
     pub fn seal(&self) {
         self.history.update(History::seal);

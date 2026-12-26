@@ -13,7 +13,7 @@ use std::{
 use nsh_core::{Bounds, TouchEvent, TouchPhase, element::View, prelude::*};
 
 use crate::{
-    audio::audio,
+    audio::{SYLLABLES, audio},
     edit_box::edit_box,
     editor::{Editor, Place},
     grid::grid,
@@ -354,7 +354,9 @@ pub fn panels(editor: Editor, settings: Settings, layout: Layout) -> impl IntoEl
     let is = move |which: Size| move || size.get() == which;
     let is_larger = move || size.get() != Size::Beside;
     let (whole, top, left, sound) = <(Measured, Measured, Measured, Measured)>::default();
-    let least = move || layout.least(settings.show_original.get());
+    // The row of syllables takes its height from what is below.
+    let row = move || if layout.has_audio() && editor.audio.sings() { SYLLABLES } else { 0.0 };
+    let least = move || layout.least(settings.show_original.get()) + row();
     // An edge between panels that stand as the user set them.
     let when_beside = move |edge: View| edge.style_when(is_larger, |s| s.hidden());
 
@@ -369,13 +371,14 @@ pub fn panels(editor: Editor, settings: Settings, layout: Layout) -> impl IntoEl
         let panel = view()
             .h(move || px(arrangement.sizes().audio))
             .flex_shrink(1.0)
-            .min_h(px(LEAST_AUDIO))
+            .min_h(move || px(LEAST_AUDIO + row()))
             .style_when(is_larger, |s| s.hidden())
             .child(audio(editor));
         let resize = move |size: Option<f32>| {
-            let of_text = untracked(least) - LEAST_AUDIO - EDGE;
+            let least_audio = LEAST_AUDIO + untracked(row);
+            let of_text = untracked(least) - least_audio - EDGE;
             let room = above.0.get().1 - EDGE - of_text;
-            let height = size.map_or(Sizes::of(layout).audio, |size| within(size, LEAST_AUDIO, room));
+            let height = size.map_or(Sizes::of(layout).audio, |size| within(size, least_audio, room));
             arrangement.change(|sizes| sizes.audio = height);
         };
         line = line.child(sound.of(panel)).child(when_beside(edge(
