@@ -57,7 +57,7 @@ It checks that no file is missing, extra or changed since it was made, puts all 
 ### The key
 
 - It is called `KaniSub releases` (ed25519, valid until 2031-12-25), with the fingerprint `06D3CD1FD8099A063F607F9501ED079BFE28641A`.
-- **It is the folder `KaniSub-signing-key`** in the Windows user folder of whoever makes the releases. It has no passphrase, so whoever has the folder can sign as KaniSub. It never goes into the repository, a package, a log, WSL or a cloud folder.
+- **Whoever makes the releases keeps it** in a folder of its own, which is its GnuPG home. Whoever has that folder can sign as KaniSub, so it never goes into the repository, a package, a log or WSL, and into a cloud folder only encrypted.
 - **Keep a copy** on something that is not connected to the computer, such as a USB drive in a drawer. Without a copy, a broken disk means a new key.
 - **Before it ends**, make its time longer with `gpg --homedir <folder> --quick-set-expire <fingerprint> 5y`, and put the new public part into `docs/kanisub-release-key.asc` with `gpg --homedir <folder> --armor --export <fingerprint>`. The fingerprint stays the same.
 - **If it is lost, but nobody else has it**: the old signatures stay good. Make a new key, and put the new public part and fingerprint into `docs/kanisub-release-key.asc`, `docs/verify-downloads.md` and `tools/sign.py`. Say in the next release that the key is a new one, and why.
