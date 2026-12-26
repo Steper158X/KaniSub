@@ -24,7 +24,7 @@ const STEPS: [(Icon, Say, Say); 6] = [
 ];
 
 /// The keys as they are set now.
-const KEYS: [AudioCommand; 11] = [
+const KEYS: [AudioCommand; 10] = [
     AudioCommand::Next,
     AudioCommand::Previous,
     AudioCommand::PlaySelection,
@@ -34,7 +34,6 @@ const KEYS: [AudioCommand; 11] = [
     AudioCommand::LongerAll,
     AudioCommand::ShorterAll,
     AudioCommand::Commit,
-    AudioCommand::CommitStay,
     AudioCommand::Syllables,
 ];
 

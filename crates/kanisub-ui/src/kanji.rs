@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use kanisub_core::{Edit, kanji::Session};
-use nsh_core::{RevealOptions, keymap::When, prelude::*};
+use nsh_core::{RevealOptions, TouchEvent, keymap::When, prelude::*};
 
 use crate::{
     dialogs::{Side, label, shell_closing},
@@ -34,6 +34,8 @@ struct Timer {
     fault: Signal<Option<Fault>>,
     is_started: Signal<bool>,
     lines: ElementRef,
+    /// The keys are for the lines: they have the keyboard, and no list of
+    /// styles was pressed since, which leaves the keyboard where it was.
     has_keys: Signal<bool>,
 }
 
@@ -44,6 +46,7 @@ impl Timer {
             self.fault.set(None);
             let document = self.editor.document();
             self.session.update(|session| change(session, &document));
+            self.has_keys.set(true);
         });
         self.lines.focus();
     }
@@ -110,7 +113,7 @@ impl Timer {
 
     fn follow_keys(self) {
         effect(move || {
-            if !self.has_keys.get() {
+            if !self.has_keys.get() || !self.is_started.get() {
                 return;
             }
             let on = |key: &str, repeat: bool, act: Box<dyn Fn()>| {
@@ -216,6 +219,7 @@ fn lines(timer: Timer) -> impl IntoElement {
         .focusable(true)
         .on_focus(move || timer.has_keys.set(true))
         .on_blur(move || timer.has_keys.set(false))
+        .on_touch(move |_: &TouchEvent| timer.has_keys.set(true))
         .label(says)
         .flex_1()
         .min_w(px(0.0))
@@ -246,6 +250,7 @@ fn styles(timer: Timer) -> impl IntoElement {
         ))
     };
     view()
+        .on_touch(move |_: &TouchEvent| timer.has_keys.set(false))
         .gap(px(6.0))
         .child(one(|| t!("kanji.source_style"), timer.source))
         .child(one(|| t!("kanji.destination_style"), timer.destination))

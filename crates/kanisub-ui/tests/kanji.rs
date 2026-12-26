@@ -138,3 +138,18 @@ fn enter_accepts_when_only_text_is_left() {
     keys(&mut app, &["escape"]);
     assert!(shows(&app, "{\\k200}咲く"), "{:?}", app.screen().texts());
 }
+
+/// Pressing a list leaves the keyboard with the lines, whose keys are not for
+/// them while it is open.
+#[test]
+fn a_list_of_styles_has_its_keys() {
+    let (_folder, mut app) = timing("kanji-list");
+    styles(&mut app, "Romaji", "Kanji");
+    keys(&mut app, &["enter"]);
+    app.press("Style of the source").unwrap();
+    app.settle();
+    keys(&mut app, &["end", "enter"]);
+    app.press("Start").unwrap();
+    app.settle();
+    assert!(app.shows("The source and the destination must have different styles."), "{:?}", app.screen().texts());
+}
