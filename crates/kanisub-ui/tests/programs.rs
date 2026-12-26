@@ -491,7 +491,8 @@ fn the_sign_ends_it_and_the_switch_begins_it() {
     key(&mut app, "alt+o");
     app.press("AI Programs").unwrap();
     see(&mut app, "The text of the open subtitles then goes to the AI service you use.");
-    see(&mut app, "claude mcp add --scope user kanisub \"C:\\Kani Sub\\KaniSub.exe\" mcp");
+    let quote = if cfg!(windows) { '"' } else { '\'' };
+    see(&mut app, &format!(r"claude mcp add --scope user kanisub {quote}C:\Kani Sub\KaniSub.exe{quote} mcp"));
     app.press("Let AI programs connect").unwrap();
     app.settle();
     app.press("Close").unwrap();
