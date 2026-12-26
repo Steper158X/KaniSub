@@ -662,7 +662,7 @@ mod tests {
 
     #[test]
     fn lines_are_little_larger_for_it() {
-        assert_eq!((size_of::<Origin>(), size_of::<Line>()), (16, 112));
+        assert_eq!((size_of::<Origin>(), size_of::<Line>()), (16, 120));
     }
 
     #[test]

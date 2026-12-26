@@ -9,7 +9,10 @@
 use std::{
     iter,
     ops::Range,
-    sync::{Arc, LazyLock, OnceLock},
+    sync::{
+        Arc, LazyLock, OnceLock,
+        atomic::{AtomicU32, Ordering::Relaxed},
+    },
 };
 
 use crate::{
@@ -58,6 +61,35 @@ pub struct Line {
     /// The parts of its text the user accepted as translated, a bit for each.
     /// See [`ALL_ACCEPTED`](crate::original::ALL_ACCEPTED).
     pub accepted: u32,
+    /// The last [proposal](crate::proposals) for it that the user took or threw
+    /// away. Here, so that undo brings that back too.
+    pub settled: u32,
+    pub name: Name,
+}
+
+/// What a line is called for as long as the program runs, whatever becomes of
+/// it and wherever it goes. No two lines have ever had the same. A copy of a
+/// line is another line, and gets its own when it comes into a document.
+///
+/// It says which line it is, not what is in it: lines are equal without it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Name(u32);
+
+impl PartialEq for Name {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for Name {}
+
+/// Gives new names to all of these.
+fn christen(lines: &mut [Line]) {
+    static NEXT: AtomicU32 = AtomicU32::new(1);
+    let first = NEXT.fetch_add(lines.len() as u32, Relaxed);
+    for (n, line) in lines.iter_mut().enumerate() {
+        line.name = Name(first.wrapping_add(n as u32));
+    }
 }
 
 /// What a file has about a line that KaniSub does not edit.
@@ -89,11 +121,18 @@ impl Default for Line {
             kept: None,
             origin: Origin::default(),
             accepted: 0,
+            settled: 0,
+            name: Name::default(),
         }
     }
 }
 
 impl Line {
+    /// See [`Name`].
+    pub(crate) fn number(&self) -> u32 {
+        self.name.0
+    }
+
     /// Changes what is kept about the line.
     pub(crate) fn keep(&mut self, change: impl FnOnce(&mut Kept)) {
         let mut kept = self.kept.as_deref().cloned().unwrap_or_default();
@@ -194,10 +233,12 @@ impl FromIterator<(Span, Line)> for Document {
             spans.push(span);
             texts.push(line);
             if spans.len() == CHUNK {
+                christen(&mut texts);
                 document.push_chunk(std::mem::take(&mut spans), std::mem::take(&mut texts));
             }
         }
         if !spans.is_empty() {
+            christen(&mut texts);
             document.push_chunk(spans, texts);
         }
         document
@@ -223,6 +264,16 @@ impl Document {
         Some(&self.chunks[chunk].lines[at])
     }
 
+    /// What the line at `index` is called; see [`proposals`](crate::proposals).
+    pub fn name(&self, index: usize) -> Option<u32> {
+        self.line(index).map(|line| line.name.0)
+    }
+
+    /// The names of all lines, in their order.
+    pub fn names(&self) -> impl Iterator<Item = u32> {
+        self.chunks.iter().flat_map(|chunk| chunk.lines.iter().map(|line| line.name.0))
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = (Span, &Line)> {
         self.chunks.iter().flat_map(|c| c.spans.iter().copied().zip(c.lines.iter()))
     }
@@ -235,7 +286,11 @@ impl Document {
     /// Changes a line in place. Nothing happens when there is no such line.
     pub fn update(&mut self, index: usize, change: impl FnOnce(&mut Line)) {
         if let Some((chunk, at)) = self.find(index) {
-            change(&mut Arc::make_mut(&mut self.chunks[chunk].lines)[at]);
+            let line = &mut Arc::make_mut(&mut self.chunks[chunk].lines)[at];
+            let name = line.name;
+            change(line);
+            // Another content is still the same line.
+            line.name = name;
         }
     }
 
@@ -292,6 +347,7 @@ impl Document {
     pub(crate) fn insert_each(&mut self, mut new: Vec<(usize, Vec<(Span, Line)>)>) {
         new.retain(|(_, lines)| !lines.is_empty());
         for (_, line) in new.iter_mut().flat_map(|(_, lines)| lines) {
+            line.settled = 0;
             if line.kept.as_ref().is_some_and(|kept| !kept.before.is_empty()) {
                 line.keep(|kept| kept.before.clear());
             }
@@ -319,7 +375,8 @@ impl Document {
                 spans.extend_from_slice(&chunk.spans[done..to]);
                 lines.extend_from_slice(&chunk.lines[done..to]);
                 done = to;
-                let (more_spans, more_lines): (Vec<_>, Vec<_>) = more.into_iter().unzip();
+                let (more_spans, mut more_lines): (Vec<_>, Vec<_>) = more.into_iter().unzip();
+                christen(&mut more_lines);
                 spans.extend(more_spans);
                 lines.extend(more_lines);
             }
@@ -631,7 +688,7 @@ mod tests {
         assert_eq!(&*document.line(50_000).unwrap().text, "changed");
         let changes = document.changes(&before);
         assert_eq!(changes, ChangeSet { row: 50_000, removed: 1, added: 1, script: false });
-        assert!(document.weight(&before) < 40_000);
+        assert!(document.weight(&before) < 45_000);
     }
 
     #[test]
