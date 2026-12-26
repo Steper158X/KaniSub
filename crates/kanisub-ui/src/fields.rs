@@ -65,6 +65,7 @@ fn typed(old: &str, selected: (usize, usize), new: &str) -> Typed {
 /// A time as Aegisub's fields take it: digits go over digits, and Backspace
 /// only goes back. With `from_start` the caret is before the first digit when
 /// the keyboard comes the first time: after the last there is none to go over.
+/// `this` becomes the handle of the field, which can have only one.
 pub fn time_input(
     label: fn() -> String,
     value: Memo<Option<i32>>,
@@ -72,13 +73,13 @@ pub fn time_input(
     enter: impl Fn() + 'static,
     left: impl Fn() + 'static,
     from_start: bool,
+    this: ElementRef,
 ) -> Input {
     let shown = move || time::format(value.get().unwrap_or(0));
     let held = signal(shown_now(shown));
     effect(move || held.set(shown()));
     let selected = signal((0, 0));
     let is_delete = signal(false);
-    let this = element_ref();
     let put = move |at: usize| {
         selected.set((at, at));
         spawn(async move {
@@ -164,7 +165,7 @@ pub fn time_field(editor: Editor, settings: Settings, label: fn() -> String, par
             .into_element()
         } else {
             let enter = move || editor.commit(settings.next_on_commit.get_untracked());
-            time_input(label, ms, take, enter, move || editor.seal(), false).into_element()
+            time_input(label, ms, take, enter, move || editor.seal(), false, element_ref()).into_element()
         }
     }))
 }

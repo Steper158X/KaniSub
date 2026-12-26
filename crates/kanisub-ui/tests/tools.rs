@@ -3,7 +3,8 @@
 
 mod common;
 
-use common::{english, grid, open_blank_video, soon, start, storage};
+use common::{english, grid, open_blank_video, soon, start, storage, wait_for_the_keyboard};
+use nsh_core::Command;
 use nsh_testing::Headless;
 
 const ALL: [&str; 5] = ["one", "two", "one more", "uno", "uno more"];
@@ -44,8 +45,8 @@ fn keys(app: &mut Headless, keys: &[&str]) {
 fn typed(app: &mut Headless, text: &str) {
     for letter in text.chars() {
         app.press_key(&letter.to_string()).unwrap();
+        app.settle();
     }
-    app.settle();
 }
 
 fn active(app: &Headless) -> String {
@@ -98,8 +99,13 @@ fn a_broken_expression_says_so() {
 fn chooses_lines_by_their_text() {
     let mut app = app();
     // The menus are there for the keyboard too.
-    keys(&mut app, &["f10", "right", "right", "left", "enter"]);
-    assert!(app.shows("Paste over Lines…"), "{:?}", app.screen().texts());
+    for key in ["f10", "right", "right", "left"] {
+        app.clear_commands();
+        app.press_key(key).unwrap();
+        wait_for_the_keyboard(&mut app);
+    }
+    keys(&mut app, &["enter"]);
+    soon(&mut app, "the menu", |app| app.shows("Paste over Lines…"));
     keys(&mut app, &["escape", "escape"]);
     app.press("Edit").unwrap();
     app.press("Select Lines…").unwrap();
@@ -122,9 +128,12 @@ fn shifts_and_remembers_it() {
     let mut app = start(&store);
     app.wait_for("File").unwrap();
     fill(&mut app);
+    app.clear_commands();
     keys(&mut app, &["mod+i"]);
     assert!(app.shows("Lines that will change: 0"));
     // Digits go over digits, from the first one on.
+    let is_there = |app: &Headless| app.screen().sent(&Command::SetSelection { start: 0, end: 0 });
+    soon(&mut app, "the caret at the first digit", is_there);
     typed(&mut app, "0000150");
     app.settle();
     let shown = app
@@ -159,6 +168,14 @@ fn the_post_processor_says_what_it_will_do() {
     app.press("text:Timing Post-Processor…").unwrap();
     soon(&mut app, "the number of lines", |app| {
         app.screen().texts().iter().any(|text| text.starts_with("Lines that will change: ") && !text.ends_with(" 0"))
+    });
+    soon(&mut app, "the keyboard", |app| {
+        let first = app.screen().id("label:Add lead-in").unwrap();
+        app.screen()
+            .commands()
+            .iter()
+            .rfind(|(_, command)| *command == Command::Focus)
+            .is_some_and(|(at, _)| *at == first)
     });
     keys(&mut app, &["enter"]);
     soon(&mut app, "the new times", |app| app.shows("0:00:00.90") && app.shows("0:00:02.35"));

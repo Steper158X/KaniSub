@@ -652,6 +652,7 @@ pub fn panel(editor: Editor) -> AnyElement {
         width: 280.0,
         more: None,
         contents: contents.into_element(),
+        first: None,
         enter: Some(Box::new(move || editor.replace_word())),
         actions,
     }

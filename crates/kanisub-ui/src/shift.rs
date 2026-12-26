@@ -201,6 +201,7 @@ pub fn panel(editor: Editor, _settings: Settings) -> AnyElement {
             .child(one_of(name, move || on.get(), choose))
             .child(field().w(px(110.0)).child(input))
     };
+    let (time_place, frames_place) = (element_ref(), element_ref());
     let time_shown = computed(move || Some(shifting.time.get()));
     let time_field = time_input(
         || t!("shift.time"),
@@ -213,6 +214,7 @@ pub fn panel(editor: Editor, _settings: Settings) -> AnyElement {
         || {},
         // The keyboard comes here at once, not where the user put the caret.
         true,
+        time_place,
     )
     .auto_focus(untracked(is_by_time));
     let frames = move || shifting.frames.get().to_string();
@@ -226,8 +228,9 @@ pub fn panel(editor: Editor, _settings: Settings) -> AnyElement {
             shifting.is_by_time.set(false);
         }
     };
-    let frames_field =
-        live_field(frames, || t!("shift.frames"), take_frames, || {}, || {}).auto_focus(!untracked(is_by_time));
+    let frames_field = live_field(frames, || t!("shift.frames"), take_frames, || {}, || {})
+        .auto_focus(!untracked(is_by_time))
+        .element_ref(&frames_place);
     let has_frames = computed(move || editor.video.has_rate());
     let amounts = view()
         .gap(px(6.0))
@@ -311,6 +314,7 @@ pub fn panel(editor: Editor, _settings: Settings) -> AnyElement {
         width: 270.0,
         more: None,
         contents: contents.into_element(),
+        first: Some(if untracked(is_by_time) { time_place } else { frames_place }),
         enter: Some(Box::new(ok)),
         actions: vec![
             Action::new(|| t!("dialog.ok"), ok),

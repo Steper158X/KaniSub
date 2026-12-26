@@ -113,6 +113,7 @@ pub fn panel(editor: Editor) -> AnyElement {
         };
         widgets::tick(name, move || value.get(), set)
     };
+    let first = element_ref();
     let contents = view()
         .gap(px(10.0))
         .child(group(
@@ -122,7 +123,7 @@ pub fn panel(editor: Editor) -> AnyElement {
                 one(|| t!("select.lacks"), choosing.lacks, 1).into_element(),
             ),
         ))
-        .child(recent_field(choosing.text, choosing.recent, || t!("select.text"), true))
+        .child(recent_field(choosing.text, choosing.recent, || t!("select.text"), Some(&first)))
         .child(mistake(choosing.text, move || choosing.way.get() == 2))
         .child(switch(|| t!("find.match_case"), choosing.match_case))
         .child(way)
@@ -142,6 +143,7 @@ pub fn panel(editor: Editor) -> AnyElement {
         width: 270.0,
         more: None,
         contents: contents.into_element(),
+        first: Some(first),
         enter: Some(Box::new(ok)),
         actions: vec![
             Action::new(|| t!("dialog.ok"), ok),
