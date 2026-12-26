@@ -135,6 +135,22 @@ A file of 20,000 lines in the translation view, on a desktop that is not shown, 
 - **Proposals on the screen cost 0.5 to 1 ms for each frame.** Leaving out one part after the other showed where most of it goes: the small sign “AI” in each row, 0.5 ms (typing 7.6 to 6.9, scrolling 5.7 to 5.2). It is not its frame but its text: one more text in each of about 25 rows to lay out and paint. The italics, the color and the box above the translation cost less than the runs differ among themselves. It stays as it is: the sign tells a proposal from a translation without color, and a frame has 16 ms.
 - **Answers**: 200 lines are read in 7 ms (43 at most). 2,000 proposals take 2.0 s, nearly all of it for measuring with libass whether they fit into the picture; the same ones again take 0.03 s.
 
+### Effect of a glossary
+
+20,000 translated lines, each with one or two words of a glossary of 2,000 entries in its original, and in every fifth a word that is not as the glossary has it. Translation view, on a desktop that is not shown, 27 December 2026: `python tools/win/glossary.py --against <the build before> --repeat 5`, in turn, 150 characters or turns of the wheel in each run. Medians of the runs and their range, in ms.
+
+| Item | Before (`b6d3614`) | No glossary | 2,000 entries |
+|---|---:|---:|---:|
+| Type, median | 6.91 (6.70–7.52) | 6.89 (6.55–7.05) | 7.08 (7.04–7.27) |
+| Type, p95 | 11.73 (10.37–13.00) | 11.19 (10.10–11.47) | 10.92 (10.14–13.72) |
+| Scroll, median | 4.74 (4.27–4.96) | 4.75 (4.35–4.93) | 5.02 (4.45–5.32) |
+| Scroll, p95 | 9.19 (6.91–9.64) | 8.96 (8.44–10.36) | 9.48 (8.84–10.85) |
+| Start until the file is seen | 684 (653–1,319) | 720 (664–1,100) | 705 (633–751) |
+
+- **Without a glossary nothing changes.** With one, 0.2 to 0.3 ms are added to a frame, less than the runs differ among themselves.
+- **The sign at a line cost more than finding it.** At first it was an icon at the end of the row; coming and going with the rows it took 1 ms for each turn of the wheel. Now it is another character in the text that every row has already.
+- In the core (`cargo bench -p kanisub-core -- glossary`): a line without a word of the glossary is looked through in 3 µs, one with two words is checked in 7 µs. After a change to the glossary 2,000 entries are ready again in 2 ms.
+
 ### Getting subtitles out of MKV
 
 A file made for this, 5.99 GB, with video, audio and 3 subtitle tracks of 908 lines each. Measured with `python tools/bench/compare_mkv.py --big <folder>`, which deletes the file itself when done.
