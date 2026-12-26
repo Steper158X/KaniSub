@@ -26,6 +26,7 @@ use crate::{
     grid::Column,
     icons::{Icon, icon},
     layout::Layout,
+    platform::updates,
     programs::Review,
     settings::{Kept, Settings, Tags, languages as languages_there},
     spelling::word_items,
@@ -297,10 +298,11 @@ const PROPOSALS: &[Entry] = &[
     Do(Command::Review(Review::ThrowAwayChosen)),
     Do(Command::Review(Review::ThrowAwayAll)),
 ];
-const HELP: &[Entry] = &[Do(Video(Picture::Visual(Visual::Help))), Do(Audio(Sound::KaraokeHelp)), Line, Do(About)];
 /// About a text.
 const ADD: &[Entry] = &[Do(Command::Term(Term::Add))];
 const IN_TEXT: &[Entry] = &[OfGlossary(ADD), Do(SplitKeep), Do(SplitEstimate), Do(SplitAtFrame)];
+const HELP: &[Entry] =
+    &[Do(Video(Picture::Visual(Visual::Help))), Do(Audio(Sound::KaraokeHelp)), Line, Do(CheckForUpdates), Do(About)];
 /// About the selected lines.
 const LINES: &[Entry] = &[
     Do(InsertBefore),
@@ -493,6 +495,7 @@ fn title(label: impl IntoReactive<SharedString>) -> View {
 
 fn entry(editor: Editor, what: &'static Entry) -> AnyElement {
     match what {
+        Do(CheckForUpdates) if !updates::are_possible() => nothing(),
         Do(command) => item(editor, *command),
         Line => separator().into_element(),
         // A browser has no files to come back to.

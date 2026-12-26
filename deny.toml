@@ -24,7 +24,8 @@ allow = [
 ]
 
 # Mozilla's list of certificate authorities as data, under a permissive data
-# licence. Only the headless tests bring it; the app does not link it.
+# licence. On Linux the app links it with `ureq`, though it asks the system
+# whom to trust; elsewhere only the headless tests bring it.
 exceptions = [
     # Spelling. Its files stay under its licence, ours do not take it on.
     { crate = "spellbook", allow = ["MPL-2.0"] },

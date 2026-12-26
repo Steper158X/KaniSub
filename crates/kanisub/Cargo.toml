@@ -20,6 +20,7 @@ windows.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 nsh-platform-linux.workspace = true
+ureq.workspace = true
 
 [dev-dependencies]
 nsh-engine.workspace = true

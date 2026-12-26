@@ -132,6 +132,7 @@ pub enum Command {
     /// The keyboard goes to the menus.
     GoToMenus,
     About,
+    CheckForUpdates,
     Audio(Sound),
     Video(Picture),
     /// How the window is laid out.
@@ -363,6 +364,7 @@ impl Command {
         (Video(Picture::Visual(Visual::Help)), "help/video"),
         (Audio(Sound::KaraokeHelp), "help/karaoke"),
         (About, "app/about"),
+        (CheckForUpdates, "app/updates"),
     ];
 
     pub fn label(self) -> String {
@@ -462,6 +464,7 @@ impl Command {
             Preferences => t!("command.preferences"),
             GoToMenus => t!("command.menus"),
             About => t!("command.about"),
+            CheckForUpdates => t!("command.check_updates"),
             Audio(command) => command.label(),
             Arrange(Layout::Subtitles) => t!("layout.subtitles"),
             Arrange(Layout::Video) => t!("layout.video"),
@@ -555,6 +558,7 @@ impl Command {
             Preferences => Icon::Settings,
             GoToMenus => Icon::Menu,
             About => Icon::Info,
+            CheckForUpdates => Icon::Update,
             Quit => Icon::Quit,
             PreviousLine => Icon::Previous,
             NextLine => Icon::Next,
@@ -909,6 +913,7 @@ impl Command {
             Preferences => editor.modal.set(Some(Modal::Preferences)),
             GoToMenus => editor.menus_asked.update(|asked| *asked += 1),
             About => editor.modal.set(Some(Modal::About)),
+            CheckForUpdates => editor.updates.look(editor),
             Audio(command) => command.run(editor),
             Video(command) => command.run(editor),
             Arrange(layout) => editor.choose_layout(layout),

@@ -44,6 +44,7 @@ use crate::{
     tool::Tools,
     tracks::Purpose,
     translation::Translation,
+    updates::{Shown, Updates},
     video::{self, TableKind, Video},
     wide::{Tally, Wide},
 };
@@ -219,6 +220,8 @@ pub enum Modal {
     Kanji,
     /// How karaoke is timed.
     KaraokeHelp,
+    /// Whether there is a new version, and what it brings.
+    Update(Shown),
     /// The data is not in the `folder` where it should be, but in another or
     /// nowhere.
     Missed {
@@ -352,6 +355,7 @@ pub struct Editor {
     pub translation: Translation,
     pub programs: Programs,
     pub glossary: Glossaries,
+    pub updates: Updates,
     /// The lines copied last, for their originals.
     copied: Signal<Copied>,
     caret_to: Signal<Option<Caret>>,
@@ -456,6 +460,7 @@ impl Editor {
             translation: Translation::new(),
             programs: Programs::load(),
             glossary: Glossaries::new(),
+            updates: Updates::new(),
             copied: signal_with(Copied::default(), never()),
             caret_to: signal(None),
             retiming: signal_with(None, never()),

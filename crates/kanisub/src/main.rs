@@ -8,6 +8,7 @@ mod data;
 #[cfg_attr(windows, path = "windows/mod.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/mod.rs")]
 mod host;
+mod updates;
 
 use data::Data;
 use host::{AppOptions, AppSource, run_app, set_ui_sets};
@@ -44,6 +45,9 @@ fn main() -> impl std::process::Termination {
         kanisub_ui::platform::programs::host_with(programs);
     }
     kanisub_ui::platform::others::watch_with(host::others::watch);
+    if let Some(updates) = updates::host() {
+        kanisub_ui::platform::updates::host_with(updates);
+    }
     set_ui_sets(vec![nsh_base::registry()]);
     host::prepare(data.folder.as_deref());
     // Nothing is downloaded, and the folder for that would be the user's.

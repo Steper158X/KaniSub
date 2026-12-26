@@ -21,6 +21,7 @@ pub mod post;
 pub mod properties;
 pub mod proposals;
 pub mod recovery;
+pub mod releases;
 pub mod scenes;
 pub mod script;
 pub mod search;

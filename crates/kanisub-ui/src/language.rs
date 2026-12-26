@@ -13,6 +13,7 @@ use kanisub_core::{
     format::{Loss, LossKind as Kind},
     matroska,
     recovery::Kind as CopyKind,
+    releases::Release,
 };
 use kanisub_media::{Made, Missing};
 use nsh_core::{
@@ -34,6 +35,7 @@ use crate::{
     styles::{Ask, Editing, List},
     tool::Tool,
     tracks::Purpose,
+    updates::{self, Shown},
     video,
 };
 
@@ -108,6 +110,14 @@ fn every() -> Vec<Modal> {
         Modal::Fonts,
         Modal::Kanji,
         Modal::KaraokeHelp,
+        Modal::Update(Shown::Looking),
+        Modal::Update(Shown::Newest),
+        Modal::Update(Shown::New(Release::new("v9.0.0", true, "- 1").unwrap())),
+        Modal::Update(Shown::Failed(updates::Why::NoWay)),
+        Modal::Update(Shown::Failed(updates::Why::NotSecure)),
+        Modal::Update(Shown::Failed(updates::Why::NoAnswer)),
+        Modal::Update(Shown::Failed(updates::Why::Limit(5))),
+        Modal::Update(Shown::Failed(updates::Why::NoBrowser("a".to_owned()))),
         Modal::Replace { folder: "b".to_owned(), names: vec!["c.ttf".to_owned()], answer: question().0 },
         Modal::Style(Editing { list: List::Script, at: Some(0), style: Style::default() }),
         Modal::NewStorage,
@@ -154,9 +164,19 @@ fn number(modal: &Modal) -> usize {
         Modal::Missed { .. } => 27,
         Modal::Glossary(_) => 28,
         Modal::Term(_) => 29,
+        Modal::Update(shown) => match shown {
+            Shown::Looking => 30,
+            Shown::Newest => 31,
+            Shown::New(_) => 32,
+            Shown::Failed(updates::Why::NoWay) => 33,
+            Shown::Failed(updates::Why::NotSecure) => 34,
+            Shown::Failed(updates::Why::NoAnswer) => 35,
+            Shown::Failed(updates::Why::Limit(_)) => 36,
+            Shown::Failed(updates::Why::NoBrowser(_)) => 37,
+        },
     }
 }
-const DIALOGS: usize = 30;
+const DIALOGS: usize = 38;
 
 /// Something of each kind that says more than its own words.
 fn statuses() -> Vec<Status> {

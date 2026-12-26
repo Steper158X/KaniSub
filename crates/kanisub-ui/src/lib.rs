@@ -44,6 +44,7 @@ mod theme;
 mod tool;
 mod tracks;
 mod translation;
+mod updates;
 mod video;
 mod wide;
 mod widgets;

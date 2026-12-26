@@ -15,6 +15,8 @@ icu_normalizer = { version = "2.4", default-features = false, features = ["compi
 icu_properties = { version = "2.4", default-features = false, features = ["compiled_data"] }
 icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data"] }
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+# Which version is the newer one. nsh has it too.
+semver = { version = "1", default-features = false }
 serde_json.workspace = true
 # The version nsh has, so that there is one.
 skrifa = "0.44"

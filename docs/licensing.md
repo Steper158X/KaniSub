@@ -94,7 +94,7 @@ Versions are from `subprojects/*.wrap` and `meson.build`. Licenses were read in 
 | Boost | 1.83.0 | BSL-1.0 † | The standard library, and `fancy-regex` 0.22.0 | MIT | Yes |
 | zlib, libpng | 1.3.1, 1.6.55 | zlib, libpng † | Not used directly | - | - |
 | expat, fontconfig | 2.7.4, optional | MIT † | DirectWrite through `windows` 0.101.0; on Linux the system's fontconfig | MIT/Apache-2.0; MIT | Yes |
-| curl | 8.12.1 | curl † | Not used in the first version | - | - |
+| curl | 8.12.1 | curl † | WinHTTP on Windows; on Linux `ureq` 3.5.2 with `rustls` and `ring`, for [new versions](decisions/updates.md) | MIT/Apache-2.0; `ring` has ISC too | Yes |
 | AviSynth | optional | **GPL-2.0+** | Left out | - | **No** |
 | CSRI / VSFilter | comes with the installer | VSFilter is GPL † | Left out | - | **No** |
 | DirectSound, ALSA, PulseAudio, OpenAL, PortAudio | - | depends on which | `cpal` 0.18.2; on Linux `pulseaudio` 0.3.2 through it | Apache-2.0; MIT | Yes |

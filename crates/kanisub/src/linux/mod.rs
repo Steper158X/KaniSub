@@ -5,6 +5,7 @@ mod keys;
 pub mod others;
 pub mod programs;
 mod screen;
+pub mod web;
 
 use std::path::Path;
 

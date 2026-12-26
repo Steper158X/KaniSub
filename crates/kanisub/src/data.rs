@@ -12,7 +12,7 @@ use crate::carry::{self, What};
 
 /// This file beside the program says that it is a portable one. Only the two
 /// portable archives have it.
-const MARK: &str = "portable.txt";
+pub const MARK: &str = "portable.txt";
 /// Beside the program, for all a portable one writes.
 const FOLDER: &str = "data";
 

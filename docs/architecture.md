@@ -35,6 +35,7 @@ Paths are from `crates/kanisub-ui`.
 | Pixels to the screen | `src/platform/media.rs` hands them to `screen.rs` in `crates/kanisub/src/windows` or `linux` |
 | Opening and saving | `src/scripts.rs`, with `src/platform/files.rs`. The formats are in `kanisub-core`. |
 | AI programs | `src/programs`: `mcp.rs` speaks the protocol, `tools.rs` says what an AI can ask for and answers, `serve.rs` is the thread for each program, `mod.rs` and `view.rs` what the user sees and does. The proposals themselves are `proposals.rs` in `kanisub-core`, the pipe or socket is `programs.rs` in `crates/kanisub/src/windows` or `linux`. [Why it is so](decisions/ai-programs.md) |
+| New versions | `src/updates`: `mod.rs` says when GitHub is asked, `view.rs` what the user sees. What all windows know of it is `src/platform/updates.rs`, the question itself `updates.rs` and `web.rs` in `crates/kanisub`, and which version is news and what its text says `releases.rs` in `kanisub-core`. [Why it is so](decisions/updates.md) |
 | Glossary | `src/glossary`: `mod.rs` finds, keeps and changes the one of the series, `here.rs` says what it has for the line being translated, `view.rs` shows that, `dialog.rs` and `entry.rs` are the dialogs. What a glossary is, how words are found and which lines do not follow it is `glossary` in `kanisub-core`, the file beside the subtitles `src/platform/glossary.rs`. [Why it is so](decisions/glossary.md) |
 
 ## From a key to the screen

@@ -33,6 +33,7 @@ nsh-engine = { version = "=0.11.0", default-features = false }
 # The version nsh has, for the pipe AI programs come through.
 windows = { version = "0.62.2", features = [
     "Win32_Foundation",
+    "Win32_Networking_WinHttp",
     "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
     "Win32_System_IO",
@@ -62,6 +63,9 @@ resvg = { version = "0.48.1", default-features = false }
 # Only what it decodes to the sample; FFmpeg does the rest.
 symphonia = { version = "0.6.1", default-features = false, features = ["flac", "mp3", "ogg", "pcm", "vorbis", "wav", "opt-simd"] }
 serde_json = "1"
+# Asks GitHub for new versions on Linux; Windows has WinHTTP for that. The
+# version nsh would have.
+ureq = { version = "~3.5.2", default-features = false, features = ["platform-verifier", "rustls"] }
 
 # The editor asks KaniSub where Thai words end: vendor/README.md.
 [patch.crates-io]

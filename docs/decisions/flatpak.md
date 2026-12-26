@@ -14,7 +14,7 @@
 | `filesystem=home` | See below |
 | `/media`, `/run/media`, `/mnt` | The same on drives that are plugged in or mounted, where videos often are |
 
-- **No network.** KaniSub needs none. Nothing else on D-Bus either: the dialogs for files, the theme and the input method come through the portals.
+- **No network.** KaniSub needs none; [looking for a new version](updates.md#where-it-is-absent) is left out here. Nothing else on D-Bus either: the dialogs for files, the theme and the input method come through the portals.
 - **Why the file dialog is not enough**: through the portal, a program gets just the one file that was chosen, under another path. But a script names its video, sound, timecodes and keyframes by where they are, and those have to open with it. KaniSub also writes a file beside the script and renames it, so that saving never leaves half a file, offers recent files again, and collects fonts into a folder. The hotkeys of Aegisub are copied from its folder in the home folder.
 - **Why not `filesystem=host`**: that is also the rest of the system, which no subtitle work needs. Whoever keeps files elsewhere can allow that one folder ([how](../linux-install.md#flatpak)).
 - **Fonts**: Flatpak shows a program the fonts of the system and the user without a permission, so the subtitles and the fonts collector find them. The runtime's own fonts have Thai only in FreeSerif, so a system without a Thai font shows Thai in that.

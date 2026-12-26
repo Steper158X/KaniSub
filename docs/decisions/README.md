@@ -103,4 +103,5 @@ Why KaniSub is as it is: what was chosen, what was not, and what would change it
 | [The installer and the zip](release-packages.md) | The installer and the portable zip for Windows |
 | [The packages for Linux](linux-packages.md) | The deb, the rpm, the AppImage and the portable archive |
 | [The Flatpak](flatpak.md) | Its runtime, what it may do on the computer, and what Flathub would ask |
+| [Hearing of a new version](updates.md) | When KaniSub asks GitHub for its versions, what is sent, and why it installs nothing |
 | [Signatures](signatures.md) | Why every file has an OpenPGP signature, and what that does not do |

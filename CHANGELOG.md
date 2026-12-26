@@ -10,6 +10,7 @@
 - Whoever does not want a glossary turns it off in Preferences > Interface > Translating. Nothing of it is shown then, no file is read, and an AI program hears nothing of it. No file is deleted, and all is there again when it is turned on.
 - The installer can update and remove KaniSub while an AI program is connected to it.
 - In a dialog, Enter does what the main button does also when the keyboard is on a list that is closed. Space and the arrow keys open the list.
+- **KaniSub can tell you when there is a new version.** It asks you once whether it may check every day, and sends nothing until you say yes. It only asks GitHub for the list of versions, and downloads and installs nothing by itself. Help > Check for Updates… checks at once, and the switch is in Preferences > General. Not in the Flatpak.
 
 ## 0.1.0 (2026-12-26, test version)
 
@@ -60,6 +61,7 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 - ไม่อยากใช้คลังศัพท์ก็ปิดได้ที่ การตั้งค่า > หน้าตาโปรแกรม > การแปล ปิดแล้วจะไม่มีอะไรของคลังศัพท์ให้เห็น ไม่มีการอ่านไฟล์ และโปรแกรม AI ก็ไม่รู้เรื่องคลังศัพท์ ไม่มีไฟล์ไหนถูกลบ เปิดใหม่เมื่อไรก็กลับมาครบ
 - ตัวติดตั้งอัปเดตและถอน KaniSub ได้แม้มีโปรแกรม AI เชื่อมต่ออยู่
 - ในหน้าต่างย่อย กด Enter จะได้ผลเหมือนปุ่มหลัก แม้กำลังอยู่ที่ช่องตัวเลือกที่ยังไม่เปิด เปิดรายการได้ด้วย Space หรือปุ่มลูกศร
+- **KaniSub บอกได้เมื่อมีรุ่นใหม่** โปรแกรมจะถามครั้งเดียวว่าให้ดูวันละครั้งไหม ถ้ายังไม่ตอบว่าได้ก็จะไม่ส่งอะไรออกไป สิ่งที่ทำคือถามรายการรุ่นจาก GitHub เท่านั้น ไม่ดาวน์โหลดหรือติดตั้งเอง ถ้าอยากดูทันที ไปที่ ช่วยเหลือ > ตรวจหารุ่นใหม่… ส่วนที่เปิดปิดอยู่ใน การตั้งค่า > ทั่วไป ใน Flatpak ไม่มี
 
 ### 0.1.0 (2026-12-26 รุ่นทดลอง)
 

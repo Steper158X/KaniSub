@@ -63,6 +63,7 @@ icons! {
     Crop = "crop", Spline = "spline", Pointer = "mouse-pointer-2", Slash = "slash", PointAdd = "circle-plus",
     PointRemove = "circle-minus", Brush = "brush", Route = "route", Keyboard = "keyboard",
     BarLeft = "panel-left", Help = "circle-question-mark",
+    Update = "circle-arrow-up",
     CloseGaps = "unfold-horizontal", Tags = "braces", Eye = "eye", EyeOff = "eye-off",
 }
 

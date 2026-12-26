@@ -109,6 +109,7 @@ fn status_line(editor: Editor) -> impl IntoElement {
         .border_t_1()
         .border_color(LINE)
         .child(part(text(message)).flex_1().truncate())
+        .child(crate::updates::sign(editor))
         .child(crate::programs::sign(editor))
         .child(part(text(selected)))
 }
@@ -146,7 +147,7 @@ fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
                 .child(tools(editor, settings, Dock::Right)),
         )
         .child(tools(editor, settings, Dock::Bottom))
-        .child(bars().child(status_line(editor)))
+        .child(bars().child(crate::updates::question(editor)).child(status_line(editor)))
         .child(dialogs(editor, settings))
         .child(when(platform::keys::are_here, || native(platform::keys::LISTENER).absolute().size(px(1.0))))
         .child(bench::probe())
@@ -160,6 +161,8 @@ pub fn App() -> impl IntoElement {
     work::step_up();
     set_tokens(crate::theme::tokens());
     crate::edit_box::teach_words();
+    // Written at every start.
+    let is_first_start = platform::settings::read("settings_version").is_none();
     let settings = Settings::load();
     let editor = Editor::new(settings);
     provide_context(editor);
@@ -172,6 +175,7 @@ pub fn App() -> impl IntoElement {
     editor.follow_styles();
     editor.programs.follow(editor);
     editor.follow_glossary();
+    editor.updates.follow(is_first_start);
     hotkeys::bind_everywhere(editor, settings);
     desktop::on_quit_request(move || editor.quit());
     // Logging out and shutting down ask first too.

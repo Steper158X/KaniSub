@@ -169,6 +169,11 @@ pub fn table(editor: Editor) -> Vec<Setting> {
             "preferences.recent_files", Number, settings.recent_files;
         }
     }
+    if platform::updates::are_possible() {
+        add! { General, "preferences.updates":
+            "updates.may", Tick, editor.updates, more "updates.may_more";
+        }
+    }
     add! { Audio, "preferences.timing":
         "audio.auto_commit", Tick, audio.commit;
         "audio.auto_next", Tick, audio.next;

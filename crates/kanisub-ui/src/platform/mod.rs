@@ -18,6 +18,7 @@
 //! | [`programs`] | a named pipe or a socket, from the host | none: AI programs cannot come here |
 //! | [`proposals`] | a folder in the app's data | none |
 //! | [`sound`] | `kanisub-media` | nothing yet: sounds cannot be opened |
+//! | [`updates`] | a question to GitHub, from the host | none: a page is always the newest |
 //! | [`video`] | `kanisub-media` | nothing yet: videos cannot be opened |
 //! | [`work`] | a thread | in place: the web build has one thread |
 
@@ -53,6 +54,7 @@ pub mod proposals;
 pub mod recovery;
 pub mod settings;
 pub mod sound;
+pub mod updates;
 pub mod video;
 pub mod widths;
 pub mod work;
