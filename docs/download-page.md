@@ -60,6 +60,8 @@ The value has to be the one in `KaniSub-0.1.0-windows-x64-SHA256SUMS.txt`; upper
 - **Fedora**: `sudo dnf install ./kanisub-0.1.0-1.x86_64.rpm` ถอนด้วย `sudo dnf remove kanisub`
 - **AppImage** ไม่ต้องติดตั้ง: `chmod +x KaniSub-0.1.0-x86_64.AppImage` แล้วเปิดไฟล์นั้น ต้องมี GTK 4.14 ขึ้นไปในเครื่อง ถ้าไม่มี โปรแกรมบอกคำสั่งติดตั้ง
 
+ถ้าภาษาไทยเป็นกล่องสี่เหลี่ยม เครื่องนั้นไม่มีฟอนต์ไทย: `sudo apt install fonts-noto-core` หรือ `sudo dnf install google-noto-sans-thai-fonts`
+
 การถอนไม่ลบการตั้งค่า คำที่เพิ่ม และสำเนากู้คืน ซึ่งอยู่ใน `~/.local/share/io.github.steper158x.KaniSub`
 
 ตรวจว่าไฟล์ครบและไม่ถูกแก้ (ไม่บังคับ): `sha256sum --ignore-missing -c KaniSub-0.1.0-linux-x64-SHA256SUMS.txt`
@@ -71,6 +73,8 @@ For Ubuntu 24.04, Fedora 40, Debian 13 and later, on x86-64. Tried on Ubuntu 24.
 - **Ubuntu, Debian**: `sudo apt install ./kanisub_0.1.0_amd64.deb`, and `sudo apt remove kanisub` to remove it
 - **Fedora**: `sudo dnf install ./kanisub-0.1.0-1.x86_64.rpm`, and `sudo dnf remove kanisub` to remove it
 - **AppImage**, without installing: `chmod +x KaniSub-0.1.0-x86_64.AppImage`, then open it. The system has to have GTK 4.14 or later; if it does not, KaniSub says how to install it.
+
+If Thai shows as boxes, the system has no Thai font: `sudo apt install fonts-noto-core` or `sudo dnf install google-noto-sans-thai-fonts`.
 
 Removing it keeps your settings, words and recovery copies, in `~/.local/share/io.github.steper158x.KaniSub`.
 
