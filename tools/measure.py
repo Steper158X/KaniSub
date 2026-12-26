@@ -212,7 +212,8 @@ def summarise(bench, runs):
     if shown:
         parts.append(f"frame {statistics.median(stat(l, 'frame')[1] for l in shown):.2f}")
         parts.append(f"cpu {statistics.median(value(l, 'cpu') or 0 for l in shown):.0f}%")
-        parts.append(f"mem {statistics.median(value(l, 'mem') or 0 for l in shown):.0f} MB")
+        if any(value(l, "mem") for l in shown):  # nsh does not know it on Linux
+            parts.append(f"mem {statistics.median(value(l, 'mem') or 0 for l in shown):.0f} MB")
     result = [r["result"] for r in runs if r["result"]]
     if result and "first" in result[0]:
         for what in ("first", "whole"):
