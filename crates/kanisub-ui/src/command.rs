@@ -14,6 +14,7 @@ use crate::{
     hotkeys::{Stroke, Where},
     icons::Icon,
     layout::Layout,
+    programs::Review,
     settings::Tags,
     tool::Tool,
     translation::Translate,
@@ -135,6 +136,7 @@ pub enum Command {
     /// How the window is laid out.
     Arrange(Layout),
     Translate(Translate),
+    Review(Review),
 }
 
 /// How many frames a long step goes.
@@ -341,6 +343,15 @@ impl Command {
         (Translate(Translate::FromFile), "tool/translation_assistant/original/open"),
         (Translate(Translate::FromText), "tool/translation_assistant/original/current"),
         (Translate(Translate::Finish), "tool/translation_assistant/finish"),
+        (Review(Review::TakeNext), "tool/proposal/take/next"),
+        (Review(Review::Take), "tool/proposal/take"),
+        (Review(Review::Change), "tool/proposal/change"),
+        (Review(Review::ThrowAway), "tool/proposal/throw_away"),
+        (Review(Review::Next), "tool/proposal/next"),
+        (Review(Review::TakeChosen), "tool/proposal/take/selected"),
+        (Review(Review::TakeAll), "tool/proposal/take/all"),
+        (Review(Review::ThrowAwayChosen), "tool/proposal/throw_away/selected"),
+        (Review(Review::ThrowAwayAll), "tool/proposal/throw_away/all"),
         (Preferences, "app/options"),
         (GoToMenus, "app/menus"),
         (Video(Picture::Visual(Visual::Help)), "help/video"),
@@ -453,6 +464,7 @@ impl Command {
             Arrange(Layout::Full) => t!("layout.full"),
             Arrange(Layout::Translation) => t!("layout.translation"),
             Translate(what) => what.label(),
+            Review(what) => what.label(),
         }
     }
 
@@ -566,6 +578,7 @@ impl Command {
             Video(command) => command.icon(),
             Arrange(Layout::Translation) => Icon::Translate,
             Translate(what) => what.icon(),
+            Review(what) => what.icon(),
         }
     }
 
@@ -635,6 +648,7 @@ impl Command {
                 Translate::NextWaiting => &[("mod+pagedown", Translation)],
                 Translate::FromFile | Translate::FromText | Translate::Finish => &[],
             },
+            Review(what) => what.shortcuts(),
             Audio(command) => command.shortcuts(),
             Video(command) => command.shortcuts(),
             _ => &[],
@@ -730,6 +744,7 @@ impl Command {
             Audio(command) => command.enabled(editor),
             Video(command) => command.enabled(editor),
             Translate(what) => what.enabled(editor),
+            Review(what) => what.enabled(editor),
             _ => true,
         }
     }
@@ -888,6 +903,7 @@ impl Command {
             Video(command) => command.run(editor),
             Arrange(layout) => editor.choose_layout(layout),
             Translate(what) => what.run(editor),
+            Review(what) => what.run(editor),
         }
     }
 }

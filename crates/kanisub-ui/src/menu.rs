@@ -23,6 +23,7 @@ use crate::{
     grid::Column,
     icons::{Icon, icon},
     layout::Layout,
+    programs::Review,
     settings::{Kept, Settings, Tags, languages as languages_there},
     spelling::word_items,
     theme::{self, *},
@@ -273,10 +274,23 @@ const TOOLS: &[Entry] = &[
     More(|| t!("menu.original"), ORIGINAL),
     Do(Command::Translate(Translate::NextWaiting)),
     Do(Command::Translate(Translate::Finish)),
+    More(|| t!("menu.proposals"), PROPOSALS),
     Line,
     Do(Preferences),
 ];
 const ORIGINAL: &[Entry] = &[Do(Command::Translate(Translate::FromFile)), Do(Command::Translate(Translate::FromText))];
+const PROPOSALS: &[Entry] = &[
+    Do(Command::Review(Review::TakeNext)),
+    Do(Command::Review(Review::Take)),
+    Do(Command::Review(Review::Change)),
+    Do(Command::Review(Review::ThrowAway)),
+    Do(Command::Review(Review::Next)),
+    Line,
+    Do(Command::Review(Review::TakeChosen)),
+    Do(Command::Review(Review::TakeAll)),
+    Do(Command::Review(Review::ThrowAwayChosen)),
+    Do(Command::Review(Review::ThrowAwayAll)),
+];
 const HELP: &[Entry] = &[Do(Video(Picture::Visual(Visual::Help))), Do(Audio(Sound::KaraokeHelp)), Line, Do(About)];
 /// About the selected lines.
 const LINES: &[Entry] = &[
@@ -296,6 +310,7 @@ const LINES: &[Entry] = &[
     More(|| t!("menu.continuous"), CONTINUOUS),
     Do(Recombine),
     More(|| t!("menu.sort_selected"), &sorting(true)),
+    More(|| t!("menu.proposals"), PROPOSALS),
     Line,
     Do(Cut),
     Do(Copy),

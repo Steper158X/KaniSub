@@ -16,6 +16,7 @@ log.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 nsh-platform-windows.workspace = true
+windows.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 nsh-platform-linux.workspace = true

@@ -72,6 +72,13 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::TracksNotHere => t!("tracks.not_here"),
         Status::TakenInPart(name, lines) => t!("tracks.in_part", name = name, lines = lines),
         Status::AllTranslated => t!("status.all_translated"),
+        Status::ProgramsEnded => t!("status.programs_ended"),
+        Status::ProgramsFailed(error) => t!("status.programs_failed", error = error),
+        Status::ProposalsCame(name, count) => t!("status.proposals_came", name = name, count = count),
+        Status::ProposalsTaken(count, 0) => t!("status.proposals_taken", count = count),
+        Status::ProposalsTaken(count, old) => t!("status.proposals_taken_but_old", count = count, old = old),
+        Status::ProposalsThrownAway(count) => t!("status.proposals_thrown_away", count = count),
+        Status::NoProposals => t!("status.no_proposals"),
         Status::SettingsUnread => t!("status.settings_unread"),
         Status::NoStyles => t!("status.no_styles"),
         Status::StylesRead(count) => t!("status.styles_read", count = count),
@@ -93,6 +100,7 @@ fn status_line(editor: Editor) -> impl IntoElement {
         .border_t_1()
         .border_color(LINE)
         .child(part(text(message)).flex_1().truncate())
+        .child(crate::programs::sign(editor))
         .child(part(text(selected)))
 }
 
@@ -152,6 +160,7 @@ pub fn App() -> impl IntoElement {
     editor.follow_line();
     editor.wide.follow(editor);
     editor.follow_styles();
+    editor.programs.follow(editor);
     hotkeys::bind_everywhere(editor, settings);
     desktop::on_quit_request(move || editor.quit());
     // Logging out and shutting down ask first too.

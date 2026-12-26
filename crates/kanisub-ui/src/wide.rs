@@ -42,7 +42,7 @@ pub struct Wide {
     /// The size of the picture lines have to be in, and whether the file has
     /// no styles. None while nobody can tell.
     picture: Signal<Option<((usize, usize), bool)>>,
-    widths: Signal<Option<Rc<Widths>>>,
+    widths: Signal<Option<Arc<Widths>>>,
     /// Grows with the answers.
     news: Signal<u32>,
     /// libass is not there.
@@ -96,6 +96,13 @@ impl Wide {
     /// Whether lines can be told from those that fit.
     pub fn can_tell(self) -> bool {
         self.widths.with(Option::is_some) && self.picture.get().is_some() && !self.is_missing.get()
+    }
+
+    /// The picture and who measures lines for it, if that can be told.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn measures(self) -> Option<((usize, usize), Arc<Widths>)> {
+        let is_on = self.warns.get() && self.can_tell();
+        self.picture.get().filter(|_| is_on).map(|(size, _)| size).zip(self.widths.get())
     }
 
     /// Whether a line is wider than the picture; `was` until that is known.
@@ -176,7 +183,7 @@ impl Wide {
             // The window comes first.
             timer(Duration::from_millis(300)).await;
             let (tell, mut told) = work::mail();
-            self.widths.set(Some(Rc::new(Widths::start(move |news| tell.send(news)))));
+            self.widths.set(Some(Arc::new(Widths::start(move |news| tell.send(news)))));
             while let Some(news) = told.next().await {
                 match news {
                     News::Found | News::Over => self.news.update(|n| *n = n.wrapping_add(1)),

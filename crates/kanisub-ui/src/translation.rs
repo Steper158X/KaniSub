@@ -31,6 +31,7 @@ use crate::{
     layout::Layout,
     menu::with_text_menu,
     platform::{fonts, work},
+    programs::{Review, proposal_box},
     settings::{Kept, Settings},
     theme::*,
     wide,
@@ -98,6 +99,15 @@ impl Editor {
             Some(line) if !is_emptied => shown(line, d.source().map(AsRef::as_ref), part),
             _ => String::new(),
         })
+    }
+
+    /// Shows the part as the script has it, with the caret after it.
+    pub(crate) fn show_all_of_part(&self) {
+        let text = untracked(|| self.part_text());
+        if let Some(field) = self.text_api() {
+            field.set_value(text.clone());
+            caret_to_end(&field, &text);
+        }
     }
 
     /// Takes what was typed for the part.
@@ -499,6 +509,31 @@ fn translation_box(editor: Editor) -> impl IntoElement {
     with_text_menu(editor, place).into_element()
 }
 
+/// How many proposals wait, with the way to the next and to take them all.
+fn waiting(editor: Editor) -> impl IntoElement {
+    let count = editor.programs.waiting;
+    let press = move |review: Review| {
+        move || {
+            Command::Review(review).run(editor);
+            editor.focus(Place::Text);
+        }
+    };
+    let next = move || with_keys(Review::Next.label(), Command::Review(Review::Next).keys_in_translation(editor));
+    when(
+        move || count.get() > 0,
+        move || {
+            view()
+                .flex_row()
+                .items_center()
+                .gap(px(8.0))
+                .child(divider())
+                .child(text(move || t!("proposal.waiting", count = count.get())).text_size(SMALL).text_color(ACCENT))
+                .child(icon_button(|| Icon::ArrowDown, next, || true, press(Review::Next)))
+                .child(small_button(|| t!("proposal.take_all"), || true, press(Review::TakeAll)))
+        },
+    )
+}
+
 pub fn translation(editor: Editor, settings: Settings) -> impl IntoElement {
     count_progress(editor);
     let done = editor.translation.done;
@@ -565,6 +600,7 @@ pub fn translation(editor: Editor, settings: Settings) -> impl IntoElement {
                 )
                 .child(text(count).text_size(SMALL).text_color(TEXT))
                 .child(of(Translate::NextWaiting))
+                .child(waiting(editor))
                 .child(divider())
                 .child(tick(
                     || t!("translate.see"),
@@ -579,6 +615,7 @@ pub fn translation(editor: Editor, settings: Settings) -> impl IntoElement {
         )
         .child(caption_row().child(caption(|| t!("translate.original")).flex_1()).child(caption(part)))
         .child(original_box(editor))
+        .child(proposal_box(editor))
         .child(
             caption_row()
                 .child(caption(|| t!("translate.translation")).flex_1())

@@ -28,6 +28,7 @@ mod menu;
 pub mod platform;
 mod post;
 mod preferences;
+mod programs;
 mod properties;
 mod recovery;
 mod rows;
@@ -51,6 +52,8 @@ mod wording;
 use nsh_core::{i18n::Translations, prelude::*};
 
 pub use app::{App, app};
+#[cfg(not(target_arch = "wasm32"))]
+pub use programs::mcp;
 
 /// The id the app keeps its data under, `nsh.json`'s. Written exactly so:
 /// docs/decisions/app-id.md.

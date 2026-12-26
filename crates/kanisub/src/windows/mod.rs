@@ -3,6 +3,7 @@
 mod font_files;
 mod fonts;
 mod keys;
+pub mod programs;
 mod screen;
 
 use std::path::Path;

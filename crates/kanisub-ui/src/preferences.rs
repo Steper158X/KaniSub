@@ -16,7 +16,8 @@ use crate::{
     editor::Editor,
     hotkey_list::{self, hotkey_list},
     icons::Icon,
-    platform::fonts,
+    platform::{self, fonts},
+    programs::setup,
     settings::{LinkedFiles, Tags, Value, by_name, languages, limits},
     theme::*,
     widgets::{choice, field, icon_button, one_line, text_field, tick, title},
@@ -31,16 +32,18 @@ pub enum Page {
     Interface,
     Colours,
     Keys,
+    Programs,
 }
 
 impl Page {
-    pub const ALL: [(Page, &str); 6] = [
+    pub const ALL: [(Page, &str); 7] = [
         (Page::General, "general"),
         (Page::Audio, "audio"),
         (Page::Video, "video"),
         (Page::Interface, "interface"),
         (Page::Colours, "colours"),
         (Page::Keys, "keys"),
+        (Page::Programs, "programs"),
     ];
 
     /// The key of its name.
@@ -52,6 +55,7 @@ impl Page {
             Page::Interface => "preferences.interface",
             Page::Colours => "preferences.colours",
             Page::Keys => "preferences.keys",
+            Page::Programs => "preferences.programs",
         }
     }
 }
@@ -249,6 +253,11 @@ pub fn table(editor: Editor) -> Vec<Setting> {
             "preferences.global_play_key", Tick, settings.global_play_key;
         }
     }
+    if platform::programs::are_possible() {
+        add! { Programs, "preferences.connection":
+            "programs.may", Tick, editor.programs.may, more "programs.may_more";
+        }
+    }
     table
 }
 
@@ -353,7 +362,8 @@ pub fn preferences(editor: Editor) -> impl IntoElement {
         .flex_none()
         .p(px(6.0))
         .gap(px(2.0));
-    for (one, _) in Page::ALL {
+    let is_there = |page: Page| page != Page::Programs || platform::programs::are_possible();
+    for (one, _) in Page::ALL.into_iter().filter(|(page, _)| is_there(*page)) {
         let is_on = move || page.get() == one && wanted.with(String::is_empty);
         pages = pages.child(
             tab()
@@ -388,6 +398,7 @@ pub fn preferences(editor: Editor) -> impl IntoElement {
             (false, false) => view().child(label(|| t!("preferences.nothing")).text_color(FAINT)),
             _ => rows(editor, &found, fonts, !is_page),
         };
+        let found = if is_page && page == Page::Programs { found.child(setup()) } else { found };
         let mut both = view().flex_1().min_h(px(0.0));
         if has_settings || !has_keys {
             let place = scroll().child(view().px(px(14.0)).pb(px(14.0)).child(found));

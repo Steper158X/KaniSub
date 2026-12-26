@@ -75,6 +75,19 @@ impl Data {
     }
 }
 
+/// What tells the KaniSub with one folder of data from others, for the AI
+/// programs of each to find it. Unlike [`Data::find`] this touches nothing.
+pub fn address() -> String {
+    let set = |name| std::env::var_os(name).filter(|text| !text.is_empty()).map(PathBuf::from);
+    let program = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.to_owned()));
+    let portable = program.filter(|program| program.join(MARK).is_file());
+    match set("KANISUB_DATA").or(portable) {
+        // However the way there was written.
+        Some(own) => format!("{:08x}", sum(&fs::canonicalize(&own).unwrap_or(own))),
+        None => "installed".to_owned(),
+    }
+}
+
 /// Whether files can be made in `folder`, and the settings there replaced.
 fn try_out(folder: &Path) -> io::Result<()> {
     fs::create_dir_all(folder)?;

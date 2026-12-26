@@ -31,6 +31,7 @@ use crate::{
     linked::Linked,
     platform::{clipboard, export::Written, work},
     post::Posting,
+    programs::Programs,
     recovery::{Copy, Keeper},
     scripts::{self, Discard, File, Lossy},
     select::Choosing,
@@ -109,6 +110,17 @@ pub enum Status {
     OriginalTaken(usize, usize),
     /// No line waits for its translation, or the work on it is over.
     AllTranslated,
+    /// AI programs were sent away, or could not be let in.
+    ProgramsEnded,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code, reason = "none come there"))]
+    ProgramsFailed(String),
+    /// So many proposals came from a program.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code, reason = "none come there"))]
+    ProposalsCame(String, usize),
+    /// So many were taken; for so many others the original changed.
+    ProposalsTaken(usize, usize),
+    ProposalsThrownAway(usize),
+    NoProposals,
     NotMatroska(String),
     TrackPacked(String),
     NoTracks(String),
@@ -314,6 +326,7 @@ pub struct Editor {
     pub menus_asked: Signal<u32>,
     pub text_box: ComponentRef<TextEditor>,
     pub translation: Translation,
+    pub programs: Programs,
     /// The lines copied last, for their originals.
     copied: Signal<Copied>,
     caret_to: Signal<Option<Caret>>,
@@ -415,6 +428,7 @@ impl Editor {
             menus_asked: signal(0),
             text_box: component_ref::<TextEditor>(),
             translation: Translation::new(),
+            programs: Programs::load(),
             copied: signal_with(Copied::default(), never()),
             caret_to: signal(None),
             retiming: signal_with(None, never()),

@@ -13,6 +13,8 @@
 //! | [`fonts`] | installed fonts by name | the same names where the browser finds them |
 //! | [`keys`] | the number pad told from the digits | no number pad |
 //! | [`media`] | pixels for the host's own component | pixels for an image |
+//! | [`programs`] | a named pipe or a socket, from the host | none: AI programs cannot come here |
+//! | [`proposals`] | a folder in the app's data | none |
 //! | [`sound`] | `kanisub-media` | nothing yet: sounds cannot be opened |
 //! | [`video`] | `kanisub-media` | nothing yet: videos cannot be opened |
 //! | [`work`] | a thread | in place: the web build has one thread |
@@ -42,6 +44,8 @@ pub mod home;
 pub mod keys;
 pub mod media;
 pub mod preview;
+pub mod programs;
+pub mod proposals;
 pub mod recovery;
 pub mod settings;
 pub mod sound;

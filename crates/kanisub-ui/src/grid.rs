@@ -7,7 +7,7 @@ use std::{
 };
 
 use kanisub_core::{
-    Line, Selection, Span,
+    Line, Proposals, Selection, Span,
     edit::TimePart,
     original::{Progress, Source, progress},
     tags, time,
@@ -355,26 +355,59 @@ fn row(
             }
             cells
         }));
-    let text = text(move || data.with(|row| row.text.clone()))
-        .flex_1()
-        .min_w(px(0.0))
-        .h(move || height.get())
-        .px(px(5.0))
-        .truncate()
-        .whitespace_nowrap();
+    // What a program proposes for the line, and whether that is for another
+    // original. Only while translating.
+    // The first is all that is looked up for each key that is pressed.
+    let known = computed(move || {
+        source?;
+        let index = at.index();
+        let proposals = editor.programs.proposals;
+        proposals.with(|all| if all.is_none() { None } else { editor.with_document(|d| all.at(d, index).cloned()) })
+    });
+    let proposal = computed(move || {
+        let one = known.get()?;
+        own.with(|_| ());
+        source?.with(|_| ());
+        let is_old = editor.with_document_now(|d| Proposals::is_old(&one, d, at.index()));
+        Some((one.text, is_old))
+    });
+    // The same where the line has no translation yet: it is shown instead.
+    let instead = computed(move || {
+        let (text, _) = proposal.get()?;
+        let source = source?.with(|source| source.0.clone())?;
+        own.with(|own| own.as_ref().is_some_and(|(_, line)| progress(line, &source) == Progress::Waiting))
+            .then_some(text)
+    });
+    let shown_text = move || match instead.with(Clone::clone) {
+        Some(text) => shown_text(&text, settings.tags.get()),
+        None => data.with(|row| row.text.clone()),
+    };
+    let text =
+        text(shown_text).flex_1().min_w(px(0.0)).h(move || height.get()).px(px(5.0)).truncate().whitespace_nowrap();
     let is_wide = editor.wide.watch(move || {
         let index = at.index();
-        own.with(|own| own.as_ref().map(|(_, line)| (index, line.clone())))
+        let line = own.with(|own| own.as_ref().map(|(_, line)| line.clone()))?;
+        Some((index, instead.with(|instead| instead.clone()).map_or(line.clone(), |text| Line { text, ..line })))
     });
     let sign = when(move || is_wide.get(), badge);
     // Asked once for all rows: in other layouts they have nothing of this.
     let row = if let Some(source) = source {
         let beside = beside(source, own, settings);
         let waits = computed(move || beside.with(|beside| beside.1 == Some(false)));
-        // What still says the same as the original is no translation.
-        let text = text.text_color(move || if waits.get() { FAINT } else { TEXT });
+        // What still says the same as the original is no translation. A
+        // proposal stands there instead, and beside what is one already.
+        let is_proposal = computed(move || proposal.with(Option::is_some) && waits.get());
+        let text = text
+            .text_color(move || match (is_proposal.get(), waits.get()) {
+                (true, _) => ACCENT,
+                (_, true) => FAINT,
+                _ => TEXT,
+            })
+            .style_when(move || is_proposal.get(), |s| s.italic());
+        let is_old = move || proposal.with(|one| one.as_ref().is_some_and(|(_, is_old)| *is_old));
         let half = view().flex_1().min_w(px(0.0)).flex_row().items_center();
-        row.child(original(beside, height)).child(half.child(text).child(sign))
+        let mark = when(move || proposal.with(Option::is_some), move || crate::programs::badge(is_old));
+        row.child(original(beside, height)).child(half.child(mark).child(text).child(sign))
     } else {
         row.child(text).child(sign)
     };

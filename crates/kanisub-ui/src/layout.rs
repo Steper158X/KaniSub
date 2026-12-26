@@ -169,7 +169,7 @@ impl Arrangement {
 
 /// What a file is known by here. One restored from a recovery copy is still
 /// the one the copy is of.
-fn key(file: &File) -> Option<String> {
+pub(crate) fn key(file: &File) -> Option<String> {
     match &file.place {
         Some(place) => place.key(),
         None => Some(file.origin.clone()).filter(|origin| !origin.is_empty()),
@@ -356,7 +356,10 @@ pub fn panels(editor: Editor, settings: Settings, layout: Layout) -> impl IntoEl
     let (whole, top, left, sound) = <(Measured, Measured, Measured, Measured)>::default();
     // The row of syllables takes its height from what is below.
     let row = move || if layout.has_audio() && editor.audio.sings() { SYLLABLES } else { 0.0 };
-    let least = move || layout.least(settings.show_original.get()) + row();
+    // A proposal stands between the original and the translation.
+    let has_proposals = computed(move || layout == Layout::Translation && editor.programs.waiting.get() > 0);
+    let proposal = move || if has_proposals.get() { 78.0 } else { 0.0 };
+    let least = move || layout.least(settings.show_original.get()) + row() + proposal();
     // An edge between panels that stand as the user set them.
     let when_beside = move |edge: View| edge.style_when(is_larger, |s| s.hidden());
 

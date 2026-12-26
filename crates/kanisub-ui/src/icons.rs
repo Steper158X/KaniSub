@@ -53,7 +53,7 @@ icons! {
     Film = "film", FolderDown = "folder-down", Attachments = "paperclip", Fonts = "folder-search", Monitor = "monitor", VideoFile = "file-video", Follow = "link-2", Focus = "focus",
     ZoomIn = "zoom-in", ZoomOut = "zoom-out", Expand = "expand", Fullscreen = "fullscreen", Warning = "triangle-alert",
     Translate = "book-a", ArrowDown = "arrow-down", ArrowUp = "arrow-up", ToDo = "list-todo",
-    FileInput = "file-input", Flag = "flag",
+    Program = "plug", FileInput = "file-input", Flag = "flag",
     Spelling = "spell-check", AddWord = "book-plus", RemoveWord = "book-minus",
     Styles = "swatch-book", Edit = "pencil", Pick = "pipette", ToTop = "arrow-up-to-line", ToBottom = "arrow-down-to-line",
     Import = "import",

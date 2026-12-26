@@ -21,6 +21,12 @@ fn root() -> Root {
 
 fn main() -> impl std::process::Termination {
     env_logger::init();
+    // An AI program started this to reach the KaniSub that is open.
+    let mut words = std::env::args_os().skip(1);
+    if words.next().is_some_and(|word| word == kanisub_ui::mcp::WORD) && words.next().is_none() {
+        kanisub_ui::mcp::Bridge::new(host::programs::find).run(std::io::stdin().lock(), std::io::stdout().lock());
+        std::process::exit(0);
+    }
     let data = Data::find();
     // GTK, Fontconfig and the graphics drivers would write to the user's.
     #[cfg(target_os = "linux")]
@@ -32,6 +38,9 @@ fn main() -> impl std::process::Termination {
     kanisub_ui::platform::work::step_up();
     kanisub_ui::platform::keys::promise();
     kanisub_ui::platform::fonts::find_with(host::FINDER);
+    if let Some(programs) = host::programs::host() {
+        kanisub_ui::platform::programs::host_with(programs);
+    }
     set_ui_sets(vec![nsh_base::registry()]);
     host::prepare(data.folder.as_deref());
     // Nothing is downloaded, and the folder for that would be the user's.
