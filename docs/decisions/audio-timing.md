@@ -1,9 +1,9 @@
-# จับเวลาบนคลื่นเสียง
+# Timing on the audio display
 
-- **เลือก**: ท่าเมาส์ ปุ่ม และค่าเริ่มต้นตาม Aegisub ทุกอย่างใน [ux.md](../aegisub/ux.md) รวม auto commit ที่ปิดไว้ และไปบรรทัดถัดไปเมื่อ commit ที่เปิดไว้; กฎทั้งหมดอยู่ใน `kanisub-core/src/timing.rs` ทดสอบได้โดยไม่มีหน้าจอ
-- **เหตุผล**: ผู้ใช้เดิมใช้มือเดิมได้
-- **ลากหนึ่งครั้งคือ undo หนึ่งครั้ง**: ที่ commit เองรวมกันจนกว่าจะ commit ด้วยปุ่มหรือไปบรรทัดอื่น
-- **ปุ่มตัวอักษร**: ใช้ตัวอักษรบนปุ่ม ถ้าแป้นพิมพ์เป็นภาษาไทยใช้ตำแหน่งปุ่มแทน จึงไม่ต้องสลับภาษาก่อนจับเวลา Aegisub ต้องสลับ
-- **แป้นตัวเลข**: ใช้จับเวลาได้แม้ cursor อยู่ในช่องข้อความ อย่าง Aegisub เฉพาะเมื่อเปิดเสียงอยู่และไม่มีหน้าต่างย่อยหรือแผงค้นหาเปิดอยู่; nsh ไม่บอกว่าเลขมาจากแป้นไหน ตัวโปรแกรมบน Windows จึงดักข้อความของ thread หน้าต่างตัวเอง (`crates/kanisub/src/windows/keys.rs`) ไม่ดักโปรแกรมอื่น
-- **ต่างจาก Aegisub**: เลือก track จากเมนูเสียง; ตัวเลือกที่ Aegisub ซ่อนไว้ในการตั้งค่า (snap, บรรทัดอื่น, ล้อเมาส์) อยู่ในเมนูเสียงด้วย
-- **เปลี่ยนทีหลัง**: ตั้งปุ่มเองได้เมื่อหน้าตั้งปุ่มเสร็จ
+- **Chosen**: all mouse gestures, keys and defaults of Aegisub that are in [ux.md](../aegisub/ux.md), including auto commit, which is off, and going to the next line on commit, which is on. All the rules are in `kanisub-core/src/timing.rs` and can be tested without a screen.
+- **Reason**: people coming from Aegisub can keep their habits.
+- **One drag is one undo**: what commits by itself is joined until you commit with a key or go to another line.
+- **Letter keys**: the letter on the key counts. If the keyboard is in Thai, the position of the key counts instead, so there is no need to switch the language before timing. In Aegisub there is.
+- **Numeric keypad**: times lines even with the cursor in a text box, like Aegisub, but only when audio is open and no dialog or find panel is. nsh does not say which part of the keyboard a digit is from, so the program on Windows reads the messages of its own window thread (`crates/kanisub/src/windows/keys.rs`). It does not listen to other programs.
+- **Different from Aegisub**: the track is chosen in the Audio menu. Options that Aegisub hides in its preferences (snapping, other lines, the mouse wheel) are in the Audio menu too.
+- **To change it later**: keys can be set when the page for changing keys is done.

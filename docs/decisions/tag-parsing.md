@@ -1,8 +1,8 @@
-# แยก tag และนับตัวอักษร
+# Splitting tags and counting characters
 
-- **เลือก**: แยก token และนับตัวอักษรตาม Aegisub โดยใช้กรณีทดสอบของ Aegisub ทั้งชุด และเพิ่มรายการจุดผิดพร้อมตำแหน่ง
-- **ต่างจาก Aegisub**:
-  - `\K` เป็น tag; Aegisub ระบายสีเป็นคอมเมนต์ทั้งที่ตัววาดซับรู้จัก
-  - `}` ที่ไม่มีคู่ไม่ทำให้นับตัวอักษรหลังจากนั้นซ้ำ
-  - แสดง CPS ของบรรทัดที่มี tag ยาวกว่าความยาวเป็นมิลลิวินาทีด้วย Aegisub เว้นว่างไว้เพื่อประหยัดเวลา
-- **เหตุผล**: สามข้อนี้เป็นข้อผิดพลาดหรือทางลัดด้านความเร็ว ไม่ใช่พฤติกรรมที่ผู้ใช้พึ่งพา
+- **Chosen**: split into tokens and count characters like Aegisub, using Aegisub's whole set of test cases, and add a list of faults with their places.
+- **Different from Aegisub**:
+  - `\K` is a tag. Aegisub colors it as a comment, although the renderer knows it.
+  - A `}` without its pair does not make the characters after it count twice.
+  - CPS is shown also for lines whose tags are longer than their length in milliseconds. Aegisub leaves it empty to save time.
+- **Reason**: these three are faults or shortcuts for speed, not behavior that users depend on.

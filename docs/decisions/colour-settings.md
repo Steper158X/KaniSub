@@ -1,6 +1,6 @@
-# การแก้สี
+# Changing colors
 
-- **เลือก**: รุ่นแรกมีธีมสว่างและมืดที่มีสีครบทุกความหมาย ยังไม่ให้แก้ทีละค่า ยกเว้นสี่สีของ[เครื่องมือบนภาพ](visual-typesetting.md) ซึ่งวาดบนวิดีโอ ไม่ใช่บนธีม
-- **เหตุผล**: ต้องทำให้สองธีมอ่านออกก่อน การแก้ทีละค่าเพิ่มงานทดสอบมากและแปลหรือจับเวลาได้โดยไม่มีมัน
-- **ไม่เลือก**: ย้ายหน้าแก้สีทั้งหมดของ Aegisub มาในรุ่นแรก
-- **เปลี่ยนทีหลัง**: งาน T-7 เริ่มจากชุดสี spectrum ใช้ token เดิมจึงไม่ต้องแก้หน้าจอ
+- **Chosen**: the first version has a light and a dark theme with a color for every meaning. Single colors cannot be changed yet, except the four of [the tools on the picture](visual-typesetting.md), which are painted on the video and not on the theme.
+- **Reason**: both themes have to be readable first. Changing single colors adds much testing, and people can translate and time without it.
+- **Not chosen**: bringing Aegisub's whole color page into the first version.
+- **To change it later**: task T-7 begins with the color schemes of the spectrum. It uses the same tokens, so the screens need no change.

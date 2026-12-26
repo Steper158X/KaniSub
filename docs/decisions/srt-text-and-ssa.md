@@ -1,14 +1,14 @@
-# SRT ข้อความล้วน และ SSA
+# SRT, plain text and SSA
 
-- **เลือก**: ทุกแบบอ่านเข้าเอกสารเดียวกับ ASS และก่อนเขียน `Format::losses` บอกรายการที่แบบนั้นเก็บไม่ได้ พร้อมจำนวนบรรทัดและบรรทัดแรก
-- **SRT**: เก็บ `<b> <i> <u> <s>`, `<font face size color>` และ `{\an}` ได้ทั้งไปและกลับ เวลาละเอียดถึง 1/1000 วินาที tag ที่เขียนไม่ไขว้กัน
-- **ต่างจาก Aegisub**:
-  - ไม่ตัดบรรทัดที่เวลาซ้อนกันและไม่รวมบรรทัดที่ข้อความเหมือนกัน เพราะทำให้ไฟล์เปลี่ยนโดยผู้ใช้ไม่ได้สั่ง
-  - ไฟล์ที่ขาดเลขลำดับ ขาดแถวว่าง หรือมีแถวว่างกลางข้อความยังเปิดได้ Aegisub ไม่เปิดบางไฟล์แบบนี้ ข้อความก่อนเวลาแรกมีคำเตือน
-  - เวลา SRT ไม่ปัดเป็น 1/100 วินาทีจนกว่าจะบันทึกเป็น ASS
-  - บรรทัดที่ไม่เหลือข้อความหลังเอา tag ออกไม่ถูกเขียน และอยู่ในรายการที่จะหาย
-- **ข้อจำกัด**: `{...}` ในข้อความ SRT กลายเป็น tag หรือคอมเมนต์ของ ASS เหมือน Aegisub ส่วน `{` ที่ไม่มีคู่อาจรวมกับ tag ถัดไป แถวว่างท้ายบรรทัดไม่ถูกเก็บ
-- **ข้อความล้วน**: ใช้ `:` คั่นผู้พูดและ `#` นำหน้าคอมเมนต์ตามค่าเริ่มต้นของ Aegisub แต่ไม่เขียนแถว "Exported by"
-- **SSA**: เปิดแล้วบันทึกเป็น SSA ได้เหมือนเดิม และแปลงเป็น ASS เมื่อบันทึกเป็น ASS
-- **ข้อความล้นภาพ**: เตือนเฉพาะเมื่อล้นแม้ใช้ตัวอักษรเล็กที่สุดของโปรแกรมเล่น ([too-wide-lines.md](too-wide-lines.md))
-- **ไฟล์ใหม่**: 1920×1080, Tahoma 72 เพราะค่าเริ่มต้นของ Aegisub (640×480, Arial) ไม่เหมาะกับวิดีโอปัจจุบันและสระไทย
+- **Chosen**: every format is read into the same document as ASS. Before writing, `Format::losses` lists what the format cannot keep, with the number of lines and the first of them.
+- **SRT**: `<b> <i> <u> <s>`, `<font face size color>` and `{\an}` are kept both ways. Times are exact to 1/1000 second. The tags written never cross each other.
+- **Different from Aegisub**:
+  - Lines that overlap in time are not cut, and lines with the same text are not joined, because that changes the file without the user asking.
+  - Files with missing numbers, missing blank rows, or blank rows inside the text still open. Aegisub does not open some of them. Text before the first time gives a warning.
+  - SRT times are not rounded to 1/100 second until they are saved as ASS.
+  - Lines with no text left after taking out the tags are not written, and are in the list of what will be lost.
+- **Limits**: `{...}` in the text of an SRT becomes an ASS tag or comment, like in Aegisub. A `{` without its pair may join the tag after it. Blank rows at the end of a line are not kept.
+- **Plain text**: `:` after an actor and `#` before a comment, as Aegisub's defaults, but the row "Exported by" is not written.
+- **SSA**: can be opened and saved as SSA as before, and is converted to ASS when saved as ASS.
+- **Text wider than the picture**: a warning only if it is too wide even with the smallest letters of any player ([too-wide-lines.md](too-wide-lines.md)).
+- **New files**: 1920×1080, Tahoma 72, because Aegisub's defaults (640×480, Arial) do not suit today's videos and Thai vowels.

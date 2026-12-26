@@ -1,11 +1,11 @@
-# ที่เก็บข้อมูลของโปรแกรม
+# Where the program keeps its data
 
-- **ที่อยู่**: `%APPDATA%\io.github.steper158x.KaniSub` ([ที่มาของชื่อ](app-id.md)) มีการตั้งค่าและปุ่มลัด (`storage.json`, `storage.log`), `recovery`, `video-index` และ `audio-cache` ตั้ง `KANISUB_DATA` เพื่อใช้โฟลเดอร์อื่นตอนทดสอบ
-- **ชื่อมาจาก `Root::app_id`** ไม่ใช่ `AppOptions::app_id` ซึ่ง nsh ใช้กับ taskbar เท่านั้น ถ้าไม่ตั้งที่ `Root` nsh ใช้ชื่อ `default` ร่วมกับทุกโปรแกรมที่ไม่ได้ตั้ง รุ่น 5c27740 เป็นแบบนั้น และการทดสอบไม่เห็นเพราะตั้ง `KANISUB_DATA` ทุกครั้ง
-- **ย้ายจากรหัสเดิม**: รุ่นทดลองก่อน 0.1.0 เก็บไว้ที่ `%APPDATA%\app.kanisub.editor` ครั้งแรกที่เปิดรุ่นใหม่ `crates/kanisub/src/windows/before.rs` คัดลอกการตั้งค่า ปุ่มลัด คำที่เพิ่ม สำเนากู้คืน และ cache มาให้ เฉพาะเมื่อไม่ได้ตั้ง `KANISUB_DATA`:
-  - ไม่เขียนทับไฟล์ที่มีอยู่แล้ว และไม่แก้หรือลบอะไรในโฟลเดอร์เดิม ถ้ารุ่นใหม่มีการตั้งค่าของตัวเองแล้ว ไม่เอาของเดิมมา
-  - `carried-over.txt` จดชื่อที่คัดลอกแล้ว แต่ละไฟล์จึงมาครั้งเดียว ของที่ลบไปแล้วไม่กลับมา และงานที่รุ่นเก่าทำเพิ่มทีหลังยังตามมาได้
-  - ถ้ารุ่นเก่าเปิดอยู่ (ไฟล์ `.lock` ถูกล็อก) ยังไม่เอา session ของมัน รอบถัดไปค่อยเอา ไม่อย่างนั้นงานที่เปิดอยู่จะถูกเสนอให้กู้คืน
-  - cache ไม่เกิน 64 MB ใหม่สุดก่อน ที่เหลือสร้างใหม่ได้
-- **ตรวจซ้ำ**: test `its_data_is_in_a_folder_of_its_own` เริ่มแอปโดยไม่บอกโฟลเดอร์; `python tools/win/try_folder.py dist/KaniSub own` เปิด exe จริงโดยมี `%APPDATA%` ของตัวเองและไม่มี `KANISUB_DATA`; `… moved` ลองย้ายจากรหัสเดิมพร้อมงานที่ยังไม่บันทึก
-- **เปลี่ยนทีหลัง**: มีแต่เจ้าของที่เคยใช้รหัสเดิม รุ่นที่แจกทุกรุ่นใช้รหัสใหม่ ลบ `before.rs` และบรรทัดที่เรียกใน `windows/mod.rs` ได้เมื่อเครื่องของเจ้าของย้ายแล้ว
+- **Place**: `%APPDATA%\io.github.steper158x.KaniSub` ([where the name comes from](app-id.md)). It has the preferences and hotkeys (`storage.json`, `storage.log`), `recovery`, `video-index` and `audio-cache`. Set `KANISUB_DATA` to use another folder when testing.
+- **The name comes from `Root::app_id`**, not from `AppOptions::app_id`, which nsh uses only for the taskbar. If it is not set on `Root`, nsh uses the name `default`, shared with every program that does not set it. Version 5c27740 was like that, and the tests did not see it because they always set `KANISUB_DATA`.
+- **Moving from the old ID**: test versions before 0.1.0 kept it in `%APPDATA%\app.kanisub.editor`. The first time the new version opens, `crates/kanisub/src/windows/before.rs` copies over the preferences, hotkeys, added words, recovery copies and the cache, only if `KANISUB_DATA` is not set:
+  - It does not write over files that are already there, and does not change or delete anything in the old folder. If the new version already has preferences of its own, the old ones are not taken.
+  - `carried-over.txt` notes the names that were copied, so each file comes only once. What was deleted does not come back, and work the old version adds later can still follow.
+  - If the old version is open (its `.lock` file is locked), its session is not taken yet but next time. Otherwise the open work would be offered for recovery.
+  - The cache is limited to 64 MB, newest first. The rest can be made again.
+- **To check it again**: the test `its_data_is_in_a_folder_of_its_own` starts the app without naming a folder; `python tools/win/try_folder.py dist/KaniSub own` opens the real exe with an `%APPDATA%` of its own and no `KANISUB_DATA`; `… moved` tries moving from the old ID with unsaved work.
+- **To change it later**: the old ID was only ever used on our own computer, and every published version uses the new one. `before.rs` and the line that calls it in `windows/mod.rs` can be deleted once that computer has moved.

@@ -1,6 +1,6 @@
-# ความสูงแถวตาราง
+# Row height of the grid
 
-- **เลือก**: 1.7 เท่าของขนาดตัวอักษร ได้ 19 px ที่ขนาดเริ่มต้น 11 px และสูงขึ้นตามตัวอักษร
-- **เหตุผล**: เท่าความแน่นของ Aegisub และวรรณยุกต์ไทยของ Tahoma ไม่ถูกตัดในภาพหน้าจอจริง
-- **ไม่เลือก**: ขั้นต่ำ 22 px ตามที่ [ux.md](../aegisub/ux.md) แนะนำ เพราะเห็นบรรทัดน้อยลงราว 14 %
-- **เปลี่ยนทีหลัง**: ค่าเดียวใน `grid.rs` ต้องตรวจใหม่ถ้าเปลี่ยนฟอนต์
+- **Chosen**: 1.7 times the font size. That is 19 px at the default size of 11 px, and it grows with the letters.
+- **Reason**: as dense as Aegisub, and the Thai tone marks of Tahoma are not cut off in real screenshots.
+- **Not chosen**: the minimum of 22 px that [ux.md](../aegisub/ux.md) recommends, because about 14 % fewer lines would be seen.
+- **To change it later**: one value in `grid.rs`. It has to be checked again if the font changes.

@@ -1,18 +1,18 @@
-# ตัวตรวจคำสะกด
+# The spell checker
 
-- **เลือก**: ขีดเส้นหยักใต้คำผิดในช่องแก้ไขและช่องคำแปล เมนูคลิกขวาที่มีคำแนะนำอยู่บนสุด และแผงด้านขวาที่ไล่ทั้งไฟล์ ทั้งสามใช้ `Speller` ตัวเดียวใน core ตรวจไทยกับอังกฤษพร้อมกัน จึงไม่มีช่องเลือกภาษา
-- **แผง** มีชื่อช่อง ลำดับ และปุ่มเหมือน Aegisub เริ่มที่เคอร์เซอร์ วนกลับต้นไฟล์ และหยุดเมื่อครบรอบ "แทนที่ทั้งหมด" เป็น undo ขั้นเดียว
-- **เร็ว**: พจนานุกรมอ่านนอก UI thread หลังหน้าต่างขึ้นแล้ว 0.3 วินาที ต่อการกดหนึ่งปุ่มตรวจเฉพาะบรรทัดเดียว ราว 0.03 ms และเพิ่มราว 0.1 ms ต่อคำไทยที่ไม่รู้จัก การไล่ทั้งไฟล์และการหาคำแนะนำทำนอก UI thread
-- **คำที่กำลังพิมพ์ไม่โดนขีด** จนกว่าจะพ้นคำ หยุดพิมพ์ 0.8 วินาที หรือออกจากช่อง
-- **คำของผู้ใช้** เก็บกับการตั้งค่าใต้ชื่อ `spell_words` ในรูปแบบเดียวกับ `user_en_US.dic` ของ Aegisub จึงใช้บนเว็บได้ด้วย KaniSub ไม่อ่านและไม่เขียนไฟล์ของ Aegisub
+- **Chosen**: a wavy line under misspelled words in the edit box and the translation box, a right-click menu with the suggestions on top, and a panel on the right that goes through the whole file. All three use the one `Speller` in core. Thai and English are checked together, so there is no choice of language.
+- **The panel** has Aegisub's field names, order and buttons. It starts at the cursor, wraps around to the top of the file and stops when it has gone round. "Replace all" is a single undo step.
+- **Fast**: the dictionaries are read off the UI thread, 0.3 seconds after the window is up. A key press checks only one line, about 0.03 ms, plus about 0.1 ms for each Thai word that is not known. Going through the whole file and looking for suggestions are off the UI thread.
+- **The word being typed is not underlined** until you are past it, have stopped typing for 0.8 seconds, or leave the box.
+- **The user's words** are kept with the settings under the name `spell_words`, in the format of Aegisub's `user_en_US.dic`, so they work on the web too. KaniSub neither reads nor writes Aegisub's file.
 
-## ต่างจาก Aegisub โดยตั้งใจ
+## Different from Aegisub on purpose
 
-| เรื่อง | Aegisub | KaniSub | เหตุผล |
+| Matter | Aegisub | KaniSub | Reason |
 |---|---|---|---|
-| คำแนะนำภาษาไทย | แก้เฉพาะคำที่โดนเตือน | อาจแทนคำข้างเคียงด้วย | คำไทยที่พิมพ์ผิดถูกตัดเป็นหลายชิ้น แต่มีชิ้นเดียวที่ดูผิด |
-| เพิ่มในพจนานุกรม | เพิ่มคำที่โดนเตือน | ถ้าพิมพ์คำที่ยาวกว่าและมีอยู่ในบรรทัด หรือเลือกข้อความไว้ก่อนคลิกขวา จะเพิ่มคำนั้น ปุ่มบอกคำที่จะเพิ่มเสมอ | ชื่ออาจโดนเตือนแค่ชิ้นเดียว |
-| แทนที่ทั้งหมด | แทนคำที่เจอต่อจากนี้จนกว่าจะปิดหน้าต่าง | แทนทั้งไฟล์ทันที | เห็นผลและจำนวนทันที ย้อนได้ในครั้งเดียว |
-| ตรวจครบ | กล่องข้อความ แล้วปิดหน้าต่าง | บอกในแผง | ไม่มีหน้าต่างเพิ่ม |
+| Suggestions for Thai | Correct only the word that is marked | May replace the words beside it too | A misspelled Thai word is split into several pieces, but only one of them looks wrong |
+| Add to dictionary | Adds the word that is marked | If you type a longer word that is in the line, or select text before the right-click, that word is added. The button always says which word it will add | Only one piece of a name may be marked |
+| Replace all | Replaces the word wherever it is met from here on, until the window is closed | Replaces in the whole file at once | You see the result and the number at once, and one undo takes it back |
+| When all is checked | A message box, then the window closes | Said in the panel | No extra window |
 
-พจนานุกรมภาษาอื่นและการนำเข้ารายการคำยังไม่มีหน้าจอ core รองรับแล้ว (`set_latin`, `add_list`)
+Dictionaries for other languages and importing word lists have no screen yet. Core supports them already (`set_latin`, `add_list`).

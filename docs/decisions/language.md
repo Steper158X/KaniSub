@@ -1,50 +1,50 @@
-# ภาษาของหน้าจอ
+# The language of the interface
 
-- **เลือก**: ภาษาหนึ่งคือไฟล์หนึ่งไฟล์ใน `crates/kanisub-ui/locales` โปรแกรมหาภาษาจากไฟล์ที่มี ชื่อภาษาอยู่ในไฟล์นั้นเอง เลือกได้จากเมนูมุมมองและหน้าตั้งค่า ตัวเลือก “ตามระบบ” เป็นค่าเริ่มต้นและตามภาษาของ Windows ทันทีที่เปลี่ยน
-- **เหตุผล**: เพิ่มภาษาที่สามได้โดยไม่แก้โค้ด ([วิธีทำ](../languages.md)) และคนแปลเห็นทุกข้อความในที่เดียว
-- **ไม่เลือก**: แยกไฟล์ตามหมวดเป็น YAML ตามแบบเดิมใน i18n.md เพราะไฟล์เดียวเทียบกันง่ายกว่า และตารางชื่อภาษาในโค้ด เพราะต้องแก้ทุกครั้งที่เพิ่มภาษา
-- **เปลี่ยนทีหลัง**: แยกไฟล์ได้ถ้าข้อความมากจนดูแลยาก key เดิมไม่ต้องเปลี่ยน
+- **Chosen**: a language is one file in `crates/kanisub-ui/locales`. The program finds the languages from the files that are there, and the name of a language is in its own file. It can be chosen in the View menu and in the preferences. "Same as the System" is the default and follows the language of Windows the moment it changes.
+- **Reason**: a third language can be added without changing code ([how](../languages.md)), and translators see every text in one place.
+- **Not chosen**: separate YAML files by group, as first planned in i18n.md, because a single file is easier to compare; and a table of language names in the code, because it would have to change with every new language.
+- **To change it later**: the file can be split if the texts become too many to look after. The keys need not change.
 
-## สิ่งที่เทสต์ตรวจ
+## What the tests check
 
-`tools/check.ps1` ไม่ผ่านเมื่อ
+`tools/check.ps1` fails when
 
-- ภาษาใดขาด key มี key เกิน มีข้อความว่าง หรือมีค่าแทรกไม่ตรงกับภาษาอังกฤษ
-- มี key ที่โค้ดไม่ใช้ หรือโค้ดใช้ key ที่ไม่มี จึงต้องเขียน key เต็มในโค้ดเสมอ ไม่ต่อขึ้นเอง
-- สลับภาษาขณะเปิดทุกแผง ทุกมุมมอง ทุกเมนู และทุกกล่องโต้ตอบแล้วยังเหลือข้อความเดิม ทั้งที่เห็นและที่โปรแกรมอ่านหน้าจออ่าน (`src/language.rs`) กล่องใหม่ที่ไม่อยู่ในเทสต์นี้จะคอมไพล์ไม่ผ่าน
+- a language misses a key, has an extra key or an empty text, or its inserted values do not match the English
+- there is a key the code does not use, or the code uses a key that is not there. So always write the full key in the code and never put it together
+- after switching the language with every panel, every view, every menu and every dialog open, an old text is left, whether seen or read by a screen reader (`src/language.rs`). A new dialog that is not in this test does not compile
 
-- ข้อความผิดกฎการเขียนข้างล่าง (`src/wording.rs`) เทสต์บอก key, ข้อความ และกฎที่ผิด
+- a text breaks the writing rules below (`src/wording.rs`). The test gives the key, the text and the rule
 
-ข้อความผิดพลาดที่มาจาก Windows หรือ FFmpeg แสดงตามที่ได้รับ ไม่แปล
+Error messages that come from Windows or FFmpeg are shown as they are, not translated.
 
-## กฎการเขียน
+## Writing rules
 
-- **ชื่อ** ในภาษาอังกฤษ คือคำสั่ง เมนู ปุ่ม และหัวกล่องโต้ตอบ ใช้ Title Case แบบ Aegisub: `Save Subtitles as…` คำเล็กอย่าง `a`, `the`, `of`, `to`, `with` เป็นตัวเล็กเมื่อไม่ใช่คำแรก
-- **อย่างอื่น** ในภาษาอังกฤษ คือป้าย ช่องติ๊ก ตัวเลือก คำใบ้ และข้อความ ใช้ตัวใหญ่เฉพาะคำแรกและชื่อเฉพาะ: `Show the toolbar` ถ้าช่องติ๊กเป็นคำสั่งในเมนูด้วย ใช้ชื่อเดียวกับเมนู
-- **`…`** อยู่ท้ายคำสั่งที่ยังถามต่อก่อนทำ เช่นเปิดกล่องหรือให้เลือกไฟล์ เหมือนกันทุกภาษา ไม่ใช้ `...` ไม่ใช้กับหัวกล่องและข้อความที่บอกว่ากำลังทำ
-- **สะกด** ภาษาอังกฤษแบบอเมริกัน ตามพจนานุกรม en_US ที่มากับโปรแกรม
-- คำสั่งหนึ่งมีชื่อเดียวทุกที่: เมนู คำใบ้ รายการปุ่มลัด และหน้าตั้งค่า รายการปุ่มลัดใส่ชื่อเมนูนำหน้าเมื่อชื่อสั้นเกินไป: `Sort All Lines › Start Time`
-- ชื่อที่ผู้ใช้ Aegisub จะมองหา ใช้ตาม Aegisub
+- **Names** in English, that is commands, menus, buttons and dialog titles, use Title Case like Aegisub: `Save Subtitles as…`. Small words such as `a`, `the`, `of`, `to`, `with` are in lower case unless they come first.
+- **Everything else** in English, that is labels, checkboxes, choices, tooltips and messages, has a capital only on the first word and on proper names: `Show the toolbar`. If a checkbox is also a command in a menu, it has the same name as in the menu.
+- **`…`** ends a command that still asks something before it acts, such as opening a dialog or choosing a file, the same in every language. Do not use `...`, and do not use it in dialog titles or in messages saying that something is going on.
+- **Spelling** in English is American, by the en_US dictionary that comes with the program.
+- A command has one name everywhere: menus, tooltips, the list of hotkeys and the preferences. The list of hotkeys puts the name of the menu in front when the name alone is too short: `Sort All Lines › Start Time`
+- Names that Aegisub users will look for are Aegisub's.
 
-## คำที่ใช้ในภาษาไทย
+## Words used in Thai
 
-ดู `po/th.po` ของ Aegisub เป็นแหล่งศัพท์ ไม่ได้คัดลอกประโยค คำเดียวใช้กับสิ่งเดียวทุกที่
+Aegisub's `po/th.po` was used as a source of terms. No sentences were copied. One word is used for one thing everywhere.
 
-| อังกฤษ | ไทย | หมายเหตุ |
+| English | Thai | Note |
 |---|---|---|
-| subtitles | ซับ | คำที่คนทำซับพูดกัน สั้นกว่า “คำบรรยาย” |
-| line | บรรทัด | หนึ่งรายการในตาราง |
-| row | แถว | แถวของข้อความในบรรทัด |
+| subtitles | ซับ | What people who make subtitles say, and shorter than "คำบรรยาย" (captions) |
+| line | บรรทัด | One entry in the grid |
+| row | แถว | A row of text within a line |
 | too wide | ล้นภาพ | |
 | audio panel | แผงเสียง | |
-| commit | ยืนยัน | ไม่ใช้ “บันทึก” ซึ่งหมายถึงบันทึกไฟล์ |
-| actor | ตัวละคร | ตาม `th.po` |
-| comment | คอมเมนต์ | “ความคิดเห็น” ใน `th.po` ชวนเข้าใจว่าเป็นความเห็น |
+| commit | ยืนยัน | Not "บันทึก", which means saving the file |
+| actor | ตัวละคร | As in `th.po` |
+| comment | คอมเมนต์ | "ความคิดเห็น" in `th.po` suggests an opinion |
 | override tag | แท็ก | |
 | keyframe, timecode | คีย์เฟรม, ไทม์โค้ด | |
-| charset | ชุดอักขระ | ตาม `th.po` |
-| character | อักขระ | ใช้เมื่อนับ ส่วน “ตัวอักษร” ใช้กับหน้าตาและขนาด |
-| hotkey | ปุ่มลัด | ตาม `th.po` |
-| lead-in, lead-out | เผื่อเวลาต้นบรรทัด, ท้ายบรรทัด | วงเล็บคำอังกฤษไว้ให้ผู้ใช้ Aegisub |
-| preferences | การตั้งค่า | ตาม `th.po` |
-| script properties | คุณสมบัติสคริปต์ | ตาม `th.po` |
+| charset | ชุดอักขระ | As in `th.po` |
+| character | อักขระ | When counting. "ตัวอักษร" is for their looks and size |
+| hotkey | ปุ่มลัด | As in `th.po` |
+| lead-in, lead-out | เผื่อเวลาต้นบรรทัด, ท้ายบรรทัด | The English word is in brackets for Aegisub users |
+| preferences | การตั้งค่า | As in `th.po` |
+| script properties | คุณสมบัติสคริปต์ | As in `th.po` |

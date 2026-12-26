@@ -1,7 +1,7 @@
-# แทนหน้าต่างวิดีโอแยก
+# Instead of a detached video window
 
-- **เลือก**: ปุ่มขยายวิดีโอเต็มส่วนบน และโหมดเต็มหน้าต่าง
-- **เหตุผล**: ได้ภาพใหญ่โดยยังมีหน้าต่างเดียวและใช้บนเว็บได้
-- **ข้อแลก**: คนที่ใช้สองจอเอาวิดีโอไปอีกจอไม่ได้
-- **ไม่เลือก**: หน้าต่าง OS ที่สอง เพราะขัดกับข้อกำหนด
-- **เปลี่ยนทีหลัง**: จอวิดีโอเป็นแผงอิสระ เพิ่มที่แสดงใหม่ได้โดยไม่แก้ส่วนถอดภาพ
+- **Chosen**: a button that enlarges the video over the whole upper part, and a mode that fills the window.
+- **Reason**: the picture is large, there is still one window, and it works on the web.
+- **Trade-off**: people with two monitors cannot put the video on the other one.
+- **Not chosen**: a second OS window, because it goes against the requirements.
+- **To change it later**: the video display is a panel of its own. Another place to show it can be added without touching the decoding.

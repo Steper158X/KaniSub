@@ -1,15 +1,15 @@
-# ถอดวิดีโอให้ตรงทุกเฟรม
+# Decoding video right to the frame
 
-- **เลือก**: FFmpeg ถอดด้วยการ์ดจอผ่าน D3D11VA ก่อน ถ้าการ์ดไม่รับหรือผิดพลาดกลางทาง เปลี่ยนไปถอดด้วย CPU ทุก thread โดยผู้ใช้ไม่ต้องทำอะไร
-- **เลขเฟรม**: อ่านทุก packet ใน thread แยก เรียงตามเวลาที่แสดง ไม่นับเฟรมที่ไฟล์บอกว่าซ่อน และเฟรมก่อนภาพแรกที่ถอดได้ (ไฟล์ที่ถูกตัดกลาง open GOP) จึงตรงกับ `ffprobe`
-- **เวลา**: ตัดเศษเป็นมิลลิวินาทีอย่างตัวอ่านของ Aegisub เวลาเริ่มบรรทัดที่ตั้งในโปรแกรมหนึ่งจึงตรงเฟรมในอีกโปรแกรม
-- **ไม่รอ index**: การถอดอ้างเวลาของเฟรม ไม่ใช่เลขเฟรม จึงเลื่อนไปไหนก็ได้ภาพที่ถูกตั้งแต่ก่อน index เสร็จ เลขเฟรมตามมาเมื่อ index ถึงจุดนั้น; เก็บ index ของ 20 ไฟล์ล่าสุดไว้
-- **สีคำนวณที่เดียว**: ภาพจากการ์ดจอถูกคัดลอกกลับมาหน่วยความจำ แล้วใช้ตัวแปลงสีตัวเดียวกับภาพจาก CPU สีจึงไม่ต่างตามเครื่อง และเทียบกับ zimg ได้ (ห่างไม่เกิน 1 ใน 255)
-- **ไม่เลือก**: ให้การ์ดแปลงสีเป็น texture โดยตรง เร็วกว่าแต่สีขึ้นกับ driver และตรวจไม่ได้; `swscale` เพราะเพิ่ม DLL อีกตัวเพื่อสูตรที่สั้น
-- **ไฟล์ที่ไม่บอกสี**: กว้างเกิน 1024 หรือสูงตั้งแต่ 600 ใช้ BT.709 ที่เหลือ BT.601 เหมือน Aegisub; ภาพ HDR ไม่ปรับความสว่าง เหมือน Aegisub
-- **AVI และ stream เปล่า**: ไม่มีเวลาแสดงในไฟล์ จึงนับเฟรมและใช้อัตราเฟรมของไฟล์ ก่อน index เสร็จเลื่อนได้โดยไล่จากต้นไฟล์
-- **หน่วยความจำ**: เก็บภาพที่ถอดแล้วรอบตำแหน่งไม่เกิน 64 MB (20 ภาพที่ 1080p) หรืออย่างน้อย 6 ภาพ
-- **ฟอนต์ที่แนบมาใน MKV ไม่ผ่าน FFmpeg**: FFmpeg เก็บทุกไฟล์ที่แนบไว้สามชุดต่อการเปิดหนึ่งครั้ง และ KaniSub เปิดไฟล์เดียวกันค้างไว้ราวหกที่ (ภาพ เสียง สเปกตรัม) ฟอนต์ 27 MB จึงกิน 480 MB ไม่มีตัวเลือกให้ปิด `ffmpeg/lean.rs` จึงให้ FFmpeg อ่านไฟล์แบบที่ส่วนนั้นเป็นที่ว่าง (`Void`) โดยตำแหน่งอื่นไม่ขยับ KaniSub [อ่านฟอนต์เอง](attached-fonts.md)อยู่แล้ว ไฟล์ที่ไม่มีของแนบเปิดแบบเดิม
-- **หน่วยความจำที่เหลือ** ของวิดีโอ 720p พร้อมซับและฟอนต์ 6 MB ราว 420 MB (working set 390): โปรแกรมเปล่า 100, ไดรเวอร์การ์ดจอ 60–100, ภาพที่ถอดแล้ว 64, libass สองตัวตัวละไม่เกิน 32 กับฟอนต์; ลด cache ของตัววัดความกว้างเหลือ 4 MB แล้ววัดช้าลงราว 40 % จึงไม่ลด
-- **เปลี่ยนทีหลัง**: ถ้า 4K 60 fps ช้าไป เปลี่ยนเฉพาะ `video/convert.rs` กับทางส่งภาพ เลขเฟรมไม่เกี่ยว
-- **ตรวจซ้ำ**: `tools/bench/compare_video.py` เทียบ 84 ไฟล์ (H.264, HEVC, AV1, VP9; 8 และ 10 บิต; MKV และ MP4; CFR, VFR, B-frame, open GOP) กับ `ffprobe` และ `ffmpeg` ทุกเฟรมทุกพิกเซล ทั้งการ์ดจอและ CPU; `tools/bench/compare_colours.py` เทียบสี
+- **Chosen**: FFmpeg decodes on the graphics card through D3D11VA first. If the card does not take it or fails on the way, it changes to the CPU with all threads, and the user does not have to do anything.
+- **Frame numbers**: every packet is read on a thread of its own and sorted by the time it is shown. Frames the file marks as hidden are not counted, nor are those before the first picture that can be decoded (files cut inside an open GOP). So they agree with `ffprobe`.
+- **Times**: fractions of milliseconds are dropped like in Aegisub's reader, so a start time set in one program falls on the same frame in the other.
+- **No waiting for the index**: decoding refers to the time of a frame, not its number, so seeking anywhere gives the right picture even before the index is done. The frame number follows when the index gets there. The index of the latest 20 files is kept.
+- **Colors are computed in one place**: pictures from the graphics card are copied back to memory and go through the same color conversion as those from the CPU. So colors do not differ between computers, and they can be compared with zimg (at most 1 of 255 away).
+- **Not chosen**: letting the card convert the colors straight into a texture, which is faster, but the colors depend on the driver and cannot be checked; `swscale`, because it adds one more DLL for a short formula.
+- **Files that do not state their colors**: wider than 1024, or 600 and higher, use BT.709, the rest BT.601, like Aegisub. The brightness of HDR pictures is not adjusted, like Aegisub.
+- **AVI and bare streams**: the file has no presentation times, so frames are counted with the frame rate of the file. Before the index is done, seeking goes through the file from the start.
+- **Memory**: decoded pictures around the position are kept, at most 64 MB (20 pictures at 1080p) or at least 6 pictures.
+- **Fonts attached to an MKV do not go through FFmpeg**: FFmpeg keeps every attached file three times per opening, and KaniSub keeps the same file open in about six places (picture, audio, spectrum). So 27 MB of fonts took 480 MB, and there is no option to turn that off. `ffmpeg/lean.rs` therefore lets FFmpeg read the file with that part as empty space (`Void`), without moving any other position. KaniSub [reads the fonts itself](attached-fonts.md) anyway. Files without attachments open as before.
+- **The memory that is left** for a 720p video with subtitles and 6 MB of fonts is about 420 MB (working set 390): the bare program 100, the graphics driver 60–100, decoded pictures 64, two libass at no more than 32 each, and the fonts. Cutting the cache of the width measuring to 4 MB made measuring about 40 % slower, so it was not cut.
+- **To change it later**: if 4K at 60 fps is too slow, change only `video/convert.rs` and the way pictures are sent. Frame numbers have nothing to do with it.
+- **To check it again**: `tools/bench/compare_video.py` compares 84 files (H.264, HEVC, AV1, VP9; 8 and 10 bits; MKV and MP4; CFR, VFR, B-frames, open GOP) with `ffprobe` and `ffmpeg`, every frame and every pixel, on both the graphics card and the CPU. `tools/bench/compare_colours.py` compares colors.

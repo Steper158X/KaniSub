@@ -1,34 +1,34 @@
-# ตัวติดตั้งและไฟล์ zip
+# The installer and the zip
 
-- **คำสั่งเดียว**: `powershell -ExecutionPolicy Bypass -File tools\win\release.ps1` จาก checkout ที่ commit ครบ ได้ใน `dist\release`: `KaniSub-<รุ่น>-windows-x64.zip`, `KaniSub-<รุ่น>-windows-x64-setup.exe` และ `KaniSub-<รุ่น>-windows-x64-SHA256SUMS.txt` เลขรุ่นมาจาก `Cargo.toml` ที่เดียว ไม่มีอะไรถูกเผยแพร่หรือติดตั้ง
-- **รายชื่อไฟล์มีชุดเดียว**: ทั้งสองแบบทำจากโฟลเดอร์ของ `portable.ps1` ([โฟลเดอร์ที่เปิดใช้ได้เลย](portable-folder.md)) ที่ทำใหม่ใน `target\release-packages` และไม่เคยเปิดโปรแกรมจากที่นั่น `zip.py` หยุดถ้ามีไฟล์เกิน ขาด หรือถูกแก้ จึงไม่มี `NVIDIA Corporation` ที่ไดรเวอร์ของ NVIDIA สร้างไว้ข้างโปรแกรมที่เคยเปิด
-- **ไม่มีอะไรจากเครื่องที่ build**: `private.py` หาชื่อผู้ใช้ ชื่อเครื่อง โฟลเดอร์ และชื่อกับอีเมลใน git ทุกไฟล์ แล้วหยุดถ้าพบ
-- **zip**: โฟลเดอร์เดียวชื่อ `KaniSub` ชื่อไฟล์ไทยทำเครื่องหมาย UTF-8 ซึ่ง Explorer อ่านถูก วันที่ของไฟล์คือวันที่ของ commit
+- **One command**: `powershell -ExecutionPolicy Bypass -File tools\win\release.ps1`, from a checkout with everything committed, gives in `dist\release`: `KaniSub-<version>-windows-x64.zip`, `KaniSub-<version>-windows-x64-setup.exe` and `KaniSub-<version>-windows-x64-SHA256SUMS.txt`. The version comes from `Cargo.toml` alone. Nothing is published or installed.
+- **One list of files**: both are made from the folder of `portable.ps1` ([the folder that can be used at once](portable-folder.md)), made new in `target\release-packages`, from where the program was never opened. `zip.py` stops if a file is extra, missing or changed, so there is no `NVIDIA Corporation`, which NVIDIA's driver makes beside a program that has been opened.
+- **Nothing from the computer that builds**: `private.py` looks for the user name, the computer name, folders, and the name and email in git, in every file, and stops if it finds any.
+- **zip**: a single folder named `KaniSub`. Thai file names are marked as UTF-8, which Explorer reads correctly. The date of the files is the date of the commit.
 
-## ตัวติดตั้ง
+## The installer
 
-- **เลือก Inno Setup 6** (`tools/win/setup.iss`): ติดตั้งต่อผู้ใช้โดยไม่ถามสิทธิ์ผู้ดูแล มีไทยและอังกฤษ ถอนได้ และเป็นไฟล์เดียว **ไม่เลือก** `nsh package` เพราะบน Windows ทำได้แค่ zip กับ MSIX และไม่รับแอปที่แก้ `nsh-base`; MSIX ต้องเซ็นก่อนจึงติดตั้งนอก Store ได้
-- **ที่ติดตั้ง**: `%LOCALAPPDATA%\Programs\KaniSub`
-- **ภาษา**: ตาม Windows และถามให้เลือกก่อนเริ่ม
-- **ภาษาไทยเป็นของเราเอง**: `tools/win/thai.isl` แทนคำแปลของ Inno Setup ทุกข้อความที่เจอได้ในตัวติดตั้งและตัวถอนนี้ ปุ่มในกล่องข้อความธรรมดา (ใช่ ไม่ ตกลง) ปกติใช้คำของ Windows จึงเปลี่ยนตอนกล่องเปิดขึ้น ข้อความสาเหตุจาก Windows เอง เช่น ไฟล์ถูกใช้อยู่ ยังเป็นภาษาของ Windows
-- **ธีมมืด**: ตาม Windows และต้องบอกโลโก้แยก (`…DynamicDark`) ไม่เช่นนั้นจะเป็นรูปกล่องของ Inno Setup
-- **KaniSub เปิดอยู่**: ถามให้บันทึกและปิดเอง แล้วลองอีกครั้ง ทั้งตอนติดตั้งทับและตอนถอน ดูจากไฟล์ exe ที่ถูกใช้อยู่ ไม่ให้ Windows ปิดให้ (`CloseApplications=no`) เพราะงานที่ยังไม่บันทึกอาจหาย
-- **ติดตั้งทับ**: ลบสัญญา คู่มือ และ DLL ของรุ่นเดิมก่อนวางของใหม่ ไฟล์อื่นที่ผู้ใช้วางไว้ไม่ถูกแตะ
-- **“เปิดด้วย”**: `.ass`, `.ssa`, `.srt` ผ่าน `OpenWithProgids` ซึ่งไม่เปลี่ยนโปรแกรมที่เปิดไฟล์อยู่ `.txt` อยู่แค่ใน “เลือกแอปอื่น” เพราะไฟล์ข้อความส่วนใหญ่ไม่ใช่ซับ
-- **โปรแกรมหลักของ `.ass`**: เป็นช่องติ๊กที่ไม่ได้ติ๊กไว้ ถ้าติ๊ก จะจำโปรแกรมเดิมและคืนให้ตอนถอน ถ้าผู้ใช้เคยเลือกโปรแกรมไว้ใน Windows ตัวเลือกนั้นชนะเสมอ ตัวติดตั้งบอกวิธีเปลี่ยนแทนการฝืน เมื่อมีโปรแกรมใหม่ที่เปิดไฟล์ได้ ตัว Windows เองถามหนึ่งครั้งว่าจะใช้โปรแกรมไหน แม้ไม่ได้ติ๊กช่องนี้ และถ้าเครื่องไม่มีโปรแกรมเปิด `.ass`, `.ssa` หรือ `.srt` เลย Windows ใช้ KaniSub
-- **ถอน**: ลบทุกอย่างที่วางไว้ รวมโฟลเดอร์ log ว่างของไดรเวอร์ NVIDIA เก็บ `%APPDATA%\io.github.steper158x.KaniSub` ไว้และบอกในข้อความก่อนและหลังถอน
-- **ผู้เผยแพร่** คือ `KaniSub contributors` ไม่มีชื่อคน อีเมล หรือที่อยู่
-- **`AppId` ห้ามเปลี่ยน** เพราะรุ่นใหม่ใช้หารุ่นเก่า ทดลองบนเครื่องที่ใช้งานจริงให้ใช้ `/DId`, `/DName` กับ `/DNoFiles` ซึ่งไม่แตะชนิดไฟล์ใด
-- **ยังไม่เซ็น** คำอธิบายสำหรับผู้ใช้อยู่ใน [windows-warning.md](../windows-warning.md) ห้ามแนะนำให้ปิด SmartScreen, Smart App Control หรือโปรแกรมป้องกันไวรัส ชื่อปุ่มภาษาไทยในนั้นยังไม่ได้เทียบกับ Windows ภาษาไทย
+- **Inno Setup 6 was chosen** (`tools/win/setup.iss`): it installs per user without asking for administrator rights, has Thai and English, can be uninstalled, and is a single file. **Not chosen**: `nsh package`, because on Windows it can only make zip and MSIX and does not take apps that change `nsh-base`. An MSIX has to be signed before it can be installed outside the Store.
+- **Installed in**: `%LOCALAPPDATA%\Programs\KaniSub`
+- **Language**: follows Windows, and lets you choose before it starts.
+- **The Thai is our own**: `tools/win/thai.isl` replaces Inno Setup's translation in every text that can be met in this installer and uninstaller. The buttons of ordinary message boxes (Yes, No, OK) usually have the words of Windows, so they are changed when the box opens. Causes given by Windows itself, such as a file being in use, are still in the language of Windows.
+- **Dark theme**: follows Windows, and the logo has to be given separately (`…DynamicDark`), or it would be the box picture of Inno Setup.
+- **When KaniSub is open**: asks you to save and close it yourself, then tries again, both when installing over it and when uninstalling. It looks at whether the exe is in use. Windows is not left to close it (`CloseApplications=no`), because unsaved work could be lost.
+- **Installing over an old version**: deletes the licenses, guides and DLLs of the old version before putting in the new ones. Other files the user put there are not touched.
+- **"Open with"**: `.ass`, `.ssa`, `.srt` through `OpenWithProgids`, which does not change the program that opens the files now. `.txt` is only under "Choose another app", because most text files are not subtitles.
+- **Default program for `.ass`**: a checkbox that is not ticked. If it is ticked, the old program is remembered and put back when uninstalling. If the user has chosen a program in Windows, that choice always wins, and the installer says how to change it instead of forcing it. When there is a new program that can open a file, Windows itself asks once which one to use, even if this box is not ticked. If the computer has no program at all for `.ass`, `.ssa` or `.srt`, Windows uses KaniSub.
+- **Uninstalling**: deletes everything that was put there, with the empty log folder of the NVIDIA driver. It keeps `%APPDATA%\io.github.steper158x.KaniSub` and says so in the texts before and after.
+- **The publisher** is `KaniSub contributors`, without a personal name, email or address.
+- **`AppId` must not change**, because a new version finds the old one by it. To try it on a computer in real use, use `/DId`, `/DName` and `/DNoFiles`, which touch no file types.
+- **Not signed yet.** The explanation for users is in [windows-warning.md](../windows-warning.md). Never advise turning off SmartScreen, Smart App Control or an antivirus program. The Thai button names in it have not been compared with a Thai Windows yet.
 
-## ทดลองแล้ว
+## Tried
 
-- **Windows Sandbox** (Windows 11 อังกฤษ ผู้ใช้ธรรมดาที่ไม่ใช่ผู้ดูแล ไม่มีหน้าต่างบนเครื่องจริง): แตก zip ด้วย Explorer, ติดตั้งทั้งไทยและอังกฤษ, ติดตั้งทับขณะ KaniSub เปิดอยู่, ช่องติ๊กทั้งสอง, คืนโปรแกรมเดิมของ `.ass` และถอน หลังถอนไม่มีไฟล์ ทางลัด หรือค่าใน registry ของ KaniSub เหลือ นอกจากโฟลเดอร์การตั้งค่า
-- **หน้าต่างของ KaniSub เปิดใน Sandbox แบบไม่มีหน้าต่างไม่ได้** เพราะ session นั้นไม่มี Desktop Window Manager จึงใช้ตัวติดตั้งตัวที่สอง (ชื่อ โฟลเดอร์ และ `AppId` ของตัวเอง ไม่แตะชนิดไฟล์) บนเครื่องที่ใช้งานจริง ใน desktop ที่ไม่แสดง
+- **Windows Sandbox** (Windows 11 in English, an ordinary user who is not an administrator, no window on the real computer): unpacking the zip with Explorer, installing in both Thai and English, installing over it with KaniSub open, both checkboxes, putting back the old program for `.ass`, and uninstalling. After uninstalling, no file, shortcut or registry value of KaniSub was left except the settings folder.
+- **KaniSub's own window cannot open in a Sandbox without a window**, because that session has no Desktop Window Manager. So a second installer was used (with its own name, folder and `AppId`, touching no file types) on a computer in real use, on a desktop that is not shown.
 
-## FFmpeg ตัวเดิมหรือตัวเล็กของเราเอง
+## The present FFmpeg, or a small one of our own
 
-- **เลือก**: ใช้ของ BtbN แบบ LGPL ตัวเดิม
-- **เหตุผล**: ไม่มีไลบรารีใดใน DLL ที่ใช้ได้เฉพาะ GPL หรือแจกไม่ได้ ([ผลตรวจ](../licensing.md#ไลบรารีใน-dll-ของ-ffmpeg)) สัญญาครบทุกตัวแล้ว และทุกอย่างในโปรแกรมวัดและทดสอบกับตัวนี้
-- **ราคาที่จ่าย**: 116 MB จากทั้งหมดราว 180 MB และต้องแนบสัญญากว่า 80 ตัว ตัวเข้ารหัสและโพรโทคอลเครือข่ายส่วนใหญ่ KaniSub ไม่ใช้
-- **เปลี่ยนทีหลัง**: ถ้าขนาดหรือช่องโหว่ในไลบรารีที่ไม่ใช้กลายเป็นปัญหา ให้ build เองเฉพาะ demuxer และ decoder ที่ใช้ รายการสัญญาจะเหลือไม่กี่ตัว
+- **Chosen**: stay with BtbN's LGPL build.
+- **Reason**: no library in its DLLs is GPL only or not allowed to be distributed ([what was checked](../licensing.md#libraries-inside-the-ffmpeg-dlls)), all the licenses are there already, and everything in the program was measured and tested with this one.
+- **The price**: 116 MB of about 180 MB in all, and the licenses of over 80 parts have to come with it. KaniSub does not use most of the encoders and network protocols.
+- **To change it later**: if the size, or a hole in a library that is not used, becomes a problem, build our own with only the demuxers and decoders in use. The list of licenses would shrink to a few.

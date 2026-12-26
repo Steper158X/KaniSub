@@ -1,9 +1,9 @@
-# รหัสของโปรแกรม
+# The program's ID
 
-- **เลือก**: `io.github.steper158x.KaniSub` เลือกเมื่อ 2026-12-26 โดยเจ้าของโครงการ สะกดตามนี้ทุกตัว รวมตัวพิมพ์ใหญ่ ชื่อที่ผู้ใช้เห็นยังเป็น KaniSub
-- **เหตุผล**: พิสูจน์ได้ว่าเป็นของเราผ่านบัญชี GitHub เช่นที่ Flathub ส่วน `app.kanisub.editor` เดิมต้องมีโดเมน `kanisub.app` ซึ่งไม่ใช่ของเรา
-- **ใช้ทำอะไร**: ชื่อโฟลเดอร์ข้อมูล ([ที่เก็บข้อมูล](data-folder.md)) การรวมหน้าต่างบน taskbar ของ Windows ชื่อไฟล์ desktop, metainfo และไอคอนบน Linux ([แพ็กเกจ](linux-packages.md)) และรหัสของหน้าเว็บ
-- **เขียนไว้ที่ไหน**: `APP_ID` ใน `crates/kanisub-ui/src/lib.rs` ที่อื่นที่อ่านจาก Rust ไม่ได้คือ `nsh.json`, `setup.iss`, `thai.isl` และไฟล์ใน `tools/linux` ซึ่ง test `the_id_is_the_same_wherever_it_is_written` เทียบให้ คู่มือในโฟลเดอร์ได้จาก `nsh.json` ตอนทำแพ็กเกจ
-- **nsh 0.11.0 กับตัวพิมพ์ใหญ่**: ใช้ชื่อโฟลเดอร์ตามที่เขียน ปฏิเสธแค่ `/`, `\`, `:` และชื่อว่าง หน้าเว็บและแพ็กเกจของ nsh ก็ไม่เปลี่ยนตัวพิมพ์
-- **ไม่เปลี่ยน**: `AppId` ของตัวติดตั้ง เพราะรุ่นใหม่ใช้หารุ่นเก่า
-- **เปลี่ยนทีหลัง**: หลังแจกแล้วไม่ควรเปลี่ยน ผู้ใช้ทุกคนจะต้องย้ายโฟลเดอร์ข้อมูล และ Flathub นับเป็นโปรแกรมใหม่
+- **Chosen**: `io.github.steper158x.KaniSub`, on 2026-12-26. Spelled exactly like this, capitals included. The name users see is still KaniSub.
+- **Reason**: it can be proven to be ours through the GitHub account, as Flathub asks. The old `app.kanisub.editor` would need the domain `kanisub.app`, which is not ours.
+- **What it is for**: the name of the data folder ([where data is kept](data-folder.md)), grouping windows on the Windows taskbar, the names of the desktop file, metainfo and icons on Linux ([packages](linux-packages.md)), and the ID of the web page.
+- **Where it is written**: `APP_ID` in `crates/kanisub-ui/src/lib.rs`. The other places, which cannot read it from Rust, are `nsh.json`, `setup.iss`, `thai.isl` and the files in `tools/linux`; the test `the_id_is_the_same_wherever_it_is_written` compares them. The guide in the folder gets it from `nsh.json` when the package is made.
+- **nsh 0.11.0 and capitals**: it uses the folder name as written, and only refuses `/`, `\`, `:` and an empty name. nsh's web page and packages do not change the case either.
+- **Not changed**: the installer's `AppId`, because a new version finds the old one by it.
+- **To change it later**: it should not change once published. Every user's data folder would have to be moved, and Flathub would count it as a new program.

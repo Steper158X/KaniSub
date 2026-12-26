@@ -1,49 +1,49 @@
-# แพ็กเกจสำหรับ Linux
+# The packages for Linux
 
-- **คำสั่งเดียว**: `tools/linux/release.sh` จาก checkout ที่ commit ครบ ได้ใน `dist/release`: `kanisub_<รุ่น>_amd64.deb`, `kanisub-<รุ่น>-1.x86_64.rpm`, `KaniSub-<รุ่น>-x86_64.AppImage` และ `KaniSub-<รุ่น>-linux-x64-SHA256SUMS.txt` เลขรุ่นมาจาก `Cargo.toml` ที่เดียว ไม่มีอะไรถูกเผยแพร่หรือติดตั้ง
-- **ไฟล์ชุดเดียว**: ทั้งสามแบบทำจากโฟลเดอร์เดียวกัน โปรแกรมอยู่ใน `/usr/lib/kanisub` มี `ffmpeg`, `libass` และ `licences` ข้างกันเหมือนบน Windows ส่วน `/usr/bin/kanisub` เป็นลิงก์
-- **ทำบน Ubuntu 24.04** เพราะโปรแกรมต้องการ glibc อย่างน้อยเท่าเครื่องที่ build ใช้ได้กับ Ubuntu 24.04, Fedora 40 และใหม่กว่า ซึ่งเป็นรุ่นแรกที่มี GTK 4.14 ตามที่ nsh ต้องการด้วย
-- **ไม่ใช้** `nsh package` เพราะไม่รับแอปที่แก้ `nsh-base` และไม่ใช้ `appimagetool` เพราะ AppImage คือ runtime ต่อด้วย squashfs เท่านั้น `mksquashfs` ของระบบทำได้
+- **One command**: `tools/linux/release.sh`, from a checkout with everything committed, gives in `dist/release`: `kanisub_<version>_amd64.deb`, `kanisub-<version>-1.x86_64.rpm`, `KaniSub-<version>-x86_64.AppImage` and `KaniSub-<version>-linux-x64-SHA256SUMS.txt`. The version comes from `Cargo.toml` alone. Nothing is published or installed.
+- **One set of files**: all three are made from the same folder. The program is in `/usr/lib/kanisub` with `ffmpeg`, `libass` and `licences` beside it, as on Windows. `/usr/bin/kanisub` is a link.
+- **Made on Ubuntu 24.04**, because the program needs a glibc at least as new as that of the computer that builds it. It works on Ubuntu 24.04, Fedora 40 and newer, which are also the first with the GTK 4.14 that nsh needs.
+- **Not used**: `nsh package`, because it does not take apps that change `nsh-base`; and `appimagetool`, because an AppImage is only the runtime followed by a squashfs, which the system's `mksquashfs` can make.
 
-## อะไรมาในแพ็กเกจ อะไรมาจากระบบ
+## What comes in the package and what from the system
 
-| ส่วน | มาจาก | เหตุผล |
+| Part | From | Reason |
 |---|---|---|
-| FFmpeg | แพ็กเกจ ทั้งสามแบบ | ของ distribution เป็น GPL ซึ่ง KaniSub ไม่ยอมใช้ และรุ่นต่างกัน ใช้ของ BtbN แบบ LGPL จาก release เดียวกับ Windows |
-| libass | แพ็กเกจ ทั้งสามแบบ | ซับต้องวาดเหมือนกันทุกเครื่อง และรุ่นเดียวกับ Windows |
-| FreeType, FriBidi, HarfBuzz, Fontconfig | ระบบ | GTK ใช้ตัวเดียวกันอยู่แล้ว ใส่สองชุดในโปรเซสเดียวจะชนกัน |
-| GTK 4 | ระบบ แม้แต่ AppImage | ต้องเข้ากับไดรเวอร์จอ ธีม และตัวพิมพ์ภาษาไทยของเครื่องนั้น ถ้าไม่มี AppImage บอกคำสั่งติดตั้งเป็นไทยและอังกฤษ |
+| FFmpeg | The package, all three | The distributions' is GPL, which KaniSub refuses, and of other versions. We use BtbN's LGPL build from the same release as on Windows |
+| libass | The package, all three | Subtitles have to be drawn the same on every computer, and it is the version used on Windows |
+| FreeType, FriBidi, HarfBuzz, Fontconfig | The system | GTK already uses them, and two sets in one process would clash |
+| GTK 4 | The system, even for the AppImage | It has to fit the graphics driver, the theme and the Thai input of that computer. If it is missing, the AppImage gives the command to install it, in Thai and English |
 
-- **deb** ประกาศสิ่งที่ต้องมีด้วย `dpkg-shlibdeps` และ **rpm** ด้วยตัวหาของ rpm เอง จึงตรงกับที่โปรแกรมเรียกจริง ทั้งสองแนะนำ portal และฟอนต์ไทยโดยไม่บังคับ
-- **FFmpeg กับ libass ข้างในไม่ถูกประกาศ** ว่าโปรแกรมอื่นใช้ได้
+- **The deb** states what it needs with `dpkg-shlibdeps`, and **the rpm** with rpm's own finder, so they agree with what the program really calls. Both recommend a portal and Thai fonts without requiring them.
+- **The FFmpeg and libass inside are not announced** as something other programs can use.
 
-## ตัวตนของโปรแกรม
+## The identity of the program
 
-- **รหัส** คือ `io.github.steper158x.KaniSub` ใช้เป็นชื่อไฟล์ desktop, metainfo, ไอคอน, `StartupWMClass`, app id บน Wayland และชื่อบน D-Bus ที่ GTK จอง ถ้าชื่อใดต่างกัน หน้าต่างจะไม่มีไอคอน จึงมี test เทียบให้ ([app-id.md](app-id.md))
-- **ชนิดไฟล์**: ประกาศว่าเปิด `text/x-ssa` และ `application/x-subrip` ได้ จึงอยู่ใน "เปิดด้วย" ไม่ตั้งตัวเองเป็นโปรแกรมหลัก ถ้าเครื่องไม่มีโปรแกรมอื่นที่เปิดได้ desktop อาจใช้ KaniSub
-- **metainfo** ผ่าน `appstreamcli validate` ทุกครั้งที่ทำแพ็กเกจ และตามกฎของ Flathub เมื่อ 2026-12-26 **ยกเว้นภาพหน้าจอ** ซึ่ง Flathub บังคับ แต่ต้องเป็นที่อยู่บนเว็บ จึงใส่ได้หลังเผยแพร่ ที่อยู่ของ repo ในไฟล์ต้องเปิดได้ด้วย
-- **ไม่ใช้ชื่อ Aegisub** ในคำอธิบาย ตาม [licensing.md](../licensing.md)
+- **The ID** is `io.github.steper158x.KaniSub`. It is the name of the desktop file, the metainfo and the icons, the `StartupWMClass`, the app id on Wayland and the name on D-Bus that GTK takes. If any of them differed, the window would have no icon, so a test compares them ([app-id.md](app-id.md)).
+- **File types**: it states that it can open `text/x-ssa` and `application/x-subrip`, so it is in "Open with". It does not make itself the default program. If the computer has no other program that can open them, the desktop may use KaniSub.
+- **The metainfo** passes `appstreamcli validate` every time the packages are made, and Flathub's rules as of 2026-12-26 **except for screenshots**, which Flathub requires, but which must be an address on the web, so they can only be added after publishing. The address of the repo in the file has to open too.
+- **The name Aegisub is not used** in the description, as [licensing.md](../licensing.md) says.
 
 ## AppImage
 
-- **runtime** คือ `type2-runtime` รุ่น 20251108 ที่ตรวจ SHA-256 ไม่ต้องติดตั้ง `libfuse2` ถ้าเครื่องไม่มี FUSE เลยให้เปิดด้วย `--appimage-extract-and-run`
-- **ฟอนต์ไทย** ไม่ได้อยู่ข้างใน บนระบบเปล่าที่ไม่มีฟอนต์ไทยเลยจึงเห็นเป็นกล่อง deb และ rpm แนะนำฟอนต์ให้ตัวจัดการแพ็กเกจติดตั้งด้วย ส่วน AppImage ทำไม่ได้ จึงบอกไว้ใน [linux-install.md](../linux-install.md)
-- **ไม่เพิ่มตัวเองในเมนู** ต้องใช้โปรแกรมอย่าง Gear Lever ถ้าต้องการ
+- **The runtime** is `type2-runtime` version 20251108, checked by SHA-256. `libfuse2` need not be installed. If the computer has no FUSE at all, open it with `--appimage-extract-and-run`.
+- **Thai fonts** are not inside, so on a bare system without any, Thai is seen as boxes. The deb and the rpm recommend fonts, so that the package manager installs them too. The AppImage cannot, so it is told in [linux-install.md](../linux-install.md).
+- **It does not add itself to the menu.** A program such as Gear Lever is needed for that.
 
-## สัญญา
+## Licenses
 
-ข้อความใช้ชุดเดียวกับ Windows ส่วนที่มีเฉพาะ Linux อยู่ใน `tools/linux/licences`: Implib.so, libdrm และหัวไฟล์ของ libX11 ใน FFmpeg กับสิ่งที่อยู่ใน runtime ของ AppImage สคริปต์ `private.py` หาชื่อและโฟลเดอร์ของเครื่องที่ build เหมือนกัน
+The texts are the same set as on Windows. What only Linux has is in `tools/linux/licences`: Implib.so, libdrm and the headers of libX11 in FFmpeg, and what is in the AppImage runtime. The script `private.py` looks for the names and folders of the computer that builds, as on Windows.
 
-## ทดลองแล้ว
+## Tried
 
-`tools/linux/try_package.py` ใช้ root file system ที่ Ubuntu และ Fedora เผยแพร่ ซึ่งไม่มีเครื่องมือพัฒนา: ติดตั้ง เปิดสคริปต์ไทยพร้อมวิดีโอ แก้ บันทึก ปิด ถอน แล้วดูว่าการตั้งค่ายังอยู่
+`tools/linux/try_package.py` uses the root file systems that Ubuntu and Fedora publish, which have no development tools: it installs, opens a Thai script with a video, edits, saves, closes, removes, and then looks that the settings are still there.
 
 | | Ubuntu 24.04 | Fedora 45 |
 |---|---|---|
-| deb | ผ่าน | - |
-| rpm | - | ผ่าน |
-| AppImage ผ่าน FUSE และแบบแตกไฟล์ | ผ่าน | ผ่าน |
-| AppImage ก่อนมี GTK | บอกว่าขาดอะไรและคำสั่งติดตั้ง | บอกว่าขาดอะไรและคำสั่งติดตั้ง |
+| deb | passes | - |
+| rpm | - | passes |
+| AppImage through FUSE and unpacked | passes | passes |
+| AppImage before GTK is there | says what is missing and the command to install it | says what is missing and the command to install it |
 
-- **ระบบเหล่านี้รันเป็น chroot** บน kernel ของ WSL 2 มี X server ที่มองไม่เห็นอยู่ข้างนอก ไม่ใช่ desktop เต็ม จึงยังไม่ได้เห็นไอคอนในเมนูและ "เปิดด้วย" ของ GNOME หรือ KDE
-- **glibc รุ่นหลัง**: `libavcodec` ของ BtbN มีส่วนของ glibc ที่เรียกชื่อภายใน (`GLIBC_PRIVATE`) ถ้าให้ `dpkg-shlibdeps` อ่านด้วย deb จะไม่ยอมติดตั้งบน glibc 2.40 ขึ้นไป จึงไม่อ่าน และ `release.sh` หยุดถ้า FFmpeg ต้องการอย่างอื่นนอกจาก glibc กับ libgcc ลองเปิดวิดีโอแล้วทั้งบน glibc ของ Ubuntu 24.04 และ Fedora 45
+- **These systems run as a chroot** on the kernel of WSL 2, with an invisible X server outside. That is not a full desktop, so the icon in the menu and the "Open with" of GNOME or KDE have not been seen yet.
+- **Later versions of glibc**: BtbN's `libavcodec` has a piece of glibc that calls internal names (`GLIBC_PRIVATE`). If `dpkg-shlibdeps` read it too, the deb would refuse to install on glibc 2.40 and up. So it is not read, and `release.sh` stops if FFmpeg needs anything other than glibc and libgcc. Opening a video was tried with the glibc of both Ubuntu 24.04 and Fedora 45.

@@ -1,6 +1,6 @@
-# ขอบเขตรุ่นแรก
+# Scope of the first version
 
-- **เลือก**: งานแปลและจับเวลา รวมสิ่งที่งานนั้นต้องใช้ เช่น Timing Post-Processor, keyframe, timecode, spectrum, charset, ซับจาก MKV และ Script Properties
-- **เหตุผล**: source แสดงว่าขั้นตอนจับเวลาและแปลหยุดกลางทางถ้าไม่มีสิ่งเหล่านี้ เหตุผลรายข้ออยู่ใน [features.md](../aegisub/features.md#สิ่งที่ย้ายเข้ารุ่นแรก)
-- **ไม่เลือก**: ทำตามรายการเดิมเท่านั้น และทำครบทุกฟีเจอร์ของ Aegisub
-- **เปลี่ยนทีหลัง**: งานที่เหลืออยู่ใน [roadmap.md](../roadmap.md)
+- **Chosen**: translating and timing, with what that work needs, such as the Timing Post-Processor, keyframes, timecodes, the spectrum, charsets, subtitles from MKV and Script Properties.
+- **Reason**: the source shows that timing and translating stop halfway without these. The reason for each is in [features.md](../aegisub/features.md#what-moves-into-the-first-version).
+- **Not chosen**: doing only the original list, and doing every feature of Aegisub.
+- **To change it later**: the work that is left is in [roadmap.md](../roadmap.md).

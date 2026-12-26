@@ -1,9 +1,9 @@
-# ถอดเสียงให้ตรงทุก sample
+# Decoding audio right to the sample
 
-- **เลือก**: Symphonia ถอด WAV, FLAC, Ogg Vorbis และ MP3; ที่เหลือใช้ FFmpeg (AAC, Opus, AC-3, DTS และเสียงใน MKV, MP4, TS)
-- **เหตุผล**: เลือก Symphonia เฉพาะที่เทียบกับ `ffmpeg` แล้วตรงทุก sample และอ่านจากกลางไฟล์ได้ตรง; ตัวอ่าน MP4 ของมันไม่ดู edit list และ delay ของ encoder เสียงจึงเลื่อนไป 1024 sample ถ้าไม่มี FFmpeg จะบอกว่าขาดอะไร ดีกว่าแสดงคลื่นผิดที่
-- **MP3**: อ่านหัวเฟรมเองทั้งไฟล์ครั้งเดียวตอนเปิด เพราะ Symphonia ต้องไล่จากต้นไฟล์ทุกครั้งที่ย้อน; ตัด delay และ padding ตาม tag ของ encoder
-- **เวลาศูนย์**: ภาพแรกของวิดีโอ; ไฟล์ที่ไม่มีภาพใช้ศูนย์ของไฟล์ เสียงที่เริ่มทีหลังจึงมีความเงียบนำหน้า; ไฟล์ที่นาฬิกาเริ่มตรงไหนก็ได้ (TS, AAC และ AC-3 เปล่า) เริ่มที่ sample แรก
-- **เวลาที่ถูกปัด**: MKV เก็บเวลาเป็นมิลลิวินาที จึงวางเสียงต่อจากชิ้นก่อน เว้นแต่เวลาในไฟล์ห่างเกิน 2 หน่วยเวลากับอีก 1 ms ซึ่งถือเป็นช่องว่างจริงและเติมความเงียบ; การอ่านรอบแรกจากต้นจนจบจดตำแหน่งไว้ทุก 0.25 วินาที หลังจากนั้นอ่านจากตรงไหนก็ได้ตำแหน่งเดียวกัน; ก่อนจบรอบแรก ส่วนที่ข้ามไปอ่านอาจคลาดไม่เกินครึ่งมิลลิวินาที
-- **เรื่องที่ต่างจาก Aegisub**: Aegisub ไม่ตัด delay ของ MP3; ถ้าไฟล์มีหลาย track KaniSub เปิดตัวที่ไฟล์ตั้งไว้และให้เปลี่ยนในเมนู แทนการถามก่อนเปิด
-- **ตรวจซ้ำ**: `tools/bench/compare_audio.py` เทียบกับ `ffmpeg` ทีละ sample
+- **Chosen**: Symphonia decodes WAV, FLAC, Ogg Vorbis and MP3. FFmpeg does the rest (AAC, Opus, AC-3, DTS, and the audio in MKV, MP4 and TS).
+- **Reason**: Symphonia is used only where it matched `ffmpeg` in every sample and reads correctly from the middle of a file. Its MP4 reader ignores the edit list and the delay of the encoder, so the sound is shifted by 1024 samples. Without FFmpeg, KaniSub says what is missing, which is better than a waveform in the wrong place.
+- **MP3**: we read the frame headers of the whole file ourselves, once, when opening, because Symphonia has to go through the file from the start every time it seeks back. Delay and padding are cut as the encoder's tag says.
+- **Time zero**: the first picture of the video. A file without pictures uses the file's own zero, so audio that starts later has silence in front. Files whose clock can start anywhere (TS, bare AAC and AC-3) start at the first sample.
+- **Rounded times**: MKV keeps times in milliseconds, so audio is laid right after the piece before it, unless the time in the file is more than 2 time units and another 1 ms away. That counts as a real gap and is filled with silence. The first reading from start to end notes positions every 0.25 seconds; after that, reading from anywhere gives the same position. Before that first pass ends, a part jumped to may be off by no more than half a millisecond.
+- **Different from Aegisub**: Aegisub does not cut the delay of MP3. When a file has several tracks, KaniSub opens the one the file sets and lets you change it in the menu, instead of asking before it opens.
+- **To check it again**: `tools/bench/compare_audio.py` compares with `ffmpeg` sample by sample.

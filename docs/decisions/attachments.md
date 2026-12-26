@@ -1,29 +1,29 @@
-# ไฟล์แนบในสคริปต์
+# Attachments in a script
 
-- **เลือก**: จัดการไฟล์ใน `[Fonts]` และ `[Graphics]` ในหน้าต่าง "ไฟล์แนบ" ซึ่งแสดงไฟล์ที่แนบมากับ MKV ในรายการเดียวกันด้วย
-- **เหตุผล**: ผู้ใช้ถามเรื่องเดียวกันคือ "งานนี้มีฟอนต์อะไรติดมาบ้าง" จึงไม่ต้องเปิดสองที่ ไฟล์ใน MKV แยกออกมาได้แต่ลบไม่ได้ เพราะ KaniSub ไม่แก้วิดีโอ
+- **Chosen**: the files in `[Fonts]` and `[Graphics]` are handled in the "Attachments" window, which shows the files attached to the MKV in the same list.
+- **Reason**: users ask one question, "which fonts came with this work?", so they need not look in two places. Files in the MKV can be extracted but not deleted, because KaniSub does not change videos.
 
-## เหมือน Aegisub
+## Same as Aegisub
 
-- **รูปแบบ**: สามไบต์เป็นสี่ตัวอักษร แถวละ 80 ตัว ชื่อไฟล์ `.ttf` เติม `_0` และตัดออกเมื่อแยกไฟล์
-- **ผลที่วัด**: `python tools/bench/compare_attachments.py D:\Aegisub <โฟลเดอร์ว่าง> "C:\Program Files\Aegisub"` build โค้ดแนบไฟล์ของ Aegisub เองมาเทียบ 206 ไฟล์ ขนาด 1 ไบต์ถึง 5 MB ข้อความที่เขียนเหมือนกันทุกตัว และแยกไฟล์ของอีกฝ่ายได้ครบทุกไบต์ทั้งสองทาง Aegisub 3.5.1 ตัวจริงเปิดสคริปต์ของ KaniSub แล้วบันทึก ไฟล์แนบยังเหมือนเดิม
-- **ยังไม่ได้ลอง**: ปุ่มแนบและแยกในหน้าต่างของ Aegisub เอง เพราะเครื่องที่ทดสอบมีโปรแกรมที่แทนหน้าต่างเลือกไฟล์ของ Windows
+- **Format**: three bytes become four letters, 80 to a row. The names of `.ttf` files get `_0`, which is cut off again when extracting.
+- **Measured**: `python tools/bench/compare_attachments.py <Aegisub source> <empty folder> "C:\Program Files\Aegisub"` builds Aegisub's own attachment code to compare with: 206 files from 1 byte to 5 MB, the written text the same in every letter, and each side extracts the files of the other complete to the byte. The real Aegisub 3.5.1 opened a script by KaniSub and saved it, and the attachments stayed the same.
+- **Not tried yet**: the attach and extract buttons in Aegisub's own window, because the test computer has a program that replaces the file dialog of Windows.
 
-## ต่างจาก Aegisub
+## Different from Aegisub
 
-- **หลายไฟล์**: แนบ แยก หรือลบได้ครั้งละหลายไฟล์ แต่ละครั้งเป็น undo ขั้นเดียว
-- **ชื่อไม่ปลอดภัย**: แก้ชื่อแล้วบันทึกให้ แทนที่จะข้าม ดู [attached-fonts.md](attached-fonts.md)
-- **ไฟล์ที่มีอยู่**: ถามครั้งเดียวพร้อมรายชื่อ แทนที่จะถามทีละไฟล์ และไม่ถามถ้าเนื้อหาเหมือนกัน
-- **ขนาด**: แสดงขนาดไฟล์จริง Aegisub แสดงขนาดของข้อความซึ่งใหญ่กว่าราวหนึ่งในสาม
-- **ชื่อที่ตัด**: ตัดเฉพาะท้ายที่เป็นรหัสจริง เช่น `_0`, `_B0`, `_BI222` ฟอนต์ชื่อ `My_Font.ttf` จึงไม่กลายเป็น `My.ttf`
-- **ชนิดฟอนต์**: รับ `.otf .ttc .otc` ด้วย และไฟล์ที่เนื้อไม่ใช่ฟอนต์แนบเป็นฟอนต์ไม่ได้
-- **ใหญ่สุด 100 MB ต่อไฟล์** เพราะข้อความในสคริปต์ใหญ่กว่านั้นโปรแกรมส่วนมากเปิดไม่ไหว
-- **ไฟล์เสียหาย**: รายการบอกว่าเสียหาย ยังแยกส่วนที่อ่านได้ออกมาได้ และเตือนทุกครั้งที่ทำ
+- **Several files**: several can be attached, extracted or deleted at once. Each time is a single undo step.
+- **Unsafe names**: the name is corrected and the file saved, instead of skipped. See [attached-fonts.md](attached-fonts.md).
+- **Files that exist already**: asks once with a list of names instead of file by file, and does not ask if the content is the same.
+- **Size**: shows the real size of the file. Aegisub shows the size of the text, which is about a third larger.
+- **Cut names**: only an ending that is a real code is cut, such as `_0`, `_B0`, `_BI222`. A font named `My_Font.ttf` does not become `My.ttf`.
+- **Kinds of fonts**: takes `.otf .ttc .otc` too. A file whose content is not a font cannot be attached as one.
+- **At most 100 MB per file**, because most programs cannot open a script with more text than that.
+- **Damaged files**: the list says they are damaged. The part that can be read can still be extracted, with a warning every time.
 
-## ข้อความที่ใช้ร่วมกัน
+## Shared text
 
-ส่วนของสคริปต์เก็บข้อความแบบใช้ร่วมกัน (`Arc`) สำเนาสำหรับ undo และสำหรับงานเบื้องหลังจึงไม่คัดลอกฟอนต์หลายเมกะไบต์ การแนบหรือลบแก้เฉพาะแถวของไฟล์นั้น แถวอื่นและส่วนอื่นเหมือนเดิมทุกไบต์ รายการถูกอ่านนอก UI thread
+The sections of the script keep their text shared (`Arc`), so the copies for undo and for background work do not copy megabytes of fonts. Attaching or deleting changes only the rows of that file. Other rows and other sections stay the same in every byte. The list is read off the UI thread.
 
-## ในเบราว์เซอร์
+## In a browser
 
-แนบได้เหมือนกัน ส่วนไฟล์ที่แยกออกมาไปอยู่ในโฟลเดอร์ดาวน์โหลด เพราะเบราว์เซอร์ไม่ให้เลือกโฟลเดอร์
+Attaching works the same. Extracted files go to the downloads folder, because a browser does not let you choose a folder.

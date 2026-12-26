@@ -1,34 +1,34 @@
-# ตารางซับ
+# The subtitle grid
 
-- **เลือก**: คอลัมน์ การเลือก และสีสถานะตาม Aegisub โดยใช้สีของธีมเราเอง
-- **เหตุผล**: คนที่ย้ายมาใช้ต่อได้ทันที และอ่านออกทั้งธีมสว่างและมืด
-- **ไม่เลือก**: ให้ผู้ใช้ตั้งสีเองในรุ่นแรก
-- **เปลี่ยนทีหลัง**: ความกว้างคอลัมน์คิดเองจากข้อความที่กว้างที่สุด ยังลากปรับไม่ได้
+- **Chosen**: columns, selection and state colors as in Aegisub, with the colors of our own themes.
+- **Reason**: people who move over can go on at once, and it is readable in both the light and the dark theme.
+- **Not chosen**: letting users set the colors in the first version.
+- **To change it later**: column widths are worked out from the widest text. They cannot be dragged yet.
 
-## พฤติกรรมที่ตามแบบ Aegisub
+## Behavior taken from Aegisub
 
-- **คอลัมน์**: ที่ว่างทุกบรรทัดซ่อนเอง คลิกขวาที่หัวตารางเพื่อซ่อนหรือแสดง และจำข้ามการเปิดโปรแกรม
-- **การเลือก**: คลิก ลาก `Ctrl` `Shift` `Alt` และปุ่มลูกศรทำงานเหมือนเดิม ลากเลยขอบแล้วตารางเลื่อนตาม
-- **แท็ก**: แสดงเต็ม แสดงเป็นเครื่องหมาย หรือซ่อน
-- **CPS**: พื้นไล่สีจากค่าเตือนถึงค่าสูงสุด ตั้งค่าได้
+- **Columns**: one that is empty in every line hides itself. Right-click the header to hide or show them. Remembered the next time the program opens.
+- **Selection**: clicking, dragging, `Ctrl`, `Shift`, `Alt` and the arrow keys work as before. Dragging past the edge scrolls the grid along.
+- **Tags**: shown in full, shown as a sign, or hidden.
+- **CPS**: the background shades from the warning value to the highest value. They can be set.
 
-## ที่ต่างจาก Aegisub
+## Different from Aegisub
 
-- **CPS ที่ค่าสูงสุดขึ้นไป** เป็นตัวหนาด้วย จึงไม่ต้องพึ่งสีอย่างเดียว
-- **เครื่องหมายแทนแท็ก** คือ `◦` แทน `☀` เพราะแคบกว่าและมีในฟอนต์ทั่วไป
-- **`{` ที่ไม่มีคู่ปิด** แสดงตามจริง ผู้ใช้จึงเห็นว่าพิมพ์ตกหล่น
-- **บรรทัดที่ข้อความล้นภาพ** มีไอคอนกับคำว่า “ล้นภาพ” ชิดขวา ([too-wide-lines.md](too-wide-lines.md))
-- **คอมเมนต์** เป็นตัวเอียง และไม่นับว่าอยู่ในภาพหรือเวลาทับกัน เพราะไม่ขึ้นจอ
-- **ทำให้เวลาต่อเนื่อง** ไม่ทำให้บรรทัดใดจบก่อนเริ่ม
+- **CPS at the highest value or above** is bold too, so it does not depend on color alone.
+- **The sign for a tag** is `◦` in place of `☀`, because it is narrower and in most fonts.
+- **A `{` that is not closed** is shown as it is, so users see that something was left out.
+- **A line whose text is wider than the picture** has an icon and the words "Too wide" at the right ([too-wide-lines.md](too-wide-lines.md)).
+- **Comments** are in italics, and do not count as on the picture or as overlapping, because they are never shown.
+- **Making times continuous** does not make any line end before it starts.
 
-## ผลวัด (100,000 บรรทัด, 2026-12-25, รอบละ 5 ครั้ง)
+## Measured (100,000 lines, 2026-12-25, 5 times per round)
 
-ค่ากลาง และช่วงในวงเล็บ หน่วย ms
+Medians, with the range in brackets, in ms.
 
-| | รอบแรก | รอบสอง | ก่อนหน้า (รอบแรก) | เพดาน |
+| | First round | Second round | Before (first round) | Ceiling |
 |---|---|---|---|---|
-| เลื่อนหนึ่งหน้า | 4.69 (4.68–5.01) | 5.18 (5.00–5.32) | 5.14 (4.67–5.35) | 4.86 |
-| พิมพ์หนึ่งตัว | 3.93 (3.86–4.10) | 4.47 (4.42–5.01) | 3.87 (3.66–4.28) | 4 |
-| ไปบรรทัดถัดไป | 6.29 (6.09–6.39) | 6.67 (6.16–6.86) | 5.89 (5.80–6.35) | 8 |
+| Scroll one page | 4.69 (4.68–5.01) | 5.18 (5.00–5.32) | 5.14 (4.67–5.35) | 4.86 |
+| Type one letter | 3.93 (3.86–4.10) | 4.47 (4.42–5.01) | 3.87 (3.66–4.28) | 4 |
+| Go to the next line | 6.29 (6.09–6.39) | 6.67 (6.16–6.86) | 5.89 (5.80–6.35) | 8 |
 
-วัดขณะโปรแกรมอื่นใช้เครื่องอยู่ รอบแรกผ่านทุกเพดาน รอบสองเกินที่การเลื่อนและการพิมพ์ จึงต้องวัดซ้ำเมื่อเครื่องว่าง
+Measured while other programs were using the computer. The first round is under every ceiling. The second is over it in scrolling and typing, so it has to be measured again on an idle computer.

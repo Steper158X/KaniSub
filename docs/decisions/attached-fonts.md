@@ -1,28 +1,28 @@
-# ฟอนต์ที่แนบมากับ MKV
+# Fonts attached to an MKV
 
-- **เลือก**: อ่านฟอนต์จากไฟล์ MKV เข้าหน่วยความจำแล้วส่งให้ libass (`ass_add_font`) ใช้กับไฟล์ที่เปิดอยู่เท่านั้น ไม่ติดตั้งใน Windows และไม่เขียนลงดิสก์
-- **เหตุผล**: ผู้แปลมักได้ MKV ที่ซับใช้ฟอนต์ซึ่งเครื่องไม่มี ถ้าไม่ใช้ฟอนต์ในไฟล์ ภาพจะผิดตั้งแต่เปิด
+- **Chosen**: read the fonts from the MKV file into memory and give them to libass (`ass_add_font`). They are used for the open file only, not installed in Windows and not written to disk.
+- **Reason**: translators often get an MKV whose subtitles use fonts the computer does not have. Without the fonts in the file, the picture is wrong from the moment it opens.
 
-## ฟอนต์ใช้เมื่อไร
+## When the fonts are used
 
-- **วิดีโอที่เปิดอยู่** และ **วิดีโอที่ดึงซับออกมา** ใช้ฟอนต์ของทั้งสองรวมกัน ฟอนต์ที่เหมือนกันนับครั้งเดียว ฟอนต์ของวิดีโอที่ดึงซับอยู่จนกว่าจะเปิดซับไฟล์อื่น
-- **ลำดับ**: libass ดูฟอนต์ใน `[Fonts]` ของสคริปต์ ตามด้วยฟอนต์ของวิดีโอ แล้วจึงดูฟอนต์ของเครื่อง
-- **ฟอนต์ที่ขาด**: ระหว่างอ่านฟอนต์ยังไม่บอกว่าขาดอะไร จึงไม่มีข้อความเตือนที่ผิด
-- **บอกผู้ใช้**: แถบสถานะบอกจำนวนฟอนต์ที่ใช้และที่ใช้ไม่ได้ หน้ารายละเอียดวิดีโอบอกจำนวนไว้ตลอด
+- **The open video** and **the video the subtitles were taken from**: the fonts of both are used together, and equal fonts count once. The fonts of the video the subtitles came from stay until another subtitle file is opened.
+- **Order**: libass looks at the fonts in the script's `[Fonts]`, then at those of the video, then at those of the computer.
+- **Missing fonts**: while fonts are being read, nothing is said to be missing yet, so there is no wrong warning.
+- **What the user is told**: the status bar says how many fonts are used and how many cannot be. Video Details always has the number.
 
-## การอ่าน
+## Reading
 
-- **ไม่อ่านทั้งไฟล์**: หาที่อยู่ของไฟล์แนบจากสารบัญ (SeekHead) แล้วข้ามไปอ่านเฉพาะฟอนต์ ถ้าไม่มีสารบัญหรือสารบัญผิด จึงไล่ดูหัวของแต่ละก้อนทั้งไฟล์ โดยทำนอก UI thread
-- **อะไรคือฟอนต์**: ชนิดที่ไฟล์บอก หรือนามสกุล `.ttf .otf .ttc .otc` และเนื้อไฟล์ต้องขึ้นต้นแบบ TrueType หรือ OpenType
-- **ขีดจำกัด**: รวมไม่เกิน 256 MB ต่อวิดีโอ และรายการไม่เกิน 4,096 ไฟล์ ส่วนที่เกินหรือเสียถูกข้ามและบอกจำนวน
+- **Not the whole file**: the place of the attachments is found from the index (SeekHead), and only the fonts are read. Only if there is no index, or it is wrong, are the headers of all blocks in the file gone through, off the UI thread.
+- **What counts as a font**: the type the file states, or the extension `.ttf .otf .ttc .otc`; and the content has to begin like TrueType or OpenType.
+- **Limits**: no more than 256 MB in all per video, and no more than 4,096 files in the list. What is over that, or damaged, is skipped and counted for the user.
 
-## บันทึกลงโฟลเดอร์
+## Saving to a folder
 
-- **ชื่อไฟล์มาจากคนแปลกหน้า**: เปลี่ยน `/ \ : * ? " < > |` อักขระควบคุม และอักขระที่กลับทิศข้อความเป็น `_` ตัดจุดและช่องว่างท้ายชื่อ เติม `_` หน้าชื่ออุปกรณ์เช่น `CON` และจำกัดความยาว ชื่อจึงออกนอกโฟลเดอร์ที่เลือกไม่ได้ ชื่อซ้ำได้เลขต่อท้าย
-- **ต่างจาก Aegisub**: Aegisub ไม่บันทึกไฟล์ที่ชื่อไม่ปลอดภัย KaniSub บันทึกด้วยชื่อที่แก้แล้ว เพราะผู้ใช้ยังได้ฟอนต์ไปใช้
-- **ไฟล์ที่มีอยู่**: ถ้าเนื้อหาเหมือนกันก็ปล่อยไว้ ถ้าต่างกันถามก่อน และปุ่มหลักคือปล่อยไว้ตามเดิม
-- **ไม่รันและไม่ติดตั้ง** สิ่งที่อยู่ในไฟล์แนบไม่ว่ากรณีใด
+- **File names come from strangers**: `/ \ : * ? " < > |`, control characters and characters that reverse the direction of text become `_`; dots and spaces at the end are cut; `_` goes in front of device names such as `CON`; and the length is limited. So a name can never lead out of the chosen folder. Equal names get a number at the end.
+- **Different from Aegisub**: Aegisub does not save files with unsafe names. KaniSub saves them under the corrected name, because the user still gets the font.
+- **Files that exist already**: left alone if the content is the same. If it differs, KaniSub asks first, and the main button leaves them as they are.
+- What is in an attachment is **never run and never installed**, in any case.
 
-## ผลที่วัด
+## Measured
 
-`python tools/bench/compare_fonts.py <โฟลเดอร์ว่าง>` เทียบภาพของฟอนต์ที่ติดตั้งแล้ว (Sarabun, OFL) กับสำเนาที่เปลี่ยนชื่อและแนบใน MKV เท่านั้น: 36 ภาพ 3 ขนาด เหมือนกันทุกไบต์ และรายการฟอนต์ของ Windows เท่าเดิม
+`python tools/bench/compare_fonts.py <empty folder>` compares the pictures of an installed font (Sarabun, OFL) with those of a renamed copy that is only attached to the MKV: 36 pictures in 3 sizes, equal in every byte, and the list of fonts in Windows unchanged.

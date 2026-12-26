@@ -1,23 +1,23 @@
-# คลังสไตล์และหน้าแก้สไตล์
+# Style storages and the Style Editor
 
-- **เลือก**: `styles.rs` ของ core อ่านเขียน `.sty` เปลี่ยนชื่อ และจัดลำดับ ตัวจัดการสไตล์เป็นแผงด้านขวา หน้าแก้สไตล์เป็น dialog กลางหน้าต่างบนพื้นหลังที่มืดลงเหมือน dialog อื่นทุกตัว เดิมชิดขวาโดยไม่มืดเพื่อให้เห็นวิดีโอข้างกัน เปลี่ยนตามที่เจ้าของโปรเจกต์ขอเมื่อ 2026-12-26
-- **เห็นผลทันที**: วิดีโอวาดสคริปต์ที่ใส่สไตล์ที่กำลังลองแทนของเดิม โดยไม่แตะเอกสารเลย ยกเลิกจึงได้ของเดิมทุกไบต์ ตกลงหรือนำไปใช้เป็น undo ขั้นเดียว
-- **เปลี่ยนชื่อ**: แก้ชื่อในบรรทัดและใน `\r` (รวมที่อยู่ใน `\t`) ในขั้นเดียวกัน
-- **คลังเก็บรวมกับการตั้งค่า** (`style_storages`) เพื่อให้เว็บใช้ได้เหมือนกัน ไฟล์ของ Aegisub อ่านเมื่อผู้ใช้กดเท่านั้นและไม่เขียนทับ คลังเดียวเปิดหรือบันทึกเป็น `.sty` ได้
-- **แก้หลายสไตล์พร้อมกัน**: ลำดับ ลบ คัดลอก และวาง ทำกับทุกสไตล์ที่เลือก แถวที่ไม่ได้แก้คงข้อความเดิมในไฟล์
+- **Chosen**: `styles.rs` in core reads and writes `.sty`, renames and sorts. The Styles Manager is a panel on the right. The Style Editor is a dialog in the middle of the window over a dimmed background, like every other dialog. It used to be at the right without dimming, so that the video was seen beside it. This was changed on 2026-12-26.
+- **The result is seen at once**: the video draws the script with the style being tried in place of the old one, without touching the document. So canceling gives back the old one in every byte. OK or Apply is a single undo step.
+- **Renaming**: changes the name in the lines and in `\r` (also inside `\t`) in the same step.
+- **Storages are kept with the settings** (`style_storages`), so that they work the same on the web. Aegisub's files are read only when the user asks and are never written over. A single storage can be opened or saved as `.sty`.
+- **Several styles at once**: ordering, deleting, copying and pasting work on all selected styles. Rows that are not edited keep their text in the file.
 
-## ต่างจาก Aegisub โดยตั้งใจ
+## Different from Aegisub on purpose
 
-| เรื่อง | Aegisub | KaniSub | เหตุผล |
+| Matter | Aegisub | KaniSub | Reason |
 |---|---|---|---|
-| เปลี่ยนชื่อสไตล์ที่มีบรรทัดใช้ | ถามหลังกดตกลง | ช่องติ๊กใต้ชื่อ บอกจำนวนบรรทัด ติ๊กไว้ก่อน | เห็นผลก่อนกดและไม่ต้องตอบซ้ำ |
-| ลบหรือเรียงสไตล์ของสคริปต์ | ถามก่อน | ทำเลย | undo ได้ ส่วนของคลัง undo ไม่ได้จึงยังถาม |
-| คัดลอกทับชื่อเดิม | ถามทีละชื่อ | ถามครั้งเดียว: เขียนทับ เก็บของเดิม หรือยกเลิก | คัดลอกหลายสไตล์ไม่ต้องตอบหลายครั้ง |
-| คลังที่ใช้ล่าสุด | เขียนลงสคริปต์ | อ่านจากสคริปต์ แต่ไม่เขียน | เปิดแผงดูแล้วไฟล์ต้องไม่เปลี่ยน |
-| ฟอนต์ในรายการ | ชื่ออย่างเดียว | มีตัวอย่างไทยและอังกฤษข้างชื่อ | เห็นว่าฟอนต์ใดมีอักษรไทย |
+| Renaming a style that lines use | Asks after OK | A checkbox under the name that gives the number of lines, ticked at first | You see the effect before pressing, and are not asked again |
+| Deleting or sorting the styles of the script | Asks first | Does it | It can be undone. In a storage it cannot, so there it still asks |
+| Copying over a name that exists | Asks for each name | Asks once: replace, keep the old ones, or cancel | Copying many styles does not need many answers |
+| The storage used last | Written into the script | Read from the script but not written | Looking at the panel must not change the file |
+| Fonts in the list | The name only | A sample in Thai and English beside the name | You see which fonts have Thai letters |
 
-## ยังไม่มี
+## Not there yet
 
-- ดูดสีจากจอบน Windows: nsh มีเฉพาะ macOS และเบราว์เซอร์ ปุ่มซ่อนอยู่เมื่อใช้ไม่ได้
-- ภาพตัวอย่างในหน้าแก้สไตล์บนเว็บ: ยังไม่มีตัววาดซับในเบราว์เซอร์
-- คลังเริ่มต้นต่อรูปแบบไฟล์ (หน้า Default styles)
+- Picking a color from the screen on Windows: nsh has it only on macOS and in browsers. The button is hidden where it cannot be used.
+- The preview in the Style Editor on the web: there is no subtitle renderer in the browser yet.
+- A default storage for each file format (the Default styles page)

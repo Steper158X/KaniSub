@@ -1,9 +1,9 @@
-# ไฟล์ timecode และ keyframe
+# Timecode and keyframe files
 
-- **เลือก**: ปัดเฟรมเหมือน Aegisub ทุกกรณี รวมถึงตัดเศษมิลลิวินาทีของไฟล์ v2 ทิ้ง
-- **ต่างจาก Aegisub**: บรรทัดเวลาใน v2 ที่อ่านไม่ออกเป็น error พร้อมเลขบรรทัด Aegisub ข้ามไปเงียบ ๆ ทำให้ทุกเฟรมหลังจากนั้นเลื่อนไปหนึ่งเฟรม
-- **ต่างจาก Aegisub**: คำนวณด้วยเลข 128 บิต เวลาหรือเฟรมที่ใหญ่มากจึงไม่ล้น; อ่านไฟล์ keyframe ที่ขึ้นบรรทัดแบบ Windows ได้ทุกชนิด
-- **ต่างจาก Aegisub**: log ของ x264 และ x265 เรียงแถวตามลำดับเข้ารหัส จึงใช้เลขเฟรมหลัง `in:` แทนการนับแถว log จริงของ x265 ที่ใช้ open GOP มีเฟรม 92 อยู่แถวที่ 88 Aegisub จึงได้เฟรมผิด
-- **ยังไม่ได้พิสูจน์กับ log จริง**: DivX (`##map version`) และ WWXD ทดสอบกับตัวอย่างจากชุดทดสอบของ Aegisub เท่านั้น
-- **เหตุผล**: เวลาที่ผิดไปหนึ่งเฟรมมองไม่เห็นตอนเปิดไฟล์ แต่ทำให้ซับทั้งเรื่องคลาด
-- **การใช้ในหน้าต่างหลัก** ดู[ไฟล์ที่ผูกกับสคริปต์](linked-media.md)
+- **Chosen**: round frames like Aegisub in every case, including dropping the fractions of milliseconds in v2 files.
+- **Different from Aegisub**: a time row in v2 that cannot be read is an error with its row number. Aegisub skips it silently, and every frame after it shifts by one.
+- **Different from Aegisub**: computes with 128-bit numbers, so very large times or frames do not overflow. Reads every kind of keyframe file with Windows line endings.
+- **Different from Aegisub**: the logs of x264 and x265 have their rows in the order of encoding, so the frame number after `in:` is used instead of counting rows. A real x265 log with open GOP has frame 92 in row 88, so Aegisub gets the wrong frame.
+- **Not proven with real logs yet**: DivX (`##map version`) and WWXD were only tested with samples from Aegisub's test set.
+- **Reason**: a time that is off by one frame cannot be seen when the file opens, but puts the subtitles of the whole film off.
+- **How it is used in the main window**: see [files linked to the script](linked-media.md).

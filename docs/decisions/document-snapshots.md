@@ -1,7 +1,7 @@
-# โมเดลและ undo
+# The document model and undo
 
-- **เลือก**: เอกสารเป็น snapshot ที่แก้ไม่ได้และใช้ข้อมูลร่วมกัน บรรทัดอยู่เป็นก้อนละไม่เกิน 256 บรรทัดหลัง `Arc` เวลาแยกจากข้อความ; ส่วนอื่นของไฟล์ (script info, style, ไฟล์แนบ) อยู่ใน snapshot เดียวกัน undo จึงคืนได้ทั้งไฟล์
-- **เหตุผล**: แก้หนึ่งบรรทัดใน 100,000 บรรทัด 0.0065 ms; undo 1,000 ขั้นเพิ่ม 32.5 MB; ส่งให้งานเบื้องหลังได้โดยไม่คัดลอก
-- **ไม่เลือก**: `imbl` เพราะก้อนแบบนี้สั้นกว่า ไม่เพิ่ม dependency และเลื่อนเวลาทั้งไฟล์โดยไม่แตะข้อความ; คัดลอกทั้งไฟล์แบบ Aegisub เพราะช้าตามขนาดไฟล์; เก็บคำสั่งย้อนกลับ เพราะผิดได้ง่ายเมื่อมีคำสั่งจำนวนมาก
-- **ต่างจาก Aegisub**: จำนวนขั้นไม่จำกัด แต่ทุกขั้นรวมกันถือได้ไม่เกิน 256 MB แล้วทิ้งขั้นเก่าสุดก่อน (เลื่อนเวลา 100,000 บรรทัดได้ราว 300 ขั้น)
-- **เปลี่ยนทีหลัง**: ขนาดก้อนอยู่ที่ `CHUNK` ใน `document.rs` และเพดานอยู่ที่ `MOST_BYTES` ใน `history.rs`
+- **Chosen**: the document is a snapshot that cannot be changed and shares its data. Lines are in chunks of at most 256 behind an `Arc`, with times apart from the texts. The other parts of the file (script info, styles, attachments) are in the same snapshot, so undo brings back the whole file.
+- **Reason**: editing one line of 100,000 takes 0.0065 ms; 1,000 undo steps add 32.5 MB; and it can be given to background work without copying.
+- **Not chosen**: `imbl`, because chunks like these are shorter to write, add no dependency, and shift the times of a whole file without touching the texts; copying the whole file like Aegisub, because it gets slower with the size of the file; keeping reverse commands, because that easily goes wrong with many commands.
+- **Different from Aegisub**: the number of steps is not limited, but all of them together hold at most 256 MB, and the oldest step is dropped first (about 300 steps of shifting 100,000 lines).
+- **To change it later**: the chunk size is `CHUNK` in `document.rs`, and the ceiling is `MOST_BYTES` in `history.rs`.

@@ -1,22 +1,22 @@
-# ซับใน MKV
+# Subtitles in MKV
 
-- **เลือก**: ตัวอ่าน Matroska ของเราเอง (`kanisub-core/src/matroska.rs`) เขียนจาก RFC 9559 และ RFC 8794 ไม่ใช้โค้ดของ Aegisub หรือ crate สำเร็จรูป
+- **Chosen**: a Matroska reader of our own (`kanisub-core/src/matroska.rs`), written from RFC 9559 and RFC 8794, without code from Aegisub or a ready-made crate.
 
-## เหตุผล
+## Reasons
 
-- **ไม่ใช้ FFmpeg**: ซับต้องเปิดได้แม้ไม่มี DLL ของ FFmpeg และ core ต้อง build บนเว็บได้
-- **ไม่ใช้ `matroska-demuxer`** ที่เคยวางไว้ใน [licensing.md](../licensing.md): crate นี้ส่งข้อมูลทุก track ออกมา รวมภาพของวิดีโอ เราอ่านเฉพาะหัวของก้อนที่ไม่ต้องการแล้วข้ามไป จึงใช้หน่วยความจำเท่าเดิมไม่ว่าไฟล์ใหญ่แค่ไหน
-- **ไม่ใช้สารบัญ (Cues)**: หลายไฟล์ไม่มีสารบัญของซับหรือมีไม่ครบ การไล่ทั้งไฟล์ได้บรรทัดครบเสมอ
-- **zlib**: ใช้ `miniz_oxide` (MIT/Zlib/Apache-2.0) ซึ่งมีใน Cargo.lock อยู่แล้ว
+- **Not FFmpeg**: subtitles have to open even without FFmpeg's DLLs, and core has to build on the web.
+- **Not `matroska-demuxer`**, once planned in [licensing.md](../licensing.md): that crate gives out the data of every track, the video pictures too. We read only the headers of the blocks we do not want and skip them, so the memory used is the same however large the file is.
+- **Not the index (Cues)**: many files have no index of the subtitles, or not a complete one. Going through the whole file always gives every line.
+- **zlib**: uses `miniz_oxide` (MIT/Zlib/Apache-2.0), which is already in Cargo.lock.
 
-## พฤติกรรม
+## Behavior
 
-- **ชนิดที่ดึงได้**: ASS, SSA และ SRT ชนิดอื่นอยู่ในรายการแต่เลือกไม่ได้ เช่น PGS และ VobSub ที่เป็นรูปภาพ
-- **ลำดับบรรทัด**: ASS เรียงตามเลขลำดับเดิมของสคริปต์ ไฟล์ที่ต่อกันหลายตอนมีเลขซ้ำ จึงใช้ลำดับในไฟล์แทน
-- **สองทาง**: เปิดเป็นซับ หรือใช้เป็นต้นฉบับของ[มุมมองแปล](translation-view.md) ซึ่งจับคู่ด้วยเวลา เข้าได้จาก File, หน้าต่างเปิดไฟล์ และคำสั่งเลือกต้นฉบับ
-- **ไม่เขียนไฟล์เอง**: ซับที่ดึงมายังไม่มีไฟล์ บันทึกครั้งแรกถามที่ โดยเริ่มในโฟลเดอร์ของวิดีโอ
-- **วิดีโอที่เปิดอยู่**: คำสั่งใช้วิดีโอนั้นเลยโดยไม่ถาม และซับที่ได้[ผูกกับวิดีโอ](linked-media.md)เมื่อบันทึก
-- **ไฟล์ใหญ่**: อ่านบน thread อื่น เกิน 0.3 วินาทีจึงแสดงความคืบหน้า และยกเลิกได้
-- **ไฟล์ไม่ครบหรือเสีย**: ได้บรรทัดก่อนจุดที่เสีย และแถบสถานะบอก
-- **ฟอนต์ที่แนบมา** ใช้วาดซับของไฟล์นี้ ดู[ฟอนต์ที่แนบมากับ MKV](attached-fonts.md)
-- **ในเบราว์เซอร์**: ทำไม่ได้ เพราะหน้าเว็บได้รับไฟล์ทั้งก้อน คำสั่งบอกไว้
+- **Kinds that can be taken out**: ASS, SSA and SRT. The others are in the list but cannot be chosen, such as PGS and VobSub, which are pictures.
+- **Order of the lines**: ASS lines are sorted by their original numbers in the script. In a file joined from several episodes the numbers repeat, so the order in the file is used instead.
+- **Two ways**: open them as subtitles, or use them as the original in the [translation view](translation-view.md), which pairs lines by time. They can be reached from File, the open dialog and the command that chooses the original.
+- **Does not write a file by itself**: subtitles taken out have no file yet. The first save asks for a place, starting in the folder of the video.
+- **The open video**: the command uses that video without asking, and the subtitles are [linked to the video](linked-media.md) when saved.
+- **Large files**: read on another thread. Progress is shown after 0.3 seconds, and it can be canceled.
+- **Files that are cut short or damaged**: the lines before the damage are there, and the status bar says so.
+- **Attached fonts** are used to draw the subtitles of this file. See [fonts attached to an MKV](attached-fonts.md).
+- **In a browser**: not possible, because a web page gets the file in one piece. The command says so.

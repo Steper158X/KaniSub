@@ -1,36 +1,36 @@
-# ไฟล์ที่ผูกกับสคริปต์
+# Files linked to the script
 
-## เปิดพร้อมสคริปต์
+## Opening with the script
 
-- **เลือก**: สคริปต์ที่จำวิดีโอ เสียง timecode หรือ keyframe ไว้ ถามครั้งเดียวรวมทุกไฟล์ มีช่อง "ทำแบบนี้ทุกครั้ง" และเปลี่ยนได้ในการตั้งค่า (ถาม เปิดให้เลย ไม่ต้องเปิด)
-- **ไม่เกินหนึ่งคำถาม**: ถ้าการเปิดไฟล์นั้นถาม charset หรือมาจากสำเนากู้คืนแล้ว จะเปิดไฟล์ที่ผูกไว้เลยโดยไม่ถามซ้ำ การเปิดวิดีโอไม่เสี่ยงให้งานหาย
-- **ไฟล์ที่หาไม่พบ** บอกในคำถามเดียวกันหรือที่แถบสถานะ ไม่ถามเพิ่ม; ไฟล์ที่ย้ายมาพร้อมสคริปต์แต่ path เดิมใช้ไม่ได้ หาจากชื่อในโฟลเดอร์ของสคริปต์
-- **ไฟล์บนเครื่องอื่น** (`\\server\...` ที่ไม่ใช่เครื่องเดียวกับสคริปต์) ไม่ถูกแตะก่อนผู้ใช้ตอบ แม้ตั้งให้เปิดเองเสมอ เพราะแค่ถามว่ามีไฟล์ไหม Windows ก็ส่งชื่อบัญชีไปเครื่องนั้นแล้ว สคริปต์จากคนอื่นจึงใช้ช่องนี้ไม่ได้
-- **ผู้ใช้เปิดวิดีโอหรือเสียงพร้อมสคริปต์** (ลากมาพร้อมกัน หรือใน command line) ใช้ของที่ผู้ใช้ให้ ไม่ถามถึงของที่สคริปต์จำไว้
-- **แผงขึ้นมาเอง** เมื่อเปิดวิดีโอหรือเสียงในการจัดหน้าจอที่ไม่มีแผงนั้น รวมถึงเมื่อเปิดจากสคริปต์ เหมือน Aegisub
-- **ต่างจาก Aegisub**: สคริปต์ที่ไม่ได้ผูกวิดีโอไม่ทำให้วิดีโอที่เปิดอยู่ปิด
+- **Chosen**: a script that remembers a video, audio, timecodes or keyframes asks once for all the files together, with a box "Do this every time". It can be changed in the preferences (ask, open them, do not open them).
+- **Never more than one question**: if opening the file already asked for the charset, or it comes from a recovery copy, the linked files are opened without another question. Opening a video cannot lose work.
+- **Files that are not found** are named in the same question or in the status bar, with no question more. Files that moved together with the script, whose old path no longer works, are looked for by name in the script's folder.
+- **Files on other computers** (`\\server\...` that is not the script's own computer) are not touched before the user answers, even when set to always open, because merely asking whether a file is there makes Windows send the account name to that computer. A script from somebody else cannot use this opening.
+- **When the user opens a video or audio with the script** (dragged in together, or on the command line), what the user gave is used, and there is no question about what the script remembers.
+- **The panels appear by themselves** when a video or audio is opened in a layout without that panel, also when it is opened from a script, like Aegisub.
+- **Different from Aegisub**: a script without a linked video does not close the video that is open.
 
-## เก็บในสคริปต์
+## Kept in the script
 
-- **รูปแบบของ Aegisub** (`[Aegisub Project Garbage]`) ทั้งสองโปรแกรมจึงเปิดต่อกันได้ รวมวิดีโอเปล่า (`?dummy:`) เสียงเปล่า (`dummy-audio:`) และเฟรมที่เปิดค้างไว้ อ่านรูปแบบเก่าใน `[Script Info]` ได้
-- **path เทียบจากโฟลเดอร์ของสคริปต์** บันทึกไปที่อื่นแล้ว path ถูกแก้ให้ยังชี้ไฟล์เดิม
-- **เขียนตอนบันทึกเท่านั้น** การเปิดวิดีโอไม่ทำให้สคริปต์ถือว่ามีการแก้ และไม่มีใน SRT กับข้อความธรรมดา
-- **เขียนเฉพาะสิ่งที่เปิดให้สคริปต์นี้** วิดีโอที่ค้างจากตอนก่อนไม่ถูกเขียนลงตอนถัดไป และสคริปต์ที่ผู้ใช้ตอบว่าไม่เปิดยังจำของเดิมไว้
+- **Aegisub's format** (`[Aegisub Project Garbage]`), so each program can go on with the other's files, including blank video (`?dummy:`), blank audio (`dummy-audio:`) and the frame it was left at. The old format in `[Script Info]` can be read.
+- **Paths are relative to the script's folder**. When it is saved somewhere else, the paths are corrected to point to the same files.
+- **Written only on saving**. Opening a video does not count as a change to the script. They are not in SRT and plain text.
+- **Only what was opened for this script is written**. A video left open from the episode before is not written into the next one, and a script whose files the user chose not to open keeps what it remembered.
 
-## ความละเอียดของสคริปต์
+## The resolution of the script
 
-- **เลือก**: เตือนเป็นแถบใต้ภาพ ไม่ใช่กล่องคำถาม และเฉพาะเมื่อ**สัดส่วน**ต่างกันเกิน 1 % (เกณฑ์ของ Aegisub) มีสองปุ่ม คือแก้ หรือปล่อยไว้
-- **ขนาดต่างแต่สัดส่วนเท่ากันไม่เตือน** (เช่น 1920×1080 กับ 1280×720) เพราะภาพซับออกมาเหมือนกัน Aegisub ถามกรณีนี้ด้วย; ดูขนาดได้ในรายละเอียดวิดีโอ
-- **ปุ่มแก้คงความสูงไว้และเปลี่ยนความกว้าง** เช่น 640×480 เป็น 853×480 ตัวหนังสือจึงขนาดเท่าเดิม ถ้าตั้งเป็น 1920×1080 ตามวิดีโอ ตัวหนังสือจะเล็กลงเกินครึ่งจนกว่าจะมีการแปลงความละเอียดทั้งไฟล์ ซึ่งเป็นงานภายหลัง; undo ได้
-- **สคริปต์ที่ไม่บอกขนาด** นับเป็น 384×288 อย่างที่ libass และ VSFilter ใช้ Aegisub ตั้งเป็นขนาดวิดีโอให้เองโดยไม่บอก ซึ่งเปลี่ยนขนาดตัวหนังสือ
+- **Chosen**: a warning in a bar under the picture, not a question box, and only when the **aspect ratio** differs by more than 1 % (Aegisub's rule). It has two buttons: correct it, or leave it.
+- **A different size with the same ratio gives no warning** (such as 1920×1080 and 1280×720), because the subtitles come out the same. Aegisub asks in this case too. The size can be seen in Video Details.
+- **The button that corrects it keeps the height and changes the width**, such as 640×480 to 853×480, so the letters stay the same size. If it were set to 1920×1080 like the video, the letters would shrink by more than half until a whole file can be converted to another resolution, which is later work. It can be undone.
+- **A script that gives no size** counts as 384×288, as libass and VSFilter have it. Aegisub sets it to the size of the video without saying so, which changes the size of the letters.
 
-## ไฟล์ timecode และ keyframe
+## Timecode and keyframe files
 
-- **ใช้แทนของวิดีโอทุกที่**: เลขเฟรม การ snap การเล่น ซับที่วาดบนภาพ และเส้น keyframe บนคลื่นเสียง ปิดแล้วกลับไปใช้ของวิดีโอ เปิดวิดีโอใหม่แล้วเลิกใช้ เหมือน Aegisub
-- **ลากมาวางหรือเปิดจากเมนูไฟล์ได้** ไฟล์ `.txt` `.log` `.pass` `.stats` ลองอ่านเป็น timecode แล้ว keyframe ก่อนจะถือเป็นบทพูด
-- **ใช้ได้โดยไม่มีวิดีโอ** สำหรับคนจับเวลาจากเสียง: มีไฟล์ timecode แล้วเส้น keyframe จึงขึ้นบนคลื่นเสียง ถ้าไม่มีทั้งวิดีโอและ timecode ไม่มีเส้น เพราะไม่รู้ว่าเฟรมอยู่ที่เวลาใด
+- **Used in place of the video's everywhere**: frame numbers, snapping, playing, the subtitles drawn on the picture and the keyframe lines on the waveform. Close them and the video's are used again. Opening a new video drops them, like Aegisub.
+- **Can be dropped on the window or opened from the File menu.** Files `.txt` `.log` `.pass` `.stats` are tried as timecodes and then as keyframes before they are taken for a script.
+- **Work without a video**, for people who time from audio: with a timecode file, keyframe lines appear on the waveform. With neither a video nor timecodes there are no lines, because the time of a frame is not known.
 
-## คำสั่ง
+## Commands
 
-- **ตั้งเวลาตามฉาก** (`Ctrl+5`), **keyframe ถัดไปและก่อนหน้า** (`Shift` กับลูกศร) และ**เลือกบรรทัดที่เห็นบนภาพ** ทำเหมือน Aegisub ทุกกรณี รวมถึงก่อน keyframe แรกและหลัง keyframe สุดท้าย
-- **เส้น keyframe บนคลื่นเสียง** ปิดได้ในเมนูเสียง ขอบบรรทัดหยุดที่เส้นซึ่งมองเห็น เส้นอยู่ที่เวลาที่บรรทัดต้องเริ่มเพื่อให้ขึ้นพร้อมฉาก
+- **Snap to Scene** (`Ctrl+5`), **next and previous keyframe** (`Shift` with the arrow keys) and **Select Visible Lines** work like Aegisub in every case, also before the first keyframe and after the last.
+- **The keyframe lines on the waveform** can be turned off in the Audio menu. The edge of a subtitle line stops at a line that can be seen. The line is at the time a subtitle has to start to appear with the scene.
