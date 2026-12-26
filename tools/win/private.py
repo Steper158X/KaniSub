@@ -4,7 +4,7 @@ python tools/win/private.py FOLDER
 The names of the user and the computer, their folders, the folder of the sources
 and the name and address git writes into commits. A word is looked for as text
 of one and of two bytes a letter. Prints where, never what was found.
-The id of the program and the address of its sources are public, with the name
+The ids of the program and its developer, and the address of its sources are public, with the name
 of the account in them.
 """
 import getpass
@@ -14,7 +14,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PUBLIC = ("io.github.steper158x.kanisub", "github.com/steper158x/kanisub")
+PUBLIC = ("io.github.steper158x", "github.com/steper158x/kanisub")
 
 
 def is_in(data, word):
