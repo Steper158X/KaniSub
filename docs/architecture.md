@@ -34,6 +34,7 @@ Paths are from `crates/kanisub-ui`.
 | Video | `src/video/panel.rs`, and `src/video/visual` for the tools on the picture. Pictures are made by the threads in `kanisub-media/src/video/engine.rs`. |
 | Pixels to the screen | `src/platform/media.rs` hands them to `screen.rs` in `crates/kanisub/src/windows` or `linux` |
 | Opening and saving | `src/scripts.rs`, with `src/platform/files.rs`. The formats are in `kanisub-core`. |
+| AI programs | `src/programs`: `mcp.rs` speaks the protocol, `tools.rs` says what an AI can ask for and answers, `serve.rs` is the thread for each program, `mod.rs` and `view.rs` what the user sees and does. The proposals themselves are `proposals.rs` in `kanisub-core`, the pipe or socket is `programs.rs` in `crates/kanisub/src/windows` or `linux`. [Why it is so](decisions/ai-programs.md) |
 
 ## From a key to the screen
 

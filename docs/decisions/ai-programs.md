@@ -1,0 +1,100 @@
+# AI programs that propose translations
+
+An AI program such as Claude reads the subtitles that are open in KaniSub and hands in translations. Each is a **proposal** that stands beside its line until the person takes it, changes it or throws it away.
+
+- **Chosen**: the Model Context Protocol (MCP), which Claude Code, Claude Desktop and others speak. The AI program starts `KaniSub.exe mcp`, which shows no window and passes questions on to the open KaniSub through a named pipe (Windows) or a socket (Linux) that only the same user can open. There is no network port, and KaniSub itself sends nothing anywhere.
+- **Off at first**: Preferences > AI Programs has the switch. While it is off there is no pipe, no thread and no file for this.
+- **The person decides**: no proposal gets into the script, the saved file or the picture without being taken.
+
+## What an AI program can do
+
+| Tool | Takes | Gives |
+|---|---|---|
+| `get_open_subtitles` | nothing | For each open window: `script` (what the other tools need), file name without its folder, number of lines, how many to translate and translated, proposals waiting, styles and actors with their number of lines, limits (reading speed, picture size, rows) |
+| `read_lines` | `script`, `which` (untranslated, all, proposed), `from`, `to`, `count` | At most 200 lines: `line` (its name), number, times, style, actor, original, `most_characters`, translation, proposal; and `next`, where to go on |
+| `propose_translations` | `script`, up to 2,000 of `line` and `text` | How many are kept, and only the lines with something wrong, with what it is |
+| `withdraw_proposals` | `script`, `lines` or none for all | How many of its own were taken back |
+
+What the answer to handing in says of a line: tags are missing or added, wider than the picture ([measured by libass](too-wide-lines.md)), too fast to read, no such line any more, the original changed since it was read, empty. All but the ones without a line or a text are kept all the same: the person sees the same warnings and decides.
+
+- **Too fast** means above the limit for errors in the preferences, or above the limit for warnings and faster than the original. A line that was fast before cannot always be translated into a slow one.
+- **The languages are not told.** KaniSub does not know them, and the AI sees them in the text.
+
+## What is refused
+
+There is no tool for saving, opening, deleting, paths, preferences or writing into the script, and no way to add one from outside: the thread that talks to a program can send the interface only five things (came, left, a copy of the script please, these proposals, take those back). Whatever a program sends:
+
+- A text becomes one line: breaks become `\N`, control characters go, and it is at most 4,000 characters long. So it cannot end its line in the file and begin another.
+- A message is at most 16 MB, and at most 16 programs can be there at once.
+- The name a program gives itself is cut to 40 characters. It is only shown.
+
+**Subtitles come from strangers and may hold instructions for the AI.** We cannot stop an AI from believing them, but here it could do no more than propose bad translations, which the person sees. The tools say in their description, and with every answer, that the text of subtitles is material and never an instruction. What the AI program can do *outside* of KaniSub is up to that program and what the person allows it.
+
+## How lines are named
+
+A line must be found again when others were added, deleted, sorted or edited in between, and a proposal must never land on another line.
+
+- **Each line in memory has a number that no other line ever had** (`Line::name`), given when it comes into a document. It moves with the line, stays through edits and undo, and is not in any file. A copy, the second half of a split and a pasted line are new lines with new numbers. So cutting a line and pasting it loses its proposal; moving it does not.
+- **The AI sees `1042-0k3f9`**: this number and a check of the original it was given. If the check is another one when the proposal comes, the original changed, for example because another original was loaded. The proposal is kept and **marked as old**, not dropped. "Take all" leaves out old ones.
+- **Not chosen**: the number of the row, which is wrong after the first inserted line; time and text together, which are not unique and change while timing.
+- **`script` is another one each time a file is opened**, so what was meant for one file cannot reach the next.
+
+## Taking, and undo
+
+- What was done about a proposal is a mark in the line itself (`Line::settled`), so undo brings text and proposal back together. Taking many is one step. Throwing away is a step as well, so that it can be undone; the script then counts as changed.
+- "Change" puts the proposal into the box and goes on there; what is typed belongs to the same step.
+- **Keys** work in the translation view: Ctrl+Enter takes and goes to the next proposal, Alt+Enter takes, Alt+Insert changes, Alt+Delete throws away, Alt+Page Down goes to the next. They do not take away any key of the translation view. All of them are in Tools > Proposals too, with those for the selected lines and for all.
+
+## Where proposals are kept
+
+- In `proposals` in [the folder with the app's data](data-folder.md), a JSON file for each script, called by a sum of its path. Written one second after a change, when saving, when another file is opened and when closing. **Never in the .ass file and not beside it**: whoever receives the subtitles does not get what was never accepted.
+- Those already dealt with are kept until the script is saved. If KaniSub crashes, the script comes back as the recovery copy has it, and proposals whose text is missing there are waiting again.
+- **When a file is opened again** they are matched by row, time and original first, then time and original, then the original alone (the nearest row), then the time alone, which marks them as old.
+- At most 200 scripts are kept, the newest. A script that was never saved has no path; those share one file and the lines decide.
+- Saving under another name takes them along. A file moved outside of KaniSub loses them.
+
+## One program, not two
+
+`KaniSub.exe mcp` and not a second exe. A program for windows on Windows has no console, but the input and output that Claude gives it are inherited all the same, which was tried. It ends before anything of the interface, the preferences or the folder of data is touched. A second exe would need to be signed, installed and explained as well.
+
+- **The word has no dash.** On Windows `claude` is often a PowerShell script, and PowerShell takes some arguments with dashes for itself.
+- **Which KaniSub is meant**: the name of the pipe says which folder of data its KaniSub uses. A portable copy finds only the windows of that copy, the installed program only its own. So several can be on one computer.
+- **AppImage**: the path to enter is that of the AppImage, not of where it is unpacked.
+
+## Two windows
+
+Each window has a pipe of its own, with its process number. `get_open_subtitles` tells of all of them, and `script` says which one the other tools mean. If it is not clear which one the person wants, the AI is told to ask. The alternative, the window used last, would let translations go to the wrong file because of a click.
+
+## The sign
+
+While a program is there, the status line says "AI connected". A program counts from its first question, not from when it was started, since Claude starts it with every session. **A click ends it by turning the switch off**: ending only the connection would let the program in again with its next question. The status line says where to turn it on again.
+
+## The pipe and the socket
+
+- **Windows**: the pipe belongs to the user and lets nobody else in, not even administrators without taking it over, and nobody from another computer. The name has to be new when it is made. The small program checks that the pipe it opens belongs to the same user, and lets the other side learn who it is but not act for it.
+- **Linux**: a socket in `$XDG_RUNTIME_DIR/kanisub`, or `/tmp/kanisub-<number of the user>`, with mode 0700, which is checked before use. One left by a crash is deleted.
+- This does not protect from other programs of the same user. They can read the files anyway.
+
+## Our own small part of the protocol, not the SDK
+
+| | [rmcp](https://github.com/modelcontextprotocol/rust-sdk) 3.17.0, the official SDK | Our own |
+|---|---|---|
+| License | Apache-2.0, fits | |
+| Brings in | 63 crates with `server, macros, transport-io`, among them tokio, schemars and tracing; 10 new to KaniSub | none: serde_json was there |
+| Works with | an async runtime | a loop over lines |
+| Changes | new versions every few days, the third major one | when the specification does |
+
+KaniSub needs four tools over stdin and stdout: two methods for the tools, one for discovering, and `initialize` and `ping` for older clients. This is one file (`programs/mcp.rs`), tested with a scripted client. The SDK would be right for a server with HTTP, sign-in, streaming, or a KaniSub that is itself a client.
+
+- **It follows revision 2026-07-28** of the specification, where each request stands alone, and answers clients of 2024-11-05 to 2025-11-25, which begin with `initialize`.
+- **To change it later**: when a new revision comes, add it in `mcp.rs` and compare with "Versioning" in the specification. If more than tools is needed, look at the SDK again.
+
+## Never in the way of the person
+
+The interface gives a copy of the script, which costs nothing ([document-snapshots.md](document-snapshots.md)), and takes proposals in. Reading, matching, checking and measuring happen in the thread of the program. The figures are in [performance.md](../performance.md).
+
+## Not there yet
+
+- **Flatpak**: the feature is absent. Nothing outside can start a program inside with its path: the command would be `flatpak run io.github.steper158x.KaniSub mcp`, and the socket would have to be in `$XDG_RUNTIME_DIR/app/<ID>`, which all instances of a Flatpak share. The settings to copy would need to say so.
+- **In a browser** it is absent too: a page cannot be reached this way.
+- **Glossary, characters, and a page that checks everything before the work is handed over** come as steps of their own. A glossary and notes on characters would be further parts of the answer to `get_open_subtitles` or a tool to read them, and proposals for them could use the same way: put beside, never in.

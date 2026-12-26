@@ -42,6 +42,7 @@ Why KaniSub is as it is: what was chosen, what was not, and what would change it
 | [Splitting tags and counting characters](tag-parsing.md) | Taking override tags apart, counting characters, finding mistakes in tags |
 | [Style storages and the Style Editor](styles.md) | The Styles Manager, stored styles and the Style Editor |
 | [The translation view, and where the original is kept](translation-view.md) | Translating beside the original, and where the original is kept |
+| [AI programs that propose translations](ai-programs.md) | How an AI program reads the open script and hands in proposals, and what it can never do |
 
 **Thai and languages**
 
