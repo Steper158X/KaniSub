@@ -1,5 +1,5 @@
 //! A colour of a style: a button that shows it, and what opens there to pick
-//! another, with the parts of Aegisub's colour picker.
+//! another.
 
 use kanisub_core::Colour;
 use nsh_base::{
@@ -22,7 +22,7 @@ use crate::{
 };
 
 const RECENT: &str = "recent_colours";
-/// As many as Aegisub shows, in rows of eight.
+/// In rows of eight.
 const MOST: usize = 32;
 
 /// The colours chosen last.

@@ -429,7 +429,7 @@ impl Karaoke {
         for at in borders {
             self.put(at, self.syllables[at].start + by);
         }
-        // As in Aegisub also where nothing could move: the tags are written.
+        // Also where nothing could move: the tags are written.
         self.waits = true;
     }
 
@@ -611,7 +611,7 @@ mod tests {
         karaoke.join(1);
         karaoke.join(1);
         assert_eq!(karaoke.text(), "{\\k100}{\\i1}abcd{\\b1}ef{\\kf20}g");
-        // Aegisub loses the first of two tags at the same place.
+        // Neither of two tags at the same place is lost.
         karaoke.join(0);
         karaoke.split(0, 6);
         karaoke.revert();
@@ -711,8 +711,8 @@ mod tests {
         let mut again = Karaoke::default();
         again.follow(document, 0);
         if let [only] = &written[..] {
-            // As in Aegisub one syllable alone is split at its spaces, also
-            // when it has a tag.
+            // One syllable alone is split at its spaces, also when it has a
+            // tag.
             let texts: Vec<_> = again.syllables().iter().map(|s| &*s.text).filter(|text| !text.is_empty()).collect();
             assert_eq!(texts, only.text.split_inclusive(' ').collect::<Vec<_>>(), "{text}");
         } else {

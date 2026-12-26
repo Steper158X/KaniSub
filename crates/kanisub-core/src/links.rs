@@ -1,10 +1,11 @@
-//! The files a script belongs with, in the words Aegisub keeps them in.
+//! The files a script belongs with, kept in the section Aegisub has for them,
+//! so that either program opens them.
 
 use crate::Document;
 
 /// What a script says it was last worked on with. Paths are as they are
-/// written: from the script's folder, whole, or a blank one in Aegisub's own
-/// words (`?dummy:...`).
+/// written: from the script's folder, whole, or for a blank one
+/// what it is made of (`?dummy:...`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Links {
     pub audio: Option<String>,

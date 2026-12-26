@@ -1,5 +1,5 @@
-//! What the script says of itself, as Aegisub's Script Properties. All of it
-//! is one step to undo, and only what was changed is written.
+//! What the script says of itself: Script Properties. All of it is one step to
+//! undo, and only what was changed is written.
 
 use kanisub_core::properties::{COLLISIONS, MATRICES, Properties, Property, side};
 use kanisub_media::video::{Info, convert::Matrix};
@@ -36,8 +36,8 @@ fn collisions() -> Vec<(String, String)> {
     COLLISIONS.map(str::to_owned).into_iter().zip(each).collect()
 }
 
-/// The size a video is shown in: as in Aegisub, one side grows where its
-/// pixels are not square.
+/// The size a video is shown in: one side grows where its pixels are not
+/// square.
 fn size_of(info: &Info) -> [String; 2] {
     let grown = |side: u32, by: f64| (f64::from(side) * by.max(1.0)).round().to_string();
     [grown(info.width as u32, info.shape), grown(info.height as u32, 1.0 / info.shape)]

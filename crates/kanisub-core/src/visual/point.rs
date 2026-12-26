@@ -18,8 +18,8 @@
 
 //! Points on the video panel and in the script, and how they are written.
 //!
-//! All of it is in `f32`, as in Aegisub: with more digits some numbers would
-//! round to another second decimal than there.
+//! All of it is in `f32`, so that a drag writes the same second decimal as it
+//! does in Aegisub: with more digits some numbers would round to another one.
 
 use std::ops::{Add, Div, Mul, Sub};
 
@@ -105,7 +105,7 @@ impl Point {
         at(rounded_to(self.x, step), rounded_to(self.y, step))
     }
 
-    /// With up to two decimals, as Aegisub writes a place into a tag.
+    /// With up to two decimals, as a place is written into a tag.
     pub fn written(self) -> String {
         format!("{},{}", decimals(self.x, 2), decimals(self.y, 2))
     }

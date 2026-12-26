@@ -46,7 +46,7 @@ impl Ignore {
     pub const WHITESPACE: Ignore = Ignore { whitespace: true, ..Ignore::NOTHING };
     pub const PUNCTUATION: Ignore = Ignore { punctuation: true, ..Ignore::NOTHING };
     pub const BLOCKS: Ignore = Ignore { blocks: true, ..Ignore::NOTHING };
-    /// Aegisub's settings, unless the user changes them.
+    /// What is not counted unless the user wants it.
     pub const ALL: Ignore = Ignore { whitespace: true, punctuation: true, blocks: true };
 
     fn leaves_out(self, c: char) -> bool {

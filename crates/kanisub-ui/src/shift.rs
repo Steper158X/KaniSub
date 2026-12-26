@@ -21,7 +21,7 @@ use crate::{
 };
 
 const HISTORY: &str = "shift_history";
-/// Shifts that are kept, as many as Aegisub keeps.
+/// Shifts that are kept.
 const MOST_KEPT: usize = 50;
 
 /// A shift that was made.
@@ -49,7 +49,7 @@ impl Past {
         Some(Past { file, is_by_time, amount, is_backward, which, ends, selected })
     }
 
-    /// As Aegisub writes it.
+    /// A row of the list.
     fn text(&self) -> String {
         let file = if self.file.is_empty() { t!("file.untitled") } else { self.file.clone() };
         let amount =
@@ -176,7 +176,7 @@ impl Editor {
     }
 }
 
-/// A shift of the list. A press loads it, as two do in Aegisub.
+/// A shift of the list. A press loads it.
 fn past_row(shifting: Shifting, past: Past) -> impl IntoElement {
     let (shown, name) = (past.clone(), past.clone());
     button()

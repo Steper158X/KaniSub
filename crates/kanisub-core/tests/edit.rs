@@ -1,4 +1,4 @@
-//! The commands on lines do what Aegisub 3.5.1 did to the same files, and
+//! The commands on lines do what Aegisub did to the same files, and
 //! undo gives back the file.
 
 use kanisub_core::{

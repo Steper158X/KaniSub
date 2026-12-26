@@ -72,7 +72,7 @@ pub fn span_of(rate: &Framerate, frames: Range<i32>) -> Span {
     Span { start, end: rate.time_at(frames.end - 1, Rounding::End).max(start) }
 }
 
-/// The lines that show in `frame`, comments too as in Aegisub. The first of
+/// The lines that show in `frame`, comments too. The first of
 /// them becomes the active one.
 pub fn visible(document: &Document, rate: &Framerate, frame: i32) -> Option<Selection> {
     let time = rate.time_at(frame, Rounding::Exact);
@@ -97,7 +97,7 @@ mod tests {
         assert_eq!([0, 9, 10, 25, 40].map(|frame| next_key(&keys, frame, 40)), [10, 10, 25, 40, 40]);
         assert_eq!([0, 1, 10, 11, 40].map(|frame| previous_key(&keys, frame)), [0, 0, 0, 10, 25]);
         assert_eq!((next_key(&[], 5, 40), previous_key(&[], 5)), (40, 0));
-        // Without one at the start Aegisub stays at the first.
+        // Without one at the start it stays at the first.
         assert_eq!(previous_key(&[10], 5), 10);
     }
 

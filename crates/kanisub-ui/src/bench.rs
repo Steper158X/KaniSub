@@ -605,7 +605,7 @@ pub(crate) async fn start(editor: Editor) {
     } else if what.contains("spectrum_") {
         view(true);
     }
-    // Aegisub's own way is to wait for a commit.
+    // Otherwise nothing changes until a commit.
     if what == "drag" || what == "paced_drag" {
         audio.options.commit.set(true);
     }

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! What a script says of itself: who made it, the size of the picture it is
-//! written for, and how it is to be drawn. The fields are those of Aegisub's
-//! Script Properties, and the collisions.
+//! written for, and how it is to be drawn. The fields are those that
+//! scripts have for it.
 
 use crate::document::Document;
 
@@ -118,8 +118,7 @@ impl Properties {
     }
 
     /// Writes what means something else than `before` into the script; the
-    /// rest stays as it was written. As in Aegisub, an empty value takes the
-    /// row out.
+    /// rest stays as it was written. An empty value takes the row out.
     pub fn write(&self, before: &Properties, document: &mut Document) {
         for one in Property::ALL {
             let text = self.text(one);

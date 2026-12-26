@@ -36,7 +36,7 @@ pub enum Layout {
 }
 
 impl Layout {
-    /// In Aegisub's order, with the names they are kept by.
+    /// In the order of the menu, with the names they are kept by.
     pub const ALL: [(Layout, &str); 5] = [
         (Layout::Subtitles, "subtitles"),
         (Layout::Video, "video"),

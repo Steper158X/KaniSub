@@ -18,8 +18,8 @@
 //! What the visual tools read from the tags of a line, and how they put one
 //! there.
 //!
-//! Aegisub writes all tags of the line anew when it changes one. Here only the
-//! tag itself changes: everything else stays as it was typed.
+//! Only the tag itself changes: everything else in the line stays as it was
+//! typed.
 
 use super::point::{Point, at};
 use crate::{Line, Style};

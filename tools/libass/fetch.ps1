@@ -1,7 +1,7 @@
 # Builds libass and FriBidi into .tools\libass, where `cargo run` and the tests
 # look:
 #   powershell -ExecutionPolicy Bypass -File tools\libass\fetch.ps1
-# The sources are the exact releases Aegisub uses, checked against the hashes
+# The sources are the exact releases named below, checked against the hashes
 # below, and so are Meson and NASM, which stay in .tools too. Needs Visual
 # Studio's C++ tools, ninja and Python on PATH. A new version changes these
 # lines and what crates/kanisub-media/src/subtitles/libass.rs expects.

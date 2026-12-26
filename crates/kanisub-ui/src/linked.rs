@@ -278,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn made_up_sounds_are_written_as_aegisub_writes_them() {
+    fn made_up_sounds_are_written_in_words() {
         assert_eq!(write_made(Made::Blank), "dummy-audio:silence?sr=44100&bd=16&ch=1&ln=396900000");
         for made in [Made::Blank, Made::Noise] {
             assert_eq!(read_made(&write_made(made)), Some(made));

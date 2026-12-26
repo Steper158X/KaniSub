@@ -115,7 +115,7 @@ impl Visual {
             view: element_ref(),
             is_shown: kept("visual_bar", true),
             hides: kept("visual_hides", false),
-            // Aegisub's.
+            // Those of Aegisub, which many know.
             colours: Colours {
                 handle: kept("visual_handle", Colour(0x28A9FF)),
                 over: kept("visual_over", Colour(0xB9FDFF)),
@@ -320,7 +320,7 @@ impl Visual {
         });
     }
 
-    /// The Standard tool draws a cross instead, as in Aegisub.
+    /// The Standard tool draws a cross instead.
     pub(super) fn cursor(self, editor: Editor) -> Cursor {
         if !self.is_on(editor) {
             return Cursor::Auto;

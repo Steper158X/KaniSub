@@ -121,7 +121,7 @@ impl Timer {
                     KeyOptions { when: When::Always, repeat, over_focused: true.into(), ..KeyOptions::default() };
                 on_key_with(key, options, move |_| act());
             };
-            // Aegisub's.
+            // Up and down for the syllables above, left and right for the text.
             for (key, is_more) in [("up", true), ("down", false)] {
                 on(key, true, Box::new(move || self.act(|s, _| _ = s.matcher.resize_source(is_more))));
             }

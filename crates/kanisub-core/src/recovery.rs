@@ -211,7 +211,7 @@ pub fn list<'a>(files: impl IntoIterator<Item = &'a str>) -> Vec<Script> {
     scripts
 }
 
-/// How much the copies may take together, as in Aegisub.
+/// How much the copies may take together.
 pub const MOST_BYTES: u64 = 100 << 20;
 pub const MOST_FILES: usize = 1000;
 /// Of autosaves older than this there is one for each stretch as long.

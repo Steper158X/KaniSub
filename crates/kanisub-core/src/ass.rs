@@ -434,7 +434,7 @@ fn write_line(out: &mut String, span: Span, line: &Line, frame: &Frame, marked: 
     push_row(out, &line.text);
 }
 
-/// The text of the file. It starts with a byte order mark as Aegisub's do:
+/// The text of the file. It starts with a byte order mark:
 /// some players take a file without one for an old charset.
 pub fn write(document: &Document) -> String {
     let frame = &*document.frame;
@@ -501,7 +501,7 @@ pub fn lines_to_text<'a>(lines: impl IntoIterator<Item = (Span, &'a Line)>) -> S
 }
 
 /// Lines out of the clipboard: a file's `Dialogue` and `Comment` rows, and
-/// any other row as the text of a line with no time yet, as in Aegisub.
+/// any other row as the text of a line with no time yet.
 pub fn lines_from_text(text: &str) -> Vec<(Span, Line)> {
     let mut reader = Reader::new();
     let rows = text.split(['\r', '\n']).map(str::trim_start).filter(|row| !row.is_empty());

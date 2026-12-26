@@ -696,8 +696,7 @@ impl Blank {
     fn pixels(&self) -> Vec<u8> {
         let [red, green, blue] = self.colour;
         let plain = [red, green, blue, 255];
-        // As much lighter as Aegisub's squares are, or darker where that is
-        // no longer to be seen.
+        // A little lighter, or darker where that is no longer to be seen.
         let light = self.colour.iter().map(|&part| u32::from(part)).sum::<u32>() > 600;
         let other = self.colour.map(|part| if light { part.saturating_sub(24) } else { part.saturating_add(24) });
         let other = [other[0], other[1], other[2], 255];

@@ -31,7 +31,7 @@ use crate::{
     widgets::{field, one_line},
 };
 
-/// Where the user's own words are kept: a row each, as Aegisub's file has them.
+/// Where the user's own words are kept: a row each.
 const WORDS: &str = "spell_words";
 
 /// How long after the last key the word at the caret counts as written. Until

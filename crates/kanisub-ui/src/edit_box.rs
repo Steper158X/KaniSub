@@ -454,7 +454,7 @@ pub fn edit_box(editor: Editor, settings: Settings) -> impl IntoElement {
         .child(text_box(editor))
 }
 
-/// What Aegisub's fields for margins hold.
+/// The most a field for a margin holds.
 fn margin(value: i32) -> i32 {
     value.clamp(-9_999, 99_999)
 }

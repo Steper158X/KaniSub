@@ -1,7 +1,6 @@
 //! libass, loaded while running from one known folder.
 //!
-//! What it draws is what players that use libass show, and what Aegisub
-//! shows with its own settings.
+//! What it draws is what players that use libass show.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{CStr, CString, c_char, c_double, c_int, c_longlong, c_void};
@@ -21,7 +20,7 @@ use crate::missing::Missing;
 pub const FOLDER_VARIABLE: &str = "KANISUB_LIBASS";
 /// The version in the libraries' names.
 const VERSION: u32 = 9;
-/// The oldest release that behaves as Aegisub's does.
+/// The oldest release that draws as the one KaniSub brings.
 const OLDEST: c_int = 0x0170_0000;
 
 /// What its fields are in `ass.h`; a release may only add to its end.
@@ -165,7 +164,7 @@ impl Said {
 }
 
 /// Looks for fonts. It has a default that is there, which libass says when
-/// it has to take it; the renderer for the picture has none, as Aegisub's.
+/// it has to take it; the renderer for the picture has none.
 struct Finder {
     renderer: *mut c_void,
     /// What is taken for a character when no font was asked for.
@@ -219,7 +218,7 @@ impl Libass {
         }
     }
 
-    /// Starts a renderer, set as Aegisub sets it.
+    /// Starts a renderer for the picture.
     fn renew(&mut self) {
         self.renderer = self.renderer_with(c"Sans");
         self.size = (0, 0);

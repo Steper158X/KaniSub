@@ -160,7 +160,7 @@ pub fn tokenize(text: &str, karaoke: bool) -> Vec<Token> {
             (State::Arg, _) => (K::Arg, 1, State::Arg),
             (State::TagStart, b'f') if rest.get(1) == Some(&b'n') => (K::TagName, 2, State::Arg),
             (State::TagStart, b'r') => (K::TagName, 1, State::Arg),
-            // Aegisub misses `\K`, the only tag in capitals.
+            // `\K` is the only tag in capitals.
             (State::TagStart, b'K') => (K::TagName, 1, State::Arg),
             (State::TagStart, b'a'..=b'z' | b'0'..=b'9') => (K::TagName, 1, State::TagName),
             (State::TagStart, _) => (K::Comment, 1, State::Block),

@@ -1,5 +1,5 @@
-//! The keys of the commands: Aegisub's to begin with, and what the user made
-//! of them. Menus, tooltips, the keyboard and the list of the settings all
+//! The keys of the commands: those of Aegisub to begin with, which many know,
+//! and what the user made of them. Menus, tooltips, the keyboard and the list of the settings all
 //! read the same [`Table`].
 
 use std::{
@@ -23,7 +23,7 @@ use crate::{
     settings::{Kept, Settings, by_name},
 };
 
-/// Where a key does what it is there for: Aegisub's contexts.
+/// Where a key does what it is there for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Where {
     /// Whatever program has the keyboard, while the user wants that.
@@ -288,7 +288,7 @@ fn name(command: Command, place: Where) -> String {
     format!("{place} {}", named.map_or("", |(_, name)| name))
 }
 
-/// Aegisub's keys, where it has some.
+/// The keys a command has to begin with.
 fn first(command: Command, place: Where) -> Vec<Stroke> {
     let here = command.shortcuts().iter().filter(|(_, at)| *at == place);
     // A test sees to it that each is one where there is a host.
@@ -559,7 +559,8 @@ impl Keys {
     }
 }
 
-/// Aegisub's contexts. That of the styling assistant is not here yet.
+/// The places as `hotkey.json` names them. That of the styling assistant is
+/// not here yet.
 const CONTEXTS: [(&str, Where); 7] = [
     ("Always", Always),
     ("Default", Everywhere),
@@ -570,7 +571,7 @@ const CONTEXTS: [(&str, Where); 7] = [
     ("Video", Slider),
 ];
 
-/// Keys KaniSub adds to a command that has others in Aegisub.
+/// Keys KaniSub adds to those of `hotkey.json`.
 const OURS: [(Command, Where, &str); 3] = [
     (Command::Delete, Everywhere, "delete"),
     (Command::NextLine, Everywhere, "mod+down"),
@@ -602,7 +603,7 @@ fn copy(keys: &mut Hotkeys, json: &str) -> Option<usize> {
             }
         }
     }
-    // The keys Aegisub does not have stay unless it uses them.
+    // The keys KaniSub added stay unless the file uses them.
     let used: HashSet<_> = found.iter().flat_map(|((_, place), s)| s.iter().map(|s| (*place, s.clone()))).collect();
     for ((command, place), strokes) in &mut found {
         let added =
@@ -904,7 +905,7 @@ mod tests {
     /// the licence in docs/licensing.md): what it says for commands that are
     /// here already is what they have.
     #[test]
-    fn the_first_keys_are_aegisubs() {
+    fn the_first_keys_are_those_of_the_file() {
         let theirs = include_str!("../tests/aegisub_hotkey.json");
         keys::promise();
         let mut keys = Hotkeys::default();

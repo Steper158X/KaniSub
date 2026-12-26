@@ -1,4 +1,4 @@
-//! The fonts a script needs, as Aegisub's Fonts Collector: which are there,
+//! The fonts a script needs: which are there,
 //! what they lack and where they are used, and a copy of them to take along.
 
 use std::{
@@ -54,7 +54,7 @@ enum Action {
 }
 
 impl Action {
-    /// The first four are Aegisub's, in its order.
+    /// In the order of the list.
     const ALL: [Action; 5] = [Action::Check, Action::Folder, Action::Beside, Action::Zip, Action::Attach];
 
     fn key(self) -> &'static str {

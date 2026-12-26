@@ -67,7 +67,7 @@ use crate::{
 };
 
 /// How long an added line shows unless the user chose otherwise, and the line
-/// of an empty script. Both as in Aegisub.
+/// of an empty script.
 pub const DURATION: i32 = 3000;
 const EMPTY_SCRIPT: i32 = 5000;
 

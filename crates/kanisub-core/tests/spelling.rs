@@ -95,7 +95,7 @@ fn the_user_teaches_words() {
 
 /// `user_en_US.dic` as Aegisub writes it, and one written by hand.
 #[test]
-fn aegisub_lists_are_read() {
+fn lists_of_words_are_read() {
     let mut speller = Speller::with_english();
     speller.add_list("2\nXqzt\nZqxt\n");
     speller.add_list("\u{feff}Qwzx\r\n\r\n");

@@ -16,7 +16,7 @@ fn names(document: &Document) -> Vec<String> {
 }
 
 #[test]
-fn a_stored_file_comes_back_as_aegisub_wrote_it() {
+fn a_stored_file_comes_back_as_it_was() {
     let rows = "Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: ไทย,TH Sarabun New,72.5,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,3,2.25,0,8,10,10,30,222\n";
     let text = format!("\u{FEFF}{rows}");
     let read = styles::read(&text);

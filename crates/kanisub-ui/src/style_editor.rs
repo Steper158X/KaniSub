@@ -1,4 +1,4 @@
-//! A style and all of its parts, as Aegisub's Style Editor. The video shows
+//! A style and all of its parts. The video shows
 //! the script with the style as it is here; the script itself changes only
 //! with OK or Apply.
 

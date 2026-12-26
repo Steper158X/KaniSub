@@ -30,8 +30,7 @@ fn picture(video: Video) -> impl IntoElement {
     }
 }
 
-/// Moves the picture with the middle button and zooms with the wheel, as in
-/// Aegisub.
+/// Moves the picture with the middle button and zooms with the wheel.
 fn screen(editor: Editor) -> impl IntoElement {
     let video = editor.video;
     let bounds = signal(size(px(0.0), px(0.0)));

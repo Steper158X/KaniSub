@@ -22,7 +22,7 @@ use super::{
 /// Whether this machine opens videos at all.
 pub const HERE: bool = cfg!(not(target_arch = "wasm32"));
 
-/// Files that have pictures in them, as Aegisub lists them.
+/// Files that have pictures in them.
 pub const EXTENSIONS: [&str; 19] = [
     "asf", "avi", "flv", "m2ts", "m2v", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "mts", "ogm", "ogv", "ts", "vob",
     "webm", "wmv", "y4m",
@@ -40,7 +40,7 @@ pub struct Known {
 }
 
 impl Known {
-    /// Until the file is read: what it says of itself, or Aegisub's rate.
+    /// Until the file is read: what it says of itself, or the rate of most films.
     pub fn at_first(info: Option<&Info>) -> Self {
         let (num, den) = info.and_then(|info| info.rate).unwrap_or((24000, 1001));
         let rate = Framerate::rational(num, den, false)

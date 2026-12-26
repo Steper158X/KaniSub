@@ -32,7 +32,7 @@ pub enum TableKind {
 
 use TableKind::{Keyframes, Timecodes};
 
-/// The extensions Aegisub offers for them.
+/// The extensions such files have.
 pub const EXTENSIONS: [&str; 4] = ["txt", "log", "pass", "stats"];
 
 enum Parsed {

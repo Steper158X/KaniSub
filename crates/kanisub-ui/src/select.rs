@@ -101,7 +101,7 @@ pub fn panel(editor: Editor) -> AnyElement {
     for (at, name) in names.into_iter().enumerate() {
         action = action.child(one(name, choosing.action, at));
     }
-    // One of them is always on, as in Aegisub.
+    // One of them is always on: with neither nothing could be found.
     let kind = |name: fn() -> String, value: Signal<bool>, other: Signal<bool>| {
         let set = move |on: bool| {
             batch(|| {

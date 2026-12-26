@@ -1,5 +1,5 @@
-//! Detecting and decoding charsets. The files in tests/data/charset are
-//! Aegisub's own.
+//! Detecting and decoding charsets. The files in tests/data/charset are from
+//! the tests of Aegisub.
 
 use kanisub_core::charset::{Charset, Reason, decode, detect};
 use proptest::prelude::*;
@@ -30,7 +30,7 @@ fn assert_reads(bytes: &[u8], charset: Charset, reason: Reason, text: &str) {
 }
 
 #[test]
-fn aegisubs_files() {
+fn files_in_many_charsets() {
     for (name, charset, reason) in [
         ("utf-8.txt", Charset::UTF_8, Reason::ValidUtf8),
         ("ascii.txt", Charset::UTF_8, Reason::ValidUtf8),

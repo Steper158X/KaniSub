@@ -25,8 +25,7 @@ use crate::{
     theme::Scheme,
 };
 
-/// What the user chose about sound, kept for the next launch. The values at
-/// first are Aegisub's.
+/// What the user chose about sound, kept for the next launch.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Options {
     /// What is moved goes into the script at once.
@@ -314,7 +313,7 @@ impl Audio {
         });
     }
 
-    /// Aegisub's two and a half hours to time against without a file.
+    /// Two and a half hours to time against without a file.
     pub fn open_made(self, editor: Editor, made: Made) {
         editor.make_room(false);
         self.next_turn();

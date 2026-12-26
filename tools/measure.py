@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the running KaniSub with the samples the Aegisub numbers used.
+"""Measure the running KaniSub with the samples of tools/bench.
 
     python tools/measure.py [--exe target/release/kanisub.exe] [--rows 10000,100000]
                             [--bench type,page,...] [--repeat 5]
@@ -8,7 +8,7 @@ Prints one line per measurement and keeps everything in target/measure/.
 Times are in ms:
 
   latency  from a change to the frame that shows it: committed, laid out and
-           drawn, without the wait for the display, like the Aegisub numbers
+           drawn, without the wait for the display, like measure_aegisub.py
   frame    the part of it the window's thread spends, as nsh's own performance
            monitor counts it
 
@@ -50,7 +50,7 @@ import threading
 import time
 
 ON_WINDOWS = sys.platform == "win32"
-# The numbers for Aegisub began at 6 to 12 % too.
+# The measurements to compare with began at 6 to 12 % too.
 BUSY = 12
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "target" / "measure"

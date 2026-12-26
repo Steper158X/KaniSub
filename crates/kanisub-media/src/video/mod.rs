@@ -92,8 +92,8 @@ pub struct Info {
 }
 
 impl Info {
-    /// The colours to show it with: a file that says nothing is taken as
-    /// Aegisub takes it, by its size.
+    /// The colours to show it with: a file that says nothing is taken by
+    /// its size.
     pub fn colours(&self) -> Colours {
         let large = self.width > 1024 || self.height >= 600;
         Colours {

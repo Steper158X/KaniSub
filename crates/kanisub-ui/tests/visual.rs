@@ -162,7 +162,7 @@ fn every_tool_writes_its_tag() {
 fn keys_move_handles_and_join() {
     let mut desk = Desk::new("keys", &[r"{\pos(100,100)}one"]);
     desk.key("s");
-    // On the slider the arrows go through the frames, as in Aegisub.
+    // On the slider the arrows go through the frames.
     desk.key("right");
     assert_eq!(desk.text(), r"{\pos(100,100)}one");
     desk.key("k");

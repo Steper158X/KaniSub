@@ -5,7 +5,7 @@ use kanisub_core::{Document, Karaoke, Span, ass, kanji::Session, karaoke::Kind, 
 use serde_json::Value;
 
 /// How near the pointer has to be to a border, in pixels, and what the leads
-/// add: as Aegisub has them at first.
+/// add: what both programs have at first.
 const NEAR: i32 = 8;
 const LEAD: (i32, i32) = (100, 350);
 

@@ -108,7 +108,6 @@ impl VisualCommand {
             Take(Kind::Scale) => &[("g", Where::Slider)],
             Take(Kind::Clip) => &[("h", Where::Slider)],
             Take(Kind::VectorClip) => &[("j", Where::Slider)],
-            // Aegisub has none for this.
             Keyboard => &[("k", Where::Slider)],
             _ => &[],
         }

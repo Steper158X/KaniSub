@@ -1,3 +1,38 @@
+// Copyright 2026 KaniSub contributors
+// SPDX-License-Identifier: Apache-2.0 AND BSD-3-Clause
+//
+// Ported from Aegisub src/audio_renderer_spectrum.cpp (commit b8896988): how
+// long a transform is and how strong its numbers are.
+// Copyright (c) 2005-2006, Rodrigo Braz Monteiro
+// Copyright (c) 2006-2010, Niels Martin Hansen
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are met:
+//
+//   * Redistributions of source code must retain the above copyright notice,
+//     this list of conditions and the following disclaimer.
+//   * Redistributions in binary form must reproduce the above copyright notice,
+//     this list of conditions and the following disclaimer in the documentation
+//     and/or other materials provided with the distribution.
+//   * Neither the name of the Aegisub Group nor the names of its contributors
+//     may be used to endorse or promote products derived from this software
+//     without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+// ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+// LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+// CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+// ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+// POSSIBILITY OF SUCH DAMAGE.
+//
+// Aegisub Project http://www.aegisub.org/
+
 //! What a spectrum is drawn from: how strong each frequency is under every
 //! pixel. Made on threads of its own for the part that is showing, then for
 //! what lies beside it; it is never worked out for the whole sound.
@@ -14,7 +49,7 @@ use crate::{Reader, Sound};
 
 /// Pixels in a tile.
 pub const TILE: usize = 128;
-/// Samples under one transform at usual rates, as Aegisub's best quality.
+/// Samples under one transform at usual rates.
 const WINDOW: usize = 1024;
 /// Transforms start at whole multiples of this.
 const STEP: i64 = 64;
@@ -262,7 +297,7 @@ impl Maker {
         let mut input = self.transform.make_input_vec();
         let mut output = self.transform.make_output_vec();
         let mut scratch = self.transform.make_scratch_vec();
-        // As Aegisub's, so that the same sound has the same brightness.
+        // The same sound has the same brightness, however long the transform.
         let scale = 9.0 / (2.0 * WINDOW as f32).sqrt() / (self.window as f32 / WINDOW as f32).sqrt();
         let start = |x: usize| {
             let sample = ((key.number * TILE as i64 + x as i64) as f64 * key.per_pixel()) as i64;

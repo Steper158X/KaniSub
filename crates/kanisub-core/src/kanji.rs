@@ -514,7 +514,7 @@ mod tests {
 
     /// The cases of Aegisub's own tests of its matcher, tests/tests/karaoke_matcher.cpp.
     #[test]
-    fn guesses_are_those_of_aegisub() {
+    fn guesses_are_right() {
         assert_eq!(guess(&[], "").0, 0);
         assert_eq!(guess(&[], "a").0, 0);
         assert_eq!(guess(&[], "").1, 0);
@@ -573,7 +573,7 @@ mod tests {
 
     /// The same: the class lagi_karaoke_matcher.
     #[test]
-    fn choosing_and_linking_go_as_in_aegisub() {
+    fn choosing_and_linking() {
         let mut empty = Matcher::default();
         assert_eq!(empty.output(), "");
         assert!(!empty.resize_source(true) && !empty.resize_source(false));

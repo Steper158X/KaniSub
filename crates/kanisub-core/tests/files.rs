@@ -34,7 +34,7 @@ fn a_file_comes_back_as_it_was() {
     assert_eq!(document.value("Aegisub Project Garbage", "Video File"), Some("a.mkv"));
 }
 
-/// The same script saved by Aegisub 3.5.1.
+/// The same script saved by Aegisub.
 #[test]
 fn a_file_of_aegisub_comes_back_as_it_was() {
     let text = include_str!("data/aegisub/saved.ass");

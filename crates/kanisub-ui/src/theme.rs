@@ -53,7 +53,7 @@ colours! {
     /// Behind reading speeds that are too fast; paler for those less so.
     CPS_FAST = 0xf4a59c, 0x8c2f28;
 
-    // The parts of override tags in the edit box, Aegisub's hues.
+    // The parts of override tags in the edit box.
     TAG = 0x5a5a5a, 0xb8b8b8;
     TAG_BRACE = 0x1432ff, 0x94aaff;
     /// Backslashes, parentheses and commas.

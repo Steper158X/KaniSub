@@ -256,7 +256,7 @@ fn row(
             let Some((span, line)) = own else { return Row::default() };
             let span = *span;
             let cps = tags::cps(&line.text, span.duration(), ignored);
-            // Nothing where Aegisub shows nothing.
+            // Nothing instead of 0.
             let number = |n: i32| if n == 0 { String::new() } else { n.to_string() };
             let time = |ms: i32, part| match &by_frame {
                 Some(rate) => frames(rate, span, part).to_string(),
@@ -488,7 +488,7 @@ fn header(
     header.child(of_original.child(half(|| t!("translate.original")))).child(half(|| t!("translate.translation")))
 }
 
-/// A press on row `row` with these keys held, as in Aegisub.
+/// A press on row `row` with these keys held.
 pub fn press(selection: &mut Selection, row: usize, keys: Modifiers) {
     match (keys.ctrl, keys.shift, keys.alt) {
         (false, false, false) => *selection = Selection::at(row),

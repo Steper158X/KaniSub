@@ -22,7 +22,7 @@ use crate::{
     widgets::{choice, field, icon_button, one_line, text_field, tick, title},
 };
 
-/// Aegisub's pages, as far as there is something on them.
+/// The pages, in the order of the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     General,

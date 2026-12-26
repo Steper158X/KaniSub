@@ -159,7 +159,7 @@ impl AudioCommand {
         }
     }
 
-    /// Aegisub's keys. Those of the number pad work wherever the keyboard is.
+    /// Those of the number pad work wherever the keyboard is.
     pub fn shortcuts(self) -> &'static [(&'static str, Where)] {
         use Where::{Always, Audio, Translation};
         match self {
@@ -186,7 +186,6 @@ impl AudioCommand {
             ShorterAll => &[("shift+numsubtract", Audio)],
             Next => &[("num2", Always), ("x", Audio), ("right", Audio)],
             Previous => &[("num0", Always), ("z", Audio), ("left", Audio)],
-            // Aegisub has no key for it.
             Syllables => &[("k", Audio)],
             _ => &[],
         }

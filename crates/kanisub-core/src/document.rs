@@ -63,7 +63,7 @@ pub struct Line {
 /// What a file has about a line that KaniSub does not edit.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Kept {
-    /// The line's data from Aegisub scripts, as `=1=2`.
+    /// The line's data that scripts keep in the file, as `=1=2`.
     pub extradata: String,
     /// The values of columns KaniSub does not know, in the order of
     /// [`Frame::columns`](crate::script::Frame).

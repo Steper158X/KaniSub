@@ -67,7 +67,7 @@ fn lines_at_rest(editor: Editor) -> Memo<Lines> {
         let (from, until) = audio.sight.with(Sight::times);
         let others = audio.options.others();
         if audio.sings() {
-            // Aegisub shows no other lines then.
+            // No other lines are shown then.
             return Lines { lines: audio.line().map(|span| (span, Kind::Selected)).into_iter().collect() };
         }
         audio.timing.with(|timing| {
@@ -223,7 +223,7 @@ impl Hand {
         });
     }
 
-    /// Aegisub's: the left button takes a border, with Ctrl all after it too,
+    /// The left button takes a border, with Ctrl all after it too,
     /// or chooses a syllable; the right one plays it.
     fn press_syllable(self, button: MouseButton, ms: i32, along: bool) {
         let audio = self.audio;
@@ -654,7 +654,7 @@ pub fn audio(editor: Editor) -> impl IntoElement {
             })
     });
     let wheel = move |wheel: &WheelEvent| {
-        // A notch is 120 of Aegisub's pixels.
+        // A notch is 120 pixels.
         let (across, along) = match wheel.delta {
             WheelDelta::Lines(by) => (by.x * 40.0, by.y * 40.0),
             WheelDelta::Points(by) => (f32::from(by.x), f32::from(by.y)),

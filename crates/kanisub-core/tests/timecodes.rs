@@ -402,9 +402,9 @@ fn keyframe_files() {
     }
 }
 
-/// Aegisub reads these too but has no cases for them.
+/// Read by the original too, which has no cases for them.
 #[test]
-fn keyframe_files_without_a_case_in_aegisub() {
+fn keyframe_files_of_more_programs() {
     assert_eq!(parse_keyframes("##map version 1\nframe 1 I\nx P\nx B\nx I\n").unwrap(), [0, 3]);
     assert_eq!(parse_keyframes("# ffmpeg 2-pass log file, using xvid codec\r\ni 2\r\np 1\r\nI 3\r\n").unwrap(), [0, 2]);
     let wwxd = "# WWXD log file, using qpfile format\n\n0 I -1\n5 K -1\n12 I -1\n";

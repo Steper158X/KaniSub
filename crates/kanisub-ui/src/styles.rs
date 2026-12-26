@@ -1,5 +1,5 @@
-//! The styles of the script, and those stored for other scripts, as in
-//! Aegisub's Styles Manager. The stored ones are kept with the settings, so
+//! The styles of the script, and those stored for other scripts.
+//! The stored ones are kept with the settings, so
 //! that a browser has them too; Aegisub's own files are read and written on
 //! request only.
 
@@ -37,7 +37,7 @@ use crate::{
 /// Where the stored styles are kept: the name of each storage and its styles
 /// as a `.sty` file has them.
 const STORAGES: &str = "style_storages";
-/// The storage there is before the user makes any, as in Aegisub.
+/// The storage there is before the user makes any.
 const FIRST: &str = "Default";
 
 /// The two lists of the panel.

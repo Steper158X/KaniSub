@@ -75,7 +75,7 @@ pub struct Speller {
     thai: UserWords,
     /// Words to leave alone until the program closes.
     ignored: HashSet<String>,
-    /// Whether words in capitals are never wrong, as Aegisub has it at first.
+    /// Whether words in capitals are never wrong.
     pub skip_uppercase: bool,
 }
 

@@ -1,5 +1,5 @@
 //! The translation view: the original of a line beside its translation, one
-//! part between tags at a time, as Aegisub's assistant goes through them.
+//! part between tags at a time.
 //!
 //! What is typed goes into the script at once. Tags are never in the field, so
 //! none can be lost. While a part is as it was in the original its field is
@@ -258,7 +258,7 @@ pub enum Translate {
     Preview,
     Next,
     Previous,
-    /// Aegisub's `insert_original`.
+    /// Puts the original into the field.
     Insert,
     /// The next line that still says what the original says.
     NextWaiting,

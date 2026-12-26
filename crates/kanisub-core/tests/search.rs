@@ -47,7 +47,7 @@ fn letters_are_found_whatever_their_case() {
 #[test]
 fn thai_is_found_with_its_marks() {
     assert_eq!(found(query("ใจ"), "น้ำใจ"), Some(9..15));
-    // A mark is a character of its own, as in Aegisub.
+    // A mark is a character of its own.
     assert_eq!(found(query("นำ"), "น้ำ"), None);
     // The tone before the vowel and after it are the same letter.
     let (one, other) = ("ก\u{E38}\u{E48}", "ก\u{E48}\u{E38}");

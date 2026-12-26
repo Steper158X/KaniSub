@@ -115,7 +115,7 @@ pub struct Video {
     pub scroll: Kept<bool>,
     /// The next line that becomes the active one leaves the picture alone.
     pub stays: Signal<bool>,
-    /// The blank video made last, in Aegisub's words for one.
+    /// The blank video made last, as scripts name one.
     pub blank: Kept<String>,
     /// A video brings its sound.
     pub with_sound: Kept<bool>,
@@ -568,11 +568,11 @@ fn script_size(script: &Document) -> (i32, i32) {
     }
 }
 
-/// How a blank video is kept for the next time, in Aegisub's words for one.
+/// How a blank video is written in a script, and kept for the next time.
 pub mod blank {
     use kanisub_media::video::Blank;
 
-    /// What Aegisub offers at first.
+    /// What is offered at first.
     pub const FIRST: Blank =
         Blank { width: 1280, height: 720, rate: (24000, 1001), count: 40_000, colour: [47, 163, 254], squares: false };
     /// Longer than any film, and still a list that fits in memory.
@@ -642,7 +642,7 @@ pub mod blank {
         }
 
         #[test]
-        fn it_is_written_as_aegisub_writes_it() {
+        fn it_is_written_as_scripts_name_one() {
             assert_eq!(write(FIRST), "?dummy:24000/1001:40000:1280:720:47:163:254:");
             assert_eq!(read(&write(FIRST)), Some(FIRST));
             let written = "?dummy:23.976000:40000:640:480:0:0:0:c";

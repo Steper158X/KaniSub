@@ -474,7 +474,7 @@ mod highlights {
 }
 
 #[test]
-fn tokens_match_aegisub() {
+fn tokens_are_right() {
     assert_eq!(tokens::CASES.len(), 29);
     for (line, karaoke, expected) in tokens::CASES {
         let found: Vec<_> = tokenize(line, *karaoke).iter().map(|t| (t.kind, t.end - t.start)).collect();
@@ -484,7 +484,7 @@ fn tokens_match_aegisub() {
 }
 
 #[test]
-fn highlighting_matches_aegisub() {
+fn highlighting_is_right() {
     assert_eq!(highlights::CASES.len(), 20);
     for (line, karaoke, expected) in highlights::CASES {
         let mut tokens = tokenize(line, *karaoke);
@@ -502,7 +502,7 @@ fn split(line: &str) -> Vec<(TokenKind, &str)> {
 }
 
 #[test]
-fn words_match_aegisub() {
+fn words_are_right() {
     use TokenKind::*;
     assert_eq!(split(""), []);
     assert_eq!(split("abc"), [(Word, "abc")]);
@@ -519,7 +519,7 @@ fn words_match_aegisub() {
 }
 
 #[test]
-fn counts_match_aegisub() {
+fn counts_are_right() {
     let (none, blocks) = (Ignore::NOTHING, Ignore::BLOCKS);
     let (spaces, marks) = (Ignore::WHITESPACE, Ignore::PUNCTUATION);
     let zalgo = "\u{1e29}e\u{314}\u{30b}\u{36d}\u{300}\u{346}\u{357}\u{304}l\u{336}\u{308}\u{301}l\u{32b}\u{31c}\u{354}\u{32c}\u{316}\u{31f}\u{332}\u{368}\u{36e}\u{30b}\u{313}o\u{32d}\u{348}\u{31f}\u{31c}\u{354}\u{32b}\u{330}\u{34a}\u{357}";
@@ -576,7 +576,7 @@ fn counts_match_aegisub() {
     }
 }
 
-/// The numbers Aegisub 3.5.1 shows for the same lines two seconds long.
+/// The numbers Aegisub shows for the same lines two seconds long.
 #[test]
 fn thai_vowels_and_tone_marks_do_not_count() {
     for (text, speed) in [
@@ -596,7 +596,7 @@ fn thai_vowels_and_tone_marks_do_not_count() {
     assert_eq!(cps("abc", -5, Ignore::ALL), None);
 }
 
-/// Aegisub 3.5.1 counts `b` twice: it takes the first `}` for the block's end.
+/// Taking the first `}` for the block's end would count `b` twice.
 #[test]
 fn a_stray_brace_counts_once() {
     assert_eq!(characters("a}b{c}d", Ignore::BLOCKS), 4);

@@ -61,7 +61,7 @@ const TOOLS: [VisualCommand; 8] = {
     all
 };
 
-/// In Aegisub's order, with those of the chosen tool beside them.
+/// All tools, with those of the chosen tool beside them.
 pub fn bar(editor: Editor) -> impl IntoElement {
     let visual = editor.video.visual;
     let height = signal(px(0.0));

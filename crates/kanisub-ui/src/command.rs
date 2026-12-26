@@ -61,7 +61,7 @@ pub enum Command {
     /// Of the text being typed: on to the next line, or not.
     CommitLine,
     CommitHere,
-    /// What Shift+Enter and Ctrl+Shift+Space type in Aegisub.
+    /// What Shift+Enter and Ctrl+Shift+Space type: `\N` and `\h`.
     BreakRow,
     HardSpace,
     Bold,
@@ -137,14 +137,15 @@ pub enum Command {
     Translate(Translate),
 }
 
-/// How many frames a long step goes, as in Aegisub.
+/// How many frames a long step goes.
 pub const LONG: i32 = 10;
 
 use Command::*;
 use Where::{Always, Everywhere, Grid, System, Text, Translation};
 
 impl Command {
-    /// Each with the name Aegisub has for it, in the order of the menus.
+    /// Each with the name hotkey files have for it, which are those of Aegisub,
+    /// in the order of the menus.
     pub const ALL: &[(Command, &str)] = &[
         (New, "subtitle/new"),
         (Open, "subtitle/open"),
@@ -568,8 +569,7 @@ impl Command {
         }
     }
 
-    /// Its keystrokes, Aegisub's where it has one, and where each works. Menus
-    /// show the first. `num2` is a key of the number pad.
+    /// Its keystrokes, and where each works. Menus show the first. `num2` is a key of the number pad.
     pub fn shortcuts(self) -> &'static [(&'static str, Where)] {
         match self {
             New => &[("mod+n", Everywhere)],
@@ -618,7 +618,7 @@ impl Command {
             CommitHere => &[("mod+enter", Text)],
             BreakRow => &[("shift+enter", Text)],
             HardSpace => &[("mod+shift+space", Text)],
-            // Aegisub has no keys for these.
+            // For lines that are too wide.
             FitLines => &[("mod+shift+enter", Everywhere)],
             NextWide => &[("f4", Everywhere)],
             Arrange(Layout::Subtitles) => &[("mod+shift+1", Everywhere)],
@@ -722,7 +722,7 @@ impl Command {
             FitLines => editor.wide.can_tell(),
             FitAll | NextWide => editor.wide.warns.get() && editor.wide.can_tell(),
             Command::Slider => editor.video.is_open() && editor.settings.panels.layout.get().has_video(),
-            // As in Aegisub, frames are a video's.
+            // Frames are a video's.
             InsertAtTime | InsertBeforeAtTime | SplitAtFrame | SplitBefore | SplitAfter | PlayPause | PlayLine
             | ToStart | ToEnd | Step(_) | NextEdge | PreviousEdge | Jump | SnapStart | SnapEnd | SelectVisible
             | MoveToFrame => editor.video.is_open(),
@@ -849,7 +849,7 @@ impl Command {
                     editor.seek_frame(if self == ToStart { first } else { last });
                 }
             }
-            // As in Aegisub, single frames are for a picture that stands.
+            // Single frames are for a picture that stands.
             Step(1 | -1) if editor.playing.get_untracked() => {}
             Step(LONG) => editor.seek_frame(frame.saturating_add(long)),
             Step(by @ (1 | -1)) => editor.seek_frame(frame.saturating_add(by)),
@@ -916,10 +916,10 @@ mod tests {
         assert_eq!((names.len(), commands.len()), (count, count));
     }
 
-    /// Aegisub's default keys of the first release, by what they do there.
+    /// The keys of the first release, by the names of the commands.
     /// Those of the audio display are the audio display's.
     #[test]
-    fn the_keys_are_aegisubs() {
+    fn the_keys_are_the_familiar_ones() {
         for (name, keys) in [
             ("app/exit", "mod+q"),
             ("app/options", "alt+o"),

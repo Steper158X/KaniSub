@@ -15,8 +15,8 @@ pub struct Clock {
 }
 
 impl Clock {
-    /// Whole milliseconds, cut off as Aegisub's reader does, so that a frame
-    /// has the same time in both.
+    /// Whole milliseconds, cut off and not rounded, so that a frame has the
+    /// same time as in Aegisub.
     pub fn milliseconds(self, ticks: i64) -> i64 {
         (i128::from(ticks) * i128::from(self.num) * 1000 / i128::from(self.den.max(1))) as i64
     }
@@ -130,7 +130,7 @@ pub fn length(rate: &Framerate, count: usize) -> i32 {
 
 /// Changes with what a file holds, or with what counts as a picture.
 const VERSION: &[u8; 8] = b"KSVIDEO1";
-/// This many are kept, as in Aegisub.
+/// This many are kept.
 const KEPT: usize = 20;
 
 /// The folder of indexes made before.

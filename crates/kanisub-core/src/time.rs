@@ -1,3 +1,37 @@
+// Copyright 2026 KaniSub contributors
+// SPDX-License-Identifier: Apache-2.0 AND BSD-3-Clause
+//
+// Ported from Aegisub src/timeedit_ctrl.cpp (commit b8896988): typing into a
+// time, in `type_over`.
+// Copyright (c) 2005, Rodrigo Braz Monteiro
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are met:
+//
+//   * Redistributions of source code must retain the above copyright notice,
+//     this list of conditions and the following disclaimer.
+//   * Redistributions in binary form must reproduce the above copyright notice,
+//     this list of conditions and the following disclaimer in the documentation
+//     and/or other materials provided with the distribution.
+//   * Neither the name of the Aegisub Group nor the names of its contributors
+//     may be used to endorse or promote products derived from this software
+//     without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+// ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+// LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+// CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+// ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+// POSSIBILITY OF SUCH DAMAGE.
+//
+// Aegisub Project http://www.aegisub.org/
+
 //! Times in milliseconds, written as ASS writes them: `H:MM:SS.cc`.
 
 /// `H:MM:SS.cc`, rounded to the centisecond as ASS stores it. Negative
@@ -53,8 +87,8 @@ pub fn parse(text: &str) -> Option<i32> {
     i32::try_from(seconds.checked_mul(1000)?.checked_add(ms)?).ok()
 }
 
-/// Reads anything with a digit in it, as Aegisub does: what is not a digit
-/// or a mark between numbers is passed over.
+/// Reads anything with a digit in it: what is not a digit or a mark between
+/// numbers is passed over.
 pub fn parse_any(text: &str) -> Option<i32> {
     let clean: String = text.chars().filter(|c| matches!(c, '0'..='9' | ':' | '.' | ',')).collect();
     if !clean.contains(|c: char| c.is_ascii_digit()) {
@@ -71,8 +105,7 @@ pub fn parse_any(text: &str) -> Option<i32> {
     i32::try_from(seconds.checked_mul(1000)?.checked_add(ms)?).ok()
 }
 
-/// A key typed into a time at byte `at`, as Aegisub's fields take it: a digit
-/// goes over the one there, and `:`, `;`, `.` or `,` past the mark there.
+/// A key typed into a time at byte `at`: a digit goes over the one there, and `:`, `;`, `.` or `,` past the mark there.
 /// Returns the time and where the caret goes; `None` when nothing happens.
 pub fn type_over(text: &str, at: usize, key: char) -> Option<(String, usize)> {
     let is_mark = |c: char| matches!(c, ':' | ';' | '.' | ',');

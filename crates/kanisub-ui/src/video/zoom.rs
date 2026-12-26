@@ -32,8 +32,8 @@ fn filling(panel: f64, size: f64) -> f64 {
     ((size - panel) / 2.0).max(0.0)
 }
 
-/// How far it can be moved: a tenth of the panel always shows some of it, as
-/// in Aegisub, so that handles beside it can be reached at any size.
+/// How far it can be moved: a tenth of the panel always shows some of it, so
+/// that handles beside it can be reached at any size.
 fn farthest(panel: f64, size: f64) -> f64 {
     0.5 * size + 0.4 * panel
 }

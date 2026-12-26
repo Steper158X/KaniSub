@@ -1,3 +1,38 @@
+// Copyright 2026 KaniSub contributors
+// SPDX-License-Identifier: Apache-2.0 AND BSD-3-Clause
+//
+// Ported from Aegisub src/audio_renderer_spectrum.cpp,
+// src/audio_renderer_waveform.cpp and src/audio_colorscheme.cpp (commit b8896988).
+// Copyright (c) 2005-2006, Rodrigo Braz Monteiro
+// Copyright (c) 2006-2010, Niels Martin Hansen
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are met:
+//
+//   * Redistributions of source code must retain the above copyright notice,
+//     this list of conditions and the following disclaimer.
+//   * Redistributions in binary form must reproduce the above copyright notice,
+//     this list of conditions and the following disclaimer in the documentation
+//     and/or other materials provided with the distribution.
+//   * Neither the name of the Aegisub Group nor the names of its contributors
+//     may be used to endorse or promote products derived from this software
+//     without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+// ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+// LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+// CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+// ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+// POSSIBILITY OF SUCH DAMAGE.
+//
+// Aegisub Project http://www.aegisub.org/
+
 //! The pixels of the audio display: the sound as a waveform or a spectrum in
 //! the colours of the lines it is under, and the marks of lines at rest.
 
@@ -45,7 +80,7 @@ impl Palette {
     }
 }
 
-/// Aegisub's: hue, saturation and lightness of 255 each, from `offset` on.
+/// Hue, saturation and lightness of 255 each, from `offset` on.
 fn colour(ramp: Ramp, at: f32) -> Pixel {
     let [h, s, l] = ramp.map(|(offset, scale)| (offset + scale * at).clamp(0.0, 255.0) / 255.0);
     let channel = |n: f32| {
@@ -63,7 +98,7 @@ pub struct Strengths {
     steps: Vec<u16>,
 }
 
-/// Aegisub draws the peaks at this strength of its colours.
+/// The peaks are drawn at this strength of the colours.
 const PEAK: u16 = (0.4 * STEPS as f32) as u16;
 
 /// A waveform: a column from the lowest to the highest sample of a pixel.
@@ -86,7 +121,7 @@ enum Row {
     Loudest(Range<usize>),
 }
 
-/// Aegisub's rows with its usual curve: evenly spread, but for the lowest.
+/// Evenly spread, but for the lowest.
 fn rows(height: usize, bins: usize) -> Vec<Row> {
     let (low, high) = (1.0, (bins - 1) as f32);
     let place = |row: usize| low + (high - low) * row as f32 / height as f32;
@@ -253,8 +288,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn colours_are_aegisubs() {
-        // The ends of its green, and its icy blue in the middle.
+    fn colours_go_from_quiet_to_loud() {
+        // The ends of the green, and the icy blue in the middle.
         let green = [(85.0, 0.0), (255.0, 0.0), (0.0, 200.0)];
         assert_eq!(colour(green, 0.0), [0, 0, 0, 255]);
         assert_eq!(colour(green, 0.4), [0, 160, 0, 255]);

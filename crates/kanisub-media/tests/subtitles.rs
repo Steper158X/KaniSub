@@ -119,7 +119,7 @@ fn missing_fonts_of_the_whole_script() {
 }
 
 #[test]
-fn the_layer_over_a_picture_is_what_aegisub_blends() {
+fn the_layer_over_a_picture_is_blended_right() {
     // Half seen, over black and over white.
     let script = script(&[(0, 1000, "{\\an5\\1a&H80&\\3a&H40&\\blur2\\fs60}half")]);
     let layer = whole(&script).draw(0, SIZE);

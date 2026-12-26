@@ -1,8 +1,8 @@
 // Copyright 2026 KaniSub contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Styles as a list: the order they are in, those stored in a `.sty` file of
-//! Aegisub's, and a new name for one in all that names it.
+//! Styles as a list: the order they are in, those stored in a `.sty` file,
+//! and a new name for one in all that names it.
 
 use std::ops::Range;
 

@@ -8,7 +8,7 @@ use crate::{
     timecodes::{Framerate, Rounding},
 };
 
-/// Which lines are shifted, in the order of Aegisub's dialog.
+/// Which lines are shifted, in the order of the panel.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Which {
     #[default]
@@ -52,7 +52,7 @@ pub enum By<'a> {
 }
 
 /// Moves the times of `rows`, none before zero. An end can come before its
-/// start when only one of them moves, as in Aegisub.
+/// start when only one of them moves.
 pub fn shift(document: &mut Document, rows: &[Range<usize>], ends: Ends, by: By) {
     if let (By::Time(by), Ends::Both) = (by, ends) {
         return document.shift(rows, by);

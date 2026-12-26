@@ -8,7 +8,7 @@ use super::files::Place;
 /// Whether this machine opens sounds at all.
 pub const HERE: bool = cfg!(not(target_arch = "wasm32"));
 
-/// Files that may have sound in them, as Aegisub lists them.
+/// Files that may have sound in them.
 pub const EXTENSIONS: [&str; 30] = [
     "aac", "ac3", "ape", "asf", "avi", "dts", "eac3", "flac", "m2ts", "m4a", "m4v", "mka", "mkv", "mov", "mp3", "mp4",
     "mpeg", "mpg", "ogg", "ogm", "opus", "ts", "vob", "w64", "wav", "webm", "wma", "wmv", "m4b", "oga",

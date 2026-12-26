@@ -53,7 +53,7 @@ pub enum Tags {
 impl Tags {
     pub const ALL: [(Tags, &str); 3] = [(Tags::Show, "show"), (Tags::Sign, "sign"), (Tags::Hide, "hide")];
 
-    /// In the order Aegisub goes through them.
+    /// The one after this; the first comes after the last.
     pub fn next(self) -> Self {
         match self {
             Tags::Show => Tags::Sign,

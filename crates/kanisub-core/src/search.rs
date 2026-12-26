@@ -1,7 +1,6 @@
 //! Finding, replacing, and choosing lines by what is in them.
 //!
-//! What is found is the same as in Aegisub; where it is not, on purpose, is in
-//! `docs/decisions/find-and-replace.md`.
+//! What counts as found, and why, is in `docs/decisions/find-and-replace.md`.
 
 use std::{borrow::Cow, ops::Range};
 
@@ -13,7 +12,7 @@ use crate::{
     selection::Selection,
 };
 
-/// Where in a line to look, in the order of Aegisub's dialogs.
+/// Where in a line to look, in the order of the panels.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Part {
     #[default]
@@ -333,7 +332,7 @@ impl Finder {
 }
 
 /// What to put in the place of what was found. In a regular expression `$1`
-/// and `\1` stand for the first group and `$&` for all of it, as in Aegisub.
+/// and `\1` stand for the first group and `$&` for all of it.
 pub struct Template {
     plain: String,
     parts: Vec<Fill>,

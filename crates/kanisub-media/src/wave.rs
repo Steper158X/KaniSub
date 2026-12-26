@@ -50,7 +50,7 @@ fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
     what.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The average of the channels, as Aegisub draws and plays them.
+/// The average of the channels, which is what is drawn.
 pub(crate) fn mono(samples: &[f32], channels: usize, out: &mut Vec<i16>) {
     out.clear();
     let scale = 32_768.0 / channels as f32;

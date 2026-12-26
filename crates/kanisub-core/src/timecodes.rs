@@ -131,7 +131,7 @@ impl Override {
 }
 
 /// The whole number a row starts with. mkvextract writes fractions of a
-/// millisecond, and Aegisub drops them.
+/// millisecond, which are dropped.
 fn leading_number(row: &str) -> Option<i32> {
     let row = row.trim_start();
     let digits = row.strip_prefix(['-', '+']).unwrap_or(row);
@@ -472,7 +472,7 @@ fn counted(kinds: impl Iterator<Item = Option<u8>>) -> Vec<i32> {
         .collect()
 }
 
-/// A keyframe file as Aegisub writes it.
+/// A keyframe file, a frame a row.
 pub fn write_keyframes(keyframes: &[i32]) -> String {
     let rows: String = keyframes.iter().map(|frame| format!("{frame}\n")).collect();
     format!("# keyframe format v1\nfps 0\n{rows}")

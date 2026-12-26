@@ -325,7 +325,7 @@ pub struct Editor {
 /// Where the caret of the edit box goes when its text is another one.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Caret {
-    /// After as many characters as before, as in Aegisub.
+    /// After as many characters as before.
     After(usize),
     /// These bytes selected.
     At(usize, usize),
@@ -563,7 +563,7 @@ impl Editor {
         self.keeper.edited(*self, revision);
     }
 
-    /// The text typed for the selected lines, as in Aegisub: each gets it.
+    /// The text typed for the selected lines: each gets it.
     pub fn type_text(&self, text: &str) {
         // The field tells of a text it was given too, and that is not for the
         // other lines.

@@ -1,5 +1,5 @@
 //! The fields of a line in the edit box. What is typed goes into the selected
-//! lines at once, as in Aegisub, and typing on in a field is one step to undo.
+//! lines at once, and typing on in a field is one step to undo.
 
 use std::{cell::Cell, collections::BTreeSet, sync::Arc};
 
@@ -62,8 +62,7 @@ fn typed(old: &str, selected: (usize, usize), new: &str) -> Typed {
     }
 }
 
-/// A time as Aegisub's fields take it: digits go over digits, and Backspace
-/// only goes back. With `from_start` the caret is before the first digit when
+/// A time: digits go over digits, and Backspace only goes back. With `from_start` the caret is before the first digit when
 /// the keyboard comes the first time: after the last there is none to go over.
 /// `this` becomes the handle of the field, which can have only one.
 pub fn time_input(

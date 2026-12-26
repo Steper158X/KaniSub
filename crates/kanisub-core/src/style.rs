@@ -77,7 +77,7 @@ pub struct Style {
 }
 
 impl Default for Style {
-    /// The style of a new file in Aegisub.
+    /// The style of a new file.
     fn default() -> Self {
         Style {
             name: "Default".into(),

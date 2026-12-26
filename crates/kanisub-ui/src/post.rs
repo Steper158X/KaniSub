@@ -82,7 +82,7 @@ impl Posting {
 
 type Changes = Result<Vec<(usize, Span)>, Backwards>;
 
-/// Frames and scenes to work with; as in Aegisub, both have to be known.
+/// Frames and scenes to work with; both have to be known.
 fn has_scenes(editor: Editor) -> bool {
     editor.video.has_rate() && !editor.video.keyframes().is_empty()
 }

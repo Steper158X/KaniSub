@@ -278,7 +278,7 @@ const TOOLS: &[Entry] = &[
 ];
 const ORIGINAL: &[Entry] = &[Do(Command::Translate(Translate::FromFile)), Do(Command::Translate(Translate::FromText))];
 const HELP: &[Entry] = &[Do(Video(Picture::Visual(Visual::Help))), Do(Audio(Sound::KaraokeHelp)), Line, Do(About)];
-/// About the selected lines, in the order of Aegisub's.
+/// About the selected lines.
 const LINES: &[Entry] = &[
     Do(InsertBefore),
     Do(Insert),

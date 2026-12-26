@@ -106,7 +106,7 @@ impl Audio {
     }
 
     /// The commit command: what is timed and split, and on to the next line if
-    /// there is one. Aegisub does not make one here either.
+    /// there is one. None is made here.
     pub(super) fn commit_syllables(self, editor: Editor, to_next: bool) {
         batch(|| {
             if self.karaoke.with_untracked(|karaoke| karaoke.waits() || karaoke.is_split()) {
@@ -174,7 +174,7 @@ impl Audio {
         });
     }
 
-    /// Gives all syllables this tag, in the script too, as Aegisub does.
+    /// Gives all syllables this tag, in the script too.
     pub(crate) fn tag_syllables(self, editor: Editor, kind: Kind) {
         batch(|| {
             self.karaoke.update(|karaoke| karaoke.set_kind(kind));
@@ -323,7 +323,7 @@ struct Row {
 }
 
 impl Row {
-    /// A click: the keys of the sound work on, as in Aegisub.
+    /// A click: the keys of the sound work on.
     fn press(self, aim: Aim) {
         batch(|| {
             self.editor.audio.cut(aim);

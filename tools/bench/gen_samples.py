@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the benchmark samples shared by the Aegisub baseline and KaniSub.
+"""Generate the benchmark samples that every program is measured with.
 
     python tools/bench/gen_samples.py [output_dir]
 

@@ -188,9 +188,9 @@ impl Handle {
         match self.mark {
             Mark::Square => by.x.abs() < 6.0 && by.y.abs() < 6.0,
             Mark::Circle => by.square() < 36.0,
-            // Where it is drawn. Aegisub takes presses some points above that.
+            // Where it is drawn.
             Mark::Triangle => (-6.0..10.0).contains(&by.y) && 16.0 * by.x.abs() < 9.0 * (10.0 - by.y),
-            // Three around is what Aegisub gives them, which is hard to hit.
+            // More than is drawn: three around would be hard to hit.
             Mark::SmallSquare | Mark::SmallCircle => by.square() < 25.0,
         }
     }
@@ -353,8 +353,8 @@ impl Tool {
             let place = tags.position(line, styles.get(&line.style), scene.frame.script);
             let mut start = Handle::new(scene.frame.to_panel(place), row, Part::Position);
             let mut end = None;
-            // Aegisub starts a move at its first place even where a `\pos`
-            // says otherwise, and writes that.
+            // A move starts at its first place even where a `\pos` says
+            // otherwise, and that is written.
             if let Some(moves) = tags.movement() {
                 start.time = moves.times.0;
                 end =
@@ -635,7 +635,7 @@ impl Tool {
     }
 
     /// The next drag goes on from what this one found, not from what is
-    /// left of it in the tags, as in Aegisub.
+    /// left of it in the tags.
     fn keep(&mut self, scene: &Scene, change: &Change) {
         if matches!(self.kind, Kind::Standard | Kind::Drag | Kind::VectorClip) {
             return;

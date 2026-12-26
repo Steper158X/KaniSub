@@ -1,4 +1,5 @@
-//! The files in the script and in its video, as in Aegisub's Attachment List.
+//! The files in the script and in its video: a list to add to, take out of and
+//! save from.
 
 use std::{rc::Rc, sync::Arc, time::Duration};
 

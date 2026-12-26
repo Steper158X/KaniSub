@@ -72,7 +72,7 @@ pub struct Post {
 }
 
 impl Default for Post {
-    /// As Aegisub comes.
+    /// Until the user chooses.
     fn default() -> Self {
         Post {
             lead_in: Some(100),
@@ -96,8 +96,8 @@ pub struct Scenes<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Backwards(pub usize);
 
-/// Aegisub knows times to a hundredth of a second, though it keeps those of
-/// frames to the millisecond.
+/// Times go into the file to a hundredth of a second, though those of frames
+/// are known to the millisecond.
 pub(crate) fn hundredths(ms: i32) -> i32 {
     ms.max(0).saturating_add(5) / 10 * 10
 }
