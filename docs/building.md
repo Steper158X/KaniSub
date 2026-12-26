@@ -42,6 +42,8 @@ Rust or the Visual C++ runtime. Run it again after changes, with KaniSub closed.
 
 ## The packages
 
+All steps of a release are in [releasing.md](releasing.md), in Thai.
+
 ```
 powershell -ExecutionPolicy Bypass -File tools\win\release.ps1
 ```

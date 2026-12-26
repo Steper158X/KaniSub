@@ -29,10 +29,13 @@ def is_in(data, word):
 
 def main(folder):
     def git(what):
-        return subprocess.run(["git", "config", what], cwd=ROOT, stdout=subprocess.PIPE, encoding="utf-8").stdout.strip()
+        """All it knows: the repository may have another address than the user."""
+        said = subprocess.run(["git", "config", "--get-all", what], cwd=ROOT, stdout=subprocess.PIPE, encoding="utf-8").stdout
+        return dict.fromkeys(said.split("\n")[:-1])
 
     words = {"the user": getpass.getuser(), "the computer": os.environ.get("COMPUTERNAME", ""), "the folder of the user": str(pathlib.Path.home()),
-             "the sources": str(ROOT), "the name in git": git("user.name"), "the address in git": git("user.email")}
+             "the sources": str(ROOT)}
+    words = [*words.items(), *(("the name in git", name) for name in git("user.name")), *(("the address in git", mail) for mail in git("user.email"))]
     found = 0
     for path in sorted(pathlib.Path(folder).rglob("*")):
         if "nvidia corporation" in path.as_posix().lower():
@@ -44,7 +47,7 @@ def main(folder):
         for text in PUBLIC:
             for code in ("utf-8", "utf-16-le"):
                 data = data.replace(text.encode(code), b"\0")
-        for what, word in words.items():
+        for what, word in words:
             for form in {word, word.replace("\\", "/")}:
                 if len(form) > 3 and any(is_in(data, form.lower().encode(code)) for code in ("utf-8", "utf-16-le")):
                     print(f"{path.name}: {what}")

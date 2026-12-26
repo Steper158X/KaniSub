@@ -2,9 +2,11 @@
 
 **English** · [ไทย](#ไทย)
 
+<!-- On the day of the release, put the date in place of "not released yet", as 2027-01-31, and in the Thai half in place of "ยังไม่เผยแพร่". -->
+
 ## 0.1.0 (not released yet)
 
-The first version for others to try, on Windows 10 and 11. The packages for Linux come with it.
+The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (Ubuntu 24.04, Debian 13, Fedora 40 and later).
 
 **Subtitles**
 
@@ -38,7 +40,7 @@ The first version for others to try, on Windows 10 and 11. The packages for Linu
 
 ### 0.1.0 (ยังไม่เผยแพร่)
 
-รุ่นแรกที่เปิดให้ลอง ใช้กับ Windows 10 และ 11 ส่วนไฟล์สำหรับ Linux จะมาพร้อมกัน
+รุ่นแรกที่เปิดให้ลอง ใช้กับ Windows 10 และ 11 และ Linux แบบ 64 บิต (Ubuntu 24.04, Debian 13, Fedora 40 หรือใหม่กว่า)
 
 **ซับ**
 
