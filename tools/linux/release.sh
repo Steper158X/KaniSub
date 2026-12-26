@@ -96,9 +96,9 @@ case $needs in *libgtk-4-1*) ;; *) stop "GTK is not among what the deb depends o
     printf 'Installed-Size: %s\nDepends: %s, libgtk-4-1 (>= 4.14)\n' "$size" "$needs"
     printf 'Recommends: xdg-desktop-portal, fonts-noto-core | fonts-thai-tlwg\nSection: video\nPriority: optional\n'
     printf 'Description: Edit, time and translate subtitles\n'
-    printf ' KaniSub is a subtitle editor with the way of working of Aegisub: it opens ASS,\n'
-    printf ' SSA and SRT, times lines against the waveform, plays the video with the\n'
-    printf ' subtitles on it, and shows a translation beside its original. In Thai and\n English.\n'
+    printf ' KaniSub is a subtitle editor: it opens ASS, SSA and SRT, times lines against\n'
+    printf ' the waveform, plays the video with the subtitles on it, and shows a\n'
+    printf ' translation beside its original. In Thai and English.\n'
 } > "$deb/DEBIAN/control"
 (cd "$deb" && find usr -type f -print0 | sort -z | xargs -0 md5sum) > "$deb/DEBIAN/md5sums"
 find "$deb" -newermt "@$SOURCE_DATE_EPOCH" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +

@@ -19,13 +19,12 @@ Recommends:     font(:lang=th)
 %global _build_id_links none
 
 %description
-KaniSub is a subtitle editor with the way of working of Aegisub: it opens ASS,
-SSA and SRT, times lines against the waveform, plays the video with the
-subtitles on it, and shows a translation beside its original. In Thai and
-English.
+KaniSub is a subtitle editor: it opens ASS, SSA and SRT, times lines against
+the waveform, plays the video with the subtitles on it, and shows a
+translation beside its original. In Thai and English.
 
 %description -l th
-KaniSub เป็นโปรแกรมแก้ไขซับที่ทำงานแบบ Aegisub เปิดไฟล์ ASS, SSA และ SRT
+KaniSub เป็นโปรแกรมแก้ไขซับ เปิดไฟล์ ASS, SSA และ SRT
 จับเวลากับคลื่นเสียง เล่นวิดีโอพร้อมซับบนภาพ และแสดงคำแปลข้างต้นฉบับ
 มีหน้าจอภาษาไทยและอังกฤษ
 

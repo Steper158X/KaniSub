@@ -12,6 +12,7 @@ vendor/** -text
 tools/libass/** text eol=lf
 # Run by sh on Linux.
 *.sh text eol=lf
+tools/linux/** text eol=lf
 # The licences go into the packages as they are here.
 tools/ffmpeg/licences/** text eol=lf
 tools/win/licences/** text eol=lf
