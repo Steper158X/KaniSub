@@ -410,6 +410,8 @@ fn each_answer_is_one_step_and_all_together_too() {
     see(&mut app, "Translated 1 of 4 (25%)");
     see(&mut app, "Line 2 of 6, selected: 1");
     assert_eq!(claude.lines(&mut app, &script, "proposed").iter().map(|(n, _)| *n).collect::<Vec<_>>(), [4, 6]);
+    let rest = claude.call(&mut app, "read_lines", json!({ "script": script })).unwrap();
+    assert!(rest["left_out"].as_str().unwrap().contains("translated already: 1."), "{rest}");
     // The user dealt with it: nothing to take back.
     let taken = json!({ "script": script, "lines": [lines[1].1] });
     assert_eq!(claude.call(&mut app, "withdraw_proposals", taken).unwrap()["withdrawn"], 0);

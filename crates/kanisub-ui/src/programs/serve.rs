@@ -161,6 +161,8 @@ impl Editor {
                         });
                         if !self.is_translating() {
                             self.status.set(Status::ProposalsCame(by.to_string(), count));
+                        } else if self.status.get_untracked() == Status::NoProposals {
+                            self.status.set(Status::Ready);
                         }
                     });
                     programs.keep_soon(self);

@@ -41,7 +41,8 @@ fn check(original: &str) -> u32 {
 }
 
 /// How a program calls a line: its name, and the check of the original it was
-/// given with it. Written as `1042-0k3f9`.
+/// given with it. Written as `boc-0k3f9`: a name of digits was taken for the
+/// number of the line, and told to the user as that.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct LineId {
     name: u32,
@@ -50,7 +51,16 @@ pub struct LineId {
 
 impl fmt::Display for LineId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}-", self.name)?;
+        let mut letters = Vec::new();
+        let mut left = self.name;
+        loop {
+            letters.push(char::from(b'a' + (left % 26) as u8));
+            left /= 26;
+            if left == 0 {
+                break;
+            }
+        }
+        write!(f, "{}-", letters.iter().rev().collect::<String>())?;
         for place in (0..5).rev() {
             let digit = self.check / 36_u32.pow(place) % 36;
             write!(f, "{}", char::from_digit(digit, 36).unwrap_or('0'))?;
@@ -64,10 +74,14 @@ impl FromStr for LineId {
 
     fn from_str(text: &str) -> Result<Self, ()> {
         let (name, check) = text.trim().split_once('-').ok_or(())?;
-        let is_whole = check.len() == 5 && name.bytes().all(|b| b.is_ascii_digit());
+        let is_whole = check.len() == 5 && !name.is_empty();
         let check = u32::from_str_radix(check, 36).map_err(|_| ())?;
-        is_whole.then_some(()).ok_or(())?;
-        Ok(LineId { name: name.parse().map_err(|_| ())?, check })
+        let add = |all: u32, letter: u8| {
+            let digit = letter.is_ascii_lowercase().then(|| u32::from(letter - b'a'))?;
+            all.checked_mul(26)?.checked_add(digit)
+        };
+        let name = name.bytes().try_fold(0, add).filter(|_| is_whole).ok_or(())?;
+        Ok(LineId { name, check })
     }
 }
 
@@ -433,7 +447,11 @@ mod tests {
         let document = numbered(3);
         let one = id(&document, 1).unwrap();
         assert_eq!(one.to_string().parse(), Ok(one));
-        for bad in ["", "12", "12-", "-abcde", "12-abcd", "12-abcdef", "x-abcde", "+1-abcde", "99999999999-abcde"] {
+        for (name, text) in [(0, "a-0000z"), (25, "z-0000z"), (1042, "boc-0000z"), (u32::MAX, "nxmrlxv-0000z")] {
+            let one = LineId { name, check: 35 };
+            assert_eq!((one.to_string().as_str(), text.parse()), (text, Ok(one)));
+        }
+        for bad in ["", "ab", "ab-", "-abcde", "ab-abcd", "ab-abcdef", "12-abcde", "+b-abcde", "zzzzzzzzz-abcde"] {
             assert_eq!(bad.parse::<LineId>(), Err(()), "{bad}");
         }
     }

@@ -118,6 +118,23 @@ The ranges overlap in every row, so there is no slowdown that can be measured ap
 - **Memory**: 33–38 MB more (163 MB while typing, against 125 MB; the ceiling is 174 MB). It is for the second libass that does the measuring, and for the answers.
 - **What keeps it from slowing things down**: at first, opening a file slowed to 85 ms because the old file was still being checked, and typing slowed by 0.28 ms. So the check stops while a file opens, waits until the frame that shows the letter is painted, and goes through the whole file only when there has been no typing or scrolling for 0.2 seconds.
 
+### Effect of an AI program that is connected
+
+A file of 20,000 lines in the translation view, on a desktop that is not shown, 27 December 2026: `python tools/win/programs.py --repeat 3`. The program that is connected is a script: it reads 200 lines ten times a second and hands in 2,000 proposals at once, over and over. 450 characters or turns of the wheel in each, in ms.
+
+| Item | Nobody connected | 2,000 proposals wait | A program is at work too |
+|---|---:|---:|---:|
+| Type, median | 6.99 | 7.87 | 7.94 |
+| Type, p95 | 11.18 | 12.04 | 12.03 |
+| Type, longest | 18.44 | 19.41 | 19.32 |
+| Scroll, median | 5.02 | 5.92 | 5.74 |
+| Scroll, p95 | 9.56 | 10.73 | 10.29 |
+| Scroll, longest | 19.50 | 17.95 | 14.74 |
+
+- **A program at work cannot be told from one that is not**: reading and checking happen in its own thread.
+- **Proposals on the screen cost 0.5 to 1 ms for each frame.** Looking them up only once for each key, and leaving out the mark in the rows or the box above them, each changed less than the runs differ among themselves. So it is most likely all that is drawn together.
+- **Answers**: 200 lines are read in 7 ms (43 at most). 2,000 proposals take 2.0 s, nearly all of it for measuring with libass whether they fit into the picture; the same ones again take 0.03 s.
+
 ### Getting subtitles out of MKV
 
 A file made for this, 5.99 GB, with video, audio and 3 subtitle tracks of 908 lines each. Measured with `python tools/bench/compare_mkv.py --big <folder>`, which deletes the file itself when done.
