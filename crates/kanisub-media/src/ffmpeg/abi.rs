@@ -20,6 +20,9 @@ pub const AUDIO: c_int = 1;
 pub const DISCARD_ALL: c_int = 48;
 pub const SEEK_BACKWARD: c_int = 1;
 pub const SEEK_BYTE: c_int = 2;
+/// What a file is asked besides where to go: its size. The other is a hint.
+pub const SEEK_SIZE: c_int = 0x10000;
+pub const SEEK_FORCE: c_int = 0x20000;
 pub const LOG_QUIET: c_int = -8;
 pub const IS_DEFAULT: c_int = 1;
 pub const IS_COVER: c_int = 1 << 10;
@@ -71,9 +74,13 @@ macro_rules! places {
 places! {
     format("AVFormatContext") {
         INPUT = 8, "iformat";
+        READER = 32, "pb";
         STREAM_COUNT = 44, "nb_streams";
         STREAMS = 48, "streams";
         DURATION = 104, "duration";
+    }
+    reader("AVIOContext") {
+        BUFFER = 8, "buffer";
     }
     input("AVInputFormat") {
         NAME = 0, "name";
@@ -214,11 +221,16 @@ macro_rules! functions {
 }
 
 type Ptr = *mut Opaque;
+/// How FFmpeg reads what is not a file of its own, and goes elsewhere in it.
+pub type Read = unsafe extern "C" fn(*mut c_void, *mut u8, c_int) -> c_int;
+pub type Seek = unsafe extern "C" fn(*mut c_void, i64, c_int) -> i64;
 
 functions! {
     avutil {
         avutil_version: fn() -> u32;
         av_log_set_level: fn(c_int);
+        av_malloc: fn(usize) -> *mut c_void;
+        av_free: fn(*mut c_void);
         av_strerror: fn(c_int, *mut c_char, usize) -> c_int;
         av_dict_get: fn(*const Opaque, *const c_char, *const Entry, c_int) -> *const Entry;
         av_opt_set: fn(Ptr, *const c_char, *const c_char, c_int) -> c_int;
@@ -262,6 +274,9 @@ functions! {
     }
     avformat {
         avformat_version: fn() -> u32;
+        avformat_alloc_context: fn() -> Ptr;
+        avio_alloc_context: fn(*mut c_void, c_int, c_int, *mut c_void, Read, *const c_void, Seek) -> Ptr;
+        avio_context_free: fn(*mut Ptr);
         avformat_open_input: fn(*mut Ptr, *const c_char, *const Opaque, *mut c_void) -> c_int;
         avformat_close_input: fn(*mut Ptr);
         avformat_find_stream_info: fn(Ptr, *mut c_void) -> c_int;

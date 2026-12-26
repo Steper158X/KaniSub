@@ -18,6 +18,8 @@ fn main() {
         println!("_Static_assert({name}_VERSION_MAJOR == {version}, \"{name}\");");
     }
     let numbers = [
+        ("AVSEEK_SIZE", abi::SEEK_SIZE),
+        ("AVSEEK_FORCE", abi::SEEK_FORCE),
         ("AV_PKT_FLAG_KEY", abi::IS_KEY),
         ("AV_PKT_FLAG_DISCARD", abi::IS_HIDDEN),
         ("PARSER_FLAG_COMPLETE_FRAMES", abi::WHOLE_PACKETS),

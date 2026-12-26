@@ -3365,7 +3365,9 @@ dependencies = [
  "log",
  "nsh-base",
  "nsh-core",
+ "nsh-engine",
  "nsh-platform-windows",
+ "nsh-testing",
 ]
 
 [[package]]

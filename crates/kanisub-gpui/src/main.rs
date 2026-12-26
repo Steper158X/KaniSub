@@ -89,11 +89,13 @@ fn main() -> impl std::process::Termination {
     env_logger::init();
     set_ui_sets(vec![nsh_base::registry()]);
     let set = |name| std::env::var_os(name);
+    // The root's names the folder of its data.
+    let id = format!("{}.gpui", kanisub_ui::APP_ID);
     run_app(
-        AppSource::Rust(Root::of::<kanisub_ui::App>().translations(kanisub_ui::translations())),
+        AppSource::Rust(Root::of::<kanisub_ui::App>().translations(kanisub_ui::translations()).app_id(&*id)),
         AppOptions {
             title: kanisub_ui::NAME.to_owned(),
-            app_id: format!("{}.gpui", kanisub_ui::APP_ID),
+            app_id: id,
             size: (1586, 862),
             components: components(),
             data_dir: set("KANISUB_DATA").map(Into::into),

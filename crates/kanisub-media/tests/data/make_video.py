@@ -36,3 +36,25 @@ subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "1.5", "-i", str(HERE / "h
 # On its side, as a telephone writes it.
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-display_rotation", "-90", "-i", str(HERE / "h264.mp4"), "-c", "copy",
                 "-fflags", "+bitexact", str(HERE / "sideways.mp4")], check=True)
+# With a font, before the pictures and at the end.
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(HERE / "variable.mkv"), "-c", "copy", "-attach", str(HERE / "box.ttf"),
+                "-metadata:s:t", "mimetype=font/ttf", "-fflags", "+bitexact", str(HERE / "attached.mkv")], check=True)
+
+
+def moved_to_the_end(file):
+    """The attached files, with their entry in the table of contents, as mkvpropedit adds them."""
+    segment = file.index(bytes.fromhex("18538067")) + 12
+    size, start = int.from_bytes(file[segment - 7:segment]), file.index(bytes.fromhex("1941A469"), 200)
+    width = 8 - file[start + 4].bit_length() + 1
+    length = 4 + width + (int.from_bytes(file[start + 4:start + 4 + width]) & (1 << 7 * width) - 1)
+    files = file[start:start + length]
+    entry = file.index(bytes.fromhex("53AB841941A46953AC")) + 9
+    digits = file[entry] & 0x7F
+    assert segment + int.from_bytes(file[entry + 1:entry + 1 + digits]) == start and segment + size == len(file)
+    file[start:start + length] = b"\xEC" + (length - 9 | 1 << 56).to_bytes(8) + bytes(length - 9)
+    file[entry + 1:entry + 1 + digits] = (len(file) - segment).to_bytes(digits)
+    file[segment - 7:segment] = (size + length).to_bytes(7)
+    return file + files
+
+
+(HERE / "attached-last.mkv").write_bytes(moved_to_the_end(bytearray((HERE / "attached.mkv").read_bytes())))

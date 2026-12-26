@@ -140,6 +140,18 @@ def first():
         app.shot(LOOK.format("first"), .5)
 
 
+def own():
+    """Its data goes to its own folder of %APPDATA%, and nowhere else there."""
+    home = OUT / "folder" / "appdata"
+    shutil.rmtree(home, ignore_errors=True)
+    home.mkdir()
+    with started("own", script(), appdata=home) as app:
+        app.key("ctrl+d", wait=1)
+    made = [entry.name for entry in home.iterdir()]
+    assert made == ["app.kanisub.editor"], f"made {made}"
+    assert any((home / made[0]).glob("storage.*")) and any((home / made[0] / "recovery").glob("*.session")), "no data there"
+
+
 def hevc():
     with started("hevc", MEDIA / "หนัง hevc.mkv", language="th", theme="dark") as app:
         app.shot(LOOK.format("hevc-video"), 2)
@@ -173,7 +185,7 @@ def missing(language):
         app.shot(LOOK.format(f"missing-{language}"), 1.5)
 
 
-TRIES = {"first": [first], "work": [lambda: work("dark"), lambda: work("light")], "tools": [tools], "visual": [visual], "hevc": [hevc], "sound": [sound],
+TRIES = {"first": [first], "own": [own], "work": [lambda: work("dark"), lambda: work("light")], "tools": [tools], "visual": [visual], "hevc": [hevc], "sound": [sound],
          "bad": [lambda: bad("th"), lambda: bad("en")], "missing": [lambda: missing("th"), lambda: missing("en")]}
 
 
