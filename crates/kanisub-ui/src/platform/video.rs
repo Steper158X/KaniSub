@@ -102,7 +102,7 @@ mod here {
 
     /// Where what is known of a video waits for the next time.
     pub fn indexes() -> Option<Indexes> {
-        Some(Indexes(nsh_core::prelude::data_dir()?.join("video-index")))
+        Some(Indexes(crate::platform::caches()?.join("video-index")))
     }
 
     /// Counts the pictures of all videos.

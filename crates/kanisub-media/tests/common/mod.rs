@@ -4,7 +4,27 @@
 use std::f64::consts::TAU;
 use std::path::PathBuf;
 
+use kanisub_core::ass;
+use kanisub_core::document::Document;
 use kanisub_media::Sound;
+
+/// Whose files are on the computers KaniSub is tested on.
+pub const INSTALLED: &[&str] = if cfg!(windows) {
+    &["Tahoma", "Arial", "Wingdings", "Leelawadee UI", "MS Gothic"]
+} else {
+    &["Noto Sans", "DejaVu Sans", "Noto Looped Thai", "Liberation Serif", "Noto Sans Symbols"]
+};
+
+/// The template without its lines, in a font that is installed.
+pub fn script() -> Document {
+    let mut script = ass::template();
+    for (at, mut style) in script.styles().into_iter().enumerate() {
+        style.font = INSTALLED[0].into();
+        script.set_style(at, &style);
+    }
+    script.remove(0..script.len());
+    script
+}
 
 pub fn data(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(name)

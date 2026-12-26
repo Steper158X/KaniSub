@@ -18,6 +18,8 @@ try {
     Invoke-Check 'tests' @('test')
     if (Get-Command cargo-deny -ErrorAction SilentlyContinue) {
         Invoke-Check 'licences' @('deny', 'check', 'licenses', 'bans', 'sources')
+        # Only the program itself is for Linux, not the one on GPUI.
+        Invoke-Check 'licences on Linux' @('deny', '--manifest-path', 'crates/kanisub/Cargo.toml', '--target', 'x86_64-unknown-linux-gnu', 'check', 'licenses', 'bans', 'sources')
         # The same rules have to refuse a GPL dependency.
         Write-Host '== licences refuse GPL'
         # Through cmd: PowerShell 5 makes errors of what a program prints there.

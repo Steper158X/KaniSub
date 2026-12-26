@@ -88,6 +88,7 @@ const PROPER: &[&str] = &[
     "FLAC",
     "Japanese",
     "KaniSub",
+    "Linux",
     "Lucide",
     "Ogg",
     "OpenType",

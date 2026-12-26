@@ -248,11 +248,22 @@ mod here {
         Ok(dialog.open_folder().await?.map(Place))
     }
 
+    /// Where Aegisub keeps what is this user's.
+    fn aegisub() -> Option<PathBuf> {
+        let set = |name| std::env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute());
+        if cfg!(windows) {
+            return Some(set("APPDATA")?.join("Aegisub"));
+        }
+        let home = set("HOME")?;
+        let old = home.join(".aegisub");
+        let new = || set("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config")).join("aegisub");
+        Some(if old.is_dir() { old } else { new() })
+    }
+
     /// Aegisub's own file of keys, only to be read: the one it has for this
     /// user, or where the user says it is.
     pub async fn aegisubs_hotkeys() -> Result<Option<Vec<u8>>, String> {
-        let kept = std::env::var_os("APPDATA").map(|folder| Path::new(&folder).join("Aegisub").join("hotkey.json"));
-        if let Some(kept) = kept
+        if let Some(kept) = aegisub().map(|folder| folder.join("hotkey.json"))
             && let Some(found) = read_if_there(Place(kept)).await?
         {
             return Ok(Some(found));
@@ -266,8 +277,7 @@ mod here {
     /// The styles Aegisub stores for this user, only to be read: the name of
     /// each `.sty` file and what is in it.
     pub async fn aegisubs_styles() -> Result<Vec<(String, Vec<u8>)>, String> {
-        let Some(folder) = std::env::var_os("APPDATA") else { return Ok(Vec::new()) };
-        let folder = Path::new(&folder).join("Aegisub").join("catalog");
+        let Some(folder) = aegisub().map(|folder| folder.join("catalog")) else { return Ok(Vec::new()) };
         work::run(move || styles_in(&folder)).await.ok_or("the styles could not be read")?
     }
 

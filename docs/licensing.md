@@ -83,11 +83,11 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 | LuaJIT | 2.1 | MIT | `mlua` 0.12.3 กับ LuaJIT (ภายหลัง) | MIT | ได้ |
 | Boost | 1.83.0 | BSL-1.0 † | ไลบรารีมาตรฐาน และ `fancy-regex` 0.22.0 | MIT | ได้ |
 | zlib, libpng | 1.3.1, 1.6.55 | zlib, libpng † | ไม่ใช้โดยตรง | - | - |
-| expat, fontconfig | 2.7.4, ไม่บังคับ | MIT † | DirectWrite ผ่าน `windows` 0.101.0 | MIT/Apache-2.0 | ได้ |
+| expat, fontconfig | 2.7.4, ไม่บังคับ | MIT † | DirectWrite ผ่าน `windows` 0.101.0; บน Linux คือ fontconfig ของระบบ | MIT/Apache-2.0; MIT | ได้ |
 | curl | 8.12.1 | curl † | ไม่ใช้ในรุ่นแรก | - | - |
 | AviSynth | ไม่บังคับ | **GPL-2.0+** | ตัดออก | - | **ไม่ได้** |
 | CSRI / VSFilter | มากับตัวติดตั้ง | VSFilter เป็น GPL † | ตัดออก | - | **ไม่ได้** |
-| DirectSound, ALSA, PulseAudio, OpenAL, PortAudio | - | แล้วแต่ตัว | `cpal` 0.18.2 | Apache-2.0 | ได้ |
+| DirectSound, ALSA, PulseAudio, OpenAL, PortAudio | - | แล้วแต่ตัว | `cpal` 0.18.2; บน Linux ใช้ `pulseaudio` 0.3.2 ผ่านตัวนี้ | Apache-2.0; MIT | ได้ |
 | GoogleTest | 1.17.0 | BSD-3 † | `cargo test` | - | ได้ |
 
 ## ไลบรารีที่แนะนำ และการใช้บนเว็บ

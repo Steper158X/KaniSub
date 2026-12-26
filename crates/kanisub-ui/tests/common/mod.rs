@@ -29,6 +29,10 @@ pub fn start_on(os: Os, storage: &Arc<MemoryStorage>, folder: Option<&Path>) -> 
 
 /// The app inside a component of a test.
 pub fn start_root(root: Root, os: Os, storage: &Arc<MemoryStorage>, folder: Option<&Path>) -> Headless {
+    // A font that is there: only the tests of missing ones want a warning.
+    if cfg!(target_os = "linux") {
+        kanisub_core::ass::write_in("Noto Sans".into());
+    }
     let root = root.translations(kanisub_ui::translations());
     let mut config = EngineConfig::new(root);
     config.ui_sets = vec![nsh_base::registry()];

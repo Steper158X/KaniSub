@@ -162,7 +162,8 @@ pub fn tokens() -> nsh_core::element::Tokens {
     nsh_base::Theme::from_json(&json).unwrap_or_default().into_tokens()
 }
 
-pub const FONT: &str = "Tahoma";
+/// On Linux the one the desktop has for its own texts: which there are differs.
+pub const FONT: &str = if cfg!(target_os = "linux") { "system-ui" } else { "Tahoma" };
 pub const SMALL: Points = px(11.0);
 /// Height of a one-line field or a button beside it.
 pub const FIELD: Points = px(23.0);

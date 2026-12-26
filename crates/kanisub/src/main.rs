@@ -1,17 +1,16 @@
-//! KaniSub on Windows, drawn by nsh's own Direct2D backend.
+//! KaniSub for the desktop: the interface of `kanisub-ui` in a window that nsh
+//! draws with what the system has, Direct2D on Windows and GTK 4 on Linux.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-mod before;
-mod font_files;
-mod fonts;
-mod keys;
-mod screen;
+#[cfg_attr(windows, path = "windows/mod.rs")]
+#[cfg_attr(target_os = "linux", path = "linux/mod.rs")]
+mod host;
 
 use std::path::PathBuf;
 
+use host::{AppOptions, AppSource, run_app, set_ui_sets};
 use nsh_core::element::Root;
-use nsh_platform_windows::{AppOptions, AppSource, run_app, set_ui_sets};
 
 /// The app under its own id: that, not the one of [`AppOptions`], names the
 /// folder nsh keeps its data in.
@@ -24,22 +23,19 @@ fn main() -> impl std::process::Termination {
     // The window's thread mostly waits; what it does is seen.
     kanisub_ui::platform::work::step_up();
     kanisub_ui::platform::keys::promise();
-    use kanisub_ui::platform::fonts::{Finder, find_with};
-    find_with(Finder { names: fonts::installed, look_up: font_files::look_up });
+    kanisub_ui::platform::fonts::find_with(host::FINDER);
     set_ui_sets(vec![nsh_base::registry()]);
     // Test runs keep their settings apart and leave the user's window alone.
     let set = |name| std::env::var_os(name);
     let data = set("KANISUB_DATA").map(PathBuf::from);
-    if let (None, Some(all)) = (&data, set("APPDATA").filter(|path| !path.is_empty()).map(PathBuf::from)) {
-        before::carry_over(&all.join(before::APP_ID), &all.join(kanisub_ui::APP_ID));
-    }
+    host::prepare(data.as_deref());
     run_app(
         AppSource::Rust(root()),
         AppOptions {
             title: kanisub_ui::NAME.to_owned(),
             app_id: kanisub_ui::APP_ID.to_owned(),
             size: (1586, 862),
-            components: screen::components(),
+            components: host::components(),
             data_dir: data,
             background: set("KANISUB_BACKGROUND").is_some(),
             // Logs what each change cost, with RUST_LOG=info.

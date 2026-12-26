@@ -23,6 +23,20 @@ fn with(store: &Arc<MemoryStorage>, texts: &[&str]) -> Headless {
     let mut app = start(store);
     app.wait_for("File").unwrap();
     app.fast_forward(Duration::from_millis(400)).ok();
+    if cfg!(target_os = "linux") {
+        // The texts were made for Tahoma, whose letters are larger.
+        let mut script = kanisub_core::ass::template();
+        let mut style = script.styles().remove(0);
+        style.size = 88.0;
+        script.set_style(0, &style);
+        let folder = Folder::new(&format!("wide-style-{:?}", std::thread::current().id()));
+        app.on_open_dialog(vec![folder.file("larger.ass", kanisub_core::ass::write(&script))]).unwrap();
+        app.press_key("mod+o").unwrap();
+        soon(&mut app, "the style", |app| {
+            app.shows("larger.ass") || app.screen().texts().iter().any(|t| t.starts_with("Opened"))
+        });
+        wait(&mut app);
+    }
     let lines: String =
         texts.iter().map(|text| format!("Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{text}\n")).collect();
     app.set_clipboard(Some(lines));

@@ -11,15 +11,21 @@ kanisub-core.workspace = true
 kanisub-ui.workspace = true
 nsh-core.workspace = true
 nsh-base.workspace = true
-nsh-platform-windows.workspace = true
 env_logger.workspace = true
 log.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+nsh-platform-windows.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nsh-platform-linux.workspace = true
 
 [dev-dependencies]
 nsh-engine.workspace = true
 nsh-testing.workspace = true
 
-[build-dependencies]
+# For the program's icon and version, which only Windows keeps in it.
+[target.'cfg(windows)'.build-dependencies]
 embed-resource.workspace = true
 
 [lints]
