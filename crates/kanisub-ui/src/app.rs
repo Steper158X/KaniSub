@@ -162,6 +162,7 @@ pub fn App() -> impl IntoElement {
     crate::edit_box::teach_words();
     let settings = Settings::load();
     let editor = Editor::new(settings);
+    provide_context(editor);
     if look_after() {
         editor.status.set(Status::SettingsUnread);
     }

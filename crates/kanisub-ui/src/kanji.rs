@@ -342,6 +342,6 @@ pub fn kanji_timer(editor: Editor) -> impl IntoElement {
         move || timer.close(),
     );
     // Enter links; it is never the button of the dialog.
-    editor.keeps_enter.set(true);
+    editor.keeps_enter.set(1);
     dialog
 }

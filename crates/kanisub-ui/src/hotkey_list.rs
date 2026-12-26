@@ -431,7 +431,7 @@ pub fn hotkey_list(editor: Editor, words: Vec<String>) -> View {
     }
     // Enter is for what has the keyboard in here, not for the dialog.
     let all = element_ref();
-    all.on_focus_in(move || editor.keeps_enter.set(true));
-    all.on_focus_out(move || editor.keeps_enter.set(false));
+    all.on_focus_in(move || editor.keeps_enter.set(1));
+    all.on_focus_out(move || editor.keeps_enter.set(0));
     view().element_ref(&all).flex_1().min_h(px(0.0)).child(head).child(table).child(edit)
 }

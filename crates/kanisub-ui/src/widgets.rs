@@ -1,9 +1,12 @@
 //! The few controls every panel is made of.
 
-use nsh_base::{SelectEntry, SelectItem, button, checkbox, radio, select};
+use std::time::Duration;
+
+use nsh_base::{SelectEntry, SelectEvent, SelectItem, button, checkbox, radio, select};
 use nsh_core::{element::input, prelude::*};
 
 use crate::{
+    editor::Editor,
     icons::{Icon, icon},
     theme::*,
 };
@@ -266,7 +269,8 @@ pub fn one_of(
         .child(text(label).text_size(SMALL).text_color(TEXT))
 }
 
-/// A choice out of a list.
+/// A choice out of a list. Enter opens it but in a dialog, where it does what
+/// the main button does; Space and the arrows open it there.
 pub fn choice(
     items: impl Fn() -> Vec<(String, String)> + Clone + 'static,
     value: impl Fn() -> String + Clone + 'static,
@@ -279,7 +283,30 @@ pub fn choice(
         let value = value();
         names().into_iter().find(|(v, _)| *v == value).map_or(value, |(_, title)| title)
     };
-    select()
+    let (place, has_keyboard, is_open) = (element_ref(), signal(false), signal(false));
+    place.on_focus_in(move || has_keyboard.set(true));
+    place.on_focus_out(move || has_keyboard.set(false));
+    if let Some(editor) = use_context::<Editor>() {
+        let state = computed(move || match is_open.get() {
+            true => Some(true),
+            false => has_keyboard.get().then_some(false),
+        });
+        effect(move || {
+            let now = state.get();
+            if now == Some(true) {
+                return editor.on_choice.set(now);
+            }
+            // The press of Enter that chose and closed it is not for the dialog.
+            spawn(async move {
+                timer(Duration::from_millis(20)).await;
+                if state.get_untracked() == now {
+                    editor.on_choice.set(now);
+                }
+            });
+        });
+        cleanup(move || editor.on_choice.set(None));
+    }
+    let list = select()
         .items(move || items().into_iter().map(|(v, t)| SelectItem::new(v, t)).collect::<Vec<_>>())
         .value(move || Some(SharedString::from(shown())))
         .on_change(move |next: &Option<SharedString>| {
@@ -303,6 +330,12 @@ pub fn choice(
         .render_item(|item: &SelectEntry| {
             text(item.title.clone()).text_size(SMALL).text_color(TEXT).px(px(8.0)).py(px(4.0))
         })
+        .on_open_change(move |event: &SelectEvent| {
+            if let SelectEvent::OpenChange(open, _) = event {
+                is_open.set(*open);
+            }
+        });
+    view().element_ref(&place).child(list)
 }
 
 /// The look of menus and lists over the window.

@@ -262,7 +262,7 @@ pub fn colour_button(
         .offset(px(3.0))
         .on_open_change(move |event: &PopoverEvent| {
             let PopoverEvent::OpenChange(open, _) = event else { return };
-            editor.keeps_enter.set(*open);
+            editor.keeps_enter.set(usize::from(*open));
             let now = untracked(value);
             if *open {
                 before.set(now);

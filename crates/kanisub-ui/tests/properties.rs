@@ -59,6 +59,14 @@ fn a_look_changes_nothing() {
     assert_eq!([field(&app, "Title"), field(&app, "Script width")], ["Two  words", "640"]);
     key(&mut app, "enter");
     assert!(!app.shows("Synch point"));
+    // Nor does a list that is closed take Enter for itself.
+    ask(&mut app);
+    app.press("label:Wrap style").unwrap();
+    app.settle();
+    key(&mut app, "escape");
+    assert!(app.shows("Synch point"));
+    key(&mut app, "enter");
+    assert!(!app.shows("Synch point"));
     // Nothing to undo, and what is saved is what was opened.
     app.press("Edit").unwrap();
     assert!(app.press("Undo").unwrap_err().to_string().contains("is disabled"));

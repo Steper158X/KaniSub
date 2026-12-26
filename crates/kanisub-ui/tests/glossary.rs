@@ -6,7 +6,7 @@ mod common;
 use std::{fs, path::Path};
 
 use common::{programs::*, *};
-use kanisub_core::glossary::{Glossary, file};
+use kanisub_core::glossary::{Glossary, Kind, file};
 use nsh_testing::Headless;
 use serde_json::json;
 
@@ -91,6 +91,23 @@ fn fill(app: &mut Headless, field: &str, text: &str) {
     app.type_text(&field, text).unwrap();
     app.settle();
     key(app, "enter");
+}
+
+/// The list of a dialog takes the keyboard a moment after that opened, and
+/// Enter is the dialog's again a moment after something used it.
+fn settled(app: &mut Headless) {
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    app.settle();
+}
+
+/// The same in the glossary itself, where Enter closes it.
+fn put(app: &mut Headless, field: &str, text: &str) {
+    settled(app);
+    let field = format!("label:{field}");
+    app.clear(&field).unwrap();
+    app.type_text(&field, text).unwrap();
+    app.settle();
+    key(app, "tab");
 }
 
 #[test]
@@ -221,16 +238,15 @@ fn the_dialog_makes_changes_and_takes_them_back() {
     see(&mut app, "Dragon Gate → ประตูมังกร");
     key(&mut app, "f6");
     see(&mut app, "Words (2)");
-    fill(&mut app, "Translation", "ประตูเมืองมังกร | ด่านมังกร");
+    put(&mut app, "Translation", "ประตูเมืองมังกร | ด่านมังกร");
     soon_kept(&mut app, &folder, "the change", |now| now.words[0].translations[0] == "ประตูเมืองมังกร");
     app.press("New Entry").unwrap();
     app.settle();
-    fill(&mut app, "Word in the original", "Moon");
+    app.type_text("label:Word in the original", "Moon").unwrap();
+    app.settle();
+    key(&mut app, "enter");
     see(&mut app, "Words (3)");
-    app.settle();
-    std::thread::sleep(std::time::Duration::from_millis(60));
-    app.settle();
-    fill(&mut app, "Translation", "พระจันทร์");
+    put(&mut app, "Translation", "พระจันทร์");
     soon_kept(&mut app, &folder, "the new one", |now| {
         now.words.len() == 3 && now.words[2].translations == ["พระจันทร์"] && now.words[2].name() == "Moon"
     });
@@ -257,6 +273,88 @@ fn the_dialog_makes_changes_and_takes_them_back() {
     soon_kept(&mut app, &folder, "Cat", |now| now.characters.last().is_some_and(|one| one.name() == "Cat"));
 }
 
+/// Whatever in it has the keyboard.
+#[test]
+fn escape_closes_and_enter_is_the_main_button() {
+    let _turn = turn();
+    let (folder, script) = series("glossary-keys", Some(GLOSSARY));
+    let mut app = translating(&script);
+    see(&mut app, "Dragon Gate → ประตูมังกร");
+    let stops = |app: &mut Headless, count: usize| (0..count).for_each(|_| key(app, "tab"));
+    // The fields, the kind, the tick and the buttons, and once around.
+    for stop in 0..8 {
+        key(&mut app, "mod+shift+g");
+        see(&mut app, "Add to Glossary");
+        stops(&mut app, stop);
+        key(&mut app, "escape");
+        assert!(!app.shows("Add to Glossary"), "Escape at stop {stop}");
+    }
+    // An open list goes first.
+    key(&mut app, "mod+shift+g");
+    app.press("label:Kind").unwrap();
+    see(&mut app, "Place");
+    key(&mut app, "escape");
+    assert!(app.shows("Add to Glossary") && !app.shows("Place"));
+    app.type_text("label:Word in the original", "Moon").unwrap();
+    // On to the list of kinds: it is closed, so Enter is not its own.
+    stops(&mut app, 2);
+    key(&mut app, "enter");
+    see(&mut app, "In the glossary: Moon");
+    assert!(!app.shows("Add to Glossary"));
+    // Open, it is.
+    key(&mut app, "mod+shift+g");
+    settled(&mut app);
+    app.type_text("label:Word in the original", "Sun").unwrap();
+    stops(&mut app, 2);
+    for stroke in ["space", "down", "down", "enter"] {
+        key(&mut app, stroke);
+    }
+    assert!(app.shows("Add to Glossary") && app.shows("Place"), "{:?}", app.screen().texts());
+    settled(&mut app);
+    key(&mut app, "enter");
+    soon_kept(&mut app, &folder, "the place", |now| {
+        now.word("Sun").is_some_and(|at| now.words[at].kind == Kind::Place)
+    });
+
+    for page in ["Words (4)", "Characters (2)"] {
+        for stop in 0..20 {
+            key(&mut app, "f6");
+            see(&mut app, "Words (4)");
+            app.press(page).unwrap();
+            stops(&mut app, stop);
+            key(&mut app, "escape");
+            assert!(!app.shows("Words (4)"), "Escape at stop {stop} of {page}");
+        }
+    }
+    // What is in the field is taken before it closes.
+    key(&mut app, "f6");
+    see(&mut app, "Words (4)");
+    settled(&mut app);
+    fill(&mut app, "Translation", "ประตูใหญ่");
+    soon(&mut app, "it is closed", |app| !app.shows("Words (4)"));
+    soon_kept(&mut app, &folder, "the translation", |now| now.words[0].translations == ["ประตูใหญ่"]);
+    // A new entry, and whom somebody speaks to, are made by it first.
+    key(&mut app, "f6");
+    see(&mut app, "Words (4)");
+    settled(&mut app);
+    app.press("New Entry").unwrap();
+    app.settle();
+    fill(&mut app, "Word in the original", "Star");
+    see(&mut app, "Words (5)");
+    app.press("Characters (2)").unwrap();
+    app.settle();
+    app.type_text("label:To >> nth=1", "Cat").unwrap();
+    app.type_text("label:Calls self >> nth=2", "หนู").unwrap();
+    key(&mut app, "enter");
+    soon_kept(&mut app, &folder, "Cat", |now| now.characters[0].manners.len() == 2);
+    // And a search goes to what it found.
+    fill(&mut app, "Search the glossary", "Bob");
+    assert!(app.shows("Words (5)"));
+    settled(&mut app);
+    key(&mut app, "enter");
+    soon(&mut app, "it is closed", |app| !app.shows("Words (5)"));
+}
+
 #[test]
 fn two_windows_have_the_same_glossary() {
     let _turn = turn();
@@ -269,10 +367,10 @@ fn two_windows_have_the_same_glossary() {
         app.settle();
     }
     // Both change it at the same time, in different places.
-    fill(&mut one, "Translation", "ประตูใหญ่");
+    put(&mut one, "Translation", "ประตูใหญ่");
     two.press("Characters (2)").unwrap();
     two.settle();
-    fill(&mut two, "Calls self >> nth=0", "หนู");
+    put(&mut two, "Calls self >> nth=0", "หนู");
     let is_both = |now: &Glossary| now.words[0].translations == ["ประตูใหญ่"] && now.characters[0].own == "หนู";
     let start = std::time::Instant::now();
     while !is_both(&kept(&folder.0)) {

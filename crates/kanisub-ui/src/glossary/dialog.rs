@@ -2,7 +2,7 @@
 //! what AI programs propose for it. Whatever is changed counts at once; undo
 //! is in the dialog.
 
-use std::{collections::HashMap, rc::Rc, time::Duration};
+use std::{cell::Cell, collections::HashMap, rc::Rc, time::Duration};
 
 use kanisub_core::{
     Selection, charset,
@@ -636,7 +636,8 @@ fn manners(table: Table) -> impl IntoElement {
                     });
                 }
             };
-            all = all.child(row.child(icon_button(|| Icon::Delete, || t!("glossary.delete_manner"), || true, gone)));
+            let delete = icon_button(|| Icon::Delete, || t!("glossary.delete_manner"), || true, gone);
+            all = all.child(row.child(dialogs::button(table.editor, delete)));
         }
         all
     });
@@ -656,6 +657,8 @@ fn manners(table: Table) -> impl IntoElement {
         }
         new.set(Manner::default());
     };
+    // Enter adds the row first.
+    keep_enter(table.editor, move || new.with(|new| *new != Manner::default()));
     let (place, is_in) = (element_ref(), signal(false));
     place.on_focus_in(move || is_in.set(true));
     // On to the next field of the row, the row is not left.
@@ -737,6 +740,39 @@ fn offer_form(table: Table) -> View {
     ))
 }
 
+/// Enter is not for the dialog while `is_used`.
+fn keep_enter(editor: Editor, is_used: impl Fn() -> bool + 'static) {
+    let (is_used, holds) = (computed(is_used), Rc::new(Cell::new(false)));
+    let held = holds.clone();
+    // The press of Enter that used it up is not for the dialog.
+    let later = || timer(Duration::from_millis(20));
+    let let_go = move || editor.keeps_enter.update(|count| *count = count.saturating_sub(1));
+    effect(move || match (is_used.get(), holds.get()) {
+        (true, false) => {
+            holds.set(true);
+            editor.keeps_enter.update(|count| *count += 1);
+        }
+        (false, true) => {
+            let holds = holds.clone();
+            spawn(async move {
+                later().await;
+                if !is_used.get_untracked() && holds.replace(false) {
+                    let_go();
+                }
+            });
+        }
+        _ => {}
+    });
+    cleanup(move || {
+        if held.replace(false) {
+            work::start(async move {
+                later().await;
+                let_go();
+            });
+        }
+    });
+}
+
 /// The field that begins a new entry.
 fn new_form(table: Table) -> View {
     let is_word = table.page.get_untracked() == Page::Words;
@@ -749,6 +785,8 @@ fn new_form(table: Table) -> View {
             table.make(&text);
         }
     };
+    // Enter makes the entry first.
+    keep_enter(table.editor, move || typed.with(|typed| !typed.trim().is_empty()));
     let input = one_line(name)
         .value(move || typed.get())
         .on_change(move |text: &str| typed.set(text.to_owned()))
@@ -762,7 +800,7 @@ fn new_form(table: Table) -> View {
 /// The name of a column, which sorts by it.
 fn head(table: Table, name: Say, by: Order) -> impl IntoElement {
     let is_on = move || table.order.get() == by;
-    button()
+    let head = button()
         .accessibility_label(move || Some(SharedString::from(name())))
         .on_press(move || table.order.update(|order| *order = if *order == by { Order::Added } else { by }))
         .flex_row()
@@ -773,7 +811,8 @@ fn head(table: Table, name: Say, by: Order) -> impl IntoElement {
         .focus_visible(|s| s.bg(HOVER))
         .text_color(TEXT)
         .child(label(name).text_size(SMALL).font_weight(FontWeight::BOLD).truncate())
-        .child(when(is_on, || svg(nsh_core::element::ImageSrc::svg_markup(Icon::SortStart.markup())).size(px(12.0))))
+        .child(when(is_on, || svg(nsh_core::element::ImageSrc::svg_markup(Icon::SortStart.markup())).size(px(12.0))));
+    dialogs::button(table.editor, head)
 }
 
 fn list(table: Table, place: ElementRef) -> View {
@@ -968,32 +1007,31 @@ pub fn glossary(editor: Editor, at: Option<Entry>) -> impl IntoElement {
                 .child(label(move || counted(one)).whitespace_nowrap())
         }));
     }
+    // Enter goes on to what was found.
+    let (found, searches) = (place, signal(false));
+    keep_enter(editor, move || searches.get() && wanted.with(|wanted| !wanted.is_empty()));
     let search = field().flex_1().min_w(px(90.0)).max_w(px(260.0)).child(
         one_line(|| t!("glossary.search"))
             .placeholder(|| t!("glossary.search"))
             .value(move || wanted.get())
-            .on_change(move |text: &str| wanted.set(text.to_owned())),
+            .on_change(move |text: &str| wanted.set(text.to_owned()))
+            .on_focus(move || searches.set(true))
+            .on_blur(move || searches.set(false))
+            .on_submit(move |_: &str| found.focus()),
     );
+    let back = move |icon: fn() -> Icon, name: Say, enabled: Box<dyn Fn() -> bool>, again: bool| {
+        dialogs::button(editor, icon_button(icon, name, enabled, move || glossary.undo(editor, again)))
+    };
     let top = view()
         .flex_none()
         .flex_row()
         .flex_wrap()
         .items_center()
         .gap(px(6.0))
-        .child(pages)
+        .child(dialogs::button(editor, pages))
         .child(search)
-        .child(icon_button(
-            || Icon::Undo,
-            || t!("command.undo"),
-            move || glossary.can_undo(),
-            move || glossary.undo(editor, false),
-        ))
-        .child(icon_button(
-            || Icon::Redo,
-            || t!("command.redo"),
-            move || glossary.can_redo(),
-            move || glossary.undo(editor, true),
-        ));
+        .child(back(|| Icon::Undo, || t!("command.undo"), Box::new(move || glossary.can_undo()), false))
+        .child(back(|| Icon::Redo, || t!("command.redo"), Box::new(move || glossary.can_redo()), true));
     let options = || KeyOptions { when: nsh_core::keymap::When::Always, ..KeyOptions::default() };
     on_key_with("mod+z", options(), move |_| glossary.undo(editor, false));
     on_key_with("mod+y", options(), move |_| glossary.undo(editor, true));
@@ -1115,9 +1153,5 @@ pub fn glossary(editor: Editor, at: Option<Entry>) -> impl IntoElement {
         editor.modal.set(None);
         editor.focus(Panel::Text);
     };
-    let dialog =
-        shell(editor, || t!("glossary.open"), 880.0, contents, view(), (|| t!("dialog.close"), close), Vec::new());
-    // Enter takes what is in a field; it does not close all of it.
-    editor.keeps_enter.set(true);
-    dialog
+    shell(editor, || t!("glossary.open"), 880.0, contents, view(), (|| t!("dialog.close"), close), Vec::new())
 }

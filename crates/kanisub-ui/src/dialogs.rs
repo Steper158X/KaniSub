@@ -107,7 +107,8 @@ pub fn shell_closing(
     // too, it is `ok`. The first focus of a window may not be told.
     let on_button = editor.on_button;
     on_button.set(false);
-    editor.keeps_enter.set(false);
+    editor.on_choice.set(None);
+    editor.keeps_enter.set(0);
     let done = move || {
         let ok = enter.clone();
         // A field takes what was typed when it loses the keyboard.
@@ -118,11 +119,17 @@ pub fn shell_closing(
         });
     };
     effect(move || {
-        if editor.keeps_enter.get() {
+        let on_choice = editor.on_choice.get();
+        if editor.keeps_enter.get() > 0 || on_choice == Some(true) {
             return;
         }
         let done = done.clone();
-        let options = KeyOptions { when: When::Always, for_focus: !on_button.get(), ..KeyOptions::default() };
+        let options = KeyOptions {
+            when: When::Always,
+            for_focus: !on_button.get(),
+            over_focused: on_choice.is_some().into(),
+            ..KeyOptions::default()
+        };
         on_key_with("enter", options, move |_| done());
     });
     let mut buttons = view()

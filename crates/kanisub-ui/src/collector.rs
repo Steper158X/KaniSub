@@ -752,8 +752,8 @@ fn lines_list(editor: Editor) -> impl IntoElement {
         },
         collecting.lines,
     );
-    collecting.lines.on_focus_in(move || editor.keeps_enter.set(true));
-    collecting.lines.on_focus_out(move || editor.keeps_enter.set(false));
+    collecting.lines.on_focus_in(move || editor.keeps_enter.set(1));
+    collecting.lines.on_focus_out(move || editor.keeps_enter.set(0));
     let has_lacking = computed(move || {
         let at = collecting.chosen.with(Selection::active);
         collecting.reports.with(|reports| reports.get(at).is_some_and(|report| !report.lacking.is_empty()))

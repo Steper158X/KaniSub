@@ -309,8 +309,11 @@ pub struct Editor {
     pub status: Signal<Status>,
     /// A button of the open dialog has the keyboard.
     pub on_button: Signal<bool>,
-    /// Something in it that has a use for Enter has the keyboard.
-    pub keeps_enter: Signal<bool>,
+    /// A list of choices has the keyboard, and whether it is open: only then
+    /// Enter is its own.
+    pub on_choice: Signal<Option<bool>>,
+    /// How many things in it have a use for Enter now.
+    pub keeps_enter: Signal<usize>,
     /// What opens now came with the script, unasked: the layout stays.
     pub keeps_layout: Signal<bool>,
     pub modal: Signal<Option<Modal>>,
@@ -422,7 +425,8 @@ impl Editor {
             styles: signal(Vec::new()),
             status: signal(Status::Ready),
             on_button: signal(false),
-            keeps_enter: signal(false),
+            on_choice: signal(None),
+            keeps_enter: signal(0),
             keeps_layout: signal(false),
             modal: signal(None),
             tools: Tools::new(),
