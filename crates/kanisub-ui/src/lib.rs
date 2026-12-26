@@ -139,14 +139,24 @@ mod tests {
         assert!(lost.is_empty(), "no language has {lost:?}");
     }
 
-    /// Neither `nsh` nor the installer reads the sources.
+    /// Neither `nsh`, the installer nor the packages for Linux read the sources.
     #[test]
     fn the_id_is_the_same_wherever_it_is_written() {
         let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let (entry, about) = (
+            format!("../../tools/linux/share/{APP_ID}.desktop"),
+            format!("../../tools/linux/share/{APP_ID}.metainfo.xml"),
+        );
         let written = [
             ("nsh.json", format!("\"id\": \"{APP_ID}\"")),
             ("../../tools/win/setup.iss", format!("#define AppUserModel \"{APP_ID}\"\n")),
             ("../../tools/win/thai.isl", format!("%APPDATA%\\{APP_ID}%n")),
+            ("../../tools/linux/release.sh", format!("\nid={APP_ID}\n")),
+            ("../../tools/linux/kanisub.spec", format!("/{APP_ID}.desktop\n")),
+            (entry.as_str(), format!("\nIcon={APP_ID}\n")),
+            (entry.as_str(), format!("\nStartupWMClass={APP_ID}\n")),
+            (about.as_str(), format!("<id>{APP_ID}</id>")),
+            (about.as_str(), format!(">{APP_ID}.desktop</launchable>")),
         ];
         for (file, line) in written {
             let text = fs::read_to_string(here.join(file)).unwrap().replace("\r\n", "\n");

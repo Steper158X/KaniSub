@@ -1,8 +1,8 @@
 // Copyright 2026 KaniSub contributors
 // SPDX-License-Identifier: Apache-2.0 AND ISC
 //
-// Which face of a family is taken is ported from libass 0.17.5
-// (libass/ass_fontconfig.c and ass_fontselect.c).
+// Ported from libass 0.17.5 (libass/ass_fontconfig.c and ass_fontselect.c):
+// which face of a family is taken.
 // Copyright (C) 2006 Evgeniy Stepanov <eugeni.stepanov@gmail.com>
 // Copyright (C) 2011 Grigori Goronzy <greg@chown.ath.cx>
 //

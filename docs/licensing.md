@@ -162,7 +162,15 @@ FriBidi build จาก source ที่ไม่แก้ด้วย `tools/li
 - **ส่วนของ GCC** (libgcc, libstdc++, libgomp) เป็น GPL-3.0 พร้อมข้อยกเว้นที่ให้ใส่ในโปรแกรมใดก็ได้
 - **ยังเคลียร์ไม่ได้เต็มที่**: `fft.c` ใน LAME และ TwoLAME มีบันทึกของผู้เขียนปี 1993 ว่าดัดแปลงจากโค้ดที่เขาเคยแจกแบบ GPL และมหาวิทยาลัยกับบริษัทของเขาอาจอ้างสิทธิ์บางส่วน ทั้งสองโครงการแจกไฟล์นี้แบบ LGPL มานาน และเราไม่พบการคัดค้าน แต่ไม่มีเอกสารที่ยืนยัน KaniSub ไม่ใช้ตัวเข้ารหัสสองตัวนี้ ถ้าต้องการตัดความเสี่ยงต้อง build FFmpeg เองโดยไม่มีมัน
 
+**FFmpeg สำหรับ Linux** มาจาก release เดียวกัน (`tools/ffmpeg/fetch.sh`) มีไลบรารีชุดเดียวกัน เพิ่ม Implib.so, libdrm และหัวไฟล์ของ libX11 ซึ่งเป็น MIT ทั้งหมด ตรวจแล้วว่าไม่มี `acpp` ในไฟล์ `.so` ทั้งสี่
+
 ที่ตัดสินใจใช้ build นี้ต่ออยู่ใน [release-packages.md](decisions/release-packages.md)
+
+## แพ็กเกจสำหรับ Linux
+
+- **FFmpeg และ libass** เป็นไฟล์ `.so` แยกใน `/usr/lib/kanisub` ผู้ใช้เปลี่ยนเองได้ ใน AppImage ต้องแตกด้วย `--appimage-extract` ก่อน
+- **GTK, FriBidi, HarfBuzz, FreeType, Fontconfig และ ALSA** เป็นของระบบ เราไม่ได้แจก
+- **runtime ของ AppImage** เป็น MIT แต่มี libfuse (LGPL-2.1), squashfuse, zstd, zlib และ musl อยู่ข้างในแบบ static สัญญาและที่อยู่ของ source อยู่ใน `licences/appimage-runtime.txt` source ของ libfuse และ runtime อยู่ใน `KaniSub-<รุ่น>-lgpl-sources.tar` ที่วางข้างแพ็กเกจ เหมือนตัวอื่นที่เป็น LGPL
 
 ## เงื่อนไข MPL-2.0
 

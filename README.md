@@ -20,7 +20,7 @@ Everything is on the [releases page](https://github.com/Steper158X/KaniSub/relea
 | Your computer | File |
 |---|---|
 | Windows 10 or 11, 64-bit | `KaniSub-0.1.0-windows-x64-setup.exe`, or the `.zip` to use it without installing |
-| Linux, 64-bit | AppImage, deb or rpm, coming with the release |
+| Linux, 64-bit | AppImage, deb or rpm, coming with the release. [How to install them](docs/linux-install.md) |
 | macOS | Coming soon |
 
 KaniSub has no digital signature yet, so Windows warns when you open it for the first time. [What the warning means and what to do](docs/windows-warning.md).

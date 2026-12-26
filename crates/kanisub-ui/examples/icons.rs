@@ -15,6 +15,8 @@ use tiny_skia::{Pixmap, Transform};
 /// What Windows asks for from 100 to 200 %, and what Explorer shows.
 const WINDOWS: [u32; 9] = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 const SMALL: u32 = 24;
+/// What desktops on Linux look for in their theme of icons.
+const LINUX: [u32; 9] = [16, 22, 24, 32, 48, 64, 128, 256, 512];
 /// Written whole, as Windows expects it of this size only.
 const AS_PNG: u32 = 256;
 /// The ground of the drawing; what comes after it is the drawing itself.
@@ -122,5 +124,11 @@ fn main() {
     ] {
         println!("{name}: {} bytes", data.len());
         fs::write(out.join(name), data).unwrap();
+    }
+    fs::create_dir_all(out.join("linux")).unwrap();
+    for side in LINUX {
+        let data = png(draw(if side <= SMALL { &small } else { &svg }, side));
+        println!("linux/{side}.png: {} bytes", data.len());
+        fs::write(out.join(format!("linux/{side}.png")), data).unwrap();
     }
 }

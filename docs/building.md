@@ -63,6 +63,10 @@ cargo run --release
 `tools/check.sh` is the check there. Its tests want the Noto, DejaVu and Liberation fonts, and an X server, which can be an invisible one:
 `xvfb-run -a tools/check.sh`. `python3 tools/linux/shots.py` takes the pictures of the dialogs in one of its own.
 
+`tools/linux/release.sh` makes the deb, the rpm and the AppImage of what is committed, with their SHA-256 sums, in `dist/release`. Run it on Ubuntu 24.04,
+the oldest system they are for, with `sudo apt install dpkg-dev rpm squashfs-tools appstream desktop-file-utils`. It publishes nothing.
+`tools/linux/try_package.py` installs one on a clean system, uses it and removes it. [linux-install.md](linux-install.md) is what people are told about installing them.
+
 ## The sources of the LGPL parts
 
 ```

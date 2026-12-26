@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.steper158x.KaniSub</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0 AND LGPL-3.0-or-later</project_license>
+  <name>KaniSub</name>
+  <summary>Edit, time and translate subtitles</summary>
+  <summary xml:lang="th">แก้ไข จับเวลา และแปลซับ</summary>
+  <developer id="io.github.steper158x">
+    <name>KaniSub contributors</name>
+  </developer>
+  <description>
+    <p>KaniSub is a subtitle editor: write and translate lines, time them to the sound, style them, and see them on the video as you work.</p>
+    <p xml:lang="th">KaniSub เป็นโปรแกรมแก้ไขซับ เขียนและแปลบรรทัด จับเวลากับเสียง ปรับสไตล์ และเห็นซับบนวิดีโอขณะทำงาน</p>
+    <ul>
+      <li>Opens and saves ASS, SSA and SRT, and takes subtitles out of MKV files</li>
+      <li xml:lang="th">เปิดและบันทึก ASS, SSA และ SRT และดึงซับออกจากไฟล์ MKV</li>
+      <li>Times lines against the waveform or the spectrum, also syllables of karaoke</li>
+      <li xml:lang="th">จับเวลาบรรทัดกับคลื่นเสียงหรือสเปกตรัม รวมถึงพยางค์ของคาราโอเกะ</li>
+      <li>Plays the video with the subtitles on it, exact to the frame</li>
+      <li xml:lang="th">เล่นวิดีโอพร้อมซับบนภาพ ตรงทุกเฟรม</li>
+      <li>Shows a translation beside its original, in Thai or English</li>
+      <li xml:lang="th">แสดงคำแปลข้างต้นฉบับ มีหน้าจอภาษาไทยและอังกฤษ</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.steper158x.KaniSub.desktop</launchable>
+  <url type="homepage">https://github.com/Steper158X/KaniSub</url>
+  <url type="bugtracker">https://github.com/Steper158X/KaniSub/issues</url>
+  <url type="vcs-browser">https://github.com/Steper158X/KaniSub</url>
+  <provides>
+    <binary>kanisub</binary>
+    <mediatype>text/x-ssa</mediatype>
+    <mediatype>application/x-subrip</mediatype>
+  </provides>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <languages>
+    <lang>en</lang>
+    <lang>th</lang>
+  </languages>
+  <branding>
+    <color type="primary" scheme_preference="light">#c7bfff</color>
+    <color type="primary" scheme_preference="dark">#493b83</color>
+  </branding>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="{version}" date="{date}"/>
+  </releases>
+</component>

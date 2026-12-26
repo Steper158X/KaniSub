@@ -1,0 +1,7 @@
+What the FFmpeg for Linux has besides the libraries in LIST.txt of the one for
+Windows. Those that are for Windows alone (the MinGW-w64 runtime, MinGW std
+threads, proxy-libintl) are not in this one.
+
+Implib.so               MIT                                       avcodec, avutil                         implib-so.txt
+libdrm                  MIT                                       avcodec, avutil                         libdrm.txt
+libX11, xorgproto       MIT and X11                               avutil                                  libx11.txt

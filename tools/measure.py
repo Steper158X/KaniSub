@@ -32,6 +32,9 @@ the same machine. --layout starts it with that layout of the window.
 
 `start` is from starting the program to the first frame that shows the script,
 `cold` the same with the program's file put out of Windows' cache first.
+
+On Linux run it as `xvfb-run -a python3 tools/measure.py`: there the memory is the most
+that was held of all, shared or not, and `cold` and --repaint are not known.
 """
 import argparse
 import ctypes
@@ -46,6 +49,7 @@ import sys
 import threading
 import time
 
+ON_WINDOWS = sys.platform == "win32"
 # The numbers for Aegisub began at 6 to 12 % too.
 BUSY = 12
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -76,6 +80,9 @@ def evict(path):
 def load(seconds=0.5):
     """How busy the processor is with everything, in %."""
     def times():
+        if not ON_WINDOWS:
+            spent = [int(v) for v in pathlib.Path("/proc/stat").read_text().split("\n", 1)[0].split()[1:9]]
+            return spent[3] + spent[4], sum(spent)
         idle, kernel, user = (ctypes.c_uint64() for _ in range(3))
         ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user))
         return idle.value, kernel.value + user.value
@@ -132,6 +139,12 @@ def repaint(pid, done):
 
 def memory(handle):
     """What the program has taken and what it holds now, in MB: private bytes, which no other program shares."""
+    if not ON_WINDOWS:
+        import resource
+
+        most = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024
+        return {"set": most, "private": most}
+
     class Counters(ctypes.Structure):
         _fields_ = [("cb", ctypes.c_uint32), ("faults", ctypes.c_uint32)] + [
             (n, ctypes.c_size_t) for n in ("peak_set", "set", "a", "b", "c", "d", "pagefile", "peak_pagefile", "private")]
@@ -172,7 +185,7 @@ def run(exe, bench, rows, extra, pump=False, media=(), fresh=False, layout=None)
             threading.Thread(target=repaint, args=(program.pid, ended), daemon=True).start()
         try:
             said = program.communicate(timeout=120 + float(extra.get("KANISUB_BENCH_SECONDS", 0)))[1]
-            taken = memory(program._handle)
+            taken = memory(program._handle if ON_WINDOWS else None)
         finally:
             ended.set()
             program.kill()
@@ -242,7 +255,7 @@ def summarise(bench, runs):
 
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ask.add_argument("--exe", type=pathlib.Path, default=ROOT / "target/release/kanisub.exe")
+    ask.add_argument("--exe", type=pathlib.Path, default=ROOT / ("target/release/kanisub.exe" if ON_WINDOWS else "target/release/kanisub"))
     ask.add_argument("--rows", default="10000,100000")
     ask.add_argument("--bench", default=BENCHES)
     ask.add_argument("--repeat", type=int, default=5)
