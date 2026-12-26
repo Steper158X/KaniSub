@@ -19,7 +19,7 @@
 
 ## ตัวตนของโปรแกรม
 
-- **รหัส** คือ `io.github.steper158x.KaniSub` ใช้เป็นชื่อไฟล์ desktop, metainfo, ไอคอน, `StartupWMClass`, app id บน Wayland และชื่อบน D-Bus ที่ GTK จอง `release.sh` หยุดถ้าโปรแกรมใช้รหัสอื่น เพราะหน้าต่างจะไม่มีไอคอน
+- **รหัส** คือ `io.github.steper158x.KaniSub` ใช้เป็นชื่อไฟล์ desktop, metainfo, ไอคอน, `StartupWMClass`, app id บน Wayland และชื่อบน D-Bus ที่ GTK จอง ถ้าชื่อใดต่างกัน หน้าต่างจะไม่มีไอคอน จึงมี test เทียบให้ ([app-id.md](app-id.md))
 - **ชนิดไฟล์**: ประกาศว่าเปิด `text/x-ssa` และ `application/x-subrip` ได้ จึงอยู่ใน "เปิดด้วย" ไม่ตั้งตัวเองเป็นโปรแกรมหลัก ถ้าเครื่องไม่มีโปรแกรมอื่นที่เปิดได้ desktop อาจใช้ KaniSub
 - **metainfo** ผ่าน `appstreamcli validate` ทุกครั้งที่ทำแพ็กเกจ และตามกฎของ Flathub เมื่อ 2026-12-26 **ยกเว้นภาพหน้าจอ** ซึ่ง Flathub บังคับ แต่ต้องเป็นที่อยู่บนเว็บ จึงใส่ได้หลังเผยแพร่ ที่อยู่ของ repo ในไฟล์ต้องเปิดได้ด้วย
 - **ไม่ใช้ชื่อ Aegisub** ในคำอธิบาย ตาม [licensing.md](../licensing.md)

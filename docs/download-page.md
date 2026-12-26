@@ -51,3 +51,27 @@ Get-FileHash .\KaniSub-0.1.0-windows-x64-setup.exe
 ```
 
 The value has to be the one in `KaniSub-0.1.0-windows-x64-SHA256SUMS.txt`; upper and lower case do not matter. If it is not, do not open the file.
+
+## Linux ไทย
+
+ใช้ได้กับ Ubuntu 24.04, Fedora 40, Debian 13 และรุ่นที่ใหม่กว่า บนเครื่อง x86-64 ลองจริงแล้วบน Ubuntu 24.04 และ Fedora 45
+
+- **Ubuntu, Debian**: `sudo apt install ./kanisub_0.1.0_amd64.deb` ถอนด้วย `sudo apt remove kanisub`
+- **Fedora**: `sudo dnf install ./kanisub-0.1.0-1.x86_64.rpm` ถอนด้วย `sudo dnf remove kanisub`
+- **AppImage** ไม่ต้องติดตั้ง: `chmod +x KaniSub-0.1.0-x86_64.AppImage` แล้วเปิดไฟล์นั้น ต้องมี GTK 4.14 ขึ้นไปในเครื่อง ถ้าไม่มี โปรแกรมบอกคำสั่งติดตั้ง
+
+การถอนไม่ลบการตั้งค่า คำที่เพิ่ม และสำเนากู้คืน ซึ่งอยู่ใน `~/.local/share/io.github.steper158x.KaniSub`
+
+ตรวจว่าไฟล์ครบและไม่ถูกแก้ (ไม่บังคับ): `sha256sum --ignore-missing -c KaniSub-0.1.0-linux-x64-SHA256SUMS.txt`
+
+## Linux English
+
+For Ubuntu 24.04, Fedora 40, Debian 13 and later, on x86-64. Tried on Ubuntu 24.04 and Fedora 45.
+
+- **Ubuntu, Debian**: `sudo apt install ./kanisub_0.1.0_amd64.deb`, and `sudo apt remove kanisub` to remove it
+- **Fedora**: `sudo dnf install ./kanisub-0.1.0-1.x86_64.rpm`, and `sudo dnf remove kanisub` to remove it
+- **AppImage**, without installing: `chmod +x KaniSub-0.1.0-x86_64.AppImage`, then open it. The system has to have GTK 4.14 or later; if it does not, KaniSub says how to install it.
+
+Removing it keeps your settings, words and recovery copies, in `~/.local/share/io.github.steper158x.KaniSub`.
+
+To check the file (optional): `sha256sum --ignore-missing -c KaniSub-0.1.0-linux-x64-SHA256SUMS.txt`

@@ -16,10 +16,8 @@ stage=$work/stage
 made=$work/made
 cd "$root"
 stop() { echo "$1" >&2; exit 1; }
-# The name of the desktop file, the icons and the window: one without the other
-# would give a window without an icon and a name.
+# Of the desktop file, the icons and the window. A test compares it with APP_ID.
 id=io.github.steper158x.KaniSub
-grep -q "APP_ID: &str = \"$id\"" crates/kanisub-ui/src/lib.rs || stop "The program does not call itself $id."
 
 # What is published can be found again: only a whole commit is packed.
 [ -z "$(git status --porcelain)" ] || stop 'There are changes that are not committed. Commit them first.'
