@@ -141,7 +141,8 @@ struct Columns([Points; 11]);
 
 impl Columns {
     fn of(widest: &Widest, count: usize, hidden: u32, by_frame: Option<&Framerate>, (font, size): (&str, u32)) -> Self {
-        let font = format!("{size}px \"{font}\"");
+        // In quotes, the one of the desktop would be a font of that name.
+        let font = if font == FONT { format!("{size}px {font}") } else { format!("{size}px \"{font}\"") };
         let bold = format!("bold {font}");
         let width = |font: &str, text: &str| measure_text(font, text) + px(11.0);
         let number = |n: i32| (n != 0).then(|| "0".repeat(n.to_string().len()));
