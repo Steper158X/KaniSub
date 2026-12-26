@@ -88,6 +88,7 @@ class App:
         if appdata:
             env["APPDATA"] = str(appdata)
             del env["KANISUB_DATA"]
+        self.shares_with = None
         self.data, self.log = data, open(OUT / f"{name}.log", "wb")
         self.p = Hidden([str(exe), *map(str, files)], env, self.log, str(pathlib.Path(exe).parent) if bare else None)
         end = time.time() + 20
@@ -121,34 +122,32 @@ class App:
         return out
 
     def hold(self, mods, down):
-        """For the window's thread only: the state is shared while threads are attached."""
+        """What the window takes as held from now on: `mods`, or nothing. For its thread only, which shares its state
+        with this one. They never part: whoever is let go gets what is held on the real keyboard just then, and Escape
+        with somebody's Shift closes nothing."""
         me, its = win32api.GetCurrentThreadId(), win32process.GetWindowThreadProcessId(self.h)[0]
-        if down:
+        if self.shares_with != me:
             user32.AttachThreadInput(me, its, True)
+            self.shares_with = me
         state = (ctypes.c_ubyte * 256)()
         user32.GetKeyboardState(state)
-        # And none but these: attaching brings what is held on the real keyboard.
         for mod, keys in {"shift": (0x10, 0xA0, 0xA1), "ctrl": (0x11, 0xA2, 0xA3), "alt": (0x12, 0xA4, 0xA5)}.items():
             for vk in keys:
                 state[vk] = 0x80 if down and mod in mods and vk != keys[2] else 0
         user32.SetKeyboardState(state)
-        if not down:
-            user32.AttachThreadInput(me, its, False)
 
     def key(self, *strokes, wait=.12):
         for stroke in strokes:
             *mods, key = stroke.split("+")
             vk = KEYS.get(key) or ord(key.upper())
-            if mods:
-                self.hold(mods, True)
+            self.hold(mods, True)
             scan = user32.MapVirtualKeyW(vk, 0) << 16 | ((1 << 24) if 0x21 <= vk <= 0x2E else 0)
             down, up = (0x104, 0x105) if "alt" in mods else (0x100, 0x101)
             context = 1 << 29 if "alt" in mods else 0
             win32gui.PostMessage(self.h, down, vk, 1 | scan | context)
             win32gui.PostMessage(self.h, up, vk, ctypes.c_long(0xC0000001 | scan | context).value)
             time.sleep(wait)
-            if mods:
-                self.hold(mods, False)
+            self.hold(mods, False)
 
     def press(self, tabs):
         """The button so many stops on."""
@@ -163,6 +162,7 @@ class App:
     def click(self, x, y, button="left", times=1):
         down, up, held = {"left": (0x201, 0x202, 1), "right": (0x204, 0x205, 2)}[button]
         at = y << 16 | x
+        self.hold((), False)
         win32gui.PostMessage(self.h, 0x200, 0, at)
         for _ in range(times):
             win32gui.PostMessage(self.h, down, held, at)
@@ -174,8 +174,7 @@ class App:
 
     def drag(self, *points, mods=(), steps=8, let_go=True, wait=.016):
         """Holds the left button from the first point over the others, as the hand does."""
-        if mods:
-            self.hold(mods, True)
+        self.hold(mods, True)
         self.mouse(0x200, *points[0])
         self.mouse(0x201, *points[0], 1)
         time.sleep(wait)
@@ -186,8 +185,7 @@ class App:
         if let_go:
             self.mouse(0x202, *points[-1])
         time.sleep(.1)
-        if mods:
-            self.hold(mods, False)
+        self.hold(mods, False)
 
     def picture(self, h):
         l, t, r, b = win32gui.GetWindowRect(h)
