@@ -88,4 +88,4 @@ cargo run --release
 
 KaniSub ใช้ [Apache License 2.0](LICENSE) ส่วน FFmpeg และ FriBidi ที่มาด้วยกันใช้ LGPL source ของรุ่นที่ใช้จริงอยู่ข้างไฟล์ดาวน์โหลดทุกรุ่น ไอคอนมาจาก [Lucide](https://lucide.dev) (ISC)
 
-KaniSub เป็นคนละโครงการกับ Aegisub และไม่ได้เกี่ยวข้องกัน
+KaniSub เป็นโครงการของตัวเอง โครงการ Aegisub ไม่ได้ทำหรือรับรอง โค้ดบางส่วนพอร์ตมาจาก [Aegisub](https://github.com/TypesettingTools/Aegisub) ภายใต้สัญญา ISC และ BSD ประกาศของโค้ดเหล่านั้นมากับโปรแกรมในไฟล์ `THIRD-PARTY-NOTICES.txt` ขอบคุณผู้พัฒนา Aegisub ทุกคน

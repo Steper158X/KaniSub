@@ -88,4 +88,4 @@ The first build takes a few minutes. Linux, the web version, tests and packages 
 
 KaniSub is under the [Apache License 2.0](LICENSE). FFmpeg and FriBidi, which come with it, are under the LGPL; their exact source is beside each release. Icons are from [Lucide](https://lucide.dev) (ISC).
 
-KaniSub is a project of its own and is not connected with Aegisub.
+KaniSub is a project of its own, not made or endorsed by the Aegisub project. Parts of its code are ported from [Aegisub](https://github.com/TypesettingTools/Aegisub) under the ISC and BSD licences; the notices come with the program in `THIRD-PARTY-NOTICES.txt`. We thank the developers of Aegisub for their work.

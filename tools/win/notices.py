@@ -4,7 +4,8 @@ of Windows, or on Linux for the one of Linux.
 
     python tools/win/notices.py THIRD-PARTY-NOTICES.txt
 
-Stops when a crate has neither a licence file nor a licence known here.
+Stops when a crate has neither a licence file nor a licence known here, or when
+something of the notices of Aegisub is not there.
 """
 import json
 import pathlib
@@ -27,6 +28,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
+AEGISUB = ROOT / "tools/win/licences/Aegisub.txt"
+# How the texts of the licences of ported files begin and end.
+WORDS = {"ISC": ("Permission to use, copy, modify", "OR PERFORMANCE OF THIS SOFTWARE."),
+         "BSD-3-Clause": ("Redistribution and use in source and binary forms", "ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.")}
 DLLS = """FFmpeg 9.1 (folder "ffmpeg"), LGPL version 3 or later
   Not changed. licences/ffmpeg/source.txt says where its source is and how it was built, licences/ffmpeg/LIST.txt which libraries are inside it.
   Each of those has a file there with its licence, its copyright lines and the place of its source. You may replace these DLLs with your own
@@ -113,10 +118,20 @@ def main(out):
              ("The standard library of Rust, https://github.com/rust-lang/rust, MIT or Apache-2.0", "What it says of itself and of its parts: licences/rust-standard-library.html"),
              ("nsh-base was changed for KaniSub: vendor/nsh-base.patch in its source says how", ""),
              ("Crates", "The source of each is at https://crates.io/crates/<name>/<version>. Those under the MPL-2.0 are not changed.\n\n" + "\n".join(table))]
+    parts += [("Aegisub, https://github.com/TypesettingTools/Aegisub: its LICENCE file. Parts of KaniSub are ported from it, none from the folders and\n"
+               "files with other licences that are named at its end. The notices of the ported files themselves follow.", read(AEGISUB))]
     parts += [("Ported from another project, in " + ", ".join(files), words) for words, files in ported().items()]
     parts += [("Licence of " + ", ".join(sorted(set(names))), text) for text, names in by_text.values()]
     rule = "=" * 80
-    pathlib.Path(out).write_text("\n\n".join(f"{rule}\n{head}\n{rule}\n\n{text}".strip() for head, text in parts) + "\n", "utf-8", newline="\r\n")
+    whole = "\n\n".join(f"{rule}\n{head}\n{rule}\n\n{text}".strip() for head, text in parts) + "\n"
+    # What Aegisub asks for: its copyright line, and the whole text of the licence of each file ported.
+    if "Copyright (c) 2004-2012, Aegisub Project\nAll rights reserved." not in whole:
+        sys.exit("the copyright line of Aegisub is not in the notices")
+    for words, files in ported().items():
+        for licence, (first, last) in WORDS.items():
+            if licence in words.split("\n")[1] and not (first in words and last in " ".join(words.split())):
+                sys.exit(f"{files[0]}: the text of its {licence} licence is not whole")
+    pathlib.Path(out).write_text(whole, "utf-8", newline="\r\n")
     print(f"{len(table)} crates, {len(by_text)} texts of licences")
 
 

@@ -1,8 +1,25 @@
 // Copyright 2026 KaniSub contributors
-// SPDX-License-Identifier: Apache-2.0 AND BSD-3-Clause
+// SPDX-License-Identifier: Apache-2.0 AND BSD-3-Clause AND ISC
 //
 // Ported from Aegisub src/command/edit.cpp, src/command/subtitle.cpp,
 // src/command/grid.cpp, src/command/time.cpp and src/ass_karaoke.cpp (commit b8896988).
+//
+// Splitting a line at its karaoke, from ass_karaoke.cpp:
+// Copyright (c) 2011, Thomas Goyne <plorkyeran@aegisub.org>
+//
+// Permission to use, copy, modify, and distribute this software for any
+// purpose with or without fee is hereby granted, provided that the above
+// copyright notice and this permission notice appear in all copies.
+//
+// THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+// WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+// MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+// ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+// WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+// ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+// OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+//
+// The rest:
 // Copyright (c) 2005-2010, Niels Martin Hansen
 // Copyright (c) 2005-2010, Rodrigo Braz Monteiro
 // Copyright (c) 2010, Amar Takhar

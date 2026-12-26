@@ -32,6 +32,10 @@ try {
     Write-Host '== nsh-base.patch'
     & git apply --reverse --check vendor/nsh-base.patch
     if ($LASTEXITCODE -ne 0) { $failed += 'nsh-base.patch' }
+    # What others want said has to be whole: portable.ps1 puts it into the packages.
+    Write-Host '== notices'
+    & python tools/win/notices.py target/THIRD-PARTY-NOTICES.txt
+    if ($LASTEXITCODE -ne 0) { $failed += 'notices' }
     # These have to run in a browser too. rust-toolchain.toml installs the target.
     Invoke-Check 'core for the web' @('build', '-p', 'kanisub-core', '-p', 'kanisub-media', '--target', 'wasm32-unknown-unknown')
     if ($Gpui) { Invoke-Check 'GPUI host' @('clippy', '-p', 'kanisub-gpui', '--', '-D', 'warnings') }

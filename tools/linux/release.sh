@@ -50,7 +50,7 @@ install -m 644 tools/ffmpeg/GPL-3.0.txt tools/ffmpeg/licences/*.txt "$own/licenc
 install -m 644 tools/ffmpeg/configure.txt "$own/licences/ffmpeg/source.txt"
 for text in LIST implib-so libdrm libx11; do install -m 644 "tools/linux/licences/$text.txt" "$own/licences/ffmpeg/linux"; done
 install -m 644 tools/libass/licences/libass.txt "$own/licences/libass"
-install -m 644 tools/win/licences/CC0-1.0.txt tools/linux/licences/appimage-runtime.txt "$own/licences"
+install -m 644 tools/win/licences/CC0-1.0.txt tools/win/licences/Aegisub.txt tools/linux/licences/appimage-runtime.txt "$own/licences"
 install -m 644 crates/kanisub-core/data/README_en_US.txt "$own/licences/en_US.txt"
 install -m 644 "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$own/licences/rust-standard-library.html"
 python3 tools/win/notices.py "$own/licences/THIRD-PARTY-NOTICES.txt"
