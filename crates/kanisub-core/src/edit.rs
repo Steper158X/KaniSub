@@ -43,9 +43,9 @@ use std::ops::Range;
 
 use crate::{
     document::{Document, Line, Span},
+    karaoke,
     original::{ALL_ACCEPTED, Origin},
     selection::Selection,
-    tags::{Block, blocks},
     timecodes::{Framerate, Rounding},
 };
 
@@ -548,13 +548,16 @@ pub fn split_karaoke(document: &mut Document, selection: &mut Selection) {
     let mut parts = Vec::new();
     for row in selection.ranges().iter().cloned().flatten() {
         let Some((span, line)) = document.span(row).zip(document.line(row).cloned()) else { break };
-        let syllables = syllables(span, &line.text);
+        let syllables = karaoke::parse(span, &line.text);
         if syllables.len() < 2 {
             continue;
         }
         let accepted = whole(line.accepted);
-        let mut new =
-            syllables.into_iter().map(|(span, text)| (span, Line { text: text.into(), accepted, ..line.clone() }));
+        let ends: Vec<i32> = syllables.iter().skip(1).map(|next| next.start).chain([span.end]).collect();
+        let mut new = syllables.iter().zip(ends).map(|(syllable, end)| {
+            let span = Span { start: syllable.start, end };
+            (span, Line { text: syllable.tagged().into(), accepted, ..line.clone() })
+        });
         if let Some((span, line)) = new.next() {
             document.set_span(row, span);
             document.update(row, |old| *old = line);
@@ -569,54 +572,6 @@ pub fn split_karaoke(document: &mut Document, selection: &mut Selection) {
     if let Some(first) = made.first().map(|rows| rows.start) {
         *selection = Selection::of(made, first);
     }
-}
-
-/// The parts of a line between its `\k` tags, with their other tags.
-fn syllables(line: Span, text: &str) -> Vec<(Span, String)> {
-    let mut done: Vec<(Span, String)> = Vec::new();
-    let mut now = (Span { start: line.start, end: line.start }, String::new());
-    // Whether the syllable has text and not only tags.
-    let mut heard = false;
-    for block in blocks(text) {
-        match block {
-            Block::Text(text) => {
-                now.1 += text;
-                heard = true;
-            }
-            Block::Comment(text) | Block::Drawing(text) => now.1 += text,
-            Block::Tags(tags) => {
-                let mut open = false;
-                for tag in tags {
-                    if tag.name.starts_with(['k', 'K']) {
-                        if std::mem::take(&mut open) {
-                            now.1.push('}');
-                        }
-                        let start = now.0.end;
-                        if now.0.duration() > 0 || heard {
-                            done.push(std::mem::take(&mut now));
-                            heard = false;
-                        }
-                        now.0 = Span { start, end: start.saturating_add(tag.number().max(0).saturating_mul(10)) };
-                    } else {
-                        if !std::mem::replace(&mut open, true) {
-                            now.1.push('{');
-                        }
-                        now.1 += tag.raw;
-                    }
-                }
-                if open {
-                    now.1.push('}');
-                }
-            }
-        }
-    }
-    // The last one lasts as long as the line, and none longer.
-    now.0.end = now.0.end.max(line.end);
-    done.push(now);
-    for (span, _) in &mut done {
-        *span = Span { start: span.start.min(line.end), end: span.end.min(line.end) };
-    }
-    done
 }
 
 // --- Other places ---
