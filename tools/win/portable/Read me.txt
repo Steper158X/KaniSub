@@ -31,6 +31,9 @@ Worth a try
 - Play: Ctrl+P plays or pauses, Ctrl+R plays this line.
 - Time lines to the sound: in the waveform the left button sets the start and the right
   button the end. S plays the selection, G commits it.
+- Time karaoke: open a song, choose a line, press the microphone button under the waveform.
+  Click between letters to split syllables, drag the dashed lines to the voice, S plays a
+  syllable, G commits. All of it: Help > How to Time Karaoke.
 - Tools on the picture: the buttons beside the video. How to use them is in the Help menu.
 - Translate: Ctrl+Shift+5 shows the original beside the translation, Ctrl+Shift+4 shows
   everything again.
@@ -60,7 +63,7 @@ Your subtitles and videos are not deleted.
 Not in this version
 
 - Lua scripts
-- Karaoke timing
+- Karaoke templates and effects from scripts
 
 
 Licence
