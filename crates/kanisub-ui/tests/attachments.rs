@@ -67,7 +67,9 @@ fn fonts_of_the_video_are_used_and_none_is_missed() {
     let script = include_str!("../../kanisub-core/tests/data/ffmpeg.srt");
     app.on_open_dialog(vec![folder.file("other.srt", script)]).unwrap();
     app.press_key("mod+o").unwrap();
-    see(&mut app, "Opened other.srt, lines: 12");
+    // "Opened other.srt" may give way at once to what is said of its fonts.
+    assert!(!app.shows("Line 1 of 12, selected: 1"));
+    see(&mut app, "Line 1 of 12, selected: 1");
     choose(&mut app, &["Video", "Video Details"]);
     assert!(!app.shows("2, used for this file only"));
 }
