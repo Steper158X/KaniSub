@@ -1,0 +1,26 @@
+name: An idea or a wish / เสนอไอเดีย
+description: Something KaniSub should do, in English or Thai / สิ่งที่อยากให้ KaniSub ทำได้ เขียนไทยหรืออังกฤษก็ได้
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is hard or missing today / ตอนนี้อะไรทำยากหรือยังทำไม่ได้
+      description: What are you working on when you need it, and how often? / กำลังทำงานอะไรอยู่ตอนที่ต้องใช้ และเจอบ่อยแค่ไหน
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How you do it now / ตอนนี้ทำอย่างไร
+      description: By hand, in Aegisub or in another program, or not at all. / ทำเอง ใช้ Aegisub หรือโปรแกรมอื่น หรือยังทำไม่ได้เลย
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea / อยากให้เป็นอย่างไร
+      description: If you have one. A picture or a sketch helps. / ถ้าคิดไว้แล้ว แนบภาพหรือภาพร่างได้
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Helping / ช่วยทำ
+      options:
+        - label: I would like to make this myself / อยากลองทำเอง

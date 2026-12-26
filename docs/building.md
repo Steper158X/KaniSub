@@ -94,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File tools\check.ps1
 ```
 
 Gets FFmpeg and libass if they are not there, then runs formatting, lints, tests, the licence rules (needs `cargo install cargo-deny --locked`), the notices of others and builds the core and
-the sound for the web.
+the sound for the web. GitHub runs the same for every pull request ([check.yml](../.github/workflows/check.yml)).
 
 ## Measure
 
@@ -108,12 +108,5 @@ results and what they mean. With `--audio FILE` or `--video FILE` it opens that 
 
 ## Layout
 
-| Path | |
-|---|---|
-| `crates/kanisub-core` | Scripts, editing, undo, search, times, waveform peaks. No interface, no operating system. |
-| `crates/kanisub-media` | Sound: decoding with Symphonia and FFmpeg, peaks, spectrum, playing. Video: exact pictures by number or time, with the subtitles libass draws. No interface. |
-| `crates/kanisub-ui` | The interface. `src/platform` holds everything that differs between machines. |
-| `crates/kanisub` | The program, on nsh's own backends: Direct2D in `src/windows`, GTK 4 in `src/linux`. |
-| `crates/kanisub-gpui` | The same interface on nsh's GPUI backend, for comparison. |
-| `tools` | Checks and measurements. |
-| `docs` | Studies, decisions and plans, mostly in Thai. |
+What is in the crates and where to change what: [architecture.md](architecture.md). Beside them, `tools` has checks, measurements and what makes the packages, and `docs` has studies,
+decisions and plans.

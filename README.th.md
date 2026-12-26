@@ -77,6 +77,10 @@ cargo run --release
 
 ครั้งแรกใช้เวลาหลายนาที วิธี build บน Linux, รุ่นเว็บ, การทดสอบ และการทำแพ็กเกจอยู่ใน [docs/building.md](docs/building.md) (ภาษาอังกฤษ)
 
+## มาช่วยกันทำ
+
+ช่วยได้ทุกคน เขียนไทยหรืออังกฤษก็ได้ ทั้งแก้โค้ด ([อะไรอยู่ตรงไหน](docs/architecture.md) ภาษาอังกฤษ) แปลหน้าจอเป็นภาษาอื่น หรือแค่ลองบนเครื่องของคุณแล้ว[บอกว่าเป็นอย่างไร](https://github.com/Steper158X/KaniSub/issues/new/choose) เริ่มที่ [CONTRIBUTING.md](CONTRIBUTING.md#ไทย)
+
 ## อ่านต่อ
 
 - [CHANGELOG.md](CHANGELOG.md#ไทย): แต่ละรุ่นมีอะไรใหม่

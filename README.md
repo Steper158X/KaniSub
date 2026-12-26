@@ -77,6 +77,10 @@ cargo run --release
 
 The first build takes a few minutes. Linux, the web version, tests and packages are in [docs/building.md](docs/building.md).
 
+## Help with it
+
+Everybody is welcome, in English or Thai. [CONTRIBUTING.md](CONTRIBUTING.md) says how, whether you change the code ([where things are](docs/architecture.md)), translate the interface into your language, or only try KaniSub on your computer and [say how it went](https://github.com/Steper158X/KaniSub/issues/new/choose).
+
 ## Read more
 
 - [CHANGELOG.md](CHANGELOG.md): what is new in each version
