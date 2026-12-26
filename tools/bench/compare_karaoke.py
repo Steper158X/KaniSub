@@ -69,6 +69,8 @@ def cases():
         "Thai without a tag": ("ฉันรัก เธอที่สุด", ["ฉันรัก ", "เธอที่สุด"]), "Japanese": ("{\\k100}君と{\\k200}走った", ["君と", "走った"]),
         "Japanese without a tag": ("君と走った", ["君と走った"]), "\\kt": ("{\\k50}ka{\\kt100}ra{\\k20}o", ["ka", "ra", "o"]), "no time": ("{\\k}ka{\\k-5}ra", ["ka", "ra"]),
         "spaces between": ("{\\k50} ka {\\k100} {\\k150}ra", [" ka ", " ", "ra"]), "a comment before": ("{note\\k50}ka{\\k250}ra", ["ka", "ra"]),
+        "one tag, spaces": ("{\\k300}one two three", ["one ", "two ", "three"]), "an empty one, then spaces": ("{\\k0}{\\k300} one two", [" ", "one ", "two"]),
+        "one tag late, spaces": ("{\\k100}{\\k200} one two", ["", " one two"]),
     }
     for name, (text, shown) in texts.items():
         last = len(shown) - 1
@@ -113,6 +115,7 @@ def cases():
         add(f"tag {tag} after a split", M, ("split", 2, 3), ("tag", tag), shown=five)
     add("* split alone, then a commit", M, ("split", 2, 3), ("commit",), auto=False, shown=five)
     add("* two tags at one place, joined", "{\\k100}ka{\\b1}{\\k200}{\\i1}ra", ("join", 1), accept, shown=["ka", "ra"])
+    add("no time, one tag, spaces", "{\\k0}{\\k0} one two", accept, end=100)
     add("text after a time", "{\\k100 x}ka{\\k200}ra", accept)
 
     def kanji(name, source, text, *keys, guess=True, start=100, end=400):
