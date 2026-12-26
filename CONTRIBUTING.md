@@ -15,7 +15,7 @@ Good places to start are the issues marked [good first issue](https://github.com
 
 A small fix needs no issue first. For anything larger, open one, so that nobody does the work twice or for nothing.
 
-1. Build it as [docs/building.md](docs/building.md) says.
+1. Build it as [docs/building.md](docs/building.md) says. Plan about half an hour for the first build and check, and 20 GB of disk; after that it is minutes.
 2. Make one change in one pull request, with a test when it changes what the program does.
 3. Run the check: `powershell -ExecutionPolicy Bypass -File tools\check.ps1`, or `tools/check.sh` on Linux. It runs by itself on every pull request too, on both systems, so what you cannot run yourself is still tried. For your first pull request we have to start it by hand.
 4. Say in the pull request what changes for the user. If it changes how something looks, add a picture in the light and the dark theme.
@@ -49,7 +49,7 @@ The owner of the project decides what goes in, and may say no, also to good work
 
 เรื่องเล็กส่งมาได้เลย ไม่ต้องเปิด issue ก่อน เรื่องที่ใหญ่กว่านั้นเปิดคุยกันก่อน จะได้ไม่ทำซ้ำกันหรือเสียแรงเปล่า
 
-1. build ตาม [docs/building.md](docs/building.md)
+1. build ตาม [docs/building.md](docs/building.md) ครั้งแรกทั้ง build และตรวจเผื่อเวลาไว้ราวครึ่งชั่วโมง กับที่ว่างในดิสก์ 20 GB ครั้งต่อไปใช้ไม่กี่นาที
 2. หนึ่ง pull request ทำเรื่องเดียว ถ้าเปลี่ยนการทำงานของโปรแกรมให้มี test ด้วย
 3. รัน `powershell -ExecutionPolicy Bypass -File tools\check.ps1` หรือ `tools/check.sh` บน Linux ให้ผ่าน ทุก pull request มีการตรวจชุดเดียวกันนี้ให้เองทั้งสองระบบ เครื่องคุณรันอันไหนไม่ได้ก็ยังได้ตรวจ ส่วน pull request แรกของคุณ เราต้องกดเริ่มให้
 4. บอกว่าผู้ใช้จะเห็นอะไรเปลี่ยน ถ้าหน้าตาเปลี่ยน แนบภาพทั้งธีมสว่างและมืด
