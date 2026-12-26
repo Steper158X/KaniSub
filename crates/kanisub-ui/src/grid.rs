@@ -90,9 +90,9 @@ impl Column {
             Column::Start => t!("column.start"),
             Column::End => t!("column.end"),
             Column::Cps => t!("column.cps"),
-            Column::Left => t!("edit.margin_left"),
-            Column::Right => t!("edit.margin_right"),
-            Column::Vertical => t!("edit.margin_vertical"),
+            Column::Left => t!("column.left"),
+            Column::Right => t!("column.right"),
+            Column::Vertical => t!("column.vertical"),
             other => other.title(),
         }
     }

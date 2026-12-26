@@ -43,8 +43,8 @@ use crate::{
 const FIELDS: [(Field, fn() -> String); 11] = [
     (Field::Comment, || t!("edit.comment")),
     (Field::Layer, || t!("sort.layer")),
-    (Field::Start, || t!("sort.start")),
-    (Field::End, || t!("sort.end")),
+    (Field::Start, || t!("paste_over.start")),
+    (Field::End, || t!("paste_over.end")),
     (Field::Style, || t!("grid.style")),
     (Field::Actor, || t!("grid.actor")),
     (Field::MarginLeft, || t!("edit.margin_left")),
@@ -89,6 +89,7 @@ pub fn shell(
     ok: (fn() -> String, impl Fn() + Clone + 'static),
     others: Vec<Choice>,
 ) -> impl IntoElement {
+    let title = move || widgets::title(title());
     let close = move || editor.modal.set(None);
     let (ok_label, ok) = ok;
     let enter = ok.clone();
@@ -727,8 +728,8 @@ fn linked_files(
     });
     let audio = linked.audio.map(|audio| match audio {
         Source::File(file) => place(file),
-        Source::Made(Made::Blank) => (|| t!("audio.blank")).into_reactive(),
-        Source::Made(Made::Noise) => (|| t!("audio.noise")).into_reactive(),
+        Source::Made(Made::Blank) => (|| t!("linked.blank")).into_reactive(),
+        Source::Made(Made::Noise) => (|| t!("linked.noise")).into_reactive(),
     });
     let names: [fn() -> String; 4] =
         [|| t!("linked.video"), || t!("linked.audio"), || t!("linked.timecodes"), || t!("linked.keyframes")];

@@ -450,6 +450,24 @@ impl Command {
         }
     }
 
+    /// The menu it is in, where its label says too little without it.
+    pub fn group(self) -> Option<String> {
+        match self {
+            Sort(_, false) => Some(t!("menu.sort_all")),
+            Sort(_, true) => Some(t!("menu.sort_selected")),
+            Join(_) => Some(t!("menu.join")),
+            Arrange(_) => Some(t!("menu.view")),
+            Video(Picture::Fit | Picture::ZoomTo(_)) => Some(t!("menu.zoom")),
+            _ => None,
+        }
+    }
+
+    /// Its name where no menu stands around it.
+    pub fn full_name(self) -> String {
+        let label = self.label();
+        self.group().map_or_else(|| label.clone(), |group| format!("{group} › {label}"))
+    }
+
     pub fn icon(self) -> Icon {
         match self {
             New => Icon::New,
@@ -572,8 +590,8 @@ impl Command {
             Shift => &[("mod+i", Everywhere)],
             PlayPause => &[("mod+p", Everywhere), ("mod+alt+p", System)],
             PlayLine => &[("mod+r", Everywhere), ("home", Translation)],
-            PreviousLine => &[("mod+num8", Everywhere), ("mod+up", Everywhere)],
-            NextLine => &[("mod+num2", Everywhere), ("mod+down", Everywhere)],
+            PreviousLine => &[("mod+up", Everywhere), ("mod+num8", Everywhere)],
+            NextLine => &[("mod+down", Everywhere), ("mod+num2", Everywhere)],
             ToStart => &[("mod+1", Everywhere)],
             ToEnd => &[("mod+2", Everywhere)],
             Step(1) => &[("mod+num6", Everywhere), ("right", Grid), ("right", Where::Slider)],

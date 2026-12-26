@@ -300,7 +300,7 @@ fn a_second_file_is_the_original_by_its_times() {
     open(&mut app, &file, "Opened thai.srt, lines: 3");
     translate(&mut app);
     app.on_open_dialog(vec![english_file]).unwrap();
-    choose(&mut app, &["Tools", "Original", "Take the original from another file..."]);
+    choose(&mut app, &["Tools", "Original", "Take the Original from Another File…"]);
     see(&mut app, "Lines that found their original: 2 of 3");
     see(&mut app, "Line 1 here");
     key(&mut app, "mod+s");
@@ -321,12 +321,12 @@ fn a_finished_translation_leaves_only_the_subtitles() {
     write(&mut app, "หนึ่ง");
     key(&mut app, "mod+s");
     see(&mut app, "Saved show.srt");
-    choose(&mut app, &["Tools", "Finish the translation..."]);
+    choose(&mut app, &["Tools", "Finish the Translation…"]);
     see(&mut app, "Lines not translated yet: 2");
     app.press("Cancel").unwrap();
     app.settle();
     assert!(beside(&file).exists());
-    choose(&mut app, &["Tools", "Finish the translation...", "Finish"]);
+    choose(&mut app, &["Tools", "Finish the Translation…", "Finish"]);
     see(&mut app, "The translation is finished");
     assert!(!beside(&file).exists());
     key(&mut app, "mod+s");
@@ -366,7 +366,7 @@ fn the_original_comes_back_with_a_recovery_copy() {
     drop(app);
 
     let mut app = start_in(&storage("en"), Some(&next.0));
-    see(&mut app, "Restore unsaved work?");
+    see(&mut app, "Restore Unsaved Work?");
     app.press("Restore").unwrap();
     see(&mut app, "Restored show.srt, lines: 4. It is not saved yet.");
     translate(&mut app);
@@ -386,8 +386,8 @@ fn copied_lines_keep_their_original() {
     open(&mut app, &file, "Opened show.srt, lines: 2");
     translate(&mut app);
     write(&mut app, "หนึ่ง");
-    choose(&mut app, &["Edit", "Copy lines"]);
-    choose(&mut app, &["Edit", "Paste lines"]);
+    choose(&mut app, &["Edit", "Copy Lines"]);
+    choose(&mut app, &["Edit", "Paste Lines"]);
     app.settle();
     key(&mut app, "mod+s");
     see(&mut app, "Saved show.srt");

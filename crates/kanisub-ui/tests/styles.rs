@@ -42,7 +42,7 @@ fn fill(app: &mut Headless) {
         lines.map(|(from, text)| format!("Dialogue: 0,0:00:0{from}.00,0:00:0{}.00,Default,,0,0,0,,{text}\n", from + 1));
     app.set_clipboard(Some(lines.concat()));
     press(app, "Edit");
-    press(app, "Paste lines");
+    press(app, "Paste Lines");
 }
 
 fn started(store: &Arc<MemoryStorage>) -> Headless {
@@ -55,7 +55,7 @@ fn started(store: &Arc<MemoryStorage>) -> Headless {
 
 fn open(app: &mut Headless) {
     press(app, "Subtitle");
-    press(app, "Styles Manager...");
+    press(app, "Styles Manager…");
     assert!(app.shows("Current script"), "{:?}", app.screen().texts());
 }
 
@@ -81,7 +81,7 @@ fn lines(app: &mut Headless) -> Vec<String> {
     if app.shows("Styles Manager") {
         press(app, "Close");
     }
-    for item in ["Edit >> nth=0", "Select all lines", "Edit >> nth=0", "Copy lines"] {
+    for item in ["Edit >> nth=0", "Select All Lines", "Edit >> nth=0", "Copy Lines"] {
         press(app, item);
     }
     app.screen().clipboard().unwrap_or_default().lines().map(str::to_owned).collect()
@@ -160,15 +160,15 @@ fn stored_styles_are_there_next_time() {
     let store = storage("en");
     let mut app = started(&store);
     open(&mut app);
-    press(&mut app, "New storage");
+    press(&mut app, "New Storage…");
     typed(&mut app, "anime");
     keys(&mut app, &["enter"]);
     assert_eq!(listed(&app, "Storage").0, [""; 0]);
-    press(&mut app, "Copy to storage");
+    press(&mut app, "Copy to Storage");
     assert_eq!(listed(&app, "Storage").0, ["Default"]);
     // Again, and it asks first.
-    press(&mut app, "Copy to storage");
-    assert!(app.shows("Style name collision"));
+    press(&mut app, "Copy to Storage");
+    assert!(app.shows("Style Name Collision"));
     keys(&mut app, &["escape"]);
     drop(app);
 
@@ -177,7 +177,7 @@ fn stored_styles_are_there_next_time() {
     assert!(app.shows("anime"));
     assert_eq!(listed(&app, "Storage").0, ["Default"]);
     press(&mut app, "Delete >> nth=0");
-    assert!(app.shows("Confirm delete"), "{:?}", app.screen().texts());
+    assert!(app.shows("Confirm Delete"), "{:?}", app.screen().texts());
     keys(&mut app, &["enter"]);
     assert_eq!(listed(&app, "Storage").0, [""; 0]);
 }
@@ -187,7 +187,7 @@ fn a_colour_is_typed_in_its_picker() {
     let mut app = started(&storage("en"));
     open(&mut app);
     edit(&mut app);
-    press(&mut app, "label:Choose primary color");
+    press(&mut app, "label:Choose Primary Color");
     app.type_text("label:HTML", "#FF8000").unwrap();
     keys(&mut app, &["enter"]);
     assert!(app.shows("Style Editor"));

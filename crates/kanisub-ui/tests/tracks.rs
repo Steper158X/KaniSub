@@ -65,15 +65,15 @@ fn a_track_becomes_the_original() {
     assert!(app.shows("ธรรมดา"));
     // The same through the translation view, and through the usual dialog.
     app.on_open_dialog(vec![file.clone()]).unwrap();
-    choose(&mut app, &["Tools", "Original", "Take the original from another file..."]);
+    choose(&mut app, &["Tools", "Original", "Take the Original from Another File…"]);
     see(&mut app, "Subtitles in film.mkv:");
     assert!(!app.shows("Open"), "here it can only be the original");
     app.press("Cancel").unwrap();
     app.settle();
     app.on_open_dialog(vec![file]).unwrap();
     app.press_key("mod+o").unwrap();
-    see(&mut app, "Unsaved changes");
-    app.press("Do not save").unwrap();
+    see(&mut app, "Unsaved Changes");
+    app.press("Do Not Save").unwrap();
     see(&mut app, "Subtitles in film.mkv:");
     app.press("Open").unwrap();
     see(&mut app, "Opened film.tha.ass, lines: 16");

@@ -27,7 +27,7 @@ use nsh_core::{
 };
 
 pub(super) use self::{
-    bar::{bar, note},
+    bar::{bar, notes},
     draw::overlay,
 };
 pub use self::{command::VisualCommand, help::help};

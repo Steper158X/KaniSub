@@ -88,7 +88,7 @@ fn open(app: &mut Headless, file: PathBuf) {
 }
 
 fn collector(app: &mut Headless, summary: &str) {
-    choose(app, &["File", "Fonts Collector..."]);
+    choose(app, &["File", "Fonts Collector…"]);
     see(app, summary);
 }
 
@@ -135,21 +135,21 @@ fn copies_of_them() {
     let mut app = english();
     open(&mut app, file.clone());
     collector(&mut app, "Fonts used: 4. Not found: 2. Lacking characters: 1");
-    assert!(app.shows("Whether a font may be passed on is decided by its own licence."));
+    assert!(app.shows("Whether a font may be passed on is decided by its own license."));
     std::fs::create_dir(&out).unwrap();
     std::fs::write(out.join("ARIAL.TTF"), "mine").unwrap();
     action(&mut app, "Copy fonts to folder");
     // It asks where to when it does not know.
     app.on_open_dialog(vec![out.clone()]).unwrap();
     app.press("Start!").unwrap();
-    see(&mut app, "Files are there already");
+    see(&mut app, "Files Are There Already");
     app.press_key("Enter").unwrap();
     see(&mut app, "Files saved in out: 1. Left as they were: 1");
     assert_eq!(std::fs::read(out.join("arial.ttf")).unwrap(), b"mine");
     assert_eq!(std::fs::read(out.join("arialbd.ttf")).unwrap(), b"the bold one");
     // Now it knows.
     app.press("Start!").unwrap();
-    see(&mut app, "Files are there already");
+    see(&mut app, "Files Are There Already");
     app.press("Replace").unwrap();
     see(&mut app, "Files saved in out: 1. Left as they were: 1");
     soon(&mut app, "the other one", |_| std::fs::read(out.join("arial.ttf")).unwrap() == b"regular");
@@ -168,7 +168,7 @@ fn copies_of_them() {
     assert!(archive.starts_with(b"PK\x03\x04") && archive.windows(11).any(|part| part == b"arialbd.ttf"));
     // Another time it asks before it replaces.
     app.press("Start!").unwrap();
-    see(&mut app, "Files are there already");
+    see(&mut app, "Files Are There Already");
     app.press_key("Escape").unwrap();
     see(&mut app, "Fonts Collector");
     assert_eq!(std::fs::read(&zip).unwrap(), archive);
@@ -215,7 +215,7 @@ fn closing_and_typing() {
     app.wait_for("File").unwrap();
     open(&mut app, file);
     for _ in 0..3 {
-        choose(&mut app, &["File", "Fonts Collector..."]);
+        choose(&mut app, &["File", "Fonts Collector…"]);
         app.press_key("Escape").unwrap();
     }
     collector(&mut app, "Fonts used: 4. Not found: 2. Lacking characters: 1");
@@ -231,7 +231,7 @@ fn a_font_that_the_script_has() {
     let file = folder.file("a.ass", script(&[("Sign", "a")]));
     let mut app = english();
     open(&mut app, file);
-    choose(&mut app, &["File", "Attachments..."]);
+    choose(&mut app, &["File", "Attachments…"]);
     app.on_open_dialog(vec![folder.file("box.ttf", BOX)]).unwrap();
     app.press("Attach Font…").unwrap();
     see(&mut app, "Files attached: 1");

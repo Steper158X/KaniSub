@@ -86,7 +86,7 @@ fn fonts_of_a_video_go_into_one_folder() {
     sees(&mut app, "Fonts from film.mkv");
     app.on_open_dialog(vec![out.clone()]).unwrap();
     choose(&mut app, &["Video", "Save Fonts from the Video…"]);
-    see(&mut app, "Files are there already");
+    see(&mut app, "Files Are There Already");
     see(&mut app, "box.ttf");
     app.press_key("Escape").unwrap();
     app.settle();
@@ -94,12 +94,12 @@ fn fonts_of_a_video_go_into_one_folder() {
     let all =
         [(".._.._box.ttf".to_owned(), BOX.len() as u64), ("BOX.ttf".to_owned(), 4), ("broken.ttf".to_owned(), 16)];
     choose(&mut app, &["Video", "Save Fonts from the Video…"]);
-    see(&mut app, "Files are there already");
+    see(&mut app, "Files Are There Already");
     app.press_key("Enter").unwrap();
     see(&mut app, "Files saved in fonts: 2. Left as they were: 1");
     assert_eq!(files(&out), all);
     choose(&mut app, &["Video", "Save Fonts from the Video…"]);
-    see(&mut app, "Files are there already");
+    see(&mut app, "Files Are There Already");
     app.press("Replace").unwrap();
     see(&mut app, "Files saved in fonts: 1. Left as they were: 2");
     assert_eq!(std::fs::read(out.join("box.ttf")).unwrap(), BOX);
@@ -136,9 +136,9 @@ fn files_go_into_the_script_and_out_again() {
     std::fs::create_dir(&out).unwrap();
     let mut app = english();
     open(&mut app, script.clone());
-    choose(&mut app, &["File", "Attachments..."]);
+    choose(&mut app, &["File", "Attachments…"]);
     see(&mut app, "../../evil.ttf");
-    assert!(app.shows("Whether a font may be passed on is decided by its own licence."));
+    assert!(app.shows("Whether a font may be passed on is decided by its own license."));
     // One that is no font is told, and the other one is attached.
     app.on_open_dialog(vec![font, note]).unwrap();
     app.press("Attach Font…").unwrap();
@@ -174,7 +174,7 @@ fn files_go_into_the_script_and_out_again() {
     saves(&mut app, &script, |text| text == SCRIPT);
     app.press_key("mod+y").unwrap();
     app.settle();
-    choose(&mut app, &["File", "Attachments..."]);
+    choose(&mut app, &["File", "Attachments…"]);
     see(&mut app, "box.ttf");
     app.press_key("mod+a").unwrap();
     app.press_key("Delete").unwrap();
@@ -185,7 +185,7 @@ fn files_go_into_the_script_and_out_again() {
     saves(&mut app, &script, |text| text == without);
     app.press_key("mod+z").unwrap();
     app.settle();
-    choose(&mut app, &["File", "Attachments..."]);
+    choose(&mut app, &["File", "Attachments…"]);
     see(&mut app, "../../evil.ttf");
     see(&mut app, "box.ttf");
 }
@@ -200,18 +200,18 @@ fn a_question_comes_back_to_the_list() {
     let mut app = english();
     drop_file(&mut app, &film);
     sees(&mut app, "Fonts from film.mkv");
-    choose(&mut app, &["File", "Attachments..."]);
+    choose(&mut app, &["File", "Attachments…"]);
     see(&mut app, "note.txt");
     app.press_key("mod+a").unwrap();
     app.on_open_dialog(vec![out.clone()]).unwrap();
     app.press("Extract…").unwrap();
-    see(&mut app, "Files are there already");
+    see(&mut app, "Files Are There Already");
     app.press_key("Escape").unwrap();
     see(&mut app, "Attach Font…");
     assert_eq!(files(&out).len(), 1);
     app.press_key("mod+a").unwrap();
     app.press("Extract…").unwrap();
-    see(&mut app, "Files are there already");
+    see(&mut app, "Files Are There Already");
     app.press_key("Enter").unwrap();
     see(&mut app, "Files saved in out: 3. Left as they were: 1");
     assert_eq!(std::fs::read(out.join("note.txt")).unwrap(), b"mine");

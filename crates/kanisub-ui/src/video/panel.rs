@@ -112,7 +112,7 @@ fn screen(editor: Editor) -> impl IntoElement {
                 .child(when(move || video.is_open(), move || picture(video))),
         )
         .child(when(move || is_on.get(), move || visual::overlay(editor)))
-        .child(visual::note(editor))
+        .child(visual::notes(editor))
         .child(when(
             move || editor.keyboard.get() == Some(Place::Picture),
             || view().absolute().inset_0().border_2().border_color(ACCENT).pointer_events(PointerEvents::None),
@@ -270,7 +270,7 @@ fn zoom_choice(video: Video) -> impl IntoElement {
             each.push(percent);
             each.sort_by(f64::total_cmp);
         }
-        items.extend(each.into_iter().map(|percent| (percent.to_string(), format!("{percent} %"))));
+        items.extend(each.into_iter().map(|percent| (percent.to_string(), format!("{percent}%"))));
         items
     };
     choice(items, now, || t!("video.zoom"), px(76.0), move |name| video.zoom_to(name.parse().ok(), None))
@@ -340,7 +340,13 @@ fn controls(editor: Editor) -> impl IntoElement {
         icon_button(move || icon, move || command.label(), move || command.enabled(editor), run(command))
     };
     let switch = move |what: VideoCommand| {
-        pressed(command(Command::Video(what), what.icon()), move || what.is_on(editor) == Some(true))
+        let is_on = move || what.is_on(editor) == Some(true);
+        let says = move || match what {
+            VideoCommand::Fill if is_on() => t!("video.leave_fill"),
+            _ => what.label(),
+        };
+        let command = Command::Video(what);
+        pressed(icon_button(move || what.icon(), says, move || command.enabled(editor), run(command)), is_on)
     };
     // A key frame has a colour and a line under it.
     let back = move || if is_key.get() { ROW_SELECTED } else { PAPER };

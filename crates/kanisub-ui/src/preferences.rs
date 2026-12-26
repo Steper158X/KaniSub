@@ -19,7 +19,7 @@ use crate::{
     platform::fonts,
     settings::{LinkedFiles, Tags, Value, by_name, languages, limits},
     theme::*,
-    widgets::{choice, field, icon_button, one_line, text_field, tick},
+    widgets::{choice, field, icon_button, one_line, text_field, tick, title},
 };
 
 /// Aegisub's pages, as far as there is something on them.
@@ -348,7 +348,7 @@ pub fn preferences(editor: Editor) -> impl IntoElement {
 
     let mut pages = tabs()
         .orientation(Axis::Vertical)
-        .accessibility_label(|| Some(SharedString::from(t!("command.preferences"))))
+        .accessibility_label(|| Some(SharedString::from(title(t!("command.preferences")))))
         .w(px(168.0))
         .flex_none()
         .p(px(6.0))

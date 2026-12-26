@@ -5,7 +5,7 @@ use std::{
     cell::Cell,
     collections::{BTreeMap, BTreeSet},
     io::Cursor,
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 
 use kanisub_core::{
@@ -26,6 +26,7 @@ use crate::{
     LOCALES,
     ask::question,
     audio,
+    command::Command,
     editor::{Editor, Modal, Status, Why},
     linked::{Linked, Source},
     platform::{export::Written, files::Place},
@@ -36,7 +37,7 @@ use crate::{
     video,
 };
 
-/// Every dialog there is, one after another. [`number`] has to know them all.
+/// Every dialog there is. [`number`] has to know them all.
 fn every() -> Vec<Modal> {
     let place = |name: &str| Place::of(name).unwrap();
     let copy = |name: &str, kind| Copy {
@@ -164,6 +165,15 @@ fn statuses() -> Vec<Status> {
     ]
 }
 
+/// What commands and entries of menus are called, in the language of the first
+/// test that opened a dialog: only a running app can say it.
+pub static NAMES: OnceLock<Vec<String>> = OnceLock::new();
+
+fn names() -> Vec<String> {
+    let commands = Command::ALL.iter().map(|(command, _)| command.label());
+    commands.chain(crate::menu::names()).collect()
+}
+
 /// In tests, F24 opens the next dialog and the next tool.
 pub fn probe(editor: Editor) {
     let next = Cell::new(0);
@@ -172,8 +182,12 @@ pub fn probe(editor: Editor) {
         KeyOptions { when: When::Always, over_focused: true.into(), ..KeyOptions::default() },
         move |_| {
             let at = next.replace(next.get() + 1);
-            let modal = every().into_iter().nth(at);
-            assert!(modal.as_ref().is_none_or(|modal| number(modal) == at));
+            NAMES.get_or_init(names);
+            let mut modals = every();
+            modals.sort_by_key(number);
+            // Nothing opens where a number is missing or there twice, and the
+            // test looks for that: a panic in here would not be noticed.
+            let modal = modals.into_iter().nth(at).filter(|modal| number(modal) == at);
             editor.modal.set(modal);
             editor.status.set(statuses().swap_remove(at % statuses().len()));
             // Behind the dialogs, and after the last one, one tool after another.
@@ -203,15 +217,26 @@ fn all(app: &Headless) -> BTreeSet<String> {
     said
 }
 
-type Texts = BTreeMap<String, String>;
+fn has_dialog(app: &Headless) -> bool {
+    let mut nodes = vec![app.screen().accessibility(None).unwrap().unwrap()];
+    while let Some(node) = nodes.pop() {
+        if node.role == Some(AccessibilityRole::Dialog) {
+            return true;
+        }
+        nodes.extend(node.children);
+    }
+    false
+}
 
-fn texts(of: &str) -> Texts {
+pub type Texts = BTreeMap<String, String>;
+
+pub fn texts(of: &str) -> Texts {
     let (_, json) = LOCALES.iter().find(|(tag, _)| *tag == of).unwrap();
     serde_json::from_str(json).unwrap()
 }
 
 /// Whether `said` is `text` with something in the place of its arguments.
-fn is_of(said: &str, text: &str) -> bool {
+pub fn is_of(said: &str, text: &str) -> bool {
     let mut parts = text.split("%{").enumerate().map(|(n, part)| match n {
         0 => part,
         _ => part.split_once('}').map_or("", |(_, rest)| rest),
@@ -228,6 +253,17 @@ fn is_of(said: &str, text: &str) -> bool {
     left.is_empty() || parts.last().is_some_and(|last| last.is_empty())
 }
 
+const OF_KEYS: [&str; 8] = [
+    "language.name",
+    "encoding.default",
+    "styles.delete",
+    "attachments.delete",
+    "grid.left",
+    "grid.right",
+    "styles.left",
+    "styles.right",
+];
+
 /// Texts of `old` on the screen that are said another way now.
 fn left_over(app: &Headless, old: &Texts, now: &Texts) -> Vec<String> {
     let has_words =
@@ -235,11 +271,8 @@ fn left_over(app: &Headless, old: &Texts, now: &Texts) -> Vec<String> {
     let same = |said: &str| now.values().any(|text| has_words(text) && is_of(said, text));
     let is_old = |said: &str| {
         let differ = |(key, text): (&String, &String)| {
-            // A style and a key have these names in any language.
-            !["language.name", "encoding.default", "styles.delete", "attachments.delete"].contains(&key.as_str())
-                && now[key] != *text
-                && has_words(text)
-                && is_of(said, text)
+            // A style and some keys have these names in any language.
+            !OF_KEYS.contains(&key.as_str()) && now[key] != *text && has_words(text) && is_of(said, text)
         };
         old.iter().any(differ)
     };
@@ -266,8 +299,8 @@ fn switch(app: &mut Headless, what: &str) {
     assert_eq!(all(app), before, "{what} there and back");
 }
 
-#[test]
-fn nothing_stays_in_the_old_language() {
+/// Opens all there is, one after another, and has `look` see each.
+pub fn everywhere(language: &str, look: &mut dyn FnMut(&mut Headless, &str)) {
     let blank = ("blank_video".to_owned(), "?dummy:60:36000:320:180:0:0:0:".to_owned());
     let mut config =
         nsh_engine::EngineConfig::new(nsh_engine::Root::of::<crate::App>().translations(crate::translations()));
@@ -277,11 +310,11 @@ fn nothing_stays_in_the_old_language() {
     config.storage = Some(MemoryStorage::new([blank]));
     let mut app = Headless::start(config).unwrap();
     app.first_render().unwrap();
-    speak(&mut app, "th");
-    let thai = texts("th");
-    let say = |key: &str| thai[key].clone();
+    speak(&mut app, language);
+    let texts = texts(language);
+    let say = |key: &str| texts[key].clone();
     assert!(app.shows(&say("menu.file")));
-    switch(&mut app, "the empty window");
+    look(&mut app, "the empty window");
 
     // With a picture and a sound, and both of a line's texts.
     for (key, empty) in [("video.blank", "video.empty"), ("audio.blank", "audio.empty")] {
@@ -300,22 +333,23 @@ fn nothing_stays_in_the_old_language() {
         }
         assert!(!app.shows(&say(empty)), "{:?}", app.screen().texts());
     }
-    switch(&mut app, "every panel");
+    look(&mut app, "every panel");
     for keys in ["mod+shift+1", "mod+shift+2", "mod+shift+3", "mod+shift+5", "mod+shift+4"] {
         app.press_key(keys).unwrap();
         app.settle();
-        switch(&mut app, keys);
+        look(&mut app, keys);
     }
     for key in ["file", "edit", "subtitle", "timing", "video", "audio", "view", "tools", "help"] {
         app.press(&say(&format!("menu.{key}"))).unwrap();
         app.settle();
-        switch(&mut app, key);
+        look(&mut app, key);
         app.press_key("escape").unwrap();
         app.settle();
     }
     for dialog in 0..=DIALOGS + Tool::ALL.len() {
         app.press_key("f24").unwrap();
         app.settle();
+        assert_eq!(has_dialog(&app), dialog < DIALOGS, "dialog {dialog}: is it in `every` and `number`?");
         // The post-processor counts beside the interface.
         for _ in 0..200 {
             if !app.shows(&say("post.counting")) {
@@ -324,7 +358,7 @@ fn nothing_stays_in_the_old_language() {
             std::thread::sleep(std::time::Duration::from_millis(10));
             app.settle();
         }
-        switch(&mut app, &format!("dialog {dialog}"));
+        look(&mut app, &format!("dialog {dialog}"));
         if !app.shows(&say("preferences.program")) {
             continue;
         }
@@ -337,7 +371,12 @@ fn nothing_stays_in_the_old_language() {
                 .or_else(|_| press(&mut app, " >> nth=1"))
                 .unwrap();
             app.settle();
-            switch(&mut app, page);
+            look(&mut app, page);
         }
     }
+}
+
+#[test]
+fn nothing_stays_in_the_old_language() {
+    everywhere("th", &mut switch);
 }

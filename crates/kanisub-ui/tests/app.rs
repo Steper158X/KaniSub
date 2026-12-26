@@ -92,21 +92,21 @@ fn line_commands_work_from_menus_keys_and_the_right_button() {
         assert_eq!(grid(app, &all), rows);
     };
     app.set_clipboard(Some(lines(&["3|three", "1|one", "2|two"])));
-    choose(&mut app, &["Edit", "Paste lines"]);
+    choose(&mut app, &["Edit", "Paste Lines"]);
     app.wait_for("three").unwrap();
     now(&mut app, &["three", "one", "two"]);
-    choose(&mut app, &["Subtitle", "Sort all lines", "Start time"]);
+    choose(&mut app, &["Subtitle", "Sort All Lines", "Start Time"]);
     now(&mut app, &["one", "two", "three"]);
 
     // Two lines can be swapped, but these are three.
     app.press("Subtitle").unwrap();
-    assert!(app.press("Swap lines").is_err());
+    assert!(app.press("Swap Lines").is_err());
     app.press_key("escape").unwrap();
 
     // The right button takes the row under it when it is not selected.
     click(&mut app, "one");
     app.right_click(&selector(&app, "three")).unwrap();
-    app.press("Duplicate lines").unwrap();
+    app.press("Duplicate Lines").unwrap();
     now(&mut app, &["one", "two", "three", "three"]);
     app.press_key("mod+delete").unwrap();
     now(&mut app, &["one", "two", "three"]);
@@ -123,10 +123,10 @@ fn line_commands_work_from_menus_keys_and_the_right_button() {
     click(&mut app, "two");
     app.hold_keys("shift", false).unwrap();
     app.right_click(&selector(&app, "one")).unwrap();
-    app.press("Join lines").unwrap();
-    app.press("As karaoke").unwrap();
+    app.press("Join Lines").unwrap();
+    app.press("As Karaoke").unwrap();
     now(&mut app, &["◦one◦two", "three"]);
-    choose(&mut app, &["Subtitle", "Split lines", "Split by karaoke"]);
+    choose(&mut app, &["Subtitle", "Split Lines", "Split Lines by Karaoke"]);
     now(&mut app, &["one", "two", "three"]);
     app.press_key("mod+z").unwrap();
     app.press_key("mod+z").unwrap();
@@ -146,14 +146,14 @@ fn line_commands_work_from_menus_keys_and_the_right_button() {
 fn a_line_splits_at_the_caret() {
     let mut app = english();
     app.set_clipboard(Some(lines(&["1|น้ำใจ two"])));
-    choose(&mut app, &["Edit", "Paste lines"]);
+    choose(&mut app, &["Edit", "Paste Lines"]);
     app.wait_for("text:น้ำใจ two").unwrap();
     app.settle();
     app.press_key("end").unwrap();
     for _ in 0..3 {
         app.press_key("left").unwrap();
     }
-    choose(&mut app, &["Subtitle", "Split lines", "At the cursor, both keep the times"]);
+    choose(&mut app, &["Subtitle", "Split Lines", "Split at Cursor (Preserve Times)"]);
     app.settle();
     assert_eq!(grid(&app, &["น้ำใจ", "two", "น้ำใจ two"]), ["น้ำใจ", "two"], "{:?}", app.screen().texts());
 }
@@ -166,13 +166,13 @@ fn closing_the_window_never_loses_changes_silently() {
     let file = folder.join("saved.ass");
 
     let mut app = start(&storage);
-    app.press("label:Insert line after (Insert)").unwrap();
+    app.press("label:Insert Line After (Insert)").unwrap();
     app.press_window_close("main").unwrap();
-    app.wait_for("Unsaved changes").unwrap();
+    app.wait_for("Unsaved Changes").unwrap();
     assert!(!app.quit(), "it asks first");
 
     app.press_key("escape").unwrap();
-    assert!(!app.shows("Unsaved changes") && !app.quit(), "Escape goes on editing");
+    assert!(!app.shows("Unsaved Changes") && !app.quit(), "Escape goes on editing");
 
     // No place chosen: nothing is saved, so nothing is closed.
     app.on_save_dialog(None).unwrap();

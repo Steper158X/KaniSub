@@ -376,13 +376,17 @@ impl Table {
         own.filter_map(|one| one.stroke.clone()).collect()
     }
 
-    /// The one menus print: one that works in as many places as there are.
+    /// The one menus print: one that works in as many places as there are,
+    /// and that is on every keyboard, if there is such a one. Many have no
+    /// number pad.
     pub fn main(&self, command: Command, order: &[Where]) -> Option<&Stroke> {
         let of = |place: &Where| {
-            let here = |one: &&Hotkey| one.command == command && one.place == *place;
-            self.all.iter().filter(here).find_map(|one| one.stroke.as_ref())
+            let place = *place;
+            let here = self.all.iter().filter(move |one| one.command == command && one.place == place);
+            here.filter_map(|one| one.stroke.as_ref())
         };
-        order.iter().find_map(of)
+        let each = || order.iter().flat_map(of);
+        each().find(|stroke| !stroke.is_on_pad()).or_else(|| each().next())
     }
 
     /// The command that has `stroke` in the same place.

@@ -11,7 +11,7 @@ fn with_line(text: &str) -> Headless {
     let mut app = english();
     app.set_clipboard(Some(format!("Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{text}\n")));
     app.press("Edit").unwrap();
-    app.press("Paste lines").unwrap();
+    app.press("Paste Lines").unwrap();
     app.settle();
     app.press_key("end").unwrap();
     app
@@ -111,7 +111,7 @@ fn two_lines() -> Headless {
             .to_owned(),
     ));
     app.press("Edit").unwrap();
-    app.press("Paste lines").unwrap();
+    app.press("Paste Lines").unwrap();
     back_to_work(&mut app);
     app
 }
@@ -134,9 +134,9 @@ fn click(app: &mut Headless, text: &str) {
 /// The lines of the script.
 fn lines(app: &mut Headless) -> Vec<String> {
     app.press("Edit").unwrap();
-    app.press("Select all lines").unwrap();
+    app.press("Select All Lines").unwrap();
     app.press("Edit").unwrap();
-    app.press("Copy lines").unwrap();
+    app.press("Copy Lines").unwrap();
     app.settle();
     app.screen().clipboard().unwrap_or_default().lines().map(str::to_owned).collect()
 }
@@ -258,7 +258,7 @@ fn the_original_comes_back() {
     enter(&mut app, "Text of the line");
     keys(&mut app, &["end", "!", "?"]);
     assert_eq!(app.screen().texts().iter().filter(|text| **text == "one").count(), 1, "above what is typed");
-    app.press("Insert original").unwrap();
+    app.press("Insert Original").unwrap();
     app.settle();
     keys(&mut app, &["."]);
     assert!(lines(&mut app)[0].ends_with(",,one!?one."));
@@ -297,7 +297,7 @@ fn the_text_has_a_menu_of_its_own() {
     enter(&mut app, "Text of the line");
     app.right_click("label:Text of the line").unwrap();
     app.settle();
-    app.press("Select all").unwrap();
+    app.press("Select All").unwrap();
     app.settle();
     keys(&mut app, &["Z"]);
     assert!(lines(&mut app)[0].ends_with(",,Z"));

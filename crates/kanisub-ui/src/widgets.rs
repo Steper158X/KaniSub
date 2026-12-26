@@ -39,6 +39,12 @@ pub fn icon_button(
         .child(dynamic(move || icon(shown())))
 }
 
+/// What a dialog that `command` opens is called: without the dots, they stand
+/// for what is still to be asked.
+pub fn title(command: String) -> String {
+    command.trim_end_matches('…').to_owned()
+}
+
 /// `button` as it looks when it is switched on.
 pub fn pressed(button: impl IntoElement, is_on: impl Fn() -> bool + 'static) -> impl IntoElement {
     view().rounded(px(3.0)).border_1().border_color(move || if is_on() { ACCENT } else { WINDOW }).child(button)

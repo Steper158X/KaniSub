@@ -8,7 +8,7 @@ use common::*;
 use nsh_testing::Headless;
 
 const FRAME: &str = "Number of the frame";
-const TITLE: &str = "Files of this script";
+const TITLE: &str = "Files of This Script";
 const EVENTS: &str = "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
 
 fn sample(name: &str) -> PathBuf {
@@ -136,7 +136,7 @@ fn a_video_beside_the_script_asks_nothing_and_belongs_to_it() {
     let mut app = english();
     drop(&mut app, &[&folder.0.join("ep 1.mkv"), &script]);
     soon(&mut app, "the script", |app| app.shows("one"));
-    soon(&mut app, "the video", |app| !app.shows("Opening ep 1.mkv...") && app.shows("Fit"));
+    soon(&mut app, "the video", |app| !app.shows("Opening ep 1.mkv") && app.shows("Fit"));
     std::thread::sleep(std::time::Duration::from_millis(300));
     app.settle();
     assert!(!app.shows(TITLE));
@@ -200,7 +200,7 @@ fn the_lines_on_the_picture_are_selected() {
         format!("Dialogue: 0,0:00:0{from}.00,0:00:0{until}.00,Default,,0,0,0,,{text}\n")
     };
     app.set_clipboard(Some([line(1, 3, "a"), line(4, 5, "b"), line(2, 6, "c"), line(3, 4, "d")].concat()));
-    choose(&mut app, &["Edit", "Paste lines"]);
+    choose(&mut app, &["Edit", "Paste Lines"]);
     soon(&mut app, "the lines", |app| app.shows("d"));
     app.type_text("label:Time of the picture", "0:00:03.50").unwrap();
     key(&mut app, "enter");

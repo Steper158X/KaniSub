@@ -81,13 +81,13 @@ fn work_that_was_not_saved_is_offered_and_restored() {
 
     // Another starts while the first still runs: that one did not crash.
     let beside = start_at(&data.0);
-    assert!(!beside.shows("Restore unsaved work?"));
+    assert!(!beside.shows("Restore Unsaved Work?"));
     drop(beside);
 
     // The work is not only offered but, once restored, safe again.
     for _ in 0..2 {
         let mut app = start_at(&next.0);
-        see(&mut app, "Restore unsaved work?");
+        see(&mut app, "Restore Unsaved Work?");
         assert!(app.shows("mine.srt") && app.shows("lines: 1"));
         app.press("Restore").unwrap();
         see(&mut app, "Restored mine.srt, lines: 1. It is not saved yet.");
@@ -102,7 +102,7 @@ fn work_that_was_not_saved_is_offered_and_restored() {
 
     // It is saved only where the user says.
     let mut app = start_at(&next.0);
-    see(&mut app, "Restore unsaved work?");
+    see(&mut app, "Restore Unsaved Work?");
     app.press("Restore").unwrap();
     see(&mut app, "Restored mine.srt, lines: 1. It is not saved yet.");
     let other = scripts.0.join("other.srt");
@@ -122,8 +122,8 @@ fn an_orderly_end_offers_nothing() {
     app.press_key("mod+delete").unwrap();
     a_copy_is_due(&mut app, &data.0);
     app.press_window_close("main").unwrap();
-    see(&mut app, "Unsaved changes");
-    app.press("Do not save").unwrap();
+    see(&mut app, "Unsaved Changes");
+    app.press("Do Not Save").unwrap();
     soon(&mut app, "the end", |_| files(&data.0, ".lock").is_empty());
     assert!(files(&data.0, ".session").is_empty());
     drop(app);
@@ -131,8 +131,8 @@ fn an_orderly_end_offers_nothing() {
     // What was let go of can still be had.
     let mut app = start_at(&data.0);
     soon(&mut app, "its lock", |_| !files(&data.0, ".session").is_empty());
-    assert!(!app.shows("Restore unsaved work?"));
-    choose(&mut app, &["File", "Open a recovery copy..."]);
+    assert!(!app.shows("Restore Unsaved Work?"));
+    choose(&mut app, &["File", "Open a Recovery Copy…"]);
     see(&mut app, "Autosaved");
     app.press("Restore").unwrap();
     see(&mut app, "Restored mine.ass, lines: 1. It is not saved yet.");
@@ -173,7 +173,7 @@ fn a_file_that_cannot_be_written_stays_unsaved() {
     set(false);
     assert_eq!(fs::read_to_string(&file).unwrap(), TWO);
     app.press_key("mod+n").unwrap();
-    see(&mut app, "Unsaved changes");
+    see(&mut app, "Unsaved Changes");
 }
 
 #[test]
@@ -192,7 +192,7 @@ fn of_two_crashes_the_other_is_offered_later() {
         copies.push(copy);
     }
     let mut app = start_at(&data.0);
-    see(&mut app, "Restore unsaved work?");
+    see(&mut app, "Restore Unsaved Work?");
     assert!(app.shows("a.ass") && app.shows("b.ass"));
     app.press_key("enter").unwrap();
     app.run_for(Duration::from_millis(50)).unwrap();

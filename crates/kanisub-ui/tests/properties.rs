@@ -41,7 +41,7 @@ fn field(app: &Headless, label: &str) -> String {
 }
 
 fn ask(app: &mut Headless) {
-    choose(app, &["File", "Script properties..."]);
+    choose(app, &["File", "Script Properties…"]);
     app.settle();
     assert!(app.shows("Synch point"), "{:?}", app.screen().texts());
 }
@@ -107,7 +107,7 @@ fn sizes_and_colours_come_from_the_video() {
     let folder = Folder::new("properties-video");
     let (mut app, file) = open(&folder);
     ask(&mut app);
-    let refused = app.press("label:Script resolution from video").unwrap_err().to_string();
+    let refused = app.press("label:Script Resolution from Video").unwrap_err().to_string();
     assert!(refused.contains("is disabled"), "there is no video: {refused}");
     key(&mut app, "escape");
     assert!(!app.shows("Synch point"));
@@ -117,8 +117,8 @@ fn sizes_and_colours_come_from_the_video() {
         !screen.texts().iter().any(|text| text.starts_with("No video is open") || text.starts_with("Opening "))
     });
     ask(&mut app);
-    for name in ["Script resolution", "Layout resolution", "YCbCr matrix"] {
-        app.press(&format!("label:{name} from video")).unwrap();
+    for name in ["Script Resolution", "Layout Resolution", "YCbCr Matrix"] {
+        app.press(&format!("label:{name} from Video")).unwrap();
         app.settle();
     }
     let size = [field(&app, "Script width"), field(&app, "Script height")];

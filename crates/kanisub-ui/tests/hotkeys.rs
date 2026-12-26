@@ -84,9 +84,9 @@ fn has(app: &Headless, label: &str) -> bool {
 fn a_key_is_changed_taken_away_and_put_back_by_the_keyboard() {
     let _alone = alone();
     let (storage, mut app) = begin(&[]);
-    assert!(has(&app, "New subtitles (Ctrl+N)"), "{:?}", said(&app));
+    assert!(has(&app, "New Subtitles (Ctrl+N)"), "{:?}", said(&app));
     find(&mut app, "new subtitles");
-    assert!(chosen(&app).starts_with("New subtitles, Ctrl+N"), "{}", chosen(&app));
+    assert!(chosen(&app).starts_with("New Subtitles, Ctrl+N"), "{}", chosen(&app));
     // Enter asks for a key; what is pressed does nothing else.
     key(&mut app, "enter");
     key(&mut app, "mod+j");
@@ -95,17 +95,17 @@ fn a_key_is_changed_taken_away_and_put_back_by_the_keyboard() {
     key(&mut app, "tab");
     key(&mut app, "tab");
     key(&mut app, "enter");
-    assert_eq!(chosen(&app), "New subtitles, Ctrl+J, Everywhere");
+    assert_eq!(chosen(&app), "New Subtitles, Ctrl+J, Everywhere");
     // At once in the tooltips, behind the dialog too.
-    assert!(has(&app, "New subtitles (Ctrl+J)"));
+    assert!(has(&app, "New Subtitles (Ctrl+J)"));
     assert!(storage.entries()["hotkeys"].contains("mod+j"));
     // Away with it.
     key(&mut app, "delete");
-    assert_eq!(chosen(&app), "New subtitles, no key, Everywhere");
-    assert!(has(&app, "New subtitles"));
-    app.press("label:Back to the default").unwrap();
+    assert_eq!(chosen(&app), "New Subtitles, no key, Everywhere");
+    assert!(has(&app, "New Subtitles"));
+    app.press("label:Back to the Default").unwrap();
     rest(&mut app);
-    assert_eq!(chosen(&app), "New subtitles, Ctrl+N, Everywhere");
+    assert_eq!(chosen(&app), "New Subtitles, Ctrl+N, Everywhere");
     assert_eq!(storage.entries()["hotkeys"], "{}");
     key(&mut app, "escape");
     assert!(!app.shows("Close"));
@@ -118,12 +118,12 @@ fn the_choice_stays_with_the_command() {
     let (_, mut app) = begin(&[]);
     find(&mut app, "save subtitles");
     key(&mut app, "home");
-    assert_eq!(chosen(&app), "Save subtitles, Ctrl+S, Everywhere");
+    assert_eq!(chosen(&app), "Save Subtitles, Ctrl+S, Everywhere");
     key(&mut app, "delete");
-    assert_eq!(chosen(&app), "Save subtitles, F2, Everywhere");
-    app.press("label:Back to the default").unwrap();
+    assert_eq!(chosen(&app), "Save Subtitles, F2, Everywhere");
+    app.press("label:Back to the Default").unwrap();
     rest(&mut app);
-    assert_eq!(chosen(&app), "Save subtitles, Ctrl+S, Everywhere");
+    assert_eq!(chosen(&app), "Save Subtitles, Ctrl+S, Everywhere");
 }
 
 #[test]
@@ -133,7 +133,7 @@ fn a_key_that_is_used_already_names_the_other_command() {
     find(&mut app, "about");
     key(&mut app, "enter");
     key(&mut app, "mod+n");
-    let warning = "Ctrl+N is already used here by “New subtitles”, which would lose it.";
+    let warning = "Ctrl+N is already used here by “New Subtitles”, which would lose it.";
     assert!(app.shows(warning), "{:?}", app.screen().texts());
     // Escape takes it back, and a second one closes the dialog.
     key(&mut app, "escape");
@@ -153,7 +153,7 @@ fn a_key_that_is_used_already_names_the_other_command() {
     app.press("Restore Default Keys").unwrap();
     app.press("Restore").unwrap();
     rest(&mut app);
-    assert!(has(&app, "New subtitles (Ctrl+N)"));
+    assert!(has(&app, "New Subtitles (Ctrl+N)"));
 }
 
 #[test]
@@ -168,7 +168,7 @@ fn commands_are_found_by_pressing_their_key() {
     // Of the number pad too, which the host tells of.
     assert!(host(&mut app, "mod+num2"));
     assert!(app.shows("Ctrl+Num 2") && !app.shows("Ctrl+Shift+D"), "{:?}", app.screen().texts());
-    app.press("label:Show all commands").unwrap();
+    app.press("label:Show All Commands").unwrap();
     rest(&mut app);
     assert!(app.shows("Ctrl+N"));
 }

@@ -32,7 +32,7 @@ fn with(store: &Arc<MemoryStorage>, texts: &[&str]) -> Headless {
     let lines: String =
         texts.iter().map(|text| format!("Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{text}\n")).collect();
     app.set_clipboard(Some(lines));
-    choose(&mut app, &["Edit", "Paste lines"]);
+    choose(&mut app, &["Edit", "Paste Lines"]);
     wait(&mut app);
     app
 }
@@ -50,7 +50,7 @@ fn key(app: &mut Headless, key: &str) {
 #[test]
 fn goes_through_the_script_with_the_keyboard() {
     let mut app = with(&storage("en"), &["I see you tomrrow", "Fine", "เราไปโรงเรีนยกัน", "Not tomrrow, evryone"]);
-    choose(&mut app, &["Subtitle", "Spell checker..."]);
+    choose(&mut app, &["Subtitle", "Spell Checker…"]);
     soon(&mut app, "the first mistake", |app| app.shows("tomrrow") && app.shows("tomorrow"));
     // The field has the keyboard: to the first suggestion, and take it.
     wait(&mut app);
@@ -60,7 +60,7 @@ fn goes_through_the_script_with_the_keyboard() {
     assert!(app.shows("โรงเรียน"), "{:?}", app.screen().texts());
     key(&mut app, "enter");
     soon(&mut app, "the last line", |app| active(app).starts_with("Line 4 of"));
-    app.press("Replace all").unwrap();
+    app.press("Replace All").unwrap();
     soon(&mut app, "the last word", |app| app.shows("evryone"));
     assert_eq!(grid(&app, &ALL), ["I see you tomorrow", "Fine", "เราไปโรงเรียนกัน", "Not tomorrow, evryone"]);
     app.press("Ignore").unwrap();
@@ -76,13 +76,13 @@ fn goes_through_the_script_with_the_keyboard() {
 fn a_word_is_right_from_then_on() {
     let store = storage("en");
     let mut app = with(&store, &["Xqzt", "Fine"]);
-    choose(&mut app, &["Subtitle", "Spell checker..."]);
-    soon(&mut app, "the mistake", |app| app.shows("Add “Xqzt” to dictionary"));
-    app.press("Add “Xqzt” to dictionary").unwrap();
+    choose(&mut app, &["Subtitle", "Spell Checker…"]);
+    soon(&mut app, "the mistake", |app| app.shows("Add “Xqzt” to Dictionary"));
+    app.press("Add “Xqzt” to Dictionary").unwrap();
     soon(&mut app, "the end", |app| app.shows("The whole script has been checked."));
     drop(app);
     let mut app = with(&store, &["Xqzt", "Fine"]);
-    choose(&mut app, &["Subtitle", "Spell checker..."]);
+    choose(&mut app, &["Subtitle", "Spell Checker…"]);
     soon(&mut app, "no mistake", |app| app.shows("There are no spelling mistakes in this script."));
 }
 
@@ -100,7 +100,7 @@ fn the_menu_over_a_word_puts_it_right() {
         assert!(std::time::Instant::now() < end, "{:?}", app.screen().texts());
         key(&mut app, "escape");
     }
-    assert!(app.shows("Add “tomrrow” to dictionary") && app.shows("Ignore all") && app.shows("Cut"));
+    assert!(app.shows("Add “tomrrow” to Dictionary") && app.shows("Ignore All") && app.shows("Cut"));
     app.press("tomorrow").unwrap();
     wait(&mut app);
     assert_eq!(grid(&app, &["tomrrow", "tomorrow", "Fine"]), ["tomorrow"]);

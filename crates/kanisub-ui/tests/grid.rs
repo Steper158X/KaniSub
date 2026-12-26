@@ -10,7 +10,7 @@ fn with_lines(lines: &[&str]) -> Headless {
     let mut app = english();
     app.set_clipboard(Some(lines.iter().map(|line| format!("Dialogue: {line}\n")).collect()));
     app.press("Edit").unwrap();
-    app.press("Paste lines").unwrap();
+    app.press("Paste Lines").unwrap();
     app.settle();
     app
 }
@@ -68,12 +68,12 @@ fn columns_come_with_what_they_hold_and_go_when_hidden() {
     assert_eq!(titles(&app), ["#", "Start", "End", "CPS", "Style", "Actor", "Left"]);
     app.right_click("text:CPS").unwrap();
     app.settle();
-    app.press("Characters per second").unwrap();
+    app.press("Characters per Second").unwrap();
     app.settle();
     assert_eq!(titles(&app), ["#", "Start", "End", "Style", "Actor", "Left"]);
     app.right_click("text:Style").unwrap();
     app.settle();
-    app.press("Characters per second").unwrap();
+    app.press("Characters per Second").unwrap();
     app.settle();
     assert!(titles(&app).contains(&"CPS".to_owned()));
 }
@@ -83,14 +83,14 @@ fn tags_show_in_the_way_chosen() {
     let mut app = with_lines(&THREE);
     let shows = |app: &Headless, text: &str| app.screen().texts().contains(&text);
     assert!(shows(&app, "◦one"));
-    app.press("label:Change how tags show").unwrap();
+    app.press("label:Change How Tags Show").unwrap();
     app.settle();
     assert!(shows(&app, "one"));
-    app.press("label:Change how tags show").unwrap();
+    app.press("label:Change How Tags Show").unwrap();
     app.settle();
     assert!(shows(&app, "{\\i1}one"));
     app.press("View").unwrap();
-    app.press("Show tags as a sign").unwrap();
+    app.press("Show Tags as a Sign").unwrap();
     app.settle();
     assert!(shows(&app, "◦one"));
 }
@@ -99,9 +99,9 @@ fn tags_show_in_the_way_chosen() {
 fn gaps_between_lines_close() {
     let mut app = with_lines(&THREE);
     app.press("Timing").unwrap();
-    app.press("Close gaps between lines").unwrap();
+    app.press("Close Gaps Between Lines").unwrap();
     app.settle();
-    app.press("Move ends to the next line").unwrap();
+    app.press("Move Ends to the Next Line").unwrap();
     app.settle();
     let texts = app.screen().texts();
     let ends = texts.iter().filter(|text| ["0:00:04.00", "0:00:07.00"].contains(*text)).count();

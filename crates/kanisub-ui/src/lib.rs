@@ -44,6 +44,8 @@ mod translation;
 mod video;
 mod wide;
 mod widgets;
+#[cfg(test)]
+mod wording;
 
 use nsh_core::{i18n::Translations, prelude::*};
 
@@ -93,7 +95,7 @@ mod tests {
     /// `t!` is asked for.
     fn quoted(folder: &Path, found: &mut BTreeSet<String>, asked: &mut BTreeSet<String>) {
         for path in fs::read_dir(folder).unwrap().map(|file| file.unwrap().path()) {
-            if path.ends_with("language.rs") {
+            if path.ends_with("language.rs") || path.ends_with("wording.rs") {
                 continue;
             } else if path.is_dir() {
                 quoted(&path, found, asked);

@@ -74,14 +74,14 @@ fn a_setting_is_found_in_both_languages_and_works_at_once() {
     app.clear("label:Search settings").unwrap();
     app.type_text("label:Search settings", "toolbar").unwrap();
     app.settle();
-    let toolbar = "Insert line after (Insert)";
+    let toolbar = "Insert Line After (Insert)";
     let has = |app: &Headless| nodes(app).iter().any(|node| node.label.as_deref() == Some(toolbar));
     assert!(has(&app));
     app.press("label:Show the toolbar").unwrap();
     app.settle();
     assert!(!has(&app) && storage.entries()["toolbar"] == "false");
     // Alone, and all after a question.
-    app.press("label:Back to the default").unwrap();
+    app.press("label:Back to the Default").unwrap();
     app.settle();
     assert!(has(&app));
     app.press("label:Show the toolbar").unwrap();
@@ -152,7 +152,7 @@ fn what_was_chosen_is_in_effect_after_a_start() {
     // The menu.
     let recent = |most: &str| {
         let mut app = with(&[("recent_files", most), ("recent", r#"["C:/a.ass","C:/b.ass","C:/c.ass"]"#)]);
-        choose(&mut app, &["File", "Recent files"]);
+        choose(&mut app, &["File", "Recent Files"]);
         app.settle();
         ["C:/a.ass", "C:/b.ass", "C:/c.ass"].into_iter().filter(|file| app.shows(file)).count()
     };

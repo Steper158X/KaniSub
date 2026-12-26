@@ -50,7 +50,8 @@ fn in_every_language(said: &str) -> String {
 /// Whether all of `words` are in the name of the command or in its key.
 fn is_about(one: &Hotkey, words: &[String]) -> bool {
     let key = one.stroke.as_ref().map(Stroke::label).unwrap_or_default();
-    let said = format!("{}\n{key}", in_every_language(&one.command.label())).to_lowercase();
+    let group = one.command.group().map(|group| in_every_language(&group)).unwrap_or_default();
+    let said = format!("{group}\n{}\n{key}", in_every_language(&one.command.label())).to_lowercase();
     words.iter().all(|word| said.contains(word))
 }
 
@@ -159,7 +160,7 @@ pub fn hotkey_list(editor: Editor, words: Vec<String>) -> View {
                         }
                     })
                     .child(icon(command.icon()))
-                    .child(text(move || command.label()).text_size(SMALL).truncate().flex_1())
+                    .child(text(move || command.full_name()).text_size(SMALL).truncate().flex_1())
                     .child(
                         text(move || stroke.as_ref().map(Stroke::label).unwrap_or_default())
                             .text_size(SMALL)
@@ -215,7 +216,7 @@ pub fn hotkey_list(editor: Editor, words: Vec<String>) -> View {
         });
         chosen.map_or_else(String::new, |one| {
             let key = one.stroke.map_or_else(|| t!("keys.none"), |stroke| stroke.label());
-            format!("{}, {key}, {}", one.command.label(), one.place.label())
+            format!("{}, {key}, {}", one.command.full_name(), one.place.label())
         })
     };
     let table = view()
@@ -286,20 +287,20 @@ pub fn hotkey_list(editor: Editor, words: Vec<String>) -> View {
                 (Some(Refused::Types), _) => notes.push((true, t!("keys.types", key = key))),
                 (Some(Refused::TooPlain), _) => notes.push((true, t!("keys.too_plain"))),
                 (None, Some(other)) if other != one.command => {
-                    notes.push((true, t!("keys.taken", key = key, command = other.label())));
+                    notes.push((true, t!("keys.taken", key = key, command = other.full_name())));
                 }
                 (None, Some(_)) if is_new.get() => notes.push((false, t!("keys.same", key = key))),
                 _ => {}
             }
             if let Some((at, other)) = table.hidden_by(&stroke, to, one.command) {
-                notes.push((false, t!("keys.hidden", place = at.label(), command = other.label())));
+                notes.push((false, t!("keys.hidden", place = at.label(), command = other.full_name())));
             } else if to == Where::Everywhere && stroke.is_panels() {
                 notes.push((false, t!("keys.own")));
             }
         }
         if !is_new.get() {
             for (stroke, other) in keys.losers(one.command).into_iter().take(1) {
-                notes.push((false, t!("keys.back_from", key = stroke.label(), command = other.label())));
+                notes.push((false, t!("keys.back_from", key = stroke.label(), command = other.full_name())));
             }
         }
         if notes.is_empty() {

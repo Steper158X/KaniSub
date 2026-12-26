@@ -162,7 +162,7 @@ fn a_tag_is_chosen_for_all() {
 fn thai_is_split_only_when_asked() {
     let line = "{\\k400}ฉันรักเธอ";
     let (_folder, mut app) = singing("kara-thai", &[line], &[]);
-    app.press("Split into Syllables by Language (Thai syllables, kana)").unwrap();
+    app.press("Split into Syllables by Language (Thai Syllables, Kana)").unwrap();
     assert_eq!(texts(&app), [line]);
     app.press("Accept the Syllables").unwrap();
     assert_eq!(texts(&app), ["{\\k133}ฉัน{\\k134}รัก{\\k133}เธอ"]);

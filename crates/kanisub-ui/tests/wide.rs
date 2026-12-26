@@ -26,7 +26,7 @@ fn with(store: &Arc<MemoryStorage>, texts: &[&str]) -> Headless {
     let lines: String =
         texts.iter().map(|text| format!("Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{text}\n")).collect();
     app.set_clipboard(Some(lines));
-    choose(&mut app, &["Edit", "Paste lines"]);
+    choose(&mut app, &["Edit", "Paste Lines"]);
     wait(&mut app);
     app
 }
@@ -77,7 +77,7 @@ fn one_key_breaks_the_line_and_one_undo_gives_it_back() {
 fn the_dialog_says_how_many_lines_change() {
     let long = THAI.repeat(3);
     let mut app = with(&storage("en"), &["Fine", THAI, &long, THAI]);
-    choose(&mut app, &["Subtitle", "Too wide lines", "Break all too wide lines..."]);
+    choose(&mut app, &["Subtitle", "Too-Wide Lines", "Break All Too-Wide Lines…"]);
     soon(&mut app, "the count", |app| app.shows("Lines that will be broken with \\N between words: 2"));
     assert!(app.shows("Break these too"), "{:?}", app.screen().texts());
     app.press("Break").unwrap();

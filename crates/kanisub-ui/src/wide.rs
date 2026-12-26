@@ -356,5 +356,5 @@ pub fn fit_all(editor: Editor) -> impl IntoElement {
     };
     let ok_label = || t!("wide.break");
     let others = vec![cancel(editor)];
-    frame(editor, || t!("wide.title"), 460.0, contents, (ok_label, ok), others)
+    frame(editor, || t!("command.fit_all"), 460.0, contents, (ok_label, ok), others)
 }

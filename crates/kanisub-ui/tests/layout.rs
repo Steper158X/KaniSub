@@ -181,7 +181,7 @@ fn a_video_brings_its_panel_and_leaves_with_its_size() {
     app.settle();
     assert!(app.screen().layout("label:Position in the video").unwrap().is_some());
     assert!(!app.shows(AUDIO));
-    choose(&mut app, &["Video", "Video Fills the Window (Esc to leave)"]);
+    choose(&mut app, &["Video", "Fill Window with Video"]);
     app.settle();
     app.press_key("mod+shift+1").unwrap();
     app.settle();

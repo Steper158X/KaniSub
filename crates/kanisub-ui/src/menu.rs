@@ -315,6 +315,30 @@ const fn sorting(only_selected: bool) -> [Entry; 6] {
     ]
 }
 
+/// What entries are called that are no commands.
+#[cfg(test)]
+pub fn names() -> Vec<String> {
+    fn of(entries: &[Entry], names: &mut Vec<String>) {
+        for entry in entries {
+            match entry {
+                More(name, inside) => {
+                    names.push(name());
+                    of(inside, names);
+                }
+                Switch(name, _) => names.push(name()),
+                Do(_) | Line | Recents | Tracks | Others => {}
+            }
+        }
+    }
+    let mut names = vec![t!("menu.recent"), t!("menu.forget_recent"), t!("theme.system"), t!("language.system")];
+    names.extend([t!("audio.track"), t!("audio.others"), t!("audio.others_previous"), t!("audio.others_neighbours")]);
+    names.extend(Column::ALL.map(Column::name));
+    for menu in [FILE, EDIT, SUBTITLE, TIMING, AUDIO_MENU, VIDEO_MENU, PICTURE, TOOLS, HELP, LINES] {
+        of(menu, &mut names);
+    }
+    names
+}
+
 const TOOLBAR: &[Option<Command>] = &[
     Some(New),
     Some(Open),

@@ -1,5 +1,7 @@
 //! The buttons of the tools beside the picture, and what is said over it.
 
+use std::time::Duration;
+
 use kanisub_core::visual::Kind;
 use nsh_core::prelude::*;
 
@@ -8,7 +10,7 @@ use crate::{
     command::Command,
     editor::{Editor, Place},
     theme::*,
-    video::VideoCommand,
+    video::{Size, VideoCommand},
     widgets::{icon_button, pressed},
 };
 
@@ -86,9 +88,9 @@ fn own(editor: Editor, commands: &'static [VisualCommand], rows: Memo<usize>) ->
     view().flex_row().ml(px(2.0)).pl(px(2.0)).border_l_1().border_color(LINE).child(columns(editor, commands, rows))
 }
 
-/// Why the chosen tool shows nothing: the line it is for is not on the
-/// picture.
-pub fn note(editor: Editor) -> impl IntoElement {
+/// What is said over the picture: how to get back from the whole window, and
+/// why the chosen tool shows nothing, when its line is not on the picture.
+pub fn notes(editor: Editor) -> impl IntoElement {
     let visual = editor.video.visual;
     let lacks = computed(move || {
         let is_idle = visual.is_on(editor) && !editor.playing.get();
@@ -99,30 +101,35 @@ pub fn note(editor: Editor) -> impl IntoElement {
                 _ => tool.active.is_none(),
             })
     });
-    let says = move || match Command::ToStart.keys(editor) {
+    let no_line = move || match Command::ToStart.keys(editor) {
         Some(keys) => t!("visual.no_line_keys", keys = keys),
         None => t!("visual.no_line"),
     };
-    when(
-        move || lacks.get(),
-        move || {
-            view()
-                .absolute()
-                .top(px(6.0))
-                .left(px(6.0))
-                .right(px(6.0))
-                .items_center()
-                .pointer_events(PointerEvents::None)
-                .child(
-                    view()
-                        .px(px(8.0))
-                        .py(px(3.0))
-                        .rounded(px(3.0))
-                        .bg(RAISED)
-                        .border_1()
-                        .border_color(FIELD_LINE)
-                        .child(text(says).text_size(SMALL).text_color(TEXT)),
-                )
-        },
-    )
+    // The menus are gone while the video has the whole window. The way back
+    // is said when that begins, and then leaves the picture free.
+    let is_new = signal(false);
+    effect(move || {
+        let is_whole = editor.video.size.get() == Size::Whole;
+        is_new.set(is_whole);
+        if is_whole {
+            spawn(async move {
+                timer(Duration::from_secs(5)).await;
+                is_new.set(false);
+            });
+        }
+    });
+    let note = |says: Reactive<SharedString>| {
+        let says = text(says).text_size(SMALL).text_color(TEXT);
+        view().px(px(8.0)).py(px(3.0)).rounded(px(3.0)).bg(RAISED).border_1().border_color(FIELD_LINE).child(says)
+    };
+    view()
+        .absolute()
+        .top(px(6.0))
+        .left(px(6.0))
+        .right(px(6.0))
+        .items_center()
+        .gap(px(4.0))
+        .pointer_events(PointerEvents::None)
+        .child(when(move || is_new.get(), move || note((|| t!("video.leave_fill")).into_reactive())))
+        .child(when(move || lacks.get(), move || note(no_line.into_reactive())))
 }

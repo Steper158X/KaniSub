@@ -21,7 +21,7 @@ fn fill(app: &mut Headless) {
         lines.map(|(from, text)| format!("Dialogue: 0,0:00:0{from}.00,0:00:0{}.00,Default,,0,0,0,,{text}\n", from + 1));
     app.set_clipboard(Some(lines.concat()));
     app.press("Edit").unwrap();
-    app.press("Paste lines").unwrap();
+    app.press("Paste Lines").unwrap();
     wait(app);
 }
 
@@ -57,7 +57,7 @@ fn active(app: &Headless) -> String {
 fn finds_and_replaces_with_the_keyboard_and_undoes_it_at_once() {
     let mut app = app();
     keys(&mut app, &["mod+h"]);
-    assert!(app.shows("Find and replace"));
+    assert!(app.shows("Find and Replace"));
     typed(&mut app, "one");
     keys(&mut app, &["enter"]);
     soon(&mut app, "a match", |app| active(app).starts_with("Line 1 of"));
@@ -65,7 +65,7 @@ fn finds_and_replaces_with_the_keyboard_and_undoes_it_at_once() {
     soon(&mut app, "the next match", |app| active(app).starts_with("Line 3 of"));
     // Round the end, with the panel closed.
     keys(&mut app, &["escape"]);
-    assert!(!app.shows("Find and replace"));
+    assert!(!app.shows("Find and Replace"));
     keys(&mut app, &["f3"]);
     soon(&mut app, "the first again", |app| active(app).starts_with("Line 1 of"));
     // The keyboard is back in the text, and what was found is selected there.
@@ -76,7 +76,7 @@ fn finds_and_replaces_with_the_keyboard_and_undoes_it_at_once() {
 
     keys(&mut app, &["mod+h", "tab", "tab"]);
     typed(&mut app, "uno");
-    app.press("Replace all").unwrap();
+    app.press("Replace All").unwrap();
     soon(&mut app, "the replacements", |app| app.shows("Matches replaced: 2"));
     assert_eq!(grid(&app, &ALL), ["uno", "two", "uno more"]);
     keys(&mut app, &["mod+z"]);
@@ -99,10 +99,10 @@ fn chooses_lines_by_their_text() {
     let mut app = app();
     // The menus are there for the keyboard too.
     keys(&mut app, &["f10", "right", "right", "left", "enter"]);
-    assert!(app.shows("Paste over lines..."), "{:?}", app.screen().texts());
+    assert!(app.shows("Paste over Lines…"), "{:?}", app.screen().texts());
     keys(&mut app, &["escape", "escape"]);
     app.press("Edit").unwrap();
-    app.press("Select lines...").unwrap();
+    app.press("Select Lines…").unwrap();
     wait(&mut app);
     typed(&mut app, "ONE");
     app.press("Apply").unwrap();
@@ -113,7 +113,7 @@ fn chooses_lines_by_their_text() {
     app.press("OK").unwrap();
     soon(&mut app, "one less", |app| app.shows("Lines removed from the selection: 1"));
     assert!(active(&app).ends_with("selected: 1"));
-    assert!(!app.shows("Select lines"));
+    assert!(!app.shows("Select Lines"));
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn shifts_and_remembers_it() {
     app.press("Forward").unwrap();
     keys(&mut app, &["enter"]);
     assert!(app.shows("0:00:02.50"), "{:?}", app.screen().texts());
-    assert!(!app.shows("Shift times"));
+    assert!(!app.shows("Shift Times"));
     keys(&mut app, &["mod+z"]);
     assert!(app.shows("0:00:03.00") && !app.shows("0:00:02.50"));
 
@@ -147,7 +147,7 @@ fn shifts_and_remembers_it() {
     assert!(app.shows("Untitled, 0:00:01.50 forward, s+e, all"), "{:?}", app.screen().texts());
     app.press("Cancel").unwrap();
     wait(&mut app);
-    assert!(app.shows("0:00:03.00") && !app.shows("Shift times"));
+    assert!(app.shows("0:00:03.00") && !app.shows("Shift Times"));
     assert!(store.entries()["shift_history"].contains("1500"));
 }
 
@@ -156,7 +156,7 @@ fn the_post_processor_says_what_it_will_do() {
     let mut app = app();
     app.press("Timing").unwrap();
     wait(&mut app);
-    app.press("text:Timing post-processor...").unwrap();
+    app.press("text:Timing Post-Processor…").unwrap();
     soon(&mut app, "the number of lines", |app| {
         app.screen().texts().iter().any(|text| text.starts_with("Lines that will change: ") && !text.ends_with(" 0"))
     });

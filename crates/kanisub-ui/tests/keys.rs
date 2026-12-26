@@ -16,7 +16,7 @@ fn app() -> Headless {
         lines.map(|(from, to, text)| format!("Dialogue: 0,0:00:0{from}.00,0:00:0{to}.00,Default,,0,0,0,,{text}\n"));
     app.set_clipboard(Some(lines.concat()));
     app.press("Edit").unwrap();
-    app.press("Paste lines").unwrap();
+    app.press("Paste Lines").unwrap();
     wait(&mut app);
     // Wherever opening the video left the keyboard.
     app.type_text("label:Text of the line", "").unwrap();

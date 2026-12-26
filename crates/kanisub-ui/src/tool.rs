@@ -127,9 +127,8 @@ impl Panel {
             on_key_with("enter", options, move |_| enter());
         });
         let close = icon_button(|| Icon::Close, || t!("dialog.close"), || true, move || editor.close_tool());
-        // Its command has dots at the end, for what is still to be asked.
         let title = self.title;
-        let title = move || title().trim_end_matches(['.', '…']).to_owned();
+        let title = move || widgets::title(title());
         let title = text(title).flex_1().truncate().text_size(px(12.0)).font_weight(FontWeight::BOLD);
         let mut head = view()
             .flex_none()

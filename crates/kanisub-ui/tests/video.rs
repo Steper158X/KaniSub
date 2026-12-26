@@ -24,7 +24,7 @@ fn with(name: &str) -> Headless {
     unsafe { std::env::set_var("KANISUB_AUDIO", "nowhere") };
     let mut app = english();
     drop(&mut app, &sample(name));
-    soon(&mut app, "the video", |app| !app.shows(NONE) && !app.shows(&format!("Opening {name}...")));
+    soon(&mut app, "the video", |app| !app.shows(NONE) && !app.shows(&format!("Opening {name}")));
     app
 }
 
@@ -73,7 +73,7 @@ fn what_cannot_be_shown_says_why() {
         let name = file.file_name().unwrap().to_string_lossy().into_owned();
         let app = &mut english();
         drop(app, &file);
-        soon(app, "an answer", |app| !app.shows(NONE) && !app.shows(&format!("Opening {name}...")));
+        soon(app, "an answer", |app| !app.shows(NONE) && !app.shows(&format!("Opening {name}")));
         assert!(app.screen().texts().iter().any(|t| t.contains(&name)), "{name}: {:?}", app.screen().texts());
     }
 }
@@ -101,7 +101,7 @@ fn the_video_goes_to_the_chosen_line_until_told_not_to() {
         "Dialogue: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,one\nDialogue: 0,0:00:05.00,0:00:06.00,Default,,0,0,0,,two\n"
             .to_owned(),
     ));
-    choose(&mut app, &["Edit", "Paste lines"]);
+    choose(&mut app, &["Edit", "Paste Lines"]);
     soon(&mut app, "the lines", |app| app.shows("two"));
     key(&mut app, "ctrl+down");
     assert_eq!(field(&app, FRAME), "300");
@@ -114,7 +114,7 @@ fn the_video_goes_to_the_chosen_line_until_told_not_to() {
 fn the_video_can_have_the_whole_window() {
     let mut app = english();
     open_blank_video(&mut app);
-    choose(&mut app, &["Video", "Video Fills the Window (Esc to leave)"]);
+    choose(&mut app, &["Video", "Fill Window with Video"]);
     app.settle();
     assert!(!app.shows("CPS") && !app.shows("File"), "{:?}", app.screen().texts());
     key(&mut app, "escape");

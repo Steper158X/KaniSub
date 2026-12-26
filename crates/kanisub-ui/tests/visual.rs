@@ -126,7 +126,7 @@ fn a_double_press_puts_the_line_there() {
     press(&mut desk);
     assert_eq!(desk.numbers("\\pos"), [80, 40]);
     choose(&mut desk.app, &["Video", "Copy Coordinates"]);
-    choose(&mut desk.app, &["Edit", "Paste lines"]);
+    choose(&mut desk.app, &["Edit", "Paste Lines"]);
     soon(&mut desk.app, "the coordinates", |app| {
         app.screen().input_text(TEXT).unwrap().is_some_and(|text| !text.contains("one"))
     });
