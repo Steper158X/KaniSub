@@ -10,3 +10,5 @@ crates/kanisub-core/tests/data/** -text
 vendor/** -text
 # Their hash says whether libass is to be built again.
 tools/libass/** text eol=lf
+# Run by sh on Linux.
+*.sh text eol=lf

@@ -1,9 +1,10 @@
 //! How far lines reach, against the picture itself.
 #![cfg(not(target_arch = "wasm32"))]
 
+mod common;
+
 use std::sync::Arc;
 
-use kanisub_core::ass;
 use kanisub_core::attachment::Font;
 use kanisub_core::document::{Document, Line, Span};
 use kanisub_core::spelling::Speller;
@@ -15,10 +16,9 @@ const SIZE: (usize, usize) = (640, 360);
 const FONT: &str = "KaniSub Box";
 
 fn script() -> Document {
-    let mut script = ass::template();
+    let mut script = common::script();
     script.set_value("Script Info", "PlayResX", Some("640"));
     script.set_value("Script Info", "PlayResY", Some("360"));
-    script.remove(0..script.len());
     script
 }
 
@@ -111,7 +111,9 @@ fn a_font_that_is_not_here_is_not_judged() {
 fn a_line_is_broken_so_that_it_fits() {
     let mut script = script();
     let mut style = script.styles().remove(0);
-    style.size = 30.0;
+    // Letters of Noto Sans are smaller at the same size.
+    let [size, large, small] = if cfg!(windows) { [30, 44, 20] } else { [35, 51, 23] };
+    style.size = f64::from(size);
     script.set_style(0, &style);
     let mut ruler = ruler(&script, &Arc::default());
     let speller = Speller::default();
@@ -122,7 +124,10 @@ fn a_line_is_broken_so_that_it_fits() {
     let Fitted::Broken(text, 2) = fit(long) else { panic!("{:?}", fit(long)) };
     assert_eq!(text.replace("\\N", ""), long);
     // Tags change how wide a part is, not what is kept.
-    let long = "{\\fs44\\k20}เมื่อวานนี้ฉันไปซื้อขนม{\\fs20\\c&HFF&}ที่ตลาดกับเพื่อน{\\r}แล้วเจอร้านขายของเล่นที่เคยไปตอนเด็กๆ";
+    let long = format!(
+        "{{\\fs{large}\\k20}}เมื่อวานนี้ฉันไปซื้อขนม{{\\fs{small}\\c&HFF&}}ที่ตลาดกับเพื่อน{{\\r}}แล้วเจอร้านขายของเล่นที่เคยไปตอนเด็กๆ"
+    );
+    let long = long.as_str();
     let Fitted::Broken(text, 2) = fit(long) else { panic!("{:?}", fit(long)) };
     assert_eq!(text.replace("\\N", ""), long);
     let Fitted::Broken(_, rows) = fit(&long.repeat(3)) else { panic!() };

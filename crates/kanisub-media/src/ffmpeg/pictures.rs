@@ -425,7 +425,8 @@ unsafe impl Send for Pictures {}
 impl Pictures {
     /// Opens a file and decodes its first picture.
     pub fn open(ffmpeg: &'static Ffmpeg, path: &Path, hardware: bool) -> Result<(Self, Still, Info), Error> {
-        if hardware {
+        // Through Direct3D, so on Windows alone.
+        if hardware && cfg!(windows) {
             match Self::start(ffmpeg, path, true) {
                 Ok((pictures, first, info)) if pictures.hardware => return Ok((pictures, first, info)),
                 Ok(_) => {}

@@ -170,7 +170,7 @@ pub fn components() -> Components {
         LISTENER,
         Rc::new(|_: ComponentContext| {
             // Components are made on the window's thread, this one with it.
-            crate::keys::listen();
+            super::keys::listen();
             Box::new(Probe(0))
         }),
     );

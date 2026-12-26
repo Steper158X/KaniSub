@@ -16,6 +16,11 @@ cpal.workspace = true
 libloading.workspace = true
 symphonia.workspace = true
 
+# Most desktops play through PipeWire or PulseAudio, and both speak the
+# latter's language. Without either it is ALSA.
+[target.'cfg(target_os = "linux")'.dependencies]
+cpal = { workspace = true, features = ["pulseaudio"] }
+
 [dev-dependencies]
 env_logger.workspace = true
 

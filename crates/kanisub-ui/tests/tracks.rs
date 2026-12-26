@@ -98,7 +98,8 @@ fn a_track_of_the_open_video_belongs_with_it() {
     choose(&mut app, &["File", "Subtitles from an MKV Video…"]);
     see(&mut app, "Subtitles in ep 1.mkv:");
     app.press("Open").unwrap();
-    soon(&mut app, "the track", |app| app.screen().texts().iter().any(|t| t.starts_with("Opened ep 1")));
+    // By its line: "Opened ep 1" may give way at once to what is said of fonts.
+    see(&mut app, "Hello, world, again");
     let saved = folder.0.join("ep 1.ass");
     app.on_save_dialog(Some(saved.clone())).unwrap();
     app.press_key("mod+s").unwrap();

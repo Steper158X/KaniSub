@@ -2,7 +2,7 @@
 
 - **ที่อยู่**: `%APPDATA%\app.kanisub.editor` มีการตั้งค่าและปุ่มลัด (`storage.json`, `storage.log`), `recovery`, `video-index` และ `audio-cache` ตั้ง `KANISUB_DATA` เพื่อใช้โฟลเดอร์อื่นตอนทดสอบ
 - **ชื่อมาจาก `Root::app_id`** ไม่ใช่ `AppOptions::app_id` ซึ่ง nsh ใช้กับ taskbar เท่านั้น ถ้าไม่ตั้งที่ `Root` nsh ใช้ชื่อ `default` ร่วมกับทุกโปรแกรมที่ไม่ได้ตั้ง รุ่น c67482e เป็นแบบนั้น และการทดสอบไม่เห็นเพราะตั้ง `KANISUB_DATA` ทุกครั้ง
-- **คัดลอกของเดิมจาก `%APPDATA%\default`** (`crates/kanisub/src/before.rs`) ก่อนเปิดโปรแกรม เฉพาะเมื่อไม่ได้ตั้ง `KANISUB_DATA`:
+- **คัดลอกของเดิมจาก `%APPDATA%\default`** (`crates/kanisub/src/windows/before.rs`) ก่อนเปิดโปรแกรม เฉพาะเมื่อไม่ได้ตั้ง `KANISUB_DATA`:
   - เฉพาะไฟล์ที่ชื่อเป็นของ KaniSub; `storage` ต้องมี `settings_version` ซึ่ง KaniSub เขียนตั้งแต่เปิดครั้งแรก เพราะโปรแกรมอื่นใช้ชื่อไฟล์เดียวกัน
   - ไม่เขียนทับไฟล์ที่มีอยู่แล้ว และไม่แก้หรือลบอะไรใน `default`
   - `carried-over.txt` จดชื่อที่คัดลอกแล้ว ของที่ลบไปแล้วจึงไม่กลับมา และงานที่รุ่นเก่าทำเพิ่มทีหลังยังตามมาได้

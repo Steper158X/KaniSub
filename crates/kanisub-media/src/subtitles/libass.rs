@@ -99,7 +99,7 @@ functions! {
 struct Loaded {
     call: Functions,
     /// Keeps the functions where they are.
-    _libraries: [Library; 2],
+    _libraries: (Option<Library>, Library),
 }
 
 fn get() -> Result<&'static Loaded, &'static Missing> {
@@ -114,8 +114,9 @@ pub fn folder() -> PathBuf {
 
 fn load(folder: &Path) -> Result<Loaded, Missing> {
     let folder = std::path::absolute(folder).map_err(|_| Missing::Files(folder.to_owned()))?;
-    // FriBidi stays a library of its own, as its licence wants it.
-    let fribidi = open(&folder, "fribidi", 0)?;
+    // FriBidi stays a library of its own, as its licence wants it. On Linux it
+    // is the system's, which the text of the window has loaded already.
+    let fribidi = if cfg!(target_os = "linux") { None } else { Some(open(&folder, "fribidi", 0)?) };
     let libass = open(&folder, "ass", VERSION)?;
     // SAFETY: the name carries the version, and it is kept below.
     let call = unsafe { Functions::of(&libass) }.map_err(|e| Missing::Broken(folder, e.to_string()))?;
@@ -124,7 +125,7 @@ fn load(folder: &Path) -> Result<Loaded, Missing> {
     if found < OLDEST {
         return Err(Missing::Version { library: "libass", wanted: OLDEST as u32, found: found as u32 });
     }
-    Ok(Loaded { call, _libraries: [fribidi, libass] })
+    Ok(Loaded { call, _libraries: (fribidi, libass) })
 }
 
 /// What libass has said about fonts.
@@ -134,6 +135,12 @@ struct Said {
     looking: bool,
     /// Whether the default took the place of the font asked for last.
     defaulted: bool,
+    /// What was asked for.
+    asked: String,
+    /// Whether a font was taken for that before the default was, so for its
+    /// name: libass first takes one for no letter, then others for those it
+    /// lacks.
+    named: bool,
     /// The one that was taken.
     chosen: Option<String>,
     characters: BTreeSet<char>,
@@ -149,6 +156,8 @@ impl Said {
             let character = u32::from_str_radix(digits, 16).ok().and_then(char::from_u32);
             self.characters.extend(character.filter(|_| !self.looking));
         } else if message.starts_with('(') {
+            let is_asked = message[1..].strip_prefix(&*self.asked).is_some_and(|rest| rest.starts_with(", "));
+            self.named |= !self.defaulted && is_asked;
             // (what was asked for, weight, slant) -> file, face, name
             self.chosen = message.split_once(") -> ").map(|(_, chosen)| chosen.to_owned());
         }
@@ -253,7 +262,12 @@ impl Libass {
         );
         {
             let mut said = self.said();
-            (said.looking, said.defaulted, said.chosen) = (true, false, None);
+            *said = Said {
+                looking: true,
+                asked: family.to_owned(),
+                characters: std::mem::take(&mut said.characters),
+                ..Said::default()
+            };
         }
         // SAFETY: libass takes a copy of the text; the images are not looked
         // at.
@@ -424,6 +438,7 @@ impl SubtitleRenderer for Libass {
         }
         let Some(mut finder) = self.finder.take() else { return true };
         let found = !self.look(finder.renderer, family, 'a').0
+            || self.said().named
             // It may be there with none of these letters, as one of symbols.
             || ['\u{f061}', 'ก', '一', 'あ', '가', 'ا'].into_iter().any(|character| {
                 let ordinary = finder.ordinary.entry(character).or_insert_with(|| {
@@ -602,13 +617,18 @@ mod tests {
 
     #[test]
     fn messages_about_fonts() {
-        let mut said = Said::default();
+        let mut said = Said { asked: "Such".into(), ..Said::default() };
         said.hear("fontselect: (Such, 400, 0) -> C:\\such.ttf, 0, Such-Regular");
         assert!(!said.defaulted && said.chosen.as_deref() == Some("C:\\such.ttf, 0, Such-Regular"));
         said.hear("fontselect: Using default font family: (No, such (font), 400, 0) -> C:\\x.ttf, 0, ArialMT");
         said.hear("fontselect: failed to find any fallback with glyph 0xE01 for font: (Tahoma, 400, 0)");
         said.hear("something else");
-        assert!(said.defaulted);
+        assert!(said.defaulted && said.named);
         assert_eq!(said.characters.into_iter().collect::<Vec<_>>(), ['ก']);
+        let mut said = Said { asked: "No".into(), ..Said::default() };
+        said.hear("fontselect: (Style, 400, 0) -> C:\\s.ttf, 0, Style");
+        said.hear("fontselect: Using default font family: (No, 400, 0) -> C:\\x.ttf, 0, ArialMT");
+        said.hear("fontselect: (No, 400, 0) -> C:\\x.ttf, 0, ArialMT");
+        assert!(said.defaulted && !said.named);
     }
 }

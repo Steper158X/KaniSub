@@ -427,7 +427,7 @@ impl Feeder {
         let is_silent = self.output == Output::Silent;
         let device = cpal::default_host().default_output_device().ok_or("no output device")?;
         // Shared devices take any rate and number of channels and convert.
-        let config = cpal::StreamConfig { channels: 2, sample_rate: rate, buffer_size: cpal::BufferSize::Default };
+        let config = cpal::StreamConfig { channels: 2, sample_rate: rate, buffer_size: queue(rate) };
         let lost = line.clone();
         let stream = device.build_output_stream(
             config,
@@ -452,6 +452,12 @@ impl Feeder {
         );
         Ok(Device::Cpal(stream.map_err(|e| e.to_string())?))
     }
+}
+
+/// How much the device is given ahead. A sound server on Linux would take two
+/// seconds by itself and go on playing them after a stop.
+fn queue(rate: u32) -> cpal::BufferSize {
+    if cfg!(target_os = "linux") { cpal::BufferSize::Fixed(rate / 40) } else { cpal::BufferSize::Default }
 }
 
 /// Takes samples as a device does, ten milliseconds at a time.

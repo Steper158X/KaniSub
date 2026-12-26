@@ -6,7 +6,6 @@ mod common;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use kanisub_core::ass;
 use kanisub_core::document::{Line, Span};
 use kanisub_core::timecodes::{Framerate, Rounding};
 use kanisub_media::Missing;
@@ -180,8 +179,7 @@ fn a_blank_video_has_the_times_of_its_rate() {
 #[test]
 fn subtitles_go_by_other_times_when_told() {
     let open = open("variable.mkv", false);
-    let mut script = ass::template();
-    script.remove(0..script.len());
+    let mut script = common::script();
     script.insert(0, [(Span { start: 5000, end: 6000 }, Line { text: "late".into(), ..Line::default() })]);
     open.video.set_script(script);
     let index = open.whole();
@@ -200,8 +198,7 @@ fn subtitles_go_by_other_times_when_told() {
 #[test]
 fn subtitles_come_with_their_picture_and_an_edit_with_the_same() {
     let open = open("h264.mp4", false);
-    let mut script = ass::template();
-    script.remove(0..script.len());
+    let mut script = common::script();
     let text = "{\\fnThere is no such font}ภาพนี้".into();
     script.insert(0, [(Span { start: 200, end: 5000 }, Line { style: "Default".into(), text, ..Line::default() })]);
     open.video.set_script(script.clone());

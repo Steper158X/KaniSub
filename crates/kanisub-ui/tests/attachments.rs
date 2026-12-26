@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use common::*;
 use nsh_testing::Headless;
 
+/// A file in the way of `box.ttf`: on Windows also with other letters.
+const THERE: &str = if cfg!(windows) { "BOX.ttf" } else { "box.ttf" };
 const BOX: &[u8] = include_bytes!("../../kanisub-media/tests/data/box.ttf");
 
 fn see(app: &mut Headless, text: &str) {
@@ -66,9 +68,9 @@ fn fonts_of_the_video_are_used_and_none_is_missed() {
     app.settle();
     let script = include_str!("../../kanisub-core/tests/data/ffmpeg.srt");
     app.on_open_dialog(vec![folder.file("other.srt", script)]).unwrap();
-    app.press_key("mod+o").unwrap();
     // "Opened other.srt" may give way at once to what is said of its fonts.
     assert!(!app.shows("Line 1 of 12, selected: 1"));
+    app.press_key("mod+o").unwrap();
     see(&mut app, "Line 1 of 12, selected: 1");
     choose(&mut app, &["Video", "Video Details"]);
     assert!(!app.shows("2, used for this file only"));
@@ -80,7 +82,7 @@ fn fonts_of_a_video_go_into_one_folder() {
     let film = video(&folder);
     let out = folder.0.join("out").join("fonts");
     std::fs::create_dir_all(&out).unwrap();
-    std::fs::write(out.join("BOX.ttf"), "mine").unwrap();
+    std::fs::write(out.join(THERE), "mine").unwrap();
     let mut app = english();
     drop_file(&mut app, &film);
     sees(&mut app, "Fonts from film.mkv");
@@ -90,9 +92,8 @@ fn fonts_of_a_video_go_into_one_folder() {
     see(&mut app, "box.ttf");
     app.press_key("Escape").unwrap();
     app.settle();
-    assert_eq!(files(&out), [("BOX.ttf".to_owned(), 4)]);
-    let all =
-        [(".._.._box.ttf".to_owned(), BOX.len() as u64), ("BOX.ttf".to_owned(), 4), ("broken.ttf".to_owned(), 16)];
+    assert_eq!(files(&out), [(THERE.to_owned(), 4)]);
+    let all = [(".._.._box.ttf".to_owned(), BOX.len() as u64), (THERE.to_owned(), 4), ("broken.ttf".to_owned(), 16)];
     choose(&mut app, &["Video", "Save Fonts from the Video…"]);
     see(&mut app, "Files Are There Already");
     app.press_key("Enter").unwrap();

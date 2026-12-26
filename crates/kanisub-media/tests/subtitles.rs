@@ -17,10 +17,9 @@ fn stage() -> Stage {
 }
 
 fn script(lines: &[(i32, i32, &str)]) -> Document {
-    let mut script = ass::template();
+    let mut script = common::script();
     script.set_value("Script Info", "PlayResX", Some("640"));
     script.set_value("Script Info", "PlayResY", Some("360"));
-    script.remove(0..script.len());
     let line = |&(start, end, text): &(i32, i32, &str)| {
         (Span { start, end }, Line { style: "Default".into(), text: text.into(), ..Line::default() })
     };
@@ -103,8 +102,10 @@ fn an_edit_shows_and_one_elsewhere_does_not_draw() {
 
 #[test]
 fn missing_fonts_of_the_whole_script() {
+    let [first, second, others @ ..] = common::INSTALLED else { unreachable!() };
+    let here = format!("{{\\fn{second}}}here{{\\fn{}}}ก{{\\fn{}}}", first.to_lowercase(), others.join("}a{\\fn"));
     let mut script = script(&[
-        (0, 1000, "{\\fnArial}here{\\fnWingdings}a{\\fntahoma}b{\\fnLeelawadee UI}ก{\\fnMS Gothic}"),
+        (0, 1000, here.as_str()),
         (9000, 9500, "{\\fnNo Such Font, 1}there"),
         (9000, 9500, "{\\fnno such font, 1\\b1}again"),
     ]);

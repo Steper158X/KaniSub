@@ -7,7 +7,7 @@
 use std::{
     collections::HashSet,
     fmt::{self, Write as _},
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 
 use crate::{
@@ -59,10 +59,19 @@ pub struct Loaded {
     pub warnings: Vec<Warning>,
 }
 
+static FONT: OnceLock<String> = OnceLock::new();
+
+/// The font of new scripts, where it is not to be Tahoma. Only the first call
+/// counts.
+pub fn write_in(font: String) {
+    let _ = FONT.set(font);
+}
+
 /// A new script: 1080p, one style and no lines.
 pub fn template() -> Document {
     let mut document = Document::default();
-    let style = Style { font: "Tahoma".into(), size: 72.0, outline: 3.0, margins: [20, 20, 40], ..Style::default() };
+    let font = FONT.get().map_or("Tahoma", String::as_str).into();
+    let style = Style { font, size: 72.0, outline: 3.0, margins: [20, 20, 40], ..Style::default() };
     document.set_style(0, &style);
     let info = [
         ("ScriptType", "v4.00+"),

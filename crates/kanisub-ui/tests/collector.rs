@@ -137,7 +137,8 @@ fn copies_of_them() {
     collector(&mut app, "Fonts used: 4. Not found: 2. Lacking characters: 1");
     assert!(app.shows("Whether a font may be passed on is decided by its own license."));
     std::fs::create_dir(&out).unwrap();
-    std::fs::write(out.join("ARIAL.TTF"), "mine").unwrap();
+    // On Windows one is in the way with other letters too.
+    std::fs::write(out.join(if cfg!(windows) { "ARIAL.TTF" } else { "arial.ttf" }), "mine").unwrap();
     action(&mut app, "Copy fonts to folder");
     // It asks where to when it does not know.
     app.on_open_dialog(vec![out.clone()]).unwrap();

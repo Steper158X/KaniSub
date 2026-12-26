@@ -31,7 +31,7 @@ mod here {
 
     /// Where waveforms wait for the next time.
     pub fn cache() -> Option<Cache> {
-        Some(Cache::new(nsh_core::prelude::data_dir()?.join("audio-cache")))
+        Some(Cache::new(crate::platform::caches()?.join("audio-cache")))
     }
 }
 
