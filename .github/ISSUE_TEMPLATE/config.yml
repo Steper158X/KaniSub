@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem / ช่องโหว่
+    url: https://github.com/Steper158X/KaniSub/security/advisories/new
+    about: Report it in private / แจ้งแบบไม่เปิดเผย

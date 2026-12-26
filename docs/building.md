@@ -1,0 +1,117 @@
+# Building KaniSub
+
+How to build, check, measure and pack it. Only what is needed to try it is in the [README](../README.md#build-it-on-windows).
+
+## Run
+
+Needs Windows 10 or 11, [rustup](https://rustup.rs) and the Visual Studio C++ build tools with a Windows SDK. The right Rust version
+installs itself. What Linux needs is [below](#linux). From the folder of the repository:
+
+```
+cargo run --release
+```
+
+The first build takes a few minutes. A script and a video or a sound can be given on the command line: `cargo run --release -- subtitles.ass episode.mkv`.
+
+Theme and language are in the View menu.
+
+Videos, their sound, AAC, Opus and AC-3 need FFmpeg, which is not in the repository. This puts an LGPL build of it in `.tools`:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\ffmpeg\fetch.ps1
+```
+
+Subtitles are drawn by libass. This builds it there from its source, which needs Visual Studio's C++ tools, ninja and Python and takes a few
+minutes:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\libass\fetch.ps1
+```
+
+`cargo run` finds both. A program started otherwise finds them when `KANISUB_FFMPEG` and `KANISUB_LIBASS` name the folders `.tools\ffmpeg\bin` and
+`.tools\libass\bin`; an installed one looks in `ffmpeg` and `libass` beside itself. Without them KaniSub starts and says what is missing.
+
+## A folder to open with a double click
+
+```
+powershell -ExecutionPolicy Bypass -File tools\win\portable.ps1
+```
+
+Builds what is checked out and fills `dist\KaniSub` with the program, FFmpeg, libass and the licences. The folder works anywhere, on a Windows without
+Rust or the Visual C++ runtime. Run it again after changes, with KaniSub closed.
+
+## The packages
+
+```
+powershell -ExecutionPolicy Bypass -File tools\win\release.ps1
+```
+
+Makes the zip and the installer of what is committed, with their SHA-256 sums, in `dist\release`. Needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
+It publishes nothing. [windows-warning.md](windows-warning.md) is what people are told about the warning of Windows.
+
+## Linux
+
+Needs GTK 4.14 or later, as Ubuntu 24.04 and Fedora 40 have it, [rustup](https://rustup.rs) and, on Ubuntu:
+
+```
+sudo apt install build-essential pkg-config libgtk-4-dev libasound2-dev meson ninja-build nasm
+tools/ffmpeg/fetch.sh
+tools/libass/fetch.sh
+cargo run --release
+```
+
+`tools/check.sh` is the check there. Its tests want the Noto, DejaVu and Liberation fonts, and an X server, which can be an invisible one:
+`xvfb-run -a tools/check.sh`. `python3 tools/linux/shots.py` takes the pictures of the dialogs in one of its own.
+
+`tools/linux/release.sh` makes the deb, the rpm and the AppImage of what is committed, with their SHA-256 sums, in `dist/release`. Run it on Ubuntu 24.04,
+the oldest system they are for, with `sudo apt install dpkg-dev rpm squashfs-tools appstream desktop-file-utils`. It publishes nothing.
+`tools/linux/try_package.py` installs one on a clean system, uses it and removes it. [linux-install.md](linux-install.md) is what people are told about installing them.
+
+## The sources of the LGPL parts
+
+```
+python tools/lgpl_sources.py
+```
+
+Puts the exact source of every part of the packages that is under the LGPL, with the scripts that built it, into
+`KaniSub-<version>-lgpl-sources.tar` in `dist/release`, checked against the commits and sums it was built from. It goes beside the packages of
+each release ([why](licensing.md#เงื่อนไข-lgpl)). It publishes nothing.
+
+## The web page
+
+```
+python tools/web.py
+```
+
+Builds it in `.nsh/page/KaniSub`, with nsh 0.11.0 on the path or given with `--nsh`. It edits subtitles; video and sound do not open there yet.
+
+## Check
+
+```
+powershell -ExecutionPolicy Bypass -File tools\check.ps1
+```
+
+Gets FFmpeg and libass if they are not there, then runs formatting, lints, tests, the licence rules (needs `cargo install cargo-deny --locked`) and builds the core and
+the sound for the web.
+
+## Measure
+
+`python tools/measure.py --rows 100000 --bench page,type` measures the release build with large scripts; [nsh-findings.md](nsh-findings.md) has the
+results and what they mean. With `--audio FILE` or `--video FILE` it opens that too, its sound played nowhere; `KANISUB_AUDIO=nowhere` does the same for any run.
+
+## Icon
+
+`crates/kanisub-ui/assets/logo/kanisub.svg` is the drawing, and `kanisub-small.svg` beside it the one up to 24 pixels. After a change to either,
+`cargo run -p kanisub-ui --example icons` makes all sizes again.
+
+## Layout
+
+| Path | |
+|---|---|
+| `crates/kanisub-core` | Scripts, editing, undo, search, times, waveform peaks. No interface, no operating system. |
+| `crates/kanisub-media` | Sound: decoding with Symphonia and FFmpeg, peaks, spectrum, playing. Video: exact pictures by number or time, with the subtitles libass draws. No interface. |
+| `crates/kanisub-ui` | The interface. `src/platform` holds everything that differs between machines. |
+| `crates/kanisub` | The program, on nsh's own backends: Direct2D in `src/windows`, GTK 4 in `src/linux`. |
+| `crates/kanisub-gpui` | The same interface on nsh's GPUI backend, for comparison. |
+| `tools` | Checks and measurements. |
+| `docs` | Studies, decisions and plans, mostly in Thai. |

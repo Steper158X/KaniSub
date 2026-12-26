@@ -34,6 +34,7 @@ DLLS = """FFmpeg 9.1 (folder "ffmpeg"), LGPL version 3 or later
   This software is based in part on the work of the Independent JPEG Group.
 FriBidi 1.0.17 (libass/fribidi-0.dll), LGPL version 2.1 or later
   Not changed. Source: https://github.com/fribidi/fribidi/releases/download/v1.0.17/fribidi-1.0.17.tar.xz
+  It is also in the archive of sources that licences/ffmpeg/source.txt names.
   Licence: licences/libass/fribidi.txt. You may replace this DLL with your own build.
 libass 0.17.5 (libass/ass-9.dll), ISC: licences/libass/libass.txt
 HarfBuzz 14.5.1, in ass-9.dll, Old MIT: licences/libass/harfbuzz.txt

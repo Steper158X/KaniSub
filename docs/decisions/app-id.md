@@ -1,6 +1,6 @@
 # รหัสของโปรแกรม
 
-- **เลือก**: `io.github.steper158x.KaniSub` เจ้าของเลือกเมื่อ 2026-12-26 สะกดตามนี้ทุกตัว รวมตัวพิมพ์ใหญ่ ชื่อที่ผู้ใช้เห็นยังเป็น KaniSub
+- **เลือก**: `io.github.steper158x.KaniSub` เลือกเมื่อ 2026-12-26 โดยเจ้าของโครงการ สะกดตามนี้ทุกตัว รวมตัวพิมพ์ใหญ่ ชื่อที่ผู้ใช้เห็นยังเป็น KaniSub
 - **เหตุผล**: พิสูจน์ได้ว่าเป็นของเราผ่านบัญชี GitHub เช่นที่ Flathub ส่วน `app.kanisub.editor` เดิมต้องมีโดเมน `kanisub.app` ซึ่งไม่ใช่ของเรา
 - **ใช้ทำอะไร**: ชื่อโฟลเดอร์ข้อมูล ([ที่เก็บข้อมูล](data-folder.md)) การรวมหน้าต่างบน taskbar ของ Windows ชื่อไฟล์ desktop, metainfo และไอคอนบน Linux ([แพ็กเกจ](linux-packages.md)) และรหัสของหน้าเว็บ
 - **เขียนไว้ที่ไหน**: `APP_ID` ใน `crates/kanisub-ui/src/lib.rs` ที่อื่นที่อ่านจาก Rust ไม่ได้คือ `nsh.json`, `setup.iss`, `thai.isl` และไฟล์ใน `tools/linux` ซึ่ง test `the_id_is_the_same_wherever_it_is_written` เทียบให้ คู่มือในโฟลเดอร์ได้จาก `nsh.json` ตอนทำแพ็กเกจ

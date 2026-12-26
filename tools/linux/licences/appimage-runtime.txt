@@ -2,6 +2,8 @@ The first part of the AppImage opens the rest of it: the AppImage runtime,
 release 20251108, as its authors built it. It has these libraries in it. Its
 source, with the scripts that build it, also with another libfuse, is at
 https://github.com/AppImage/type2-runtime/archive/refs/tags/20251108.tar.gz
+and, with the source of libfuse, in KaniSub-<version>-lgpl-sources.tar beside
+the packages at https://github.com/Steper158X/KaniSub/releases
 
 ================================================================================
 The runtime, MIT

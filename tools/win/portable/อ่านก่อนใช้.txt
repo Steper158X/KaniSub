@@ -78,4 +78,5 @@ KaniSub {version} ({commit})
 KaniSub ใช้สัญญาอนุญาต Apache-2.0 (licences\KaniSub.txt)
 สัญญาของส่วนประกอบอื่นอยู่ในโฟลเดอร์ licences เริ่มที่ THIRD-PARTY-NOTICES.txt
 FFmpeg และ FriBidi ใช้ LGPL เปลี่ยน DLL ของสองตัวนี้เป็นตัวที่คุณ build เองได้
-ที่อยู่ของ source รุ่นที่ใช้จริงอยู่ใน licences\ffmpeg\source.txt และ licences\libass\LIST.txt
+source ของรุ่นที่ใช้จริงอยู่ในไฟล์ KaniSub-{version}-lgpl-sources.tar ที่หน้าดาวน์โหลดของรุ่นนี้
+https://github.com/Steper158X/KaniSub/releases

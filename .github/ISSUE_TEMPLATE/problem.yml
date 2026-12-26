@@ -1,0 +1,38 @@
+name: Something is wrong / แจ้งปัญหา
+description: A fault in KaniSub, in English or Thai / ปัญหาใน KaniSub เขียนไทยหรืออังกฤษก็ได้
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version of KaniSub / รุ่น
+      description: Help > About KaniSub / ช่วยเหลือ > เกี่ยวกับ KaniSub
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system / ระบบที่ใช้
+      placeholder: Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did / ทำอะไร
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what you expected / เกิดอะไรขึ้น และคิดว่าจะได้อะไร
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Files / ไฟล์
+      description: A small subtitle file or a picture, if it is yours to share. No films or fonts. / ไฟล์ซับเล็ก ๆ หรือภาพหน้าจอที่คุณแบ่งได้ ไม่ต้องแนบหนังหรือฟอนต์

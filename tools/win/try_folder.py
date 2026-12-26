@@ -136,7 +136,7 @@ def tools():
 
 
 def first():
-    """As the owner sees it: no settings, no file."""
+    """As somebody new sees it: no settings, no file."""
     with started("first", first=True) as app:
         app.shot(LOOK.format("first"), .5)
 
