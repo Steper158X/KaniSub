@@ -52,8 +52,9 @@ use nsh_core::{i18n::Translations, prelude::*};
 
 pub use app::{App, app};
 
-/// The id the app keeps its data under, `nsh.json`'s.
-pub const APP_ID: &str = "app.kanisub.editor";
+/// The id the app keeps its data under, `nsh.json`'s. Written exactly so:
+/// docs/decisions/app-id.md.
+pub const APP_ID: &str = "io.github.steper158x.KaniSub";
 pub const NAME: &str = "KaniSub";
 
 /// What `nsh` reads of this crate when it builds the web target.
@@ -136,6 +137,21 @@ mod tests {
         assert!(unused.is_empty(), "nothing shows {unused:?}");
         let lost: Vec<_> = asked.iter().filter(|key| !known.contains_key(*key)).collect();
         assert!(lost.is_empty(), "no language has {lost:?}");
+    }
+
+    /// Neither `nsh` nor the installer reads the sources.
+    #[test]
+    fn the_id_is_the_same_wherever_it_is_written() {
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let written = [
+            ("nsh.json", format!("\"id\": \"{APP_ID}\"")),
+            ("../../tools/win/setup.iss", format!("#define AppUserModel \"{APP_ID}\"\n")),
+            ("../../tools/win/thai.isl", format!("%APPDATA%\\{APP_ID}%n")),
+        ];
+        for (file, line) in written {
+            let text = fs::read_to_string(here.join(file)).unwrap().replace("\r\n", "\n");
+            assert!(text.contains(&line), "{file} has another id");
+        }
     }
 
     /// The same key twice in a file: the later one wins without a word.

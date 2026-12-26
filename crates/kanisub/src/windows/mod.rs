@@ -20,6 +20,6 @@ pub const FINDER: Finder = Finder { names: fonts::installed, look_up: font_files
 pub fn prepare(data: Option<&Path>) {
     let all = std::env::var_os("APPDATA").filter(|path| !path.is_empty());
     if let (None, Some(all)) = (data, all) {
-        before::carry_over(&Path::new(&all).join("default"), &Path::new(&all).join(kanisub_ui::APP_ID));
+        before::carry_over(&Path::new(&all).join(before::APP_ID), &Path::new(&all).join(kanisub_ui::APP_ID));
     }
 }

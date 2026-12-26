@@ -45,7 +45,7 @@ Theme and language are in the View menu, all settings and hotkeys under Alt+O.
 
 Where settings are kept
 
-%APPDATA%\app.kanisub.editor
+%APPDATA%\{id}
 Type that in the address bar of File Explorer to open it. It has your settings, recovery
 copies of work not yet saved, and data that opens a video faster the next time.
 
@@ -56,7 +56,7 @@ To remove it
    With the installer: Windows Settings > Apps > Installed apps.
    With the zip: delete this folder.
 2. If you do not want your settings and recovery copies any more, delete
-   %APPDATA%\app.kanisub.editor too.
+   %APPDATA%\{id} too.
 Your subtitles and videos are not deleted.
 
 

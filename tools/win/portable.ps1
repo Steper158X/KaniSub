@@ -126,8 +126,9 @@ if ($program -match 'VCRUNTIME140|MSVCP140') { throw 'KaniSub.exe wants the Visu
 $commit = "$(& git -C $root rev-parse --short HEAD)"
 if (& git -C $root status --porcelain) { $commit += '+' }
 $version = [regex]::Match([IO.File]::ReadAllText("$root\Cargo.toml"), '(?m)^version = "(.+)"').Groups[1].Value
+$id = ([IO.File]::ReadAllText("$root\crates\kanisub-ui\nsh.json") | ConvertFrom-Json).id
 foreach ($text in Get-ChildItem "$PSScriptRoot\portable" -Filter *.txt) {
-    $words = [IO.File]::ReadAllText($text.FullName).Replace('{version}', $version).Replace('{commit}', $commit)
+    $words = [IO.File]::ReadAllText($text.FullName).Replace('{version}', $version).Replace('{commit}', $commit).Replace('{id}', $id)
     [IO.File]::WriteAllText("$stage\$($text.Name)", ($words -replace "`r?`n", "`r`n"), (New-Object Text.UTF8Encoding $true))
 }
 $files = Get-ChildItem $stage -Recurse -File | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)  $($_.FullName.Substring($stage.Length + 1))" }

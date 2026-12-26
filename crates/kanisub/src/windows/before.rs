@@ -1,6 +1,6 @@
-//! What the first folder of KaniSub to try (c67482e) left in the folder nsh
-//! has for programs without an id. The program copies it to its own folder:
-//! docs/decisions/data-folder.md.
+//! What KaniSub kept under the id it had before 0.1.0 was given out. Only its
+//! owner tried it then; the program copies that to the folder of its id now.
+//! docs/decisions/data-folder.md says when this can go.
 
 use std::{
     collections::BTreeSet,
@@ -11,13 +11,15 @@ use std::{
 
 use kanisub_core::{original, recovery};
 
+/// The id until 2026-12-26.
+pub const APP_ID: &str = "app.kanisub.editor";
 /// The names of all that was copied, so that nothing comes back once it was
 /// deleted here.
 const LIST: &str = "carried-over.txt";
 /// Caches only save time, and these are to cost none.
 const MOST_CACHED: u64 = 64 * 1024 * 1024;
 
-/// Copies what is KaniSub's in `from` and never was copied to `to`. What is
+/// Copies what is of use in `from` and never was copied to `to`. What is
 /// there already stays, and `from` stays as it is.
 pub fn carry_over(from: &Path, to: &Path) {
     if !from.is_dir() {
@@ -43,7 +45,7 @@ pub fn carry_over(from: &Path, to: &Path) {
         }
     };
 
-    if !["storage.json", "storage.log"].iter().any(|file| to.join(file).exists()) && are_ours(from) {
+    if !["storage.json", "storage.log"].iter().any(|file| to.join(file).exists()) {
         // The log first: a KaniSub that is open there may write all of it to
         // the other file, and then remove it.
         carry("", "storage.log");
@@ -110,15 +112,6 @@ fn files(folder: &Path) -> Vec<(String, u64)> {
     found.into_iter().map(|(_, name, size)| (name, size)).collect()
 }
 
-/// Any program made with nsh without an id keeps its values there. KaniSub
-/// writes this one at its first start.
-fn are_ours(folder: &Path) -> bool {
-    ["storage.json", "storage.log"]
-        .iter()
-        .filter_map(|file| fs::read(folder.join(file)).ok())
-        .any(|bytes| String::from_utf8_lossy(&bytes).contains(r#""settings_version""#))
-}
-
 fn is_copy(file: &str) -> bool {
     let copy = file.strip_suffix(original::EXTENSION).and_then(|file| file.strip_suffix('.')).unwrap_or(file);
     !recovery::list([copy]).is_empty()
@@ -156,7 +149,7 @@ mod tests {
         fn new(name: &str) -> Self {
             let all = std::env::temp_dir().join(format!("kanisub-test-before-{name}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&all);
-            let (from, to) = (all.join("default"), all.join("own"));
+            let (from, to) = (all.join(APP_ID), all.join("own"));
             for folder in ["recovery", "video-index", "audio-cache", "of-another"] {
                 fs::create_dir_all(from.join(folder)).unwrap();
             }
@@ -198,7 +191,7 @@ mod tests {
     }
 
     #[test]
-    fn only_what_is_ours_is_carried_and_nothing_changes_there() {
+    fn what_is_of_use_is_carried_and_nothing_changes_there() {
         let folders = Folders::new("ours");
         let (copy, original) = (format!("recovery/{COPY}"), format!("recovery/{COPY}.kanisub"));
         let peaks = format!("audio-cache/{PEAKS}");
@@ -211,11 +204,13 @@ mod tests {
             ("recovery/12-34.lock", ""),
             (&peaks, "wave"),
             ("video-index/459efe54a2b153a0.pictures", "index"),
-            ("notes.txt", "of another"),
-            ("recovery/letter.ass", "of another"),
-            ("recovery/work.session", "of another"),
-            ("audio-cache/song.peaks", "of another"),
-            ("of-another/storage.json", "of another"),
+            // It carried over once itself: that list is not one of ours.
+            (LIST, "storage.log\nsettings-old.json\nrecovery/12-34.session\n"),
+            ("notes.txt", "no part of it"),
+            ("recovery/letter.ass", "no part of it"),
+            ("recovery/work.session", "no part of it"),
+            ("audio-cache/song.peaks", "no part of it"),
+            ("of-another/storage.json", "no part of it"),
         ]);
         let before = all_of(&folders.1);
         folders.carry();
@@ -262,12 +257,18 @@ mod tests {
         assert_eq!((folders.read(&copy), folders.read("recovery/1-2.session")), (None, None));
     }
 
+    /// As for everybody but the owner.
     #[test]
-    fn values_of_another_program_are_not_ours() {
-        let folders = Folders::new("another");
-        folders.write(&[("storage.json", r#"{"theme":"pink"}"#)]);
+    fn without_an_old_folder_nothing_is_made() {
+        let folders = Folders::new("none");
+        fs::remove_dir_all(&folders.1).unwrap();
         folders.carry();
-        assert!(!folders.2.exists());
+        assert!(!folders.1.exists() && !folders.2.exists());
+        fs::create_dir_all(&folders.2).unwrap();
+        fs::write(folders.2.join("storage.json"), "new").unwrap();
+        folders.carry();
+        assert_eq!(all_of(&folders.2).len(), 1);
+        assert_eq!(folders.read("storage.json").as_deref(), Some("new"));
     }
 
     /// The first start may be while the old KaniSub is still open.

@@ -63,8 +63,8 @@ mod tests {
         app.settle();
         drop(app);
         let made: Vec<_> = std::fs::read_dir(&all).unwrap().map(|entry| entry.unwrap().file_name()).collect();
-        assert_eq!(made, ["app.kanisub.editor"]);
-        assert!(all.join("app.kanisub.editor/storage.json").exists());
+        assert_eq!(made, ["io.github.steper158x.KaniSub"]);
+        assert!(all.join("io.github.steper158x.KaniSub/storage.json").exists());
         std::fs::remove_dir_all(&all).unwrap();
     }
 }

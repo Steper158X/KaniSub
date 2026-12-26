@@ -8,6 +8,9 @@
 #ifndef Id
   #define Id "7F2E5E8D-D55A-4507-9BEC-27D397D3601C"
 #endif
+; The id of the program (APP_ID), by which Windows groups its windows and which
+; names the folder of its data. thai.isl has it too.
+#define AppUserModel "io.github.steper158x.KaniSub"
 ; What Windows knows the program by; another one for a try-out.
 #ifndef Program
   #define Program "KaniSub.exe"
@@ -33,6 +36,9 @@ SetupIconFile=..\..\crates\kanisub-ui\assets\logo\kanisub.ico
 WizardSmallImageFile=..\..\crates\kanisub-ui\assets\logo\192.png
 ; The logo at 192 pixels, on nothing.
 WizardImageFile=setup.png
+; Without these a dark Windows shows the box and the disc of Inno Setup.
+WizardSmallImageFileDynamicDark=..\..\crates\kanisub-ui\assets\logo\192.png
+WizardImageFileDynamicDark=setup.png
 WizardStyle=modern dynamic
 UninstallDisplayIcon={app}\KaniSub.exe
 UninstallDisplayName={#Name}
@@ -58,22 +64,20 @@ OutputBaseFilename={#Name}-{#Version}-windows-x64-setup
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
-Name: "th"; MessagesFile: "compiler:Languages\Thai.isl"
+Name: "th"; MessagesFile: "compiler:Languages\Thai.isl,thai.isl"
 
 [Messages]
 en.ConfirmUninstall=Remove %1?%n%nYour settings, your own words of the spell checker and the recovery copies of unsaved work are kept. So are your subtitles and videos.
-th.ConfirmUninstall=ถอนการติดตั้ง %1 หรือไม่%n%nการตั้งค่า คำที่คุณเพิ่มในพจนานุกรม และสำเนากู้คืนของงานที่ยังไม่ได้บันทึกจะยังอยู่ ไฟล์ซับและวิดีโอของคุณก็เช่นกัน
 
-en.UninstalledAll=%1 was removed.%n%nYour settings, words and recovery copies are kept in%n%APPDATA%\app.kanisub.editor%n%nDelete that folder too if you do not want them any more.
-th.UninstalledAll=ถอนการติดตั้ง %1 แล้ว%n%nการตั้งค่า คำที่คุณเพิ่ม และสำเนากู้คืนยังอยู่ใน%n%APPDATA%\app.kanisub.editor%n%nถ้าไม่ต้องการแล้ว ลบโฟลเดอร์นั้นได้เลย
+en.UninstalledAll=%1 was removed.%n%nYour settings, words and recovery copies are kept in%n%APPDATA%\{#AppUserModel}%n%nDelete that folder too if you do not want them any more.
 
 [CustomMessages]
 en.AssTask=Open .ass files with {#Name}, in place of the program that opens them now
 th.AssTask=เปิดไฟล์ .ass ด้วย {#Name} แทนโปรแกรมที่ใช้เปิดอยู่ตอนนี้
 en.AssGroup=Subtitle files ({#Name} is in "Open with" either way):
-th.AssGroup=ไฟล์ซับ ({#Name} อยู่ในเมนู “เปิดด้วย” อยู่แล้วไม่ว่าจะเลือกหรือไม่):
+th.AssGroup=ไฟล์ซับ (ไม่เลือกก็ยังมี {#Name} ในเมนู “เปิดด้วย”):
 en.AssKept=Windows keeps the program you chose earlier for .ass files.%n%nTo change it: right-click an .ass file, choose Open with > Choose another app, then {#Name} and Always.
-th.AssKept=Windows ยังใช้โปรแกรมที่คุณเคยเลือกไว้กับไฟล์ .ass%n%nถ้าต้องการเปลี่ยน: คลิกขวาที่ไฟล์ .ass เลือก เปิดด้วย > เลือกแอปอื่น แล้วเลือก {#Name} และ เสมอ
+th.AssKept=ไฟล์ .ass ยังเปิดด้วยโปรแกรมที่คุณเคยเลือกไว้ใน Windows%n%nถ้าต้องการเปลี่ยน: คลิกขวาที่ไฟล์ .ass เลือก เปิดด้วย > เลือกแอปอื่น แล้วเลือก {#Name} และ เสมอ
 en.Open={#Name} is open
 en.OpenHow=Save your work, close it, and choose Try again. Nothing was changed yet.
 en.Again=&Try again
@@ -103,8 +107,8 @@ Source: "{#Folder}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
 ; With the name nsh gives its windows, so that the taskbar takes them together.
-Name: "{userprograms}\{#Name}"; Filename: "{app}\KaniSub.exe"; Comment: "{cm:About}"; AppUserModelID: "app.kanisub.editor"
-Name: "{userdesktop}\{#Name}"; Filename: "{app}\KaniSub.exe"; Comment: "{cm:About}"; AppUserModelID: "app.kanisub.editor"; Tasks: desktop
+Name: "{userprograms}\{#Name}"; Filename: "{app}\KaniSub.exe"; Comment: "{cm:About}"; AppUserModelID: "{#AppUserModel}"
+Name: "{userdesktop}\{#Name}"; Filename: "{app}\KaniSub.exe"; Comment: "{cm:About}"; AppUserModelID: "{#AppUserModel}"; Tasks: desktop
 
 [UninstallDelete]
 ; NVIDIA's driver leaves these beside every program that draws.
@@ -147,6 +151,67 @@ const
   AssKey = '{#Classes}\.ass';
   Before = 'AssBefore';
 
+{ The buttons of a plain box have the words of Windows, also where the box itself
+  is in the language chosen here. So each gets ours when it comes up. }
+function SetWindowsHookEx(Kind: Integer; Hook, Module, Thread: Longword): Longword;
+  external 'SetWindowsHookExW@user32.dll stdcall';
+function CallNextHookEx(Hook: Longword; Code: Integer; A, B: Longword): Longword;
+  external 'CallNextHookEx@user32.dll stdcall';
+function UnhookWindowsHookEx(Hook: Longword): Boolean;
+  external 'UnhookWindowsHookEx@user32.dll stdcall';
+function GetCurrentThreadId(): Longword;
+  external 'GetCurrentThreadId@kernel32.dll stdcall';
+function GetDlgItem(Box: Longword; Id: Integer): Longword;
+  external 'GetDlgItem@user32.dll stdcall';
+function SetWindowText(Window: Longword; Text: String): Boolean;
+  external 'SetWindowTextW@user32.dll stdcall';
+
+var
+  Boxes: Longword;
+
+procedure Name(Box: Longword; Id: Integer; Words: TSetupMessageID);
+var
+  Button: Longword;
+begin
+  Button := GetDlgItem(Box, Id);
+  if Button <> 0 then SetWindowText(Button, SetupMessage(Words));
+end;
+
+function BoxOpens(Code: Integer; Box, More: Longword): Longword;
+begin
+  { HCBT_ACTIVATE, and by their numbers the buttons of a box. }
+  if Code = 5 then begin
+    { One OK alone has the number of Cancel. }
+    if GetDlgItem(Box, 1) = 0 then Name(Box, 2, msgButtonOK) else Name(Box, 2, msgButtonCancel);
+    Name(Box, 1, msgButtonOK);
+    Name(Box, 4, msgAbortRetryIgnoreRetry);
+    Name(Box, 6, msgButtonYes);
+    Name(Box, 7, msgButtonNo);
+  end;
+  Result := CallNextHookEx(Boxes, Code, Box, More);
+end;
+
+procedure NameButtons();
+begin
+  Boxes := SetWindowsHookEx(5, CreateCallback(@BoxOpens), 0, GetCurrentThreadId());
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  NameButtons();
+  Result := True;
+end;
+
+procedure DeinitializeSetup();
+begin
+  if Boxes <> 0 then UnhookWindowsHookEx(Boxes);
+end;
+
+procedure DeinitializeUninstall();
+begin
+  if Boxes <> 0 then UnhookWindowsHookEx(Boxes);
+end;
+
 { A program that runs cannot be opened for writing. }
 function IsOpen(): Boolean;
 var
@@ -182,6 +247,7 @@ end;
 
 function InitializeUninstall(): Boolean;
 begin
+  NameButtons();
   Result := IsClosed();
 end;
 
