@@ -58,7 +58,7 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 
 ### สิ่งที่ห้ามนำมาใช้
 
-- ชื่อ Aegisub ในชื่อโปรแกรมหรือคำโฆษณา บอกได้เพียงว่า "เปิดไฟล์จาก Aegisub ได้"
+- ชื่อ Aegisub ในชื่อโปรแกรมหรือคำอธิบายสั้นของโปรแกรม ที่อื่นใช้ได้เมื่อบอกข้อเท็จจริง เช่น "เปิดไฟล์จาก Aegisub ได้" หรือผลวัดพร้อมวิธีวัด โดยต้องบอกว่า KaniSub ไม่เกี่ยวข้องกับโครงการนั้น
 - โลโก้ ไอคอน และภาพใน `src/bitmaps/`
 
 ## Dependency ของ Aegisub และสิ่งที่ KaniSub ใช้แทน
@@ -141,7 +141,15 @@ FriBidi build จาก source ที่ไม่แก้ด้วย `tools/li
 
 ทั้งโฟลเดอร์จาก `portable.ps1`, ไฟล์ zip และตัวติดตั้งแนบทั้งหมดนี้ไว้ใน `licences` เริ่มอ่านที่ `THIRD-PARTY-NOTICES.txt` ซึ่ง `tools/win/notices.py` สร้างจาก crate ที่อยู่ในโปรแกรมจริง
 
-**source ที่ LGPL ให้หาได้**: `licences/ffmpeg/source.txt` และไฟล์ของแต่ละไลบรารีบอกที่อยู่กับ commit ที่ build จริง ซึ่งพอตามสัญญาตราบที่ที่อยู่เหล่านั้นยังใช้ได้ แต่ผู้แจกยังรับผิดชอบถ้ามันหายไป BtbN เก็บ build ของวันสิ้นเดือนไว้ราวสองปี จึง**ควรวางสำเนา source ของตัวที่เป็น LGPL ไว้ข้างไฟล์ที่เผยแพร่ด้วย**: FFmpeg, FriBidi ทั้งสองรุ่น, GLib, gvdb, proxy-libintl, Cairo, Pango, librsvg, GMP, libiconv, libssh, libbluray, libudfread, Game Music Emu, aribb24, Chromaprint, LAME, TwoLAME, SoX Resampler และสคริปต์ของ BtbN
+**source ที่ LGPL ให้หาได้**: วาง `KaniSub-<รุ่น>-lgpl-sources.tar` กับ SHA-256 ของมันไว้ข้างแพ็กเกจทุกครั้งที่เผยแพร่ เพราะที่อยู่เดิมอาจหายไป ซึ่งผู้แจกยังรับผิดชอบ `tools/lgpl_sources.py` ทำไฟล์นี้จาก commit ที่ build จริง ข้างในมี
+
+- **FFmpeg และไลบรารี LGPL ใน DLL ของมัน**: FriBidi, GLib, gvdb, proxy-libintl, Cairo, Pango, librsvg กับ crate ที่มันใช้, GMP, libiconv กับ gnulib, libssh, libbluray, libudfread, Game Music Emu, aribb24, Chromaprint, LAME, TwoLAME, SoX Resampler และหัวไฟล์ของ VapourSynth
+- **FriBidi ข้าง libass** บน Windows
+- **libfuse** ในส่วนเปิดของ AppImage กับ source ของส่วนนั้น
+- **สคริปต์ build**: ของ BtbN พร้อม patch และของเราใน `tools`
+- `README.txt` บอกสัญญา รุ่น และที่มาของแต่ละตัว และ `SHA256SUMS.txt`
+
+ไฟล์จาก git เทียบกับ commit ทุกไฟล์ LAME มาจาก Subversion เทียบกับ SHA-1 ที่เซิร์ฟเวอร์นั้นบอก ที่เหลือเทียบ SHA-256 `licences/ffmpeg/source.txt` และคู่มือในแพ็กเกจบอกว่าไฟล์นี้อยู่ที่ไหน
 
 ## ไลบรารีใน DLL ของ FFmpeg
 

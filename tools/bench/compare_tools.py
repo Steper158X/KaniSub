@@ -5,7 +5,7 @@ replacing, choosing lines, shifting times and the timing post-processor.
     python tools/bench/compare_tools.py <folder of Aegisub> <work folder> [words of a case...]
 
 The folder is only read: private copies of the program run on a hidden desktop,
-with settings of their own beside them, so that the owner's are never touched.
+with settings of their own beside them, so that those of an installed one are never touched.
 Lines that were chosen are deleted, to see which they were. Cases whose name
 starts with * differ on purpose; docs/decisions says why.
 Requires pywin32 and psutil, and

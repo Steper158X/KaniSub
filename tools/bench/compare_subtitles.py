@@ -6,7 +6,7 @@
 Aegisub runs on a hidden desktop, opens a script over a grey blank video, goes
 to each line and saves a snapshot; KaniSub's example `draw` draws the same
 moments. Point it at a private copy of Aegisub's folder: its config.json is
-written here, so that it never reads or writes the owner's settings.
+written here, so that it never reads or writes the settings of an installed one.
 Requires pywin32, psutil, Pillow and numpy, and
 `cargo build --release -p kanisub-media --example draw`.
 """

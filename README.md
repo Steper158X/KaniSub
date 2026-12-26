@@ -1,103 +1,89 @@
-<img src="crates/kanisub-ui/assets/logo/kanisub.svg" width="96" height="96" alt="">
+<img src="crates/kanisub-ui/assets/logo/kanisub.svg" width="72" height="72" alt="">
 
 # KaniSub
 
-A subtitle editor for Windows and Linux, written in Rust on [Native Shell](https://nsh.dev) (nsh). Early work: scripts open, edit and
-save, lines are timed against the sound of audio and video files, videos play with the subtitles on the picture,
-a translation is written beside its original, and subtitles are taken out of MKV files.
+**English** · [ไทย](README.th.md)
 
-## Run
+KaniSub is a free subtitle editor: write and translate lines, time them to the sound, style them, and see them on the video as you work. The menus are in English and Thai.
 
-Needs Windows 10 or 11, [rustup](https://rustup.rs) and the Visual Studio C++ build tools with a Windows SDK. The right Rust version
-installs itself. What Linux needs is [below](#linux). From this folder:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/kanisub-en-dark.webp">
+  <img src="docs/images/kanisub-en-light.webp" alt="KaniSub with a video, its spectrum, the edit box and the subtitle grid">
+</picture>
 
-```
-cargo run --release
-```
+Version 0.1.0 is a first test version. Work on a copy of your subtitles, not on the only file you have.
 
-The first build takes a few minutes. A script and a video or a sound can be given on the command line: `cargo run --release -- subtitles.ass episode.mkv`.
+## Get it
 
-Theme and language are in the View menu.
+Everything is on the [releases page](https://github.com/Steper158X/KaniSub/releases).
 
-Videos, their sound, AAC, Opus and AC-3 need FFmpeg, which is not in the repository. This puts an LGPL build of it in `.tools`:
+| Your computer | File |
+|---|---|
+| Windows 10 or 11, 64-bit | `KaniSub-0.1.0-windows-x64-setup.exe`, or the `.zip` to use it without installing |
+| Linux, 64-bit | AppImage, deb or rpm, coming with the release |
+| macOS | Coming soon |
+
+KaniSub has no digital signature yet, so Windows warns when you open it for the first time. [What the warning means and what to do](docs/windows-warning.md).
+
+## What it does
+
+- **Subtitles**: opens and saves ASS, SSA, SRT and plain text, and takes subtitles out of MKV files. Files from Aegisub open as they are.
+- **Timing**: lines against the waveform or the spectrum, with keyframes, snapping to scenes and a timing post-processor.
+- **Video**: plays with the subtitles on the picture, to the exact frame. Tools on the picture move, rotate, scale and clip a line.
+- **Translation**: the original stands beside your translation, with a count of what is done and a key to the next line that is not.
+- **Thai**: rows break between words, and the spell checker knows Thai and English.
+- **Lines wider than the picture**: they are marked, and one key breaks them.
+- **Karaoke**: splits syllables, also Thai and kana, and times them on the waveform.
+- **Fonts**: uses those attached to a video, and collects the ones a script needs.
+- **Recovery**: a copy of unsaved work is written within a minute, and offered after a crash.
+
+The hotkeys start out as Aegisub's. You can change them, or copy your own from Aegisub, in Tools > Preferences.
+
+## What it does not do yet
+
+- Lua scripts, and karaoke templates and effects made with them
+- Changing the resolution of a whole script, colour matrices and HDR
+- MicroDVD, TTXT and EBU STL files, and changing the frame rate of subtitles
+- Picking a colour or a font for part of a line from a dialog. Tags typed by hand work.
+- Saving a frame as a picture, the sound of a line, keyframes or timecodes to a file
+- A styling assistant and a thesaurus
+- Video and sound in a browser. The web version can only be built from the source so far, and edits subtitles alone.
+
+## Beside Aegisub
+
+Both programs were measured on the same computer with the same files. It is one computer, so take this as a hint, not a promise.
+
+| | Aegisub 3.5.1 | KaniSub |
+|---|---:|---:|
+| Start the program | 856 ms (15 times) | 472 ms (6 times) |
+| Open 100,000 lines | 357 ms (5 times) | 77 ms (42 times) |
+| Shift the times of 100,000 lines | 42 ms (5 times) | 12 ms (80 times) |
+| Two hours of FLAC, until the sound is seen | 4.27 s (once) | 0.41 s (7 times) |
+| Jump far in a 1080p video | 166 ms (20 times) | 60 ms (100 times) |
+
+The values are medians; those that say "once" were measured a single time. The computer has a Ryzen 9 5900X, an RTX 3080 Ti and 32 GB of memory, with Windows 11 and other programs running. The video is H.264 with a keyframe every ten seconds. The two times for media count from starting the program or from the command until it is drawn. How all this was measured, and where KaniSub misses its own goals, is in [docs/performance.md](docs/performance.md) (in Thai).
+
+## Build it on Windows
+
+You need [rustup](https://rustup.rs), Python, and Visual Studio's C++ build tools with a Windows SDK and ninja. In PowerShell, from this folder:
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\ffmpeg\fetch.ps1
-```
-
-Subtitles are drawn by libass. This builds it there from its source, which needs Visual Studio's C++ tools, ninja and Python and takes a few
-minutes:
-
-```
 powershell -ExecutionPolicy Bypass -File tools\libass\fetch.ps1
-```
-
-`cargo run` finds both. A program started otherwise finds them when `KANISUB_FFMPEG` and `KANISUB_LIBASS` name the folders `.tools\ffmpeg\bin` and
-`.tools\libass\bin`; an installed one looks in `ffmpeg` and `libass` beside itself. Without them KaniSub starts and says what is missing.
-
-## A folder to open with a double click
-
-```
-powershell -ExecutionPolicy Bypass -File tools\win\portable.ps1
-```
-
-Builds what is checked out and fills `dist\KaniSub` with the program, FFmpeg, libass and the licences. The folder works anywhere, on a Windows without
-Rust or the Visual C++ runtime. Run it again after changes, with KaniSub closed.
-
-## The packages
-
-```
-powershell -ExecutionPolicy Bypass -File tools\win\release.ps1
-```
-
-Makes the zip and the installer of what is committed, with their SHA-256 sums, in `dist\release`. Needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
-It publishes nothing. `docs/download-page.md` has what to tell people about the warning of Windows.
-
-## Linux
-
-Needs GTK 4.14 or later, as Ubuntu 24.04 and Fedora 40 have it, [rustup](https://rustup.rs) and, on Ubuntu:
-
-```
-sudo apt install build-essential pkg-config libgtk-4-dev libasound2-dev meson ninja-build nasm
-tools/ffmpeg/fetch.sh
-tools/libass/fetch.sh
 cargo run --release
 ```
 
-`tools/check.sh` is the check there. Its tests want the Noto, DejaVu and Liberation fonts, and an X server, which can be an invisible one:
-`xvfb-run -a tools/check.sh`. `python3 tools/linux/shots.py` takes the pictures of the dialogs in one of its own.
+The first build takes a few minutes. Linux, the web version, tests and packages are in [docs/building.md](docs/building.md).
 
-## Check
+## Read more
 
-```
-powershell -ExecutionPolicy Bypass -File tools\check.ps1
-```
-
-Gets FFmpeg and libass if they are not there, then runs formatting, lints, tests, the licence rules (needs `cargo install cargo-deny --locked`) and builds the core and
-the sound for the web.
-
-## Measure
-
-`python tools/measure.py --rows 100000 --bench page,type` measures the release build with large scripts; `docs/nsh-findings.md` has the
-results and what they mean. With `--audio FILE` or `--video FILE` it opens that too, its sound played nowhere; `KANISUB_AUDIO=nowhere` does the same for any run.
-
-## Icon
-
-`crates/kanisub-ui/assets/logo/kanisub.svg` is the drawing, and `kanisub-small.svg` beside it the one up to 24 pixels. After a change to either,
-`cargo run -p kanisub-ui --example icons` makes all sizes again.
-
-## Layout
-
-| Path | |
-|---|---|
-| `crates/kanisub-core` | Scripts, editing, undo, search, times, waveform peaks. No interface, no operating system. |
-| `crates/kanisub-media` | Sound: decoding with Symphonia and FFmpeg, peaks, spectrum, playing. Video: exact pictures by number or time, with the subtitles libass draws. No interface. |
-| `crates/kanisub-ui` | The interface. `src/platform` holds everything that differs between machines. |
-| `crates/kanisub` | The program, on nsh's own backends: Direct2D in `src/windows`, GTK 4 in `src/linux`. |
-| `crates/kanisub-gpui` | The same interface on nsh's GPUI backend, for comparison. |
-| `tools` | Checks and measurements. |
-| `docs` | Studies, decisions and plans, in Thai. |
+- [CHANGELOG.md](CHANGELOG.md): what is new in each version
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to report a fault and send a change
+- [SECURITY.md](SECURITY.md): how to report a security problem in private
+- [docs](docs): studies, measurements and decisions, mostly in Thai
 
 ## Licence
 
-Apache-2.0, see [LICENSE](LICENSE). Icons are from [Lucide](https://lucide.dev) (ISC), see `crates/kanisub-ui/assets/icons/LICENSE`.
+KaniSub is under the [Apache License 2.0](LICENSE). FFmpeg and FriBidi, which come with it, are under the LGPL; their exact source is beside each release. Icons are from [Lucide](https://lucide.dev) (ISC).
+
+KaniSub is a project of its own and is not connected with Aegisub.
