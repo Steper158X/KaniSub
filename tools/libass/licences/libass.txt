@@ -1,0 +1,92 @@
+libass, in ass-9
+Licence: ISC
+Source:  https://github.com/libass/libass
+Version: 0.17.5
+
+================================================================================
+COPYING
+================================================================================
+
+ISC License
+
+Copyright (C) 2006-2016 libass contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+================================================================================
+Said in single files
+================================================================================
+
+libass/ass.c, libass/ass.h, libass/ass_arabic_charmap.c, libass/ass_arabic_charmap.h and 54 more:
+
+Permission to use, copy, modify, and distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+----------------------------------------
+
+libass/ass_strtod.c:
+
+Permission to use, copy, modify, and distribute this
+software and its documentation for any purpose and without
+fee is hereby granted, provided that the above copyright
+notice appear in all copies.  The University of California
+makes no representations about the suitability of this
+software for any purpose.  It is provided "as is" without
+express or implied warranty.
+
+----------------------------------------
+
+libass/dwrite_c.h:
+
+This file has no copyright assigned and is placed in the Public Domain.
+This file is part of the mingw-w64 runtime package.
+No warranty is given; refer to the file DISCLAIMER.PD within this package.
+
+----------------------------------------
+
+================================================================================
+Copyright lines of its files
+================================================================================
+
+Copyright (c) 1988-1993 The Regents of the University of California.
+Copyright (c) 1994 Sun Microsystems, Inc.
+Copyright (C) 2005-2024 x264 project
+Copyright (C) 2006 Evgeniy Stepanov <eugeni.stepanov@gmail.com>
+Copyright (C) 2009 Grigori Goronzy <greg@geekmind.org>
+Copyright (C) 2009-2022 libass contributors
+Copyright (C) 2010 Grigori Goronzy <greg@geekmind.org>
+Copyright (C) 2011 Grigori Goronzy <greg@chown.ath.cx>
+Copyright (c) 2011-2014, Yu Zhuohuang <yuzhuohuang@qq.com>
+Copyright (C) 2013 rcombs <rcombs@rcombs.me>
+Copyright (C) 2013 Stefano Pigozzi <stefano.pigozzi@gmail.com>
+Copyright (C) 2014 Vabishchevich Nikolay <vabnick@gmail.com>
+Copyright (C) 2014-2022 libass contributors
+Copyright (C) 2015 Grigori Goronzy <greg@kinoho.net>
+Copyright (C) 2015 Oleg Oshmyan <chortos@inbox.lv>
+Copyright (C) 2015 Stephan Vedder <stephan.vedder@gmail.com>
+Copyright (C) 2015 Vabishchevich Nikolay <vabnick@gmail.com>
+Copyright (C) 2015-2022 libass contributors
+Copyright (c) 2016 Oleg Oshmyan <chortos@inbox.lv>
+Copyright (C) 2016 Vabishchevich Nikolay <vabnick@gmail.com>
+Copyright (C) 2021 libass contributors
+Copyright (C) 2021-2022 libass contributors
+Copyright (C) 2026

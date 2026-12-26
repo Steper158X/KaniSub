@@ -135,11 +135,26 @@ KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารน
 
 FFmpeg ที่ใช้อยู่เปิด `--enable-version3` จึงเป็น LGPL รุ่น 3 ขึ้นไป เงื่อนไขข้างบนยังเหมือนเดิม แต่ต้องแนบข้อความ LGPL-3.0 และ GPL-3.0 ที่มันอ้างถึง คำสั่ง configure และที่อยู่ของ source อยู่ใน `tools/ffmpeg/configure.txt` KaniSub ไม่ยอมใช้ FFmpeg ที่บอกว่าตัวเองเป็นสัญญาอื่น
 
-FriBidi build จาก source ที่ไม่แก้ด้วย `tools/libass/fetch.ps1` เป็น `fribidi-0.dll` แยก ข้อความสัญญาของ libass, FriBidi, HarfBuzz และ FreeType ถูกเก็บไว้ใน `.tools/libass/licences` เพื่อแนบตอนแจก Meson และ NASM ใช้ตอน build เท่านั้น ไม่ได้แจก
+FriBidi build จาก source ที่ไม่แก้ด้วย `tools/libass/fetch.ps1` เป็น `fribidi-0.dll` แยก ข้อความสัญญาและบรรทัดลิขสิทธิ์ของ libass, FriBidi, HarfBuzz และ FreeType อยู่ใน `tools/libass/licences` Meson และ NASM ใช้ตอน build เท่านั้น ไม่ได้แจก
 
 บนเว็บ FriBidi อยู่ใน WASM ของ libass ให้ทำเป็นไฟล์ `.wasm` แยก และแจก source กับวิธี build เพื่อให้เปลี่ยนไฟล์นั้นได้
 
-โฟลเดอร์จาก `tools/win/portable.ps1` แนบทั้งหมดนี้ไว้ใน `licences` แล้ว รวม `THIRD-PARTY-NOTICES.txt` ที่ `tools/win/notices.py` สร้างจาก crate ที่อยู่ในโปรแกรมจริง **ยังขาด** ข้อความสัญญาของไลบรารีที่ BtbN รวมไว้ใน DLL ของ FFmpeg (เช่น dav1d, libvpx, Opus) ตอนนี้มีเพียงรายชื่อและที่อยู่ของ source ต้องแนบให้ครบ หรือ build FFmpeg เองให้เล็กลง ก่อนแจกให้คนอื่น
+ทั้งโฟลเดอร์จาก `portable.ps1`, ไฟล์ zip และตัวติดตั้งแนบทั้งหมดนี้ไว้ใน `licences` เริ่มอ่านที่ `THIRD-PARTY-NOTICES.txt` ซึ่ง `tools/win/notices.py` สร้างจาก crate ที่อยู่ในโปรแกรมจริง
+
+**source ที่ LGPL ให้หาได้**: `licences/ffmpeg/source.txt` และไฟล์ของแต่ละไลบรารีบอกที่อยู่กับ commit ที่ build จริง ซึ่งพอตามสัญญาตราบที่ที่อยู่เหล่านั้นยังใช้ได้ แต่ผู้แจกยังรับผิดชอบถ้ามันหายไป BtbN เก็บ build ของวันสิ้นเดือนไว้ราวสองปี จึง**ควรวางสำเนา source ของตัวที่เป็น LGPL ไว้ข้างไฟล์ที่เผยแพร่ด้วย**: FFmpeg, FriBidi ทั้งสองรุ่น, GLib, gvdb, proxy-libintl, Cairo, Pango, librsvg, GMP, libiconv, libssh, libbluray, libudfread, Game Music Emu, aribb24, Chromaprint, LAME, TwoLAME, SoX Resampler และสคริปต์ของ BtbN
+
+## ไลบรารีใน DLL ของ FFmpeg
+
+ตรวจเมื่อ 2026-12-26 กับ build ใน `tools/ffmpeg/fetch.ps1` จากคำสั่ง configure, สคริปต์ของ BtbN ที่ tag เดียวกัน, `configure` ของ FFmpeg และข้อความใน DLL ทั้งสี่ รายชื่อครบอยู่ใน [`tools/ffmpeg/licences/LIST.txt`](../tools/ffmpeg/licences/LIST.txt) แต่ละตัวมีไฟล์ของตัวเองที่มีสัญญาเต็ม บรรทัดลิขสิทธิ์ และที่อยู่ของ source จาก commit ที่ build จริง ทำใหม่ด้วย `tools/ffmpeg/licences.py` ซึ่งหยุดถ้าพบไฟล์ที่เป็น GPL อย่างเดียว
+
+- **ไม่มีไลบรารีที่ใช้ได้เฉพาะ GPL หรือแจกไม่ได้** x264, x265, Xvid, Rubber Band, FFTW, vid.stab, frei0r, davs2, xavs2, AviSynth, libdvd* และ FDK-AAC ถูกปิดไว้
+- **สัญญาสองแบบให้เลือก**: ใช้ LGPL-3.0 ของ GMP, Apache-2.0 ของ Mbed TLS, BSD ของ Zstandard และ FTL ของ FreeType
+- **Little CMS**: BtbN build ปลั๊กอิน `fast_float` และ `threaded` ซึ่งเป็น **GPL-3.0** ไว้ด้วย แต่ไม่มีโค้ดใดใน FFmpeg, libjxl หรือ librsvg เรียก ตัวเชื่อมจึงไม่ดึงเข้ามา และโครงสร้างที่ปลั๊กอินต้องมี (`acpp`) ไม่อยู่ใน DLL ต้องตรวจซ้ำทุกครั้งที่เปลี่ยน build
+- **Game Music Emu**: ใช้ตัวจำลอง YM2612 ของ Nuked (LGPL) ซึ่งเป็นค่าเริ่มต้น ไม่ใช่ของ MAME (GPL)
+- **ส่วนของ GCC** (libgcc, libstdc++, libgomp) เป็น GPL-3.0 พร้อมข้อยกเว้นที่ให้ใส่ในโปรแกรมใดก็ได้
+- **ยังเคลียร์ไม่ได้เต็มที่**: `fft.c` ใน LAME และ TwoLAME มีบันทึกของผู้เขียนปี 1993 ว่าดัดแปลงจากโค้ดที่เขาเคยแจกแบบ GPL และมหาวิทยาลัยกับบริษัทของเขาอาจอ้างสิทธิ์บางส่วน ทั้งสองโครงการแจกไฟล์นี้แบบ LGPL มานาน และเราไม่พบการคัดค้าน แต่ไม่มีเอกสารที่ยืนยัน KaniSub ไม่ใช้ตัวเข้ารหัสสองตัวนี้ ถ้าต้องการตัดความเสี่ยงต้อง build FFmpeg เองโดยไม่มีมัน
+
+ที่ตัดสินใจใช้ build นี้ต่ออยู่ใน [release-packages.md](decisions/release-packages.md)
 
 ## เงื่อนไข MPL-2.0
 
@@ -167,8 +182,8 @@ FriBidi build จาก source ที่ไม่แก้ด้วย `tools/li
 
 ## รายการตรวจก่อนเผยแพร่
 
-- [ ] `cargo deny check licenses` ผ่าน โดยไม่อนุญาต GPL และ AGPL
-- [ ] ตรวจ `avcodec_license()` ตอนรัน ต้องขึ้นว่า LGPL
-- [ ] `THIRD-PARTY-NOTICES` ครบทุก crate, DLL, พจนานุกรม และไอคอน
+- [x] `cargo deny check licenses` ผ่าน โดยไม่อนุญาต GPL และ AGPL
+- [x] ตรวจ `avcodec_license()` ตอนรัน ต้องขึ้นว่า LGPL
+- [x] `THIRD-PARTY-NOTICES` ครบทุก crate, DLL, พจนานุกรม และไอคอน
 - [ ] crate ที่ไม่มีไฟล์สัญญาในแพ็กเกจ ถูกตรวจกับ repo ต้นทาง
-- [ ] ไม่มีไฟล์ใดจากตัวติดตั้งหรือ `src/bitmaps/` ของ Aegisub
+- [x] ไม่มีไฟล์ใดจากตัวติดตั้งหรือ `src/bitmaps/` ของ Aegisub

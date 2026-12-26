@@ -1,0 +1,47 @@
+zlib, in avcodec, avformat, avutil
+Licence: Zlib
+Source:  https://github.com/madler/zlib
+Version: 99623ef7097352da7993ba614161fd6a311e046e
+
+================================================================================
+LICENSE
+================================================================================
+
+Copyright notice:
+
+ (C) 1995-2026 Jean-loup Gailly and Mark Adler
+
+  This software is provided 'as-is', without any express or implied
+  warranty.  In no event will the authors be held liable for any damages
+  arising from the use of this software.
+
+  Permission is granted to anyone to use this software for any purpose,
+  including commercial applications, and to alter it and redistribute it
+  freely, subject to the following restrictions:
+
+  1. The origin of this software must not be misrepresented; you must not
+     claim that you wrote the original software. If you use this software
+     in a product, an acknowledgment in the product documentation would be
+     appreciated but is not required.
+  2. Altered source versions must be plainly marked as such, and must not be
+     misrepresented as being the original software.
+  3. This notice may not be removed or altered from any source distribution.
+
+  Jean-loup Gailly        Mark Adler
+  jloup@gzip.org          madler@alumni.caltech.edu
+
+================================================================================
+Copyright lines of its files
+================================================================================
+
+" deflate 1.4 Copyright 1995-2026 Jean-loup Gailly and Mark Adler ";
+" inflate 1.4 Copyright 1995-2026 Mark Adler ";
+Copyright (C) 1995-2003, 2010 Mark Adler
+Copyright (C) 1995-2011, 2016 Mark Adler
+Copyright (C) 1995-2019 Mark Adler
+Copyright (C) 1995-2026 Jean-loup Gailly
+Copyright (C) 1995-2026 Jean-loup Gailly and Mark Adler
+Copyright (C) 1995-2026 Jean-loup Gailly, Mark Adler
+Copyright (C) 1995-2026 Mark Adler
+Copyright (C) 2004, 2010 Mark Adler
+Copyright (C) 2004-2026 Mark Adler

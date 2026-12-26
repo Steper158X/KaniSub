@@ -1,0 +1,86 @@
+The libraries inside the DLLs of FFmpeg. Each has its licence, copyright lines and the
+place of its source in a file here. Made by tools/ffmpeg/licences.py.
+
+FFmpeg                  LGPL-3.0-or-later                         avcodec, avformat, avutil, swresample   ffmpeg.txt
+AMF                     MIT                                       avcodec, avutil                         amf.txt
+aom                     BSD-2-Clause                              avcodec                                 aom.txt
+aribb24                 LGPL-3.0-or-later                         avcodec                                 aribb24.txt
+brotli                  MIT                                       avcodec, avformat                       brotli.txt
+cairo                   LGPL-2.1-only OR MPL-1.1                  avcodec                                 cairo.txt
+Chromaprint             MIT, with parts under LGPL-2.1-or-later   avformat                                chromaprint.txt
+curl                    curl                                      avformat                                curl.txt
+dav1d                   BSD-2-Clause                              avcodec                                 dav1d.txt
+Fontconfig              HPND-sell-variant                         avcodec, avformat                       fontconfig.txt
+FreeType                FTL                                       avcodec, avformat                       freetype.txt
+FriBidi                 LGPL-2.1-or-later                         avcodec                                 fribidi.txt
+Game Music Emu          LGPL-2.1-or-later                         avformat                                game-music-emu.txt
+GCC runtime             GPL-3.0-or-later WITH GCC-exception-3.1   avcodec, avformat, avutil, swresample   gcc-runtime.txt
+GLib                    LGPL-2.1-or-later                         avcodec                                 glib.txt
+GMP                     LGPL-3.0-or-later OR GPL-2.0-or-later     avformat                                gmp.txt
+gvdb                    LGPL-2.1-or-later                         avcodec                                 gvdb.txt
+HarfBuzz                MIT-Modern-Variant                        avcodec                                 harfbuzz.txt
+Highway                 Apache-2.0 OR BSD-3-Clause                avcodec                                 highway.txt
+Kvazaar                 BSD-3-Clause                              avcodec                                 kvazaar.txt
+LAME                    LGPL-2.0-or-later                         avcodec                                 lame.txt
+LCEVCdec                BSD-3-Clause-Clear                        avcodec, avformat                       lcevcdec.txt
+libaribcaption          MIT                                       avcodec                                 libaribcaption.txt
+libbluray               LGPL-2.1-or-later                         avformat                                libbluray.txt
+libffi                  MIT                                       avcodec                                 libffi.txt
+libiconv                LGPL-2.1-or-later                         avcodec, avformat                       libiconv.txt
+libjxl                  BSD-3-Clause                              avcodec                                 libjxl.txt
+libogg                  BSD-3-Clause                              avcodec, avformat                       libogg.txt
+libopenmpt              BSD-3-Clause                              avformat                                libopenmpt.txt
+libpng                  libpng-2.0                                avcodec                                 libpng.txt
+libpsl                  MIT                                       avformat                                libpsl.txt
+Public Suffix List      MPL-2.0                                   avformat                                public-suffix-list.txt
+librist                 BSD-2-Clause                              avformat                                librist.txt
+librsvg                 LGPL-2.1-or-later                         avcodec                                 librsvg.txt
+libssh                  LGPL-2.1-or-later                         avformat                                libssh.txt
+libtheora               BSD-3-Clause                              avcodec                                 libtheora.txt
+libudfread              LGPL-2.1-or-later                         avformat                                libudfread.txt
+libva                   MIT                                       avcodec, avutil                         libva.txt
+libvorbis               BSD-3-Clause                              avcodec, avformat                       libvorbis.txt
+libvpl                  MIT                                       avcodec, avutil                         libvpl.txt
+libvpx                  BSD-3-Clause                              avcodec                                 libvpx.txt
+libwebp                 BSD-3-Clause                              avcodec                                 libwebp.txt
+libxml2                 MIT                                       avcodec, avformat                       libxml2.txt
+Little CMS              MIT                                       avcodec                                 little-cms.txt
+Mbed TLS                Apache-2.0 OR GPL-2.0-or-later            avformat                                mbed-tls.txt
+MinGW std threads       BSD-2-Clause                              avformat                                mingw-std-threads.txt
+MinGW-w64 runtime       MIT, BSD and ZPL-2.1                      avcodec, avformat, avutil, swresample   mingw-w64-runtime.txt
+nghttp2                 MIT                                       avformat                                nghttp2.txt
+nghttp3                 MIT                                       avformat                                nghttp3.txt
+ngtcp2                  MIT                                       avformat                                ngtcp2.txt
+NVIDIA codec headers    MIT                                       avcodec, avutil                         nvidia-codec-headers.txt
+OpenAPV                 BSD-3-Clause                              avcodec                                 openapv.txt
+OpenCL headers          Apache-2.0                                avutil                                  opencl-headers.txt
+OpenCL loader           Apache-2.0                                avutil                                  opencl-loader.txt
+OpenCORE AMR            Apache-2.0                                avcodec                                 opencore-amr.txt
+OpenH264                BSD-2-Clause                              avcodec                                 openh264.txt
+OpenJPEG                BSD-2-Clause                              avcodec                                 openjpeg.txt
+OpenSSL                 Apache-2.0                                avformat                                openssl.txt
+Opus                    BSD-3-Clause                              avcodec                                 opus.txt
+Pango                   LGPL-2.0-or-later                         avcodec                                 pango.txt
+PCRE2                   BSD-3-Clause WITH PCRE2-exception         avcodec                                 pcre2.txt
+Pixman                  MIT                                       avcodec                                 pixman.txt
+proxy-libintl           LGPL-2.0-or-later                         avcodec                                 proxy-libintl.txt
+rav1e                   BSD-2-Clause                              avcodec                                 rav1e.txt
+Rust standard library   MIT OR Apache-2.0                         avcodec                                 rust-standard-library.txt
+sfparse                 MIT                                       avformat                                sfparse.txt
+Snappy                  BSD-3-Clause                              avcodec                                 snappy.txt
+SoX Resampler           LGPL-2.1-or-later                         swresample                              sox-resampler.txt
+SRT                     MPL-2.0                                   avformat                                srt.txt
+SVT-AV1                 BSD-3-Clause-Clear                        avcodec                                 svt-av1.txt
+TF-PSA-Crypto           Apache-2.0 OR GPL-2.0-or-later            avformat                                tf-psa-crypto.txt
+TwoLAME                 LGPL-2.1-or-later                         avcodec                                 twolame.txt
+uavs3d                  BSD-3-Clause                              avcodec                                 uavs3d.txt
+urlparse                MIT                                       avformat                                urlparse.txt
+VapourSynth headers     LGPL-2.1-or-later                         avformat                                vapoursynth-headers.txt
+VMAF                    BSD-2-Clause-Patent                       avcodec                                 vmaf.txt
+Vulkan headers          Apache-2.0 OR MIT                         avcodec, avutil                         vulkan-headers.txt
+Vulkan shim loader      Apache-2.0                                avutil                                  vulkan-shim-loader.txt
+VVenC                   BSD-3-Clause-Clear                        avcodec                                 vvenc.txt
+XZ Utils (liblzma)      0BSD                                      avcodec, avformat                       xz-utils-liblzma.txt
+ZeroMQ                  MPL-2.0                                   avformat                                zeromq.txt
+zlib                    Zlib                                      avcodec, avformat, avutil               zlib.txt
+Zstandard               BSD-3-Clause OR GPL-2.0-only              avformat                                zstandard.txt

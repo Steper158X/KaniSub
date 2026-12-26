@@ -1,0 +1,72 @@
+KaniSub {version} ({commit})
+A subtitle editor for Windows 10 and 11
+
+
+To start
+
+With the installer: open KaniSub from the Start menu.
+
+With the zip: take everything out of it first (right-click the zip > Extract All), then
+double-click KaniSub.exe in the folder you get. Nothing else has to be installed.
+The folder can be moved or copied anywhere, but only as a whole: the folders ffmpeg and
+libass beside the program open videos and sound and draw the subtitles on the picture.
+
+KaniSub starts in the language of Windows. To change it: View > Language.
+
+
+Open subtitles and a video
+
+1. Subtitles: File > Open Subtitles… (Ctrl+O)
+2. Video: Video > Open Video… Its sound comes with it.
+   Or drop both files on the window together.
+3. Subtitles inside an MKV file: File > Subtitles from an MKV Video…
+
+Try it with a copy of your subtitles first, not with the only file you have.
+
+
+Worth a try
+
+- Edit: click a line in the grid, type in the edit box, press Enter for the next line.
+  Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save.
+- Play: Ctrl+P plays or pauses, Ctrl+R plays this line.
+- Time lines to the sound: in the waveform the left button sets the start and the right
+  button the end. S plays the selection, G commits it.
+- Tools on the picture: the buttons beside the video. How to use them is in the Help menu.
+- Translate: Ctrl+Shift+5 shows the original beside the translation, Ctrl+Shift+4 shows
+  everything again.
+- Lines wider than the picture: F4 goes to the next one, Ctrl+Shift+Enter breaks it.
+- Find and replace: Ctrl+H. Shift times: Ctrl+I.
+
+Theme and language are in the View menu, all settings and hotkeys under Alt+O.
+
+
+Where settings are kept
+
+%APPDATA%\app.kanisub.editor
+Type that in the address bar of File Explorer to open it. It has your settings, recovery
+copies of work not yet saved, and data that opens a video faster the next time.
+
+
+To remove it
+
+1. Close KaniSub.
+   With the installer: Windows Settings > Apps > Installed apps.
+   With the zip: delete this folder.
+2. If you do not want your settings and recovery copies any more, delete
+   %APPDATA%\app.kanisub.editor too.
+Your subtitles and videos are not deleted.
+
+
+Not in this version
+
+- Lua scripts
+- Karaoke timing
+
+
+Licence
+
+KaniSub is under the Apache License 2.0 (licences\KaniSub.txt). The licences of its parts
+are in the folder licences; THIRD-PARTY-NOTICES.txt there is the place to begin.
+FFmpeg and FriBidi are under the LGPL: you may replace their DLLs with your own build.
+Where the source of exactly these versions is: licences\ffmpeg\source.txt and
+licences\libass\LIST.txt.

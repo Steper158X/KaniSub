@@ -10,3 +10,6 @@ crates/kanisub-core/tests/data/** -text
 vendor/** -text
 # Their hash says whether libass is to be built again.
 tools/libass/** text eol=lf
+# The licences go into the packages as they are here.
+tools/ffmpeg/licences/** text eol=lf
+tools/win/licences/** text eol=lf

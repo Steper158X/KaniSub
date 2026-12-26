@@ -1,0 +1,460 @@
+aribb24, in avcodec
+Licence: LGPL-3.0-or-later
+Source:  https://github.com/nkoriyama/aribb24
+Version: 5e9be272f96e00f15a2f3c5f8ba7e124862aec38
+
+================================================================================
+COPYING
+================================================================================
+
+                   GNU LESSER GENERAL PUBLIC LICENSE
+                       Version 3, 29 June 2007
+
+ Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>
+ Everyone is permitted to copy and distribute verbatim copies
+ of this license document, but changing it is not allowed.
+
+
+  This version of the GNU Lesser General Public License incorporates
+the terms and conditions of version 3 of the GNU General Public
+License, supplemented by the additional permissions listed below.
+
+  0. Additional Definitions.
+
+  As used herein, "this License" refers to version 3 of the GNU Lesser
+General Public License, and the "GNU GPL" refers to version 3 of the GNU
+General Public License.
+
+  "The Library" refers to a covered work governed by this License,
+other than an Application or a Combined Work as defined below.
+
+  An "Application" is any work that makes use of an interface provided
+by the Library, but which is not otherwise based on the Library.
+Defining a subclass of a class defined by the Library is deemed a mode
+of using an interface provided by the Library.
+
+  A "Combined Work" is a work produced by combining or linking an
+Application with the Library.  The particular version of the Library
+with which the Combined Work was made is also called the "Linked
+Version".
+
+  The "Minimal Corresponding Source" for a Combined Work means the
+Corresponding Source for the Combined Work, excluding any source code
+for portions of the Combined Work that, considered in isolation, are
+based on the Application, and not on the Linked Version.
+
+  The "Corresponding Application Code" for a Combined Work means the
+object code and/or source code for the Application, including any data
+and utility programs needed for reproducing the Combined Work from the
+Application, but excluding the System Libraries of the Combined Work.
+
+  1. Exception to Section 3 of the GNU GPL.
+
+  You may convey a covered work under sections 3 and 4 of this License
+without being bound by section 3 of the GNU GPL.
+
+  2. Conveying Modified Versions.
+
+  If you modify a copy of the Library, and, in your modifications, a
+facility refers to a function or data to be supplied by an Application
+that uses the facility (other than as an argument passed when the
+facility is invoked), then you may convey a copy of the modified
+version:
+
+   a) under this License, provided that you make a good faith effort to
+   ensure that, in the event an Application does not supply the
+   function or data, the facility still operates, and performs
+   whatever part of its purpose remains meaningful, or
+
+   b) under the GNU GPL, with none of the additional permissions of
+   this License applicable to that copy.
+
+  3. Object Code Incorporating Material from Library Header Files.
+
+  The object code form of an Application may incorporate material from
+a header file that is part of the Library.  You may convey such object
+code under terms of your choice, provided that, if the incorporated
+material is not limited to numerical parameters, data structure
+layouts and accessors, or small macros, inline functions and templates
+(ten or fewer lines in length), you do both of the following:
+
+   a) Give prominent notice with each copy of the object code that the
+   Library is used in it and that the Library and its use are
+   covered by this License.
+
+   b) Accompany the object code with a copy of the GNU GPL and this license
+   document.
+
+  4. Combined Works.
+
+  You may convey a Combined Work under terms of your choice that,
+taken together, effectively do not restrict modification of the
+portions of the Library contained in the Combined Work and reverse
+engineering for debugging such modifications, if you also do each of
+the following:
+
+   a) Give prominent notice with each copy of the Combined Work that
+   the Library is used in it and that the Library and its use are
+   covered by this License.
+
+   b) Accompany the Combined Work with a copy of the GNU GPL and this license
+   document.
+
+   c) For a Combined Work that displays copyright notices during
+   execution, include the copyright notice for the Library among
+   these notices, as well as a reference directing the user to the
+   copies of the GNU GPL and this license document.
+
+   d) Do one of the following:
+
+       0) Convey the Minimal Corresponding Source under the terms of this
+       License, and the Corresponding Application Code in a form
+       suitable for, and under terms that permit, the user to
+       recombine or relink the Application with a modified version of
+       the Linked Version to produce a modified Combined Work, in the
+       manner specified by section 6 of the GNU GPL for conveying
+       Corresponding Source.
+
+       1) Use a suitable shared library mechanism for linking with the
+       Library.  A suitable mechanism is one that (a) uses at run time
+       a copy of the Library already present on the user's computer
+       system, and (b) will operate properly with a modified version
+       of the Library that is interface-compatible with the Linked
+       Version.
+
+   e) Provide Installation Information, but only if you would otherwise
+   be required to provide such information under section 6 of the
+   GNU GPL, and only to the extent that such information is
+   necessary to install and execute a modified version of the
+   Combined Work produced by recombining or relinking the
+   Application with a modified version of the Linked Version. (If
+   you use option 4d0, the Installation Information must accompany
+   the Minimal Corresponding Source and Corresponding Application
+   Code. If you use option 4d1, you must provide the Installation
+   Information in the manner specified by section 6 of the GNU GPL
+   for conveying Corresponding Source.)
+
+  5. Combined Libraries.
+
+  You may place library facilities that are a work based on the
+Library side by side in a single library together with other library
+facilities that are not Applications and are not covered by this
+License, and convey such a combined library under terms of your
+choice, if you do both of the following:
+
+   a) Accompany the combined library with a copy of the same work based
+   on the Library, uncombined with any other library facilities,
+   conveyed under the terms of this License.
+
+   b) Give prominent notice with the combined library that part of it
+   is a work based on the Library, and explaining where to find the
+   accompanying uncombined form of the same work.
+
+  6. Revised Versions of the GNU Lesser General Public License.
+
+  The Free Software Foundation may publish revised and/or new versions
+of the GNU Lesser General Public License from time to time. Such new
+versions will be similar in spirit to the present version, but may
+differ in detail to address new problems or concerns.
+
+  Each version is given a distinguishing version number. If the
+Library as you received it specifies that a certain numbered version
+of the GNU Lesser General Public License "or any later version"
+applies to it, you have the option of following the terms and
+conditions either of that published version or of any later version
+published by the Free Software Foundation. If the Library as you
+received it does not specify a version number of the GNU Lesser
+General Public License, you may choose any version of the GNU Lesser
+General Public License ever published by the Free Software Foundation.
+
+  If the Library as you received it specifies that a proxy can decide
+whether future versions of the GNU Lesser General Public License shall
+apply, that proxy's public statement of acceptance of any version is
+permanent authorization for you to choose that version for the
+Library.
+
+================================================================================
+Said in single files
+================================================================================
+
+src/md5.c:
+
+These are the four functions used in the four steps of the MD5 algorithm
+and defined in the RFC 1321.  The first function is a little bit optimized
+(as found in Colin Plumbs public domain implementation).
+#define FF(b, c, d) ((b & c) | (~b & d))
+define FF(b, c, d) (d ^ (b & (c ^ d)))
+define FG(b, c, d) FF (d, b, c)
+define FH(b, c, d) (b ^ c ^ d)
+define FI(b, c, d) (c ^ (b | ~d))
+
+transform n*64 bytes
+
+static void
+transform ( MD5_CONTEXT *ctx, const unsigned char *data )
+{
+u32 correct_words[16];
+register u32 A = ctx->A;
+register u32 B = ctx->B;
+register u32 C = ctx->C;
+register u32 D = ctx->D;
+u32 *cwp = correct_words;
+
+ifdef WORDS_BIGENDIAN
+{
+int i;
+byte *p2, *p1;
+for(i=0, p1=data, p2=(byte*)correct_words; i < 16; i++, p2 += 4 )
+{
+p2[3] = *p1++;
+p2[2] = *p1++;
+p2[1] = *p1++;
+p2[0] = *p1++;
+}
+}
+else
+memcpy( correct_words, data, 64 );
+endif
+
+define OP(a, b, c, d, s, T) \
+do			         	   \
+{					   \
+a += FF (b, c, d) + (*cwp++) + T;    \
+a = rol(a, s);			   \
+a += b;				   \
+}					   \
+while (0)
+
+Before we start, one word about the strange constants.
+They are defined in RFC 1321 as
+
+T[i] = (int) (4294967296.0 * fabs (sin (i))), i=1..64
+
+Round 1.
+OP (A, B, C, D,  7, 0xd76aa478);
+OP (D, A, B, C, 12, 0xe8c7b756);
+OP (C, D, A, B, 17, 0x242070db);
+OP (B, C, D, A, 22, 0xc1bdceee);
+OP (A, B, C, D,  7, 0xf57c0faf);
+OP (D, A, B, C, 12, 0x4787c62a);
+OP (C, D, A, B, 17, 0xa8304613);
+OP (B, C, D, A, 22, 0xfd469501);
+OP (A, B, C, D,  7, 0x698098d8);
+OP (D, A, B, C, 12, 0x8b44f7af);
+OP (C, D, A, B, 17, 0xffff5bb1);
+OP (B, C, D, A, 22, 0x895cd7be);
+OP (A, B, C, D,  7, 0x6b901122);
+OP (D, A, B, C, 12, 0xfd987193);
+OP (C, D, A, B, 17, 0xa679438e);
+OP (B, C, D, A, 22, 0x49b40821);
+
+undef OP
+define OP(f, a, b, c, d, k, s, T)  \
+do								      \
+{ 							      \
+a += f (b, c, d) + correct_words[k] + T;		      \
+a = rol(a, s);						      \
+a += b; 						      \
+} 							      \
+while (0)
+
+Round 2.
+OP (FG, A, B, C, D,  1,  5, 0xf61e2562);
+OP (FG, D, A, B, C,  6,  9, 0xc040b340);
+OP (FG, C, D, A, B, 11, 14, 0x265e5a51);
+OP (FG, B, C, D, A,  0, 20, 0xe9b6c7aa);
+OP (FG, A, B, C, D,  5,  5, 0xd62f105d);
+OP (FG, D, A, B, C, 10,  9, 0x02441453);
+OP (FG, C, D, A, B, 15, 14, 0xd8a1e681);
+OP (FG, B, C, D, A,  4, 20, 0xe7d3fbc8);
+OP (FG, A, B, C, D,  9,  5, 0x21e1cde6);
+OP (FG, D, A, B, C, 14,  9, 0xc33707d6);
+OP (FG, C, D, A, B,  3, 14, 0xf4d50d87);
+OP (FG, B, C, D, A,  8, 20, 0x455a14ed);
+OP (FG, A, B, C, D, 13,  5, 0xa9e3e905);
+OP (FG, D, A, B, C,  2,  9, 0xfcefa3f8);
+OP (FG, C, D, A, B,  7, 14, 0x676f02d9);
+OP (FG, B, C, D, A, 12, 20, 0x8d2a4c8a);
+
+Round 3.
+OP (FH, A, B, C, D,  5,  4, 0xfffa3942);
+OP (FH, D, A, B, C,  8, 11, 0x8771f681);
+OP (FH, C, D, A, B, 11, 16, 0x6d9d6122);
+OP (FH, B, C, D, A, 14, 23, 0xfde5380c);
+OP (FH, A, B, C, D,  1,  4, 0xa4beea44);
+OP (FH, D, A, B, C,  4, 11, 0x4bdecfa9);
+OP (FH, C, D, A, B,  7, 16, 0xf6bb4b60);
+OP (FH, B, C, D, A, 10, 23, 0xbebfbc70);
+OP (FH, A, B, C, D, 13,  4, 0x289b7ec6);
+OP (FH, D, A, B, C,  0, 11, 0xeaa127fa);
+OP (FH, C, D, A, B,  3, 16, 0xd4ef3085);
+OP (FH, B, C, D, A,  6, 23, 0x04881d05);
+OP (FH, A, B, C, D,  9,  4, 0xd9d4d039);
+OP (FH, D, A, B, C, 12, 11, 0xe6db99e5);
+OP (FH, C, D, A, B, 15, 16, 0x1fa27cf8);
+OP (FH, B, C, D, A,  2, 23, 0xc4ac5665);
+
+Round 4.
+OP (FI, A, B, C, D,  0,  6, 0xf4292244);
+OP (FI, D, A, B, C,  7, 10, 0x432aff97);
+OP (FI, C, D, A, B, 14, 15, 0xab9423a7);
+OP (FI, B, C, D, A,  5, 21, 0xfc93a039);
+OP (FI, A, B, C, D, 12,  6, 0x655b59c3);
+OP (FI, D, A, B, C,  3, 10, 0x8f0ccc92);
+OP (FI, C, D, A, B, 10, 15, 0xffeff47d);
+OP (FI, B, C, D, A,  1, 21, 0x85845dd1);
+OP (FI, A, B, C, D,  8,  6, 0x6fa87e4f);
+OP (FI, D, A, B, C, 15, 10, 0xfe2ce6e0);
+OP (FI, C, D, A, B,  6, 15, 0xa3014314);
+OP (FI, B, C, D, A, 13, 21, 0x4e0811a1);
+OP (FI, A, B, C, D,  4,  6, 0xf7537e82);
+OP (FI, D, A, B, C, 11, 10, 0xbd3af235);
+OP (FI, C, D, A, B,  2, 15, 0x2ad7d2bb);
+OP (FI, B, C, D, A,  9, 21, 0xeb86d391);
+
+Put checksum in context given as argument.
+ctx->A += A;
+ctx->B += B;
+ctx->C += C;
+ctx->D += D;
+}
+
+The routine updates the message-digest context to
+account for the presence of each of the characters inBuf[0..inLen-1]
+in the message whose digest is being computed.
+
+static void
+md5_write( void *context, const void *inbuf_arg , size_t inlen)
+{
+const unsigned char *inbuf = inbuf_arg;
+MD5_CONTEXT *hd = context;
+
+if( hd->count == 64 )  /* flush the buffer
+{
+transform( hd, hd->buf );
+hd->count = 0;
+hd->nblocks++;
+}
+if( !inbuf )
+return;
+
+if( hd->count )
+{
+for( ; inlen && hd->count < 64; inlen-- )
+hd->buf[hd->count++] = *inbuf++;
+md5_write( hd, NULL, 0 );
+if( !inlen )
+return;
+}
+
+while( inlen >= 64 )
+{
+transform( hd, inbuf );
+hd->count = 0;
+hd->nblocks++;
+inlen -= 64;
+inbuf += 64;
+}
+for( ; inlen && hd->count < 64; inlen-- )
+hd->buf[hd->count++] = *inbuf++;
+
+}
+
+The routine final terminates the message-digest computation and
+ends with the desired message digest in mdContext->digest[0...15].
+The handle is prepared for a new MD5 cycle.
+Returns 16 bytes representing the digest.
+
+static void
+md5_final( void *context)
+{
+MD5_CONTEXT *hd = context;
+u32 t, msb, lsb;
+byte *p;
+
+md5_write(hd, NULL, 0); /* flush */;
+
+t = hd->nblocks;
+multiply by 64 to make a byte count
+lsb = t << 6;
+msb = t >> 26;
+add the count
+t = lsb;
+if( (lsb += hd->count) < t )
+msb++;
+multiply by 8 to make a bit count
+t = lsb;
+lsb <<= 3;
+msb <<= 3;
+msb |= t >> 29;
+
+if( hd->count < 56 )  /* enough room
+{
+hd->buf[hd->count++] = 0x80; /* pad
+while( hd->count < 56 )
+hd->buf[hd->count++] = 0;  /* pad
+}
+else  /* need one extra block
+{
+hd->buf[hd->count++] = 0x80; /* pad character
+while( hd->count < 64 )
+hd->buf[hd->count++] = 0;
+md5_write(hd, NULL, 0);  /* flush */;
+memset(hd->buf, 0, 56 ); /* fill next block with zeroes
+}
+append the 64 bit count
+hd->buf[56] = lsb	   ;
+hd->buf[57] = lsb >>  8;
+hd->buf[58] = lsb >> 16;
+hd->buf[59] = lsb >> 24;
+hd->buf[60] = msb	   ;
+hd->buf[61] = msb >>  8;
+hd->buf[62] = msb >> 16;
+hd->buf[63] = msb >> 24;
+transform( hd, hd->buf );
+
+p = hd->buf;
+ifdef WORDS_BIGENDIAN
+define X(a) do { *p++ = hd->a      ; *p++ = hd->a >> 8;      \
+p++ = hd->a >> 16; *p++ = hd->a >> 24; } while(0)
+else /* little endian
+define X(a) do { *(u32*)p = (*hd).a ; p += 4; } while(0)
+endif
+X(A);
+X(B);
+X(C);
+X(D);
+undef X
+
+}
+
+if 0
+static byte
+md5_read( void *context )
+{
+MD5_CONTEXT *hd = (MD5_CONTEXT *) context;
+return hd->buf;
+}
+endif
+
+void InitMD5( struct md5_s *h )
+{
+md5_init( h );
+}
+
+void AddMD5( struct md5_s *restrict h, const void *data, size_t len )
+{
+md5_write( h, data, len );
+}
+
+----------------------------------------
+
+================================================================================
+Copyright lines of its files
+================================================================================
+
+Copyright (C) 1995,1996,1998,1999,2001,2002,
+Copyright (C) 2003 VLC authors and VideoLAN
+Copyright (C) 2014 François Cartegnie
+Copyright (C) 2014 Naohiro KORIYAMA
+Copyright © 2004-2011 VLC authors and VideoLAN

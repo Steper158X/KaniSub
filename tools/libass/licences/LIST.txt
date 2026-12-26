@@ -1,0 +1,7 @@
+The libraries inside the DLLs of libass. Each has its licence, copyright lines and the
+place of its source in a file here. Made by tools/ffmpeg/licences.py.
+
+libass                  ISC                                       ass-9                                   libass.txt
+FriBidi                 LGPL-2.1-or-later                         fribidi-0                               fribidi.txt
+HarfBuzz                MIT-Modern-Variant                        ass-9                                   harfbuzz.txt
+FreeType                FTL                                       ass-9                                   freetype.txt

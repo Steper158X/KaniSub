@@ -1,0 +1,219 @@
+﻿; The installer of KaniSub, made by tools/win/release.ps1, which gives Version,
+; Folder (what portable.ps1 made: the only list of files) and To. For this user
+; only: nothing here needs an administrator. docs/decisions/release-packages.md
+; says why it is as it is.
+#ifndef Name
+  #define Name "KaniSub"
+#endif
+#ifndef Id
+  #define Id "7F2E5E8D-D55A-4507-9BEC-27D397D3601C"
+#endif
+; What Windows knows the program by; another one for a try-out.
+#ifndef Program
+  #define Program "KaniSub.exe"
+#endif
+#define Classes "Software\Classes"
+#define Own "Software\" + Name
+
+[Setup]
+; Never another one: by it a newer version finds the older.
+AppId={{{#Id}}
+AppName={#Name}
+AppVersion={#Version}
+AppVerName={#Name} {#Version}
+AppPublisher=KaniSub contributors
+AppComments=Subtitle editor, Apache-2.0
+AppCopyright=Licensed under the Apache License, Version 2.0 (Apache-2.0)
+VersionInfoVersion={#Version}
+VersionInfoProductTextVersion={#Version}
+VersionInfoDescription={#Name} setup
+LicenseFile={#Folder}\licences\KaniSub.txt
+SetupIconFile=..\..\crates\kanisub-ui\assets\logo\kanisub.ico
+WizardSmallImageFile=..\..\crates\kanisub-ui\assets\logo\192.png
+WizardImageFile=
+WizardStyle=modern dynamic
+UninstallDisplayIcon={app}\KaniSub.exe
+UninstallDisplayName={#Name}
+PrivilegesRequired=lowest
+DefaultDirName={localappdata}\Programs\{#Name}
+DisableProgramGroupPage=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+ChangesAssociations=yes
+; It asks by itself, below: Windows would end KaniSub with its unsaved work.
+CloseApplications=no
+ShowLanguageDialog=yes
+LanguageDetectionMethod=uilanguage
+UsePreviousLanguage=yes
+Compression=lzma2/max
+SolidCompression=yes
+LZMAUseSeparateProcess=yes
+OutputDir={#To}
+OutputBaseFilename={#Name}-{#Version}-windows-x64-setup
+
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "th"; MessagesFile: "compiler:Languages\Thai.isl"
+
+[Messages]
+en.ConfirmUninstall=Remove %1?%n%nYour settings, your own words of the spell checker and the recovery copies of unsaved work are kept. So are your subtitles and videos.
+th.ConfirmUninstall=ถอนการติดตั้ง %1 หรือไม่%n%nการตั้งค่า คำที่คุณเพิ่มในพจนานุกรม และสำเนากู้คืนของงานที่ยังไม่ได้บันทึกจะยังอยู่ ไฟล์ซับและวิดีโอของคุณก็เช่นกัน
+
+en.UninstalledAll=%1 was removed.%n%nYour settings, words and recovery copies are kept in%n%APPDATA%\app.kanisub.editor%n%nDelete that folder too if you do not want them any more.
+th.UninstalledAll=ถอนการติดตั้ง %1 แล้ว%n%nการตั้งค่า คำที่คุณเพิ่ม และสำเนากู้คืนยังอยู่ใน%n%APPDATA%\app.kanisub.editor%n%nถ้าไม่ต้องการแล้ว ลบโฟลเดอร์นั้นได้เลย
+
+[CustomMessages]
+en.AssTask=Open .ass files with {#Name}, in place of the program that opens them now
+th.AssTask=เปิดไฟล์ .ass ด้วย {#Name} แทนโปรแกรมที่ใช้เปิดอยู่ตอนนี้
+en.AssGroup=Subtitle files ({#Name} is in "Open with" either way):
+th.AssGroup=ไฟล์ซับ ({#Name} อยู่ในเมนู “เปิดด้วย” อยู่แล้วไม่ว่าจะเลือกหรือไม่):
+en.AssKept=Windows keeps the program you chose earlier for .ass files.%n%nTo change it: right-click an .ass file, choose Open with > Choose another app, then {#Name} and Always.
+th.AssKept=Windows ยังใช้โปรแกรมที่คุณเคยเลือกไว้กับไฟล์ .ass%n%nถ้าต้องการเปลี่ยน: คลิกขวาที่ไฟล์ .ass เลือก เปิดด้วย > เลือกแอปอื่น แล้วเลือก {#Name} และ เสมอ
+en.Open={#Name} is open. Save your work, close it, and press Retry.%n%nNothing was changed.
+th.Open={#Name} เปิดอยู่ บันทึกงานแล้วปิดโปรแกรม จากนั้นกดลองอีกครั้ง%n%nยังไม่มีอะไรเปลี่ยน
+en.StillOpen={#Name} is open. Close it, then run this setup again.
+th.StillOpen={#Name} เปิดอยู่ ปิดโปรแกรมแล้วเปิดตัวติดตั้งนี้อีกครั้ง
+en.About=Subtitle editor
+th.About=โปรแกรมแก้ไขซับ
+
+[Tasks]
+Name: "desktop"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "ass"; Description: "{cm:AssTask}"; GroupDescription: "{cm:AssGroup}"; Flags: unchecked
+
+[InstallDelete]
+; What an older version had and this one may not.
+Type: filesandordirs; Name: "{app}\licences"
+Type: files; Name: "{app}\ffmpeg\*.dll"
+Type: files; Name: "{app}\libass\*.dll"
+Type: files; Name: "{app}\*.txt"
+
+[Files]
+Source: "{#Folder}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+
+[Icons]
+; With the name nsh gives its windows, so that the taskbar takes them together.
+Name: "{userprograms}\{#Name}"; Filename: "{app}\KaniSub.exe"; Comment: "{cm:About}"; AppUserModelID: "app.kanisub.editor"
+Name: "{userdesktop}\{#Name}"; Filename: "{app}\KaniSub.exe"; Comment: "{cm:About}"; AppUserModelID: "app.kanisub.editor"; Tasks: desktop
+
+[UninstallDelete]
+; NVIDIA's driver leaves these beside every program that draws.
+Type: files; Name: "{app}\NVIDIA Corporation\umdlogs\*"
+Type: dirifempty; Name: "{app}\NVIDIA Corporation\umdlogs"
+Type: dirifempty; Name: "{app}\NVIDIA Corporation"
+
+[Registry]
+; In "Open with", and among the default apps in Windows' settings.
+#dim Endings[3] {".ass", ".ssa", ".srt"}
+#dim Kinds[3] {"Advanced SubStation Alpha subtitles", "SubStation Alpha subtitles", "SubRip subtitles"}
+#define At
+#sub Type
+Root: HKCU; Subkey: "{#Classes}\{#Name}{#Endings[At]}"; ValueType: string; ValueData: "{#Kinds[At]}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "{#Classes}\{#Name}{#Endings[At]}\DefaultIcon"; ValueType: string; ValueData: "{app}\KaniSub.exe,0"
+Root: HKCU; Subkey: "{#Classes}\{#Name}{#Endings[At]}\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#Name}"
+Root: HKCU; Subkey: "{#Classes}\{#Name}{#Endings[At]}\shell\open\command"; ValueType: string; ValueData: """{app}\KaniSub.exe"" ""%1"""
+Root: HKCU; Subkey: "{#Classes}\{#Endings[At]}"; Flags: uninsdeletekeyifempty
+Root: HKCU; Subkey: "{#Classes}\{#Endings[At]}\OpenWithProgids"; ValueType: string; ValueName: "{#Name}{#Endings[At]}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKCU; Subkey: "{#Own}\Capabilities\FileAssociations"; ValueType: string; ValueName: "{#Endings[At]}"; ValueData: "{#Name}{#Endings[At]}"
+Root: HKCU; Subkey: "{#Classes}\Applications\{#Program}\SupportedTypes"; ValueType: string; ValueName: "{#Endings[At]}"; ValueData: ""
+#endsub
+#for {At = 0; At < 3; At++} Type
+Root: HKCU; Subkey: "{#Classes}\Applications\{#Program}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#Name}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "{#Classes}\Applications\{#Program}\shell\open\command"; ValueType: string; ValueData: """{app}\KaniSub.exe"" ""%1"""
+; Plain text too, but only for who looks for it: "Open with" of every .txt is no place for a subtitle editor.
+Root: HKCU; Subkey: "{#Classes}\Applications\{#Program}\SupportedTypes"; ValueType: string; ValueName: ".txt"; ValueData: ""
+Root: HKCU; Subkey: "{#Own}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "{#Own}\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#Name}"
+Root: HKCU; Subkey: "{#Own}\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:About}"
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#Name}"; ValueData: "{#Own}\Capabilities"; Flags: uninsdeletevalue
+
+[Run]
+Filename: "{app}\KaniSub.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+const
+  AssKey = '{#Classes}\.ass';
+  Before = 'AssBefore';
+
+{ A program that runs cannot be opened for writing. }
+function IsOpen(): Boolean;
+var
+  Exe: String;
+begin
+  Result := False;
+  Exe := ExpandConstant('{app}\KaniSub.exe');
+  if FileExists(Exe) then
+    try
+      TFileStream.Create(Exe, fmOpenReadWrite or fmShareExclusive).Free;
+    except
+      Result := True;
+    end;
+end;
+
+{ Asks until KaniSub is closed; never closes it. }
+function IsClosed(): Boolean;
+begin
+  while IsOpen() do
+    if SuppressibleMsgBox(CustomMessage('Open'), mbInformation, MB_RETRYCANCEL, IDCANCEL) = IDCANCEL then begin
+      Result := False;
+      Exit;
+    end;
+  Result := True;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  if IsClosed() then Result := '' else Result := CustomMessage('StillOpen');
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  Result := IsClosed();
+end;
+
+{ What opened .ass before is kept, and comes back. }
+procedure TakeAss();
+var
+  Now: String;
+begin
+  Now := '';
+  RegQueryStringValue(HKCU, AssKey, '', Now);
+  if Now <> '{#Name}.ass' then begin
+    RegWriteStringValue(HKCU, '{#Own}', Before, Now);
+    RegWriteStringValue(HKCU, AssKey, '', '{#Name}.ass');
+  end;
+end;
+
+procedure GiveAssBack();
+var
+  Now, Old: String;
+begin
+  if RegQueryStringValue(HKCU, AssKey, '', Now) and (Now = '{#Name}.ass') then begin
+    if RegQueryStringValue(HKCU, '{#Own}', Before, Old) and (Old <> '') then
+      RegWriteStringValue(HKCU, AssKey, '', Old)
+    else
+      RegDeleteValue(HKCU, AssKey, '');
+  end;
+  RegDeleteValue(HKCU, '{#Own}', Before);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Chosen: String;
+begin
+  if CurStep <> ssPostInstall then Exit;
+  if not WizardIsTaskSelected('ass') then
+    GiveAssBack()
+  else begin
+    TakeAss();
+    { Only the person can change this one, in Windows itself. }
+    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ass\UserChoice', 'ProgId', Chosen)
+      and (Chosen <> '{#Name}.ass') then
+      SuppressibleMsgBox(CustomMessage('AssKept'), mbInformation, MB_OK, IDOK);
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then GiveAssBack();
+end;
