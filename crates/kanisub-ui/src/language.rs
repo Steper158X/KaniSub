@@ -303,8 +303,7 @@ fn switch(app: &mut Headless, what: &str) {
     assert_eq!(all(app), before, "{what} there and back");
 }
 
-/// Opens all there is, one after another, and has `look` see each.
-pub fn everywhere(language: &str, look: &mut dyn FnMut(&mut Headless, &str)) {
+fn start(language: &str) -> Headless {
     let blank = ("blank_video".to_owned(), "?dummy:60:36000:320:180:0:0:0:".to_owned());
     let mut config =
         nsh_engine::EngineConfig::new(nsh_engine::Root::of::<crate::App>().translations(crate::translations()));
@@ -315,6 +314,12 @@ pub fn everywhere(language: &str, look: &mut dyn FnMut(&mut Headless, &str)) {
     let mut app = Headless::start(config).unwrap();
     app.first_render().unwrap();
     speak(&mut app, language);
+    app
+}
+
+/// Opens all there is, one after another, and has `look` see each.
+pub fn everywhere(language: &str, look: &mut dyn FnMut(&mut Headless, &str)) {
+    let mut app = start(language);
     let texts = texts(language);
     let say = |key: &str| texts[key].clone();
     assert!(app.shows(&say("menu.file")));
@@ -383,4 +388,38 @@ pub fn everywhere(language: &str, look: &mut dyn FnMut(&mut Headless, &str)) {
 #[test]
 fn nothing_stays_in_the_old_language() {
     everywhere("th", &mut switch);
+}
+
+/// A dialog that is not made with [`shell`](crate::dialogs::shell) would have
+/// neither.
+#[test]
+fn every_dialog_is_in_the_middle_with_the_window_dimmed_behind_it() {
+    let mut app = start("en");
+    let mut shade = None;
+    // The last is what a window of 1280 × 720 has at 200 %.
+    let sizes = [(1586.0, 862.0), (1000.0, 700.0), (640.0, 360.0)];
+    for dialog in 0..DIALOGS {
+        app.press_key("f24").unwrap();
+        app.settle();
+        for (width, height) in sizes {
+            let what = format!("dialog {dialog} at {width} × {height}");
+            app.set_viewport(nsh_core::Size { width: px(width), height: px(height) }).unwrap();
+            app.settle();
+            let screen = app.screen();
+            assert_eq!(screen.count("role:dialog").unwrap(), 1, "{what}");
+            assert_eq!(screen.count("id:behind-dialog").unwrap(), 1, "{what} is not dimmed, or twice");
+            let behind = screen.layout("id:behind-dialog").unwrap().unwrap().bounds;
+            let place = [behind.origin.x, behind.origin.y, behind.size.width, behind.size.height].map(|side| side.0);
+            assert_eq!(place, [0.0, 0.0, width, height], "{what} does not dim all");
+            let style = screen.view_style("id:behind-dialog").unwrap().unwrap();
+            let now = (style.background_color, style.effective_opacity);
+            assert!(now.0.is_some() && now.1 > 0.0, "{what} dims nothing");
+            assert_eq!(*shade.get_or_insert(now), now, "{what} has a shade of its own");
+            let frame = screen.layout("id:dialog").unwrap().unwrap().bounds;
+            let (left, top) = (frame.origin.x.0, frame.origin.y.0);
+            let (right, bottom) = (width - left - frame.size.width.0, height - top - frame.size.height.0);
+            assert!((left - right).abs() < 1.5 && (top - bottom).abs() < 1.5, "{what} is not in the middle: {frame:?}");
+            assert!(left > 0.0 && top > 0.0, "{what} is larger than the window: {frame:?}");
+        }
+    }
 }

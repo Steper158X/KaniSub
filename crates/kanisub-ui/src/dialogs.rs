@@ -69,29 +69,22 @@ pub fn frame(
     others: Vec<Choice>,
 ) -> impl IntoElement {
     let contents = scroll().flex_shrink(1.0).flex_grow(0.0).child(view().p(px(14.0)).gap(px(12.0)).child(contents));
-    shell(editor, title, (width, Side::Middle), contents, view(), ok, others)
+    shell(editor, title, width, contents, view(), ok, others)
 }
 
-/// Where a dialog is.
-#[derive(Clone, Copy, PartialEq)]
-pub enum Side {
-    Middle,
-    /// With what is beside it as it was: the video shows what is done.
-    Right,
-}
-
-/// What all dialogs have: title, contents, buttons: what is `aside`, `ok`,
-/// then the others. Escape closes it; Enter does `ok`.
+/// What all dialogs have: the place in the middle, the dimmed window behind
+/// them, title, contents, buttons: what is `aside`, `ok`, then the others.
+/// Escape closes it; Enter does `ok`.
 pub fn shell(
     editor: Editor,
     title: impl Fn() -> String + Clone + 'static,
-    (width, side): (f32, Side),
+    width: f32,
     contents: impl IntoElement,
     aside: impl IntoElement,
     ok: (fn() -> String, impl Fn() + Clone + 'static),
     others: Vec<Choice>,
 ) -> impl IntoElement {
-    shell_closing(editor, title, (width, side), contents, aside, ok, others, move || editor.modal.set(None))
+    shell_closing(editor, title, width, contents, aside, ok, others, move || editor.modal.set(None))
 }
 
 /// The same for a dialog where Escape does more than close it.
@@ -99,7 +92,7 @@ pub fn shell(
 pub fn shell_closing(
     editor: Editor,
     title: impl Fn() -> String + Clone + 'static,
-    (width, side): (f32, Side),
+    width: f32,
     contents: impl IntoElement,
     aside: impl IntoElement,
     ok: (fn() -> String, impl Fn() + Clone + 'static),
@@ -150,11 +143,11 @@ pub fn shell_closing(
         .close_on_backdrop_press(false)
         .on_cancel(close)
         .flex_1()
-        .child(view().absolute().inset_0().bg(SCRIM).opacity(if side == Side::Middle { 0.45 } else { 0.0 }))
+        .child(view().test_id("behind-dialog").absolute().inset_0().bg(SCRIM).opacity(0.45))
         .child(
             view()
+                .test_id("dialog")
                 .m(auto())
-                .mr(if side == Side::Middle { auto() } else { px(12.0).into() })
                 .w(px(width))
                 .max_w(relative(0.98))
                 .max_h(relative(0.94))

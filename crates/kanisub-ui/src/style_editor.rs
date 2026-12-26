@@ -10,7 +10,7 @@ use nsh_core::{element::ImageSrc, prelude::*};
 
 use crate::{
     colours::colour_button,
-    dialogs::{Side, cancel, label, shell},
+    dialogs::{cancel, label, shell},
     editor::Editor,
     icons::{Icon, icon},
     platform::{
@@ -22,6 +22,10 @@ use crate::{
     theme::*,
     widgets::{Say, choice, field, live_field, popup, tick},
 };
+
+/// The least width that is enough for the names of the numbers. In a window
+/// too narrow for two of these, one column is below the other.
+const COLUMN: Points = px(280.0);
 
 /// Any number a field can hold: the least, the most, a step and the decimals.
 type Limits = (f64, f64, f64, i32);
@@ -378,10 +382,8 @@ pub fn style_editor(editor: Editor, first: Editing) -> impl IntoElement {
             move |number| style.update(|style| style.margins[side] = number as i32),
         )));
     }
-    let left = view()
-        .flex_1()
-        .min_w(px(0.0))
-        .gap(px(12.0))
+    let column = || view().flex_1().min_w(COLUMN).gap(px(12.0));
+    let left = column()
         .child(part(
             || t!("styles.name"),
             view()
@@ -444,10 +446,7 @@ pub fn style_editor(editor: Editor, first: Editing) -> impl IntoElement {
         all
     };
     let pair = || view().flex_1().min_w(px(0.0));
-    let mut right = view()
-        .flex_1()
-        .min_w(px(0.0))
-        .gap(px(12.0))
+    let mut right = column()
         .child(part(
             || t!("styles.outline"),
             view()
@@ -553,24 +552,15 @@ pub fn style_editor(editor: Editor, first: Editing) -> impl IntoElement {
     let contents = scroll()
         .flex_shrink(1.0)
         .flex_grow(0.0)
-        .child(view().p(px(14.0)).flex_row().gap(px(18.0)).child(left).child(right));
+        .child(view().p(px(14.0)).flex_row().flex_wrap().gap(px(18.0)).child(left).child(right));
     let apply_too: (Say, Box<dyn Fn()>) = (
         || t!("styles.apply"),
         Box::new(move || {
             untracked(apply);
         }),
     );
-    // Beside the video, which shows what changes here.
     let title = || t!("styles.editor");
-    shell(
-        editor,
-        title,
-        (640.0, Side::Right),
-        contents,
-        view(),
-        (|| t!("dialog.ok"), ok),
-        vec![cancel(editor), apply_too],
-    )
+    shell(editor, title, 640.0, contents, view(), (|| t!("dialog.ok"), ok), vec![cancel(editor), apply_too])
 }
 
 #[cfg(test)]

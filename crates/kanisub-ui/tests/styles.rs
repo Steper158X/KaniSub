@@ -6,8 +6,8 @@ mod common;
 use std::{sync::Arc, time::Duration};
 
 use common::{soon, start_on, storage};
-use nsh_core::platform::Os;
-use nsh_testing::{Headless, MemoryStorage};
+use nsh_core::{Point, geometry::px, platform::Os};
+use nsh_testing::{Headless, MemoryStorage, TouchAction, TouchPointer};
 
 fn wait(app: &mut Headless) {
     app.settle();
@@ -199,4 +199,20 @@ fn a_colour_is_typed_in_its_picker() {
     keys(&mut app, &["mod+c"]);
     let row = app.screen().clipboard().unwrap_or_default().to_owned();
     assert!(row.contains("&H000080FF"), "{row}");
+}
+
+#[test]
+fn a_press_beside_the_editor_keeps_what_was_typed() {
+    let mut app = started(&storage("en"));
+    open(&mut app);
+    edit(&mut app);
+    keys(&mut app, &["mod+a"]);
+    typed(&mut app, "sign");
+    let corner = Point { x: px(5.0), y: px(5.0) };
+    let down = TouchAction::Down { target: "id:behind-dialog".to_owned(), position: Some(corner) };
+    app.touch(&[TouchPointer::new(1, vec![down, TouchAction::Up])]).unwrap();
+    wait(&mut app);
+    assert!(app.shows("Style Editor"));
+    press(&mut app, "OK");
+    assert_eq!(script(&app), ["sign"]);
 }

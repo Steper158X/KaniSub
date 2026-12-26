@@ -8,7 +8,7 @@ use kanisub_core::{Edit, kanji::Session};
 use nsh_core::{RevealOptions, TouchEvent, keymap::When, prelude::*};
 
 use crate::{
-    dialogs::{Side, label, shell_closing},
+    dialogs::{label, shell_closing},
     editor::{Editor, Status},
     platform::fonts,
     settings::kept,
@@ -334,7 +334,7 @@ pub fn kanji_timer(editor: Editor) -> impl IntoElement {
     let dialog = shell_closing(
         editor,
         || t!("command.kanji_timer"),
-        (640.0, Side::Middle),
+        640.0,
         contents,
         view().flex_1().justify_center().child(accepted),
         (|| t!("kanji.close"), move || timer.close()),
