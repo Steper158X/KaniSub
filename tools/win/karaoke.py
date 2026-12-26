@@ -18,7 +18,7 @@ from ctypes import wintypes
 import win32gui
 
 from drive import OUT, App
-from shots import SCRIPT
+from shots import SCRIPT, menu
 from visual import VIDEO, files as with_video
 
 SONG = [("Default", 1, 5, "{\\k60}ko{\\k40}no {\\k80}yo{\\k50}ru {\\kf90}ni {\\k80}saku"),
@@ -81,6 +81,28 @@ def look(language, theme, size):
             app.shot(f"k/tags-{name}.png", .5)
 
 
+def open_timer(app):
+    """The dialog with the first line of a style and that of another, with the keyboard."""
+    menu(app, "timing", "down", "down", wait=.3)
+    time.sleep(.5)
+    # Past the lines and the tick. Default is the first style, that of the kanji the third.
+    app.key("tab", "tab", "space", "home", "enter", "tab", "space", "end", "enter", wait=.25)
+
+
+def timer(language, theme, size):
+    script, _ = song()
+    name = f"{language}-{theme}{'-1280' if size[0] == 1280 else ''}"
+    with App(f"kanji-{name}", script, language=language, theme=theme, size=size) as app:
+        open_timer(app)
+        app.shot(f"k/kanji-open-{name}.png")
+        app.key("tab", "space", wait=.3)
+        app.key("enter", wait=.3)
+        app.shot(f"k/kanji-{name}.png")
+        app.key("escape", wait=.4)
+        menu(app, "help", "down", wait=.3)
+        app.shot(f"k/help-{name}.png", .6)
+
+
 def drag(app):
     app.drag(on(app, 833, WAVE), on(app, 873, WAVE), steps=12)
     app.key("g")
@@ -119,6 +141,12 @@ def keys(app):
     app.key("k", "right", "enter", "escape", "g", wait=.2)
 
 
+def kanji(app):
+    """All of one line, with the keyboard alone, and Escape writes it."""
+    open_timer(app)
+    app.key("tab", "space", *["enter"] * 6, "escape", wait=.3)
+
+
 def cancel(app):
     """Nothing is left of it, so there is nothing to undo either."""
     drag_only = on(app, 833, WAVE), on(app, 873, WAVE)
@@ -135,7 +163,7 @@ def escape(app):
     app.key("g")
 
 
-TOOLS = {"drag": drag, "drag_all": drag_all, "split": split, "join": join, "tag": tag, "language": language, "keys": keys}
+TOOLS = {"drag": drag, "drag_all": drag_all, "split": split, "join": join, "tag": tag, "language": language, "keys": keys, "kanji": kanji}
 NOTHING = {"cancel": cancel, "escape": escape}
 
 
@@ -173,6 +201,6 @@ if __name__ == "__main__":
     looks = [(language, theme, size) for size in ((1600, 900), (1280, 720)) for language, theme in (("en", "light"), ("th", "dark"), ("en", "dark"), ("th", "light"))]
     names = [name for name in TOOLS | NOTHING if "undo" in wanted or name in wanted]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        for job in [pool.submit(look, *one) for one in looks if "shots" in wanted]:
+        for job in [pool.submit(which, *one) for one in looks for which in (look, timer) if "shots" in wanted or which.__name__ in wanted]:
             job.result()
         sys.exit(not all(list(pool.map(use, names))))

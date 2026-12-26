@@ -26,6 +26,7 @@ const ASKS: &[&str] = &[
     "command.fonts",
     "command.from_video",
     "command.jump",
+    "command.kanji_timer",
     "command.open",
     "command.open_copy",
     "command.paste_over",
@@ -112,11 +113,13 @@ const KNOWN: &[&str] = &[
     "keyframes",
     "libass",
     "px",
+    "romaji",
     "sel",
     "storages",
     "synch",
     "timecode",
     "timecodes",
+    "unlink",
 ];
 
 /// With the arguments taken out.
@@ -257,7 +260,7 @@ fn texts_keep_the_rules_of_wording() {
         } else if others.contains(key) || LABELS.contains(&&**key) {
             if !sentence.is_empty() {
                 let what = "is a label, a choice or a message, so only its first word is big";
-                let or = "If one of these is a name, add it to PROPER in wording.rs";
+                let or = "If one of these is a name, add it to PROPER in wording.rs, and put “ ” around what a button or a menu is called";
                 broken.push(format!("{key} (en) “{text}” {what}: {}. {or}", sentence.join(", ")));
             }
         } else if !title.is_empty() && !sentence.is_empty() {

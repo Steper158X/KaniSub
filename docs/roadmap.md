@@ -419,6 +419,7 @@ F-1 → F-2 → M-1 → M-2 → M-3 → M-5 ─→ M-6 ─┐
 - **ทำหลัง**: R-3
 - **ดูใน Aegisub**: `src/audio_karaoke.cpp`, `src/audio_timing_karaoke.cpp`, `libaegisub/common/karaoke_matcher.cpp`
 - **เสร็จเมื่อ**: ผลรวมเวลา `\k` เท่ากับความยาวบรรทัดเสมอ
+- **ผล**: [karaoke.md](decisions/karaoke.md)
 
 ### T-5 Lua automation ⇄
 
