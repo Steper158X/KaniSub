@@ -36,6 +36,10 @@ try {
     Write-Host '== notices'
     & python tools/win/notices.py target/THIRD-PARTY-NOTICES.txt
     if ($LASTEXITCODE -ne 0) { $failed += 'notices' }
+    # No file may tell where somebody made it.
+    Write-Host '== folders of users'
+    & python tools/paths.py
+    if ($LASTEXITCODE -ne 0) { $failed += 'folders of users' }
     # These have to run in a browser too. rust-toolchain.toml installs the target.
     Invoke-Check 'core for the web' @('build', '-p', 'kanisub-core', '-p', 'kanisub-media', '--target', 'wasm32-unknown-unknown')
     if ($Gpui) { Invoke-Check 'GPUI host' @('clippy', '-p', 'kanisub-gpui', '--', '-D', 'warnings') }

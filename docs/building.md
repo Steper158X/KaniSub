@@ -93,7 +93,7 @@ Builds it in `.nsh/page/KaniSub`, with nsh 0.11.0 on the path or given with `--n
 powershell -ExecutionPolicy Bypass -File tools\check.ps1
 ```
 
-Gets FFmpeg and libass if they are not there, then runs formatting, lints, tests, the license rules (needs `cargo install cargo-deny --locked`), the notices of others and builds the core and
+Gets FFmpeg and libass if they are not there, then runs formatting, lints, tests, the license rules (needs `cargo install cargo-deny --locked`), the notices of others, that no file holds the path of a user's folder, and builds the core and
 the sound for the web. GitHub runs the same for every pull request ([check.yml](../.github/workflows/check.yml)).
 
 ## Measure

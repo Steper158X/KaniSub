@@ -57,6 +57,9 @@ jobs:
           fi
           echo "$changed"
           echo "code=$code" >> "$GITHUB_OUTPUT"
+      # Documents and their pictures too.
+      - name: No folder of a user in any file
+        run: python3 tools/paths.py
 
   windows:
     name: Windows
