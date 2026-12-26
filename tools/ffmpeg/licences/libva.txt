@@ -1,0 +1,100 @@
+libva, in avcodec, avutil
+Licence: MIT
+Source:  https://github.com/intel/libva
+Version: f052e984e0c8bf10784198cc311b23c567b1367f
+
+================================================================================
+COPYING
+================================================================================
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sub license, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice (including the
+    next paragraph) shall be included in all copies or substantial portions
+    of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+    OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+    IN NO EVENT SHALL PRECISION INSIGHT AND/OR ITS SUPPLIERS BE LIABLE FOR
+    ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+    TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+    SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+================================================================================
+Said in single files
+================================================================================
+
+va/glx/va_glx.h:
+
+The application shall maintain the live GLX context itself.
+Implementations are free to use glXGetCurrentContext() and
+glXGetCurrentDrawable() functions for internal purposes.
+
+----------------------------------------
+
+va/x11/va_dri2.c, va/x11/va_dri2.h, va/x11/va_dri2_priv.h, va/x11/va_dri2str.h and 3 more:
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Soft-
+ware"), to deal in the Software without restriction, including without
+limitation the rights to use, copy, modify, merge, publish, distribute,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, provided that the above copyright
+notice(s) and this permission notice appear in all copies of the Soft-
+ware and that both the above copyright notice(s) and this permission
+notice appear in supporting documentation.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABIL-
+ITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF THIRD PARTY
+RIGHTS. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN
+THIS NOTICE BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSE-
+QUENTIAL DAMAGES, OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE,
+DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFOR-
+MANCE OF THIS SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or
+other dealings in this Software without prior written authorization of
+the copyright holder.
+
+----------------------------------------
+
+================================================================================
+Copyright lines of its files
+================================================================================
+
+Copyright (c) 2007 Intel Corporation. All Rights Reserved.
+Copyright (c) 2007-2009 Intel Corporation. All Rights Reserved.
+Copyright (c) 2007-2011 Intel Corporation. All Rights Reserved.
+Copyright (c) 2007-2012 Intel Corporation. All Rights Reserved.
+Copyright (c) 2007-2013 Intel Corporation. All Rights Reserved.
+Copyright (c) 2007-2014 Intel Corporation. All Rights Reserved.
+Copyright (c) 2007-2015 Intel Corporation. All Rights Reserved.
+Copyright (c) 2007-2017 Intel Corporation. All Rights Reserved.
+Copyright (c) 2008 NVIDIA, Corporation
+Copyright (c) 2009 Intel Corporation. All Rights Reserved.
+Copyright (C) 2009 Splitted-Desktop Systems. All Rights Reserved.
+Copyright (c) 2009-2024 Intel Corporation. All Rights Reserved.
+Copyright (C) 2010 Splitted-Desktop Systems. All Rights Reserved.
+Copyright (c) 2012 Intel Corporation. All Rights Reserved.
+Copyright (c) 2014 Intel Corporation. All Rights Reserved.
+Copyright (c) 2017 Intel Corporation. All Rights Reserved.
+Copyright (c) 2019 Intel Corporation. All Rights Reserved.
+Copyright (c) 2020 Intel Corporation. All Rights Reserved.
+Copyright (c) 2021 Intel Corporation. All Rights Reserved.
+Copyright (c) 2023 Emil Velikov
+Copyright (c) 2024 Intel Corporation. All Rights Reserved.
+Copyright (c) 2024 Simon Ser
+Copyright © 2007,2008 Red Hat, Inc.
+Copyright © 2008 Red Hat, Inc.
+Copyright © 2022 Collabora Ltd.
+Copyright © Microsoft Corporation

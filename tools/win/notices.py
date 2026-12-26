@@ -27,8 +27,10 @@ MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVE
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
 DLLS = """FFmpeg 9.1 (folder "ffmpeg"), LGPL version 3 or later
-  Not changed. licences/ffmpeg has the LGPL, the GPL it refers to, and in source.txt where its source is and how it was built, with the
-  libraries inside it. You may replace these DLLs with your own build of the same major versions.
+  Not changed. licences/ffmpeg/source.txt says where its source is and how it was built, licences/ffmpeg/LIST.txt which libraries are inside it.
+  Each of those has a file there with its licence, its copyright lines and the place of its source. You may replace these DLLs with your own
+  build of the same major versions.
+  This software is based in part on the work of the Independent JPEG Group.
 FriBidi 1.0.17 (libass/fribidi-0.dll), LGPL version 2.1 or later
   Not changed. Source: https://github.com/fribidi/fribidi/releases/download/v1.0.17/fribidi-1.0.17.tar.xz
   Licence: licences/libass/fribidi.txt. You may replace this DLL with your own build.
@@ -37,8 +39,10 @@ HarfBuzz 14.5.1, in ass-9.dll, Old MIT: licences/libass/harfbuzz.txt
 FreeType 2.14.3, in ass-9.dll, FreeType Project License: licences/libass/freetype.txt
   Portions of this software are copyright (C) 2026 The FreeType Project (https://freetype.org). All rights reserved.
 American English dictionary (SCOWL, from LibreOffice), like BSD: licences/en_US.txt
-Thai words (PyThaiNLP 5.4.1), CC0-1.0: https://github.com/PyThaiNLP/pythainlp"""
-
+Thai words (words_th.txt and tnc_freq.txt of PyThaiNLP 5.4.1, https://github.com/PyThaiNLP/pythainlp), CC0-1.0: licences/CC0-1.0.txt
+The runtime library of Microsoft Visual C++ is in KaniSub.exe and in the two DLLs of libass, as Microsoft's licence of Visual Studio allows.
+The installer, and the uninstaller it puts beside the program, are made with Inno Setup: licences/Inno-Setup.txt
+KaniSub brings no font."""
 
 def cargo(*words):
     return subprocess.run(["cargo", *words], cwd=ROOT, check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
@@ -91,11 +95,10 @@ def main(out):
         for text in texts:
             # The same words, however they are broken into lines.
             by_text.setdefault(" ".join(text.split()), (text, []))[1].append(name)
-    rust = f"MIT License\n\nCopyright (c) The Rust Project Contributors\n\n{MIT}"
     parts = [("KaniSub is under the Apache License 2.0, see KaniSub.txt. It has these parts of others in it.", ""),
              ("Files beside the program, and data in it", DLLS),
              ("Icons: Lucide, https://lucide.dev", read(ROOT / "crates/kanisub-ui/assets/icons/LICENSE")),
-             ("The standard library of Rust, https://github.com/rust-lang/rust, MIT or Apache-2.0", rust),
+             ("The standard library of Rust, https://github.com/rust-lang/rust, MIT or Apache-2.0", "What it says of itself and of its parts: licences/rust-standard-library.html"),
              ("nsh-base was changed for KaniSub: vendor/nsh-base.patch in its source says how", ""),
              ("Crates", "The source of each is at https://crates.io/crates/<name>/<version>. Those under the MPL-2.0 are not changed.\n\n" + "\n".join(table))]
     parts += [("Ported from another project, in " + ", ".join(files), words) for words, files in ported().items()]

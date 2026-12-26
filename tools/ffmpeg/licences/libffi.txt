@@ -1,0 +1,165 @@
+libffi, in avcodec
+Licence: MIT
+Source:  https://github.com/libffi/libffi
+Version: de7afe7aa9e8ab7ac36429428a7222caae1e7988
+
+================================================================================
+LICENSE
+================================================================================
+
+libffi - Copyright (c) 1996-2026  Anthony Green, Red Hat, Inc and others.
+See source files for details.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+``Software''), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED ``AS IS'', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+================================================================================
+Said in single files
+================================================================================
+
+src/metag/ffi.c:
+
+Meta Foreign Function Interface
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+`Software''), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED `AS IS'', WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL SIMON POSNJAK BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+----------------------------------------
+
+================================================================================
+Copyright lines of its files
+================================================================================
+
+(c) 2003-2004 Randolph Chung <tausq@debian.org>
+(c) 2006 Free Software Foundation, Inc.
+(c) 2008 Red Hat, Inc.
+- Copyright (c) 1996,1998,2001-2003,2005,2008,2010 Red Hat, Inc.
+- Copyright (c) 2002 Bo Thorsen <bo@suse.de>
+arcompact.S - Copyright (c) 2013 Synposys, Inc. (www.synopsys.com)
+closures.c - Copyright (c) 2019, 2022, 2026 Anthony Green
+Copyright (c) 1996 Red Hat, Inc.
+Copyright (c) 1996, 1998, 1999, 2001, 2007, 2008 Red Hat, Inc.
+Copyright (c) 1996, 1998, 2007 Red Hat, Inc.
+Copyright (c) 1996-2003 Red Hat, Inc.
+Copyright (c) 1996-2003, 2010 Red Hat, Inc.
+Copyright (c) 1996-2004 Red Hat, Inc.
+Copyright (c) 1998, 2012 Andreas Schwab
+Copyright (c) 2002 Bo Thorsen
+Copyright (c) 2002 Ranjit Mathew
+Copyright (c) 2002 Roger Sayle
+Copyright (c) 2002, 2007 Bo Thorsen <bo@suse.de>
+Copyright (c) 2004 Renesas Technology.
+Copyright (c) 2004 Simon Posnjak
+Copyright (c) 2005 Axis Communications AB
+Copyright (C) 2007 Free Software Foundation, Inc.
+Copyright (C) 2007, 2009, 2010 Free Software Foundation, Inc
+Copyright (c) 2007, 2009, 2010 Red Hat, Inc.
+Copyright (C) 2008 Free Software Foundation, Inc.
+Copyright (C) 2008 Red Hat, Inc.
+Copyright (C) 2008, 2010 Free Software Foundation, Inc.
+Copyright (c) 2008, 2010 Red Hat, Inc.
+Copyright (c) 2008, 2026 Anthony Green
+Copyright (c) 2009 Bradley Smith <brad@brad-smith.co.uk>
+Copyright (c) 2010 CodeSourcery
+Copyright (c) 2011 Plausible Labs Cooperative, Inc.
+Copyright (c) 2012, 2016 Thorsten Glaser
+Copyright (c) 2013 Miodrag Vallat. <miod@openbsd.org>
+Copyright (c) 2013 Synopsys, Inc. (www.synopsys.com)
+Copyright (c) 2013 The Written Word, Inc.
+Copyright (c) 2014 Red Hat, Inc.
+Copyright (c) 2020 Kalray
+Copyright (c) 2022 Oracle and/or its affiliates.
+Copyright (c) 2022, 2026 Anthony Green
+Copyright (c) 2026 Anthony Green
+debug.c - Copyright (c) 1996 Red Hat, Inc.
+eabi.S - Copyright (c) 2004 Anthony Green
+eabi.S - Copyright (c) 2012, 2013 Anthony Green
+ffi.c - (c) 2011, 2026 Anthony Green
+ffi.c - Copyright (c) 1998 Cygnus Solutions
+ffi.c - Copyright (c) 2002-2008, 2012 Kaz Kojima
+ffi.c - Copyright (c) 2003, 2004, 2006, 2007, 2012 Kaz Kojima
+ffi.c - Copyright (c) 2004 Renesas Technology
+ffi.c - Copyright (C) 2004, 2026 Anthony Green
+ffi.c - Copyright (c) 2011 Anthony Green
+ffi.c - Copyright (c) 2012 Alexandre K. I. de Mendonca <alexandre.keunecke@gmail.com>,
+ffi.c - Copyright (c) 2012 Tilera Corp.
+ffi.c - Copyright (c) 2012, 2013 Xilinx, Inc
+ffi.c - Copyright (C) 2012, 2013, 2018, 2021, 2022, 2026 Anthony Green
+ffi.c - Copyright (c) 2013 Imagination Technologies
+ffi.c - Copyright (c) 2013 Synopsys, Inc. (www.synopsys.com)
+ffi.c - Copyright (c) 2013 Tensilica, Inc.
+ffi.c - Copyright (c) 2014 Sebastian Macke <sebastian@macke.de>
+ffi.c - Copyright (c) 2017, 2022, 2026 Anthony Green
+ffi.c - Copyright (c) 2018-2023 Hood Chatham, Brion Vibber, Kleis Auke Wolthuizen, and others.
+ffi64.c - (c) 2022 John David Anglin <dave.anglin@bell.net>
+ffi64.c - Copyright (c) 2011, 2018, 2022, 2026 Anthony Green
+ffi_cfi.h - Copyright (c) 2014 Red Hat, Inc.
+ffi_common.h - Copyright (C) 2011, 2012, 2013 Anthony Green
+ffi_tramp.h - Copyright (C) 2021 Microsoft, Inc.
+ffitarget.h - Copyright (c) 2012 Alexandre K. I. de Mendonca <alexandre.keunecke@gmail.com>
+ffitarget.h - Copyright (c) 2012 Anthony Green
+ffitarget.h - Copyright (c) 2012 Tilera Corp.
+ffitarget.h - Copyright (c) 2012, 2013 Anthony Green
+ffitarget.h - Copyright (c) 2012, 2013 Xilinx, Inc
+ffitarget.h - Copyright (c) 2012, 2014, 2018, 2026 Anthony Green
+ffitarget.h - Copyright (c) 2012, 2026 Anthony Green
+ffitarget.h - Copyright (c) 2013 Imagination Technologies Ltd.
+ffitarget.h - Copyright (c) 2013 Tensilica, Inc.
+ffitarget.h - Copyright (c) 2014 Sebastian Macke <sebastian@macke.de>
+ffitarget.h - Copyright (c) 2018-2023 Hood Chatham, Brion Vibber, Kleis Auke Wolthuizen, and others.
+ffitarget.h - Copyright (c) 2020 Kalray
+ffiw64.c - Copyright (c) 2018, 2026 Anthony Green
+hpux32.S - Copyright (c) 2006 Free Software Foundation, Inc.
+hpux64.S - (c) 2005-2022 John David Anglin <dave.anglin@bell.net>
+java_raw_api.c - Copyright (c) 1999, 2007, 2008 Red Hat, Inc.
+linux.S - (c) 2003-2004 Randolph Chung <tausq@debian.org>
+prep_cif.c - Copyright (c) 2011, 2012, 2021, 2025, 2026 Anthony Green
+raw_api.c - Copyright (c) 1999, 2008 Red Hat, Inc.
+sysv.S - Copyright (c) 2002, 2003, 2004, 2006, 2008 Kaz Kojima
+sysv.S - Copyright (c) 2003, 2004, 2006, 2008 Kaz Kojima
+sysv.S - Copyright (c) 2004 Renesas Technology
+sysv.S - Copyright (c) 2004 Simon Posnjak
+sysv.S - Copyright (c) 2009 Bradley Smith <brad@brad-smith.co.uk>
+sysv.S - Copyright (c) 2012 Alan Hourihane
+sysv.S - Copyright (c) 2012 Alexandre K. I. de Mendonca <alexandre.keunecke@gmail.com>,
+sysv.S - Copyright (c) 2012, 2013 Xilinx, Inc
+sysv.S - Copyright (c) 2013 Imagination Technologies Ltd.
+sysv.S - Copyright (c) 2013 Tensilica, Inc.
+sysv.S - Copyright (c) 2014 Sebastian Macke <sebastian@macke.de>
+sysv.S - Copyright (c) 2017, 2022, 2026 Anthony Green
+sysv.S - Copyright (c) 2017, 2026 Anthony Green
+tile.S - Copyright (c) 2011 Tilera Corp.
+tramp.c - Copyright (c) 2020 Madhavan T. Venkataraman
+types.c - Copyright (c) 1996, 1998, 2024, 2025, 2026 Red Hat, Inc.
+unix64.S - Copyright (c) 2013 The Written Word, Inc.

@@ -695,6 +695,56 @@ mod tests {
         assert!(!thai.split_by_sound());
     }
 
+    /// The line as it is read from the script after a commit, which has to be
+    /// what showed.
+    fn read_again(shown: &Karaoke, document: &Document) -> Karaoke {
+        // Empty syllables without a time are none when they are read.
+        let sung = |line: Span, syllables: &[Syllable]| {
+            let ends = syllables.iter().skip(1).map(|next| next.start).chain([line.end]);
+            let all = syllables.iter().zip(ends).map(|(s, end)| (s.start, end, s.text.clone()));
+            all.filter(|(start, end, text)| start < end || !text.is_empty()).collect::<Vec<_>>()
+        };
+        let (line, text) = (document.span(0).unwrap(), &document.line(0).unwrap().text);
+        let written = parse(line, text);
+        let want = sung(shown.line(), shown.syllables());
+        assert_eq!(sung(line, &written), want, "{text}");
+        let mut again = Karaoke::default();
+        again.follow(document, 0);
+        if let [only] = &written[..] {
+            // As in Aegisub one syllable alone is split at its spaces, also
+            // when it has a tag.
+            let texts: Vec<_> = again.syllables().iter().map(|s| &*s.text).filter(|text| !text.is_empty()).collect();
+            assert_eq!(texts, only.text.split_inclusive(' ').collect::<Vec<_>>(), "{text}");
+        } else {
+            assert_eq!(sung(line, again.syllables()), want, "{text}");
+        }
+        again
+    }
+
+    #[test]
+    fn one_syllable_alone_is_split_at_spaces_when_it_is_read_again() {
+        for (end, text, written, again) in [
+            // No time, nothing in the first syllable, a space at the start.
+            (0, " ที่", "{\\k0}{\\k0} ที่", "{\\k0} {\\k0}ที่"),
+            (1000, " ที่", "{\\k0}{\\k100} ที่", "{\\k10} {\\k90}ที่"),
+            (1000, "{\\k100}one two", "{\\k0}{\\k100}one two", "{\\k57}one {\\k43}two"),
+        ] {
+            let mut document = line(0, end, text);
+            let mut karaoke = karaoke(0, end, text);
+            while karaoke.syllables().len() > 1 {
+                karaoke.join(1);
+            }
+            karaoke.split(0, 0);
+            let (_, _, text) = karaoke.commit().unwrap();
+            assert_eq!(&*text, written);
+            document.update(0, |line| line.text = text);
+            // It stays as it shows until the line is read again.
+            karaoke.follow(&document, 0);
+            assert_eq!(karaoke.text(), written);
+            assert_eq!(read_again(&karaoke, &document).text(), again);
+        }
+    }
+
     #[derive(Debug, Clone)]
     enum Do {
         Split(usize, usize),
@@ -759,21 +809,8 @@ mod tests {
                         if let Some((row, span, text)) = karaoke.commit() {
                             document.set_span(row, span);
                             document.update(row, |line| line.text = text);
-                            // What was written is read as what shows, but
-                            // that empty syllables without a time are none.
-                            let sung = |karaoke: &Karaoke| {
-                                let all = karaoke.syllables().iter().enumerate();
-                                let sung = all.filter(|(_, s)| !s.text.is_empty()).map(|(at, s)| (karaoke.span(at), s.clone().text));
-                                sung.collect::<Vec<_>>()
-                            };
-                            let shown = sung(&karaoke);
-                            let is_split = karaoke.syllables().len() > 1;
-                            karaoke = Karaoke::default();
-                            karaoke.follow(&document, 0);
-                            if is_split {
-                                prop_assert_eq!(sung(&karaoke), shown);
-                            }
                         }
+                        karaoke = read_again(&karaoke, &document);
                     }
                     Do::Revert => karaoke.revert(),
                 }

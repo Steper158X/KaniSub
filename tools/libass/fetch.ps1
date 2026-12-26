@@ -70,9 +70,11 @@ try {
     $env:PATH = "$((Get-ChildItem "$part\tools\nasm" -Directory | Select-Object -First 1).FullName);$env:PATH"
     $env:PYTHONPATH = "$part\tools\meson"
     # Through cmd: PowerShell 5 makes errors of what a program prints there.
+    # Without asserts: each keeps the name of its source file, with the folder it
+    # was built in and so the name of who built it.
     $options = @(
         '--vsenv', '--buildtype=release', '--wrap-mode=nodownload', '--force-fallback-for=fribidi,freetype2,harfbuzz',
-        '-Ddefault_library=static', '-Db_vscrt=mt', '-Dfribidi:default_library=shared', '-Dlibass:default_library=shared',
+        '-Ddefault_library=static', '-Db_vscrt=mt', '-Db_ndebug=true', '-Dfribidi:default_library=shared', '-Dlibass:default_library=shared',
         '-Dfribidi:docs=false', '-Dfribidi:tests=false', '-Dfribidi:bin=false',
         '-Dfreetype:zlib=internal', '-Dfreetype:png=disabled', '-Dfreetype:brotli=disabled', '-Dfreetype:bzip2=disabled',
         '-Dfreetype:harfbuzz=disabled',

@@ -44,6 +44,15 @@ powershell -ExecutionPolicy Bypass -File tools\win\portable.ps1
 Builds what is checked out and fills `dist\KaniSub` with the program, FFmpeg, libass and the licences. The folder works anywhere, on a Windows without
 Rust or the Visual C++ runtime. Run it again after changes, with KaniSub closed.
 
+## The packages
+
+```
+powershell -ExecutionPolicy Bypass -File tools\win\release.ps1
+```
+
+Makes the zip and the installer of what is committed, with their SHA-256 sums, in `dist\release`. Needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
+It publishes nothing. `docs/download-page.md` has what to tell people about the warning of Windows.
+
 ## Linux
 
 Needs GTK 4.14 or later, as Ubuntu 24.04 and Fedora 40 have it, [rustup](https://rustup.rs) and, on Ubuntu:

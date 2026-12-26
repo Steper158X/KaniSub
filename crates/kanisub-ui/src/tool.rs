@@ -102,6 +102,8 @@ pub struct Panel {
     /// Beside the button that closes it.
     pub more: Option<AnyElement>,
     pub contents: AnyElement,
+    /// What the keyboard goes to, unless it is the first thing in the panel.
+    pub first: Option<ElementRef>,
     /// What Enter does anywhere but on the buttons below.
     pub enter: Option<Box<dyn Fn()>>,
     pub actions: Vec<Action>,
@@ -138,14 +140,21 @@ impl Panel {
             .pl(px(8.0))
             .pr(px(3.0))
             .child(title.text_color(TEXT));
-        // The keyboard goes to the first thing after it.
+        // Without a place of its own the keyboard goes to the first thing
+        // after this.
         let last = element_ref();
+        let first = self.first;
         head = head.children(self.more).child(close).child(view().element_ref(&last));
         spawn(async move {
             // The menu it was asked for in gives the keyboard back first.
             timer(Duration::from_millis(30)).await;
             if !has_keyboard.get_untracked() && editor.modal.with_untracked(Option::is_none) {
-                last.focus_past(None, true);
+                // On a busy machine it may be there already, only not known
+                // yet: so to the same place again, and not to another.
+                match first {
+                    Some(first) => first.focus(),
+                    None => last.focus_past(None, true),
+                }
             }
         });
         let mut buttons = view().flex_none().flex_row().flex_wrap().gap(px(6.0)).p(px(8.0));

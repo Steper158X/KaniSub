@@ -282,12 +282,15 @@ impl Editor {
 }
 
 /// A field for a text to look for, with those used before in a list.
-pub fn recent_field(value: Signal<String>, recent: Recent, name: fn() -> String, is_first: bool) -> View {
-    let input = one_line(name)
+pub fn recent_field(value: Signal<String>, recent: Recent, name: fn() -> String, first: Option<&ElementRef>) -> View {
+    let mut input = one_line(name)
         .value(value)
         .on_change(move |text: &str| value.set(text.to_owned()))
-        .auto_focus(is_first)
+        .auto_focus(first.is_some())
         .text_size(px(12.0));
+    if let Some(first) = first {
+        input = input.element_ref(first);
+    }
     let list = select()
         .items(move || {
             recent
@@ -352,10 +355,12 @@ pub fn panel(editor: Editor, dock: Dock) -> AnyElement {
         || true,
         move || finding.at_bottom.set(is_right),
     );
-    let mut fields = view().gap(px(8.0)).child(recent_field(finding.find, finding.finds, || t!("find.find"), true));
+    let first = element_ref();
+    let mut fields =
+        view().gap(px(8.0)).child(recent_field(finding.find, finding.finds, || t!("find.find"), Some(&first)));
     fields = fields.child(mistake(finding.find, move || finding.regex.get()));
     if replaces {
-        fields = fields.child(recent_field(finding.with, finding.withs, || t!("find.with"), false));
+        fields = fields.child(recent_field(finding.with, finding.withs, || t!("find.with"), None));
     }
     let options = view()
         .gap(px(5.0))
@@ -393,6 +398,7 @@ pub fn panel(editor: Editor, dock: Dock) -> AnyElement {
         width: 270.0,
         more: Some(move_to.into_element()),
         contents: contents.into_element(),
+        first: Some(first),
         enter: Some(Box::new(move || editor.find_next())),
         actions,
     }
