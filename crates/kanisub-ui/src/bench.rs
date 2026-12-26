@@ -441,6 +441,38 @@ async fn drags(editor: Editor, kind: Kind, times: u32) -> Value {
     result
 }
 
+/// Drags a border between two of many syllables: from each move to the frame
+/// that shows it. With `writes` every move goes into the script too, as at the
+/// end of a drag.
+async fn syllables(editor: Editor, times: u32, writes: bool) -> Value {
+    let audio = editor.audio;
+    editor.edit(Edit::Lines, |document| {
+        let start = document.span(0).unwrap_or_default().start;
+        document.set_span(0, kanisub_core::Span { start, end: start + 6000 });
+        document.update(0, |line| line.text = r"{\k50}ka{\k50}ra{\k50}o{\k50}ke".repeat(3).into());
+    });
+    audio.options.commit.set(writes);
+    crate::audio::AudioCommand::Karaoke.run(editor);
+    nsh_core::element::timer(Duration::from_millis(1000)).await;
+    let Some(span) = untracked(|| audio.part()) else { return Value::Null };
+    let nothing = |_| {};
+    until_drawn(times, nothing, |n| {
+        let to = span.end + 10 * (n as i32 * 7 % 45 - 22);
+        batch(|| {
+            audio.karaoke.update(|karaoke| {
+                karaoke.hold(1, false);
+                karaoke.drag(to);
+            });
+            audio.keep_until();
+            if writes {
+                audio.karaoke.update(kanisub_core::Karaoke::release);
+                audio.put_syllables(editor, true);
+            }
+        });
+    })
+    .await
+}
+
 /// Plays the video. How many of its frames were never drawn, how far the
 /// pictures drawn were behind the sound, and the gaps between them; the same
 /// of what the window was given to draw, as a display may take fewer.
@@ -671,6 +703,8 @@ pub(crate) async fn start(editor: Editor) {
         "shift_frames" => tool(editor, 20, |n| editor.shift_by_frames(n as i32 + 1)).await,
         "post" => tool(editor, 20, |_| crate::post::process(editor, Default::default())).await,
         "drag" | "drag_waits" => until_drawn(100, nothing, drag).await,
+        "syllable_drag" => syllables(editor, 200, false).await,
+        "syllable_write" => syllables(editor, 100, true).await,
         "sound_start" => sounds(editor).await,
         "type_loading" => {
             let typed = until_drawn(20, nothing, type_one).await;

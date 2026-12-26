@@ -6,6 +6,7 @@ use nsh_core::prelude::*;
 
 use super::BESIDE;
 use crate::{
+    command::Command,
     editor::{Editor, Status},
     hotkeys::Where,
     icons::Icon,
@@ -51,6 +52,16 @@ pub enum AudioCommand {
     Shorter,
     StartLater,
     StartEarlier,
+    /// The syllables after the current one move too.
+    LongerAll,
+    ShorterAll,
+    /// The next line, or the next syllable while those are timed.
+    Next,
+    Previous,
+    /// Karaoke mode.
+    Karaoke,
+    /// The keyboard goes to the row where syllables are split.
+    Syllables,
 }
 
 use AudioCommand::*;
@@ -93,6 +104,12 @@ impl AudioCommand {
             Shorter => t!("audio.shorter"),
             StartLater => t!("audio.start_later"),
             StartEarlier => t!("audio.start_earlier"),
+            LongerAll => t!("audio.longer_all"),
+            ShorterAll => t!("audio.shorter_all"),
+            Next => t!("audio.next"),
+            Previous => t!("audio.previous"),
+            Karaoke => t!("karaoke.mode"),
+            Syllables => t!("karaoke.to_row"),
         }
     }
 
@@ -128,8 +145,12 @@ impl AudioCommand {
             LeadIn => Icon::LeadIn,
             LeadOut => Icon::LeadOut,
             LeadBoth => Icon::LeadBoth,
-            Longer => Icon::Longer,
-            Shorter => Icon::Shorter,
+            Longer | LongerAll => Icon::Longer,
+            Shorter | ShorterAll => Icon::Shorter,
+            Next => Icon::Next,
+            Previous => Icon::Previous,
+            Karaoke => Icon::Sing,
+            Syllables => Icon::Split,
             StartLater => Icon::StartLater,
             StartEarlier => Icon::StartEarlier,
         }
@@ -158,6 +179,12 @@ impl AudioCommand {
             Longer => &[("numadd", Audio), ("num9", Always)],
             StartEarlier => &[("num4", Always)],
             StartLater => &[("num6", Always)],
+            LongerAll => &[("shift+numadd", Audio)],
+            ShorterAll => &[("shift+numsubtract", Audio)],
+            Next => &[("num2", Always), ("x", Audio), ("right", Audio)],
+            Previous => &[("num0", Always), ("z", Audio), ("left", Audio)],
+            // Aegisub has no key for it.
+            Syllables => &[("k", Audio)],
             _ => &[],
         }
     }
@@ -172,6 +199,7 @@ impl AudioCommand {
             Spectrum => options.spectrum.get(),
             Waveform => !options.spectrum.get(),
             Link => options.link.get(),
+            Karaoke => editor.audio.sings(),
             _ => return None,
         })
     }
@@ -181,6 +209,9 @@ impl AudioCommand {
             Open | Blank | Noise => sound::HERE,
             AutoScroll | AutoCommit | AutoNext | Spectrum | Waveform | Link => true,
             Stop => editor.audio.played.with(Option::is_some) || editor.playing.get(),
+            Next if !editor.audio.sings() => Command::NextLine.enabled(editor),
+            Previous if !editor.audio.sings() => Command::PreviousLine.enabled(editor),
+            Syllables => editor.audio.sings(),
             _ => editor.audio.is_open(),
         }
     }
@@ -192,10 +223,12 @@ impl AudioCommand {
         let audio = editor.audio;
         let options = audio.options;
         let toggle = |option: crate::settings::Kept<bool>| option.update(|on| *on = !*on);
-        let line = audio.timing.with_untracked(|timing| timing.active()).map(|(_, span)| span);
-        let play = |part: fn(kanisub_core::Span) -> std::ops::Range<i32>, follows| {
-            if let Some(span) = line {
-                audio.play(editor, part(span), follows);
+        let line = untracked(|| audio.line());
+        // Of the syllable while those are timed.
+        let part = untracked(|| audio.part());
+        let play = |of: fn(kanisub_core::Span) -> std::ops::Range<i32>, follows| {
+            if let Some(span) = part {
+                audio.play(editor, of(span), follows);
             }
         };
         let near = |ms: Option<i32>| {
@@ -215,7 +248,11 @@ impl AudioCommand {
             Blank => audio.open_made(editor, Made::Blank),
             Noise => audio.open_made(editor, Made::Noise),
             Close => audio.close(),
-            PlayLine => play(|span| span.start..span.end, false),
+            PlayLine => {
+                if let Some(span) = line {
+                    audio.play(editor, span.start..span.end, false);
+                }
+            }
             PlaySelection => play(|span| span.start..span.end, true),
             PlayOrStop if untracked(|| Stop.enabled(editor)) => Stop.run(editor),
             PlayOrStop => play(|span| span.start..span.end, true),
@@ -252,10 +289,17 @@ impl AudioCommand {
                 audio.lead(editor, End::Start);
                 audio.lead(editor, End::End);
             }
-            Longer => audio.nudge(editor, End::End, 10),
-            Shorter => audio.nudge(editor, End::End, -10),
-            StartLater => audio.nudge(editor, End::Start, 10),
-            StartEarlier => audio.nudge(editor, End::Start, -10),
+            Longer => audio.nudge(editor, End::End, 10, false),
+            Shorter => audio.nudge(editor, End::End, -10, false),
+            LongerAll => audio.nudge(editor, End::End, 10, true),
+            ShorterAll => audio.nudge(editor, End::End, -10, true),
+            StartLater => audio.nudge(editor, End::Start, 10, false),
+            StartEarlier => audio.nudge(editor, End::Start, -10, false),
+            Next | Previous if audio.sings_now() => audio.step_syllable(editor, self == Previous),
+            Next => Command::NextLine.run(editor),
+            Previous => Command::PreviousLine.run(editor),
+            Karaoke => audio.toggle_karaoke(editor),
+            Syllables => audio.syllables_view.focus(),
         }
     }
 }

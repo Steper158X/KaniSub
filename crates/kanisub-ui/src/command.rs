@@ -230,8 +230,14 @@ impl Command {
         (Audio(Sound::LeadOut), "time/lead/out"),
         (Audio(Sound::Longer), "time/length/increase"),
         (Audio(Sound::Shorter), "time/length/decrease"),
+        (Audio(Sound::LongerAll), "time/length/increase/shift"),
+        (Audio(Sound::ShorterAll), "time/length/decrease/shift"),
         (Audio(Sound::StartLater), "time/start/increase"),
         (Audio(Sound::StartEarlier), "time/start/decrease"),
+        (Audio(Sound::Next), "time/next"),
+        (Audio(Sound::Previous), "time/prev"),
+        (Audio(Sound::Karaoke), "audio/karaoke"),
+        (Audio(Sound::Syllables), "audio/karaoke/syllables"),
         (Audio(Sound::Open), "audio/open"),
         (Audio(Sound::Blank), "audio/open/blank"),
         (Audio(Sound::Noise), "audio/open/noise"),
@@ -566,20 +572,8 @@ impl Command {
             Shift => &[("mod+i", Everywhere)],
             PlayPause => &[("mod+p", Everywhere), ("mod+alt+p", System)],
             PlayLine => &[("mod+r", Everywhere), ("home", Translation)],
-            PreviousLine => &[
-                ("mod+num8", Everywhere),
-                ("mod+up", Everywhere),
-                ("num0", Always),
-                ("z", Where::Audio),
-                ("left", Where::Audio),
-            ],
-            NextLine => &[
-                ("mod+num2", Everywhere),
-                ("mod+down", Everywhere),
-                ("num2", Always),
-                ("x", Where::Audio),
-                ("right", Where::Audio),
-            ],
+            PreviousLine => &[("mod+num8", Everywhere), ("mod+up", Everywhere)],
+            NextLine => &[("mod+num2", Everywhere), ("mod+down", Everywhere)],
             ToStart => &[("mod+1", Everywhere)],
             ToEnd => &[("mod+2", Everywhere)],
             Step(1) => &[("mod+num6", Everywhere), ("right", Grid), ("right", Where::Slider)],
@@ -663,6 +657,10 @@ impl Command {
                         | Sound::Shorter
                         | Sound::StartLater
                         | Sound::StartEarlier
+                        | Sound::LongerAll
+                        | Sound::ShorterAll
+                        | Sound::Next
+                        | Sound::Previous
                 )
                 | Translate(Translate::Next | Translate::Previous)
         )
@@ -716,6 +714,7 @@ impl Command {
     pub fn reason(self, editor: Editor) -> Option<String> {
         match self {
             Video(Picture::Visual(what)) => what.reason(editor),
+            Audio(command) => command.reason(editor),
             _ => None,
         }
     }

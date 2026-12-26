@@ -2,20 +2,21 @@
 //! against it.
 
 mod command;
+mod karaoke;
 mod paint;
 mod panel;
 
 use std::{cell::Cell, ops::Range, rc::Rc, sync::Arc, time::Duration};
 
 use kanisub_core::{
-    Sight, Span, Timing,
+    Karaoke, Sight, Span, Timing,
     timecodes::Rounding,
     timing::{Around, End, Others},
 };
 use kanisub_media::{Error, Made, Missing, Sound, Spectrum, Track, Wave};
 use nsh_core::{element::SignalEquals, prelude::*};
 
-pub use self::{command::AudioCommand, panel::audio};
+pub use self::{command::AudioCommand, karaoke::ROW as SYLLABLES, panel::audio};
 use crate::{
     editor::{Editor, Status, Why},
     platform::{files::Place, sound, work},
@@ -51,6 +52,8 @@ pub struct Options {
     pub waveform_colours: Kept<Scheme>,
     /// Scenes of the video begin with a mark, and marks of lines stop there.
     pub keyframes: Kept<bool>,
+    /// The same while syllables are timed.
+    pub karaoke_keyframes: Kept<bool>,
     pub zoom: Kept<i32>,
     /// Both from 1 to 100; 50 is as it is.
     pub tall: Kept<u32>,
@@ -75,6 +78,7 @@ impl Options {
             spectrum_colours: kept("audio_spectrum_colours", Scheme::Blue),
             waveform_colours: kept("audio_waveform_colours", Scheme::Green),
             keyframes: kept("audio_keyframes", true),
+            karaoke_keyframes: kept("audio_karaoke_keyframes", true),
             zoom: kept("audio_zoom", 0),
             tall: kept("audio_height", 50),
             loud: kept("audio_volume", 50),
@@ -171,6 +175,11 @@ pub struct Audio {
     /// ends.
     turn: Signal<u32>,
     pub timing: Signal<Timing>,
+    /// The syllables of the active line, while they are timed.
+    pub karaoke: Signal<Karaoke>,
+    /// The user turned karaoke mode on. It works with a sound only.
+    is_singing: Signal<bool>,
+    pub syllables_view: ElementRef,
     /// Grows once `timing` has what changed in the script and the selection.
     followed: Signal<u32>,
     pub sight: Signal<Sight>,
@@ -237,6 +246,9 @@ impl Audio {
             is_linked: signal(false),
             turn: signal(0),
             timing: signal(Timing::default()),
+            karaoke: signal(Karaoke::default()),
+            is_singing: signal(false),
+            syllables_view: element_ref(),
             followed: signal(0),
             sight: signal(sight),
             played: signal(None),
@@ -419,8 +431,8 @@ impl Audio {
 
     /// Scrolls so that the active line shows, as far as the user wants that.
     fn show_line(&self) {
-        let span = self.timing.with_untracked(Timing::active);
-        if let Some((_, span)) = span.filter(|(_, span)| self.options.scroll.get_untracked() && span.end != 0) {
+        let span = untracked(|| self.line());
+        if let Some(span) = span.filter(|span| self.options.scroll.get_untracked() && span.end != 0) {
             self.sight.update(|s| *s = s.showing(span.start, span.end));
         }
     }
@@ -439,17 +451,25 @@ impl Audio {
             let is_same = of.replace(Some(opened)) == Some(opened);
             let mut timing = if is_same { self.timing.get_untracked() } else { Timing::default() };
             editor.with_document(|d| editor.selection.with(|s| timing.follow(d, s)));
+            let sings = self.sings();
             // Together, so that the sound is drawn once.
             batch(|| {
+                if !is_same {
+                    self.karaoke.set(Karaoke::default());
+                }
                 let is_moved = timing.active() != self.timing.with_untracked(Timing::active);
                 self.timing.set(timing);
                 self.followed.update(|n| *n += 1);
+                if sings {
+                    self.follow_syllables(editor);
+                }
                 if is_moved && self.dragging.get_untracked().is_none() {
                     self.show_line();
                 }
             });
         });
-        let line = computed(move || self.timing.with(Timing::active));
+        self.follow_escape();
+        let line = computed(move || (self.timing.with(Timing::active), self.line()));
         effect(move || {
             line.get();
             if self.dragging.get_untracked().is_none() {
@@ -467,7 +487,8 @@ impl Audio {
         effect(move || {
             let video = editor.video;
             // A frame without a video or a file of times is nowhere.
-            let shows = self.options.keyframes.get() && video.has_rate();
+            let option = if self.sings() { self.options.karaoke_keyframes } else { self.options.keyframes };
+            let shows = option.get() && video.has_rate();
             let times = if shows {
                 let rate = video.rate();
                 video.keyframes().iter().map(|frame| rate.time_at(*frame, Rounding::Start).max(0)).collect()
@@ -522,11 +543,11 @@ impl Audio {
         self.keep_until();
     }
 
-    /// Moves the end of what is playing with the line's.
-    fn keep_until(&self) {
+    /// Moves the end of what is playing with that of what is timed.
+    pub(crate) fn keep_until(&self) {
         if self.follows.get_untracked()
             && self.played.get_untracked().is_some()
-            && let Some((loaded, (_, span))) = self.sound().zip(self.timing.with_untracked(Timing::active))
+            && let Some((loaded, span)) = self.sound().zip(untracked(|| self.part()))
         {
             loaded.player.play_until(loaded.sample(span.end));
         }
@@ -567,13 +588,29 @@ impl Audio {
         })
     }
 
-    /// Moves one end of the active line as the keys do.
-    fn nudge(self, editor: Editor, end: End, by: i32) {
+    /// Moves one end of the active line, or of the current syllable, as the
+    /// keys do. With `along` the syllables after it move too.
+    fn nudge(self, editor: Editor, end: End, by: i32, along: bool) {
+        if self.sings_now() {
+            return self.retime(editor, |karaoke| match end {
+                End::Start => karaoke.move_start(by),
+                End::End => karaoke.lengthen(by, along),
+            });
+        }
         self.mark(editor, false, |timing, _| timing.nudge(end, by));
     }
 
     /// The line further out at one end, for the ear.
     fn lead(self, editor: Editor, end: End) {
+        if self.sings_now() {
+            return self.retime(editor, |karaoke| {
+                let line = karaoke.line();
+                karaoke.set_line(match end {
+                    End::Start => Span { start: line.start - self.options.lead_in.get_untracked(), ..line },
+                    End::End => Span { end: line.end + self.options.lead_out.get_untracked(), ..line },
+                });
+            });
+        }
         self.mark(editor, false, |timing, _| {
             if let Some((_, span)) = timing.active() {
                 match end {
@@ -587,6 +624,9 @@ impl Audio {
     /// Commits, then goes on to the next line: a new one after the last, and
     /// with times after the one before if it has none, or if `anew`.
     fn commit(self, editor: Editor, to_next: bool, anew: bool) {
+        if self.sings_now() {
+            return self.commit_syllables(editor, to_next);
+        }
         batch(|| {
             self.put(editor, true);
             let Some((row, span)) = self.timing.with_untracked(Timing::active).filter(|_| to_next) else { return };

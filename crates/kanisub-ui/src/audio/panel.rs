@@ -16,6 +16,7 @@ use nsh_core::{
 
 use super::{
     Audio, AudioCommand, Loaded, Options, Stage,
+    karaoke::{row, syllables_over},
     paint::{self, Kind, Lines, Marks, Palette},
 };
 use crate::{
@@ -65,6 +66,10 @@ fn lines_at_rest(editor: Editor) -> Memo<Lines> {
         audio.followed.get();
         let (from, until) = audio.sight.with(Sight::times);
         let others = audio.options.others();
+        if audio.sings() {
+            // Aegisub shows no other lines then.
+            return Lines { lines: audio.line().map(|span| (span, Kind::Selected)).into_iter().collect() };
+        }
         audio.timing.with(|timing| {
             let Some((active, _)) = timing.active() else { return Lines::default() };
             let moved: Vec<_> = timing.taken().collect();
@@ -207,6 +212,9 @@ impl Hand {
             return;
         }
         let ms = self.time(x);
+        if audio.sings_now() {
+            return self.press_syllable(button, ms, held.ctrl);
+        }
         audio.dragging.set(Some(button));
         audio.pointer.set(None);
         audio.mark(self.editor, self.snaps.get_untracked() != held.shift, |timing, around: Around| match button {
@@ -215,12 +223,43 @@ impl Hand {
         });
     }
 
+    /// Aegisub's: the left button takes a border, with Ctrl all after it too,
+    /// or chooses a syllable; the right one plays it.
+    fn press_syllable(self, button: MouseButton, ms: i32, along: bool) {
+        let audio = self.audio;
+        batch(|| {
+            if button == MouseButton::Right {
+                audio.karaoke.update(|karaoke| karaoke.choose(karaoke.at(ms)));
+                audio.play_part(self.editor);
+                return;
+            }
+            let mut is_held = false;
+            let grip = self.grip();
+            audio.karaoke.update(|karaoke| is_held = karaoke.press(ms, along, grip));
+            if is_held {
+                audio.dragging.set(Some(button));
+                audio.pointer.set(None);
+            }
+        });
+    }
+
+    /// How near a mark is to be taken, in milliseconds.
+    fn grip(self) -> i32 {
+        let sight = self.audio.sight.get_untracked();
+        (f64::from(self.audio.options.near.get_untracked()) * sight.density * sight.per_pixel()) as i32
+    }
+
     fn drag(self, button: MouseButton, x: Points, held: Modifiers) {
         let audio = self.audio;
         if audio.dragging.get_untracked() != Some(button) {
             return;
         }
         let ms = audio.sight.get_untracked().time(self.pixel(x));
+        if audio.sings_now() {
+            audio.karaoke.update(|karaoke| karaoke.drag(ms));
+            audio.keep_until();
+            return;
+        }
         audio.mark(self.editor, self.snaps.get_untracked() != held.shift, |timing, around| timing.drag(ms, around));
         // Past the edge the display follows, after a moment.
         let is_out = move || {
@@ -245,8 +284,7 @@ impl Hand {
             return;
         }
         batch(|| {
-            audio.timing.update(|timing| timing.release());
-            audio.dragging.set(None);
+            self.let_go();
             // Let go near an edge, it goes on to what is beyond it.
             if audio.options.scroll.get_untracked() {
                 let pixel = self.pixel(x);
@@ -263,6 +301,22 @@ impl Hand {
     }
 }
 
+impl Hand {
+    /// What was dragged stays there. A border goes into the script now, all of
+    /// the way in one step.
+    fn let_go(self) {
+        let audio = self.audio;
+        audio.timing.update(|timing| timing.release());
+        audio.dragging.set(None);
+        if audio.sings_now() {
+            audio.karaoke.update(kanisub_core::Karaoke::release);
+            if audio.options.commit.get_untracked() && audio.karaoke.with_untracked(kanisub_core::Karaoke::waits) {
+                audio.put_syllables(self.editor, true);
+            }
+        }
+    }
+}
+
 /// Upright over the sound, `x` pixels from the left.
 fn upright(audio: Audio, x: impl Fn(Sight) -> Option<i64> + 'static) -> View {
     let place = move || {
@@ -274,9 +328,7 @@ fn upright(audio: Audio, x: impl Fn(Sight) -> Option<i64> + 'static) -> View {
 
 /// A mark of the active line, with feet that point into the line.
 fn mark(audio: Audio, is_start: bool) -> impl IntoElement {
-    let at = computed(move || {
-        audio.timing.with(|t| t.active()).map(|(_, span)| if is_start { span.start } else { span.end })
-    });
+    let at = computed(move || audio.line().map(|span| if is_start { span.start } else { span.end }));
     let colour = if is_start { START } else { END };
     // Shaped from bars: each a point shorter than the one before.
     let feet = move |at_top: bool| {
@@ -336,7 +388,7 @@ fn scrollbar(audio: Audio, has_focus: Signal<bool>) -> impl IntoElement {
         let sight = audio.sight.get();
         (sight.place(ms) as f32 / whole(sight)).clamp(0.0, 1.0)
     };
-    let line = computed(move || audio.timing.with(|t| t.active()).map(|(_, span)| span).unwrap_or_default());
+    let line = computed(move || audio.line().unwrap_or_default());
     let to = move |touch: &TouchEvent| {
         if let Some(point) = touch.points.iter().find(|p| p.changed)
             && touch.phase != TouchPhase::Cancel
@@ -483,6 +535,8 @@ const TOOLBAR: &[Option<AudioCommand>] = &[
     Some(AudioCommand::AutoNext),
     Some(AudioCommand::AutoScroll),
     Some(AudioCommand::Spectrum),
+    None,
+    Some(AudioCommand::Karaoke),
 ];
 
 fn toolbar(editor: Editor) -> impl IntoElement {
@@ -515,7 +569,11 @@ fn toolbar(editor: Editor) -> impl IntoElement {
             bar = bar.child(divider());
             continue;
         };
-        let label = move || Command::Audio(command).hint(editor);
+        // What is off says why, where that is known.
+        let label = move || match command.reason(editor) {
+            Some(why) => format!("{} – {why}", command.label()),
+            None => Command::Audio(command).hint(editor),
+        };
         let run = then(Box::new(move || command.run(editor)));
         let button = icon_button(move || command.icon(), label, move || command.enabled(editor), run);
         bar = match untracked(|| command.is_on(editor)) {
@@ -578,10 +636,10 @@ pub fn audio(editor: Editor) -> impl IntoElement {
     });
 
     let points = move |pixels: i64| px((pixels as f64 / audio.sight.with(|s| s.density)) as f32);
-    // Between the marks of the active line, inside what shows.
+    // Between the marks of the active line or the syllable, inside what shows.
     let line = computed(move || {
         let sight = audio.sight.get();
-        let span = audio.timing.with(|t| t.active()).map(|(_, span)| span).unwrap_or_default();
+        let span = audio.part().unwrap_or_default();
         (sight.x(span.start).clamp(0, sight.width), sight.x(span.end).clamp(0, sight.width))
     });
     let is_near = computed(move || {
@@ -589,7 +647,10 @@ pub fn audio(editor: Editor) -> impl IntoElement {
             || audio.pointer.get().is_some_and(|x| {
                 let sight = audio.sight.get();
                 let grip = (f64::from(options.near.get()) * sight.density * sight.per_pixel()) as i32;
-                audio.timing.with(|t| t.is_near(sight.time(x), grip))
+                match audio.sings() {
+                    true => audio.karaoke.with(|karaoke| karaoke.near(sight.time(x), grip).is_some()),
+                    false => audio.timing.with(|t| t.is_near(sight.time(x), grip)),
+                }
             })
     });
     let wheel = move |wheel: &WheelEvent| {
@@ -644,8 +705,7 @@ pub fn audio(editor: Editor) -> impl IntoElement {
             None => {
                 // The release was missed: outside the window, say.
                 if audio.dragging.get_untracked().is_some() {
-                    audio.timing.update(|timing| timing.release());
-                    audio.dragging.set(None);
+                    hand.let_go();
                 }
                 let sight = audio.sight.get_untracked();
                 audio.pointer.set(Some((f64::from(f32::from(mouse.position.x)) * sight.density) as i64));
@@ -693,6 +753,7 @@ pub fn audio(editor: Editor) -> impl IntoElement {
                 ),
         )
         .child(upright(audio, move |sight| Some(sight.x(editor.time.get()))).w(px(1.0)).bg(PLAYHEAD).opacity(0.45))
+        .child(syllables_over(audio))
         .child(mark(audio, true))
         .child(mark(audio, false))
         .child(cursor(audio))
@@ -750,4 +811,5 @@ pub fn audio(editor: Editor) -> impl IntoElement {
                 .child(sliders(audio)),
         )
         .child(toolbar(editor))
+        .child(when(move || audio.sings(), move || row(editor)))
 }

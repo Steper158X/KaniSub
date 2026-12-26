@@ -177,6 +177,7 @@ pub fn table(editor: Editor) -> Vec<Setting> {
         "preferences.near", Number, audio.near;
         "audio.others", Choice(other_lines), audio.others;
         "audio.keyframes", Tick, audio.keyframes;
+        "audio.karaoke_keyframes", Tick, audio.karaoke_keyframes;
     }
     add! { Audio, "preferences.display":
         "audio.spectrum", Tick, audio.spectrum;

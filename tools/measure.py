@@ -16,7 +16,8 @@ The benches named paced_* do one change per refresh and show the gaps between th
 frames drawn instead. They need a display that is on.
 
 With --audio, sound_start is from starting the program until the sound shows and until
-all of it is read; wave_* and spectrum_* are about the audio display.
+all of it is read; wave_* and spectrum_* are about the audio display; syllable_drag moves a
+border between syllables, syllable_write puts it into the script each time too.
 
 With --video (its sound opens too), video_start is until the first picture shows and
 until every frame is known; picture, picture_near and picture_far go to the next frame,

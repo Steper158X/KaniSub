@@ -566,9 +566,6 @@ const CONTEXTS: [(&str, Where); 7] = [
     ("Video", Slider),
 ];
 
-/// Commands of Aegisub that are one with another here.
-const SAME: [(&str, &str); 2] = [("time/next", "grid/line/next"), ("time/prev", "grid/line/prev")];
-
 /// Keys KaniSub adds to a command that has others in Aegisub.
 const OURS: [(Command, Where, &str); 3] = [
     (Command::Delete, Everywhere, "delete"),
@@ -585,7 +582,6 @@ fn copy(keys: &mut Hotkeys, json: &str) -> Option<usize> {
         let (Some(place), Some(commands)) = (known(context), commands.as_object()) else { continue };
         is_one = true;
         for (theirs, strokes) in commands {
-            let theirs = SAME.iter().find(|(name, _)| name == theirs).map_or(theirs.as_str(), |(_, ours)| ours);
             let Some((command, _)) = Command::ALL.iter().find(|(_, name)| *name == theirs) else { continue };
             let strokes =
                 strokes.as_array().into_iter().flatten().filter_map(|stroke| theirs_as_ours(stroke.as_str()?));
@@ -918,7 +914,7 @@ mod tests {
         let next = command("video/frame/next");
         assert_eq!(does(&table, Some(Place::Grid), "right"), Some(next));
         assert_eq!(does(&table, Some(Place::Video), "right"), Some(next));
-        assert_eq!(does(&table, Some(Place::Audio), "right"), Some(Command::NextLine));
+        assert_eq!(does(&table, Some(Place::Audio), "right"), Some(command("time/next")));
         assert_eq!(does(&table, Some(Place::Text), "right"), None);
         // The grid hands on what it has no use for, and keeps what it has.
         assert_eq!(does(&table, Some(Place::Grid), "s"), Some(command("audio/play/selection")));
