@@ -31,7 +31,7 @@ fn main() -> impl std::process::Termination {
     let set = |name| std::env::var_os(name);
     let data = set("KANISUB_DATA").map(PathBuf::from);
     if let (None, Some(all)) = (&data, set("APPDATA").filter(|path| !path.is_empty()).map(PathBuf::from)) {
-        before::carry_over(&all.join("default"), &all.join(kanisub_ui::APP_ID));
+        before::carry_over(&all.join(before::APP_ID), &all.join(kanisub_ui::APP_ID));
     }
     run_app(
         AppSource::Rust(root()),
@@ -67,8 +67,8 @@ mod tests {
         app.settle();
         drop(app);
         let made: Vec<_> = std::fs::read_dir(&all).unwrap().map(|entry| entry.unwrap().file_name()).collect();
-        assert_eq!(made, ["app.kanisub.editor"]);
-        assert!(all.join("app.kanisub.editor/storage.json").exists());
+        assert_eq!(made, ["io.github.steper158x.KaniSub"]);
+        assert!(all.join("io.github.steper158x.KaniSub/storage.json").exists());
         std::fs::remove_dir_all(&all).unwrap();
     }
 }

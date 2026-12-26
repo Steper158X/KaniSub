@@ -10,6 +10,7 @@ x264 and x265 on PATH for the samples.
 """
 import concurrent.futures
 import contextlib
+import json
 import os
 import pathlib
 import re
@@ -148,8 +149,43 @@ def own():
     with started("own", script(), appdata=home) as app:
         app.key("ctrl+d", wait=1)
     made = [entry.name for entry in home.iterdir()]
-    assert made == ["app.kanisub.editor"], f"made {made}"
+    assert made == ["io.github.steper158x.KaniSub"], f"made {made}"
     assert any((home / made[0]).glob("storage.*")) and any((home / made[0] / "recovery").glob("*.session")), "no data there"
+
+
+def moved():
+    """Work of a KaniSub that ended before it was saved, from under the old id: offered, once, and the old folder stays."""
+    home = OUT / "folder" / "appdata-moved"
+    shutil.rmtree(home, ignore_errors=True)
+    old, new = home / "app.kanisub.editor", home / "io.github.steper158x.KaniSub"
+    old.mkdir(parents=True)
+    (old / "storage.json").write_text(json.dumps({"language": "th", "theme": "dark", "spell_words": "กขคง"}, ensure_ascii=False), "utf-8")
+    path = OUT / "folder" / "ย้ายที่.ass"
+    shutil.copy(script(), path)
+    # It works in the old folder as the old one did, and is ended there.
+    with App("folder-moved-before", path, exe=COPY / "KaniSub.exe", bare=True, appdata=home) as app:
+        app.key("ctrl+end")
+        app.type(" ยังไม่บันทึก")
+        end = time.time() + 90
+        while not list((new / "recovery").glob("*.AUTOSAVE.ass")):
+            assert time.time() < end, "no recovery copy"
+            time.sleep(1)
+    shutil.rmtree(old)
+    new.rename(old)
+    (old / "carried-over.txt").unlink()
+    state = lambda: {p.relative_to(old): (p.read_bytes(), p.stat().st_mtime_ns) for p in old.rglob("*") if p.is_file()}
+    before = state()
+    for time_ in ("first", "again"):
+        with started(f"moved-{time_}", appdata=home) as app:
+            app.shot(LOOK.format(f"moved-{time_}"), 1.5)
+            if time_ == "first":
+                app.key("escape", wait=.5)
+                kept = "".join(p.read_text("utf-8") for p in new.glob("storage.*"))
+                assert "กขคง" in kept and "dark" in kept, "the settings did not come along"
+                copies = [p.name for p in (new / "recovery").glob("*.AUTOSAVE.ass")]
+                assert copies and all("ยังไม่บันทึก" in (new / "recovery" / name).read_text("utf-8-sig") and (old / "recovery" / name).exists() for name in copies), "no copy of the work"
+    assert state() == before, "the old folder changed"
+    assert sorted(entry.name for entry in home.iterdir()) == sorted([old.name, new.name])
 
 
 def hevc():
@@ -185,7 +221,7 @@ def missing(language):
         app.shot(LOOK.format(f"missing-{language}"), 1.5)
 
 
-TRIES = {"first": [first], "own": [own], "work": [lambda: work("dark"), lambda: work("light")], "tools": [tools], "visual": [visual], "hevc": [hevc], "sound": [sound],
+TRIES = {"first": [first], "own": [own], "moved": [moved], "work": [lambda: work("dark"), lambda: work("light")], "tools": [tools], "visual": [visual], "hevc": [hevc], "sound": [sound],
          "bad": [lambda: bad("th"), lambda: bad("en")], "missing": [lambda: missing("th"), lambda: missing("en")]}
 
 

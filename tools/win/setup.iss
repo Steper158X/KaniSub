@@ -8,6 +8,9 @@
 #ifndef Id
   #define Id "7F2E5E8D-D55A-4507-9BEC-27D397D3601C"
 #endif
+; The id of the program (APP_ID), by which Windows groups its windows and which
+; names the folder of its data. thai.isl has it too.
+#define AppUserModel "io.github.steper158x.KaniSub"
 ; What Windows knows the program by; another one for a try-out.
 #ifndef Program
   #define Program "KaniSub.exe"
@@ -66,7 +69,7 @@ Name: "th"; MessagesFile: "compiler:Languages\Thai.isl,thai.isl"
 [Messages]
 en.ConfirmUninstall=Remove %1?%n%nYour settings, your own words of the spell checker and the recovery copies of unsaved work are kept. So are your subtitles and videos.
 
-en.UninstalledAll=%1 was removed.%n%nYour settings, words and recovery copies are kept in%n%APPDATA%\app.kanisub.editor%n%nDelete that folder too if you do not want them any more.
+en.UninstalledAll=%1 was removed.%n%nYour settings, words and recovery copies are kept in%n%APPDATA%\{#AppUserModel}%n%nDelete that folder too if you do not want them any more.
 
 [CustomMessages]
 en.AssTask=Open .ass files with {#Name}, in place of the program that opens them now
@@ -104,8 +107,8 @@ Source: "{#Folder}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
 ; With the name nsh gives its windows, so that the taskbar takes them together.
-Name: "{userprograms}\{#Name}"; Filename: "{app}\KaniSub.exe"; Comment: "{cm:About}"; AppUserModelID: "app.kanisub.editor"
-Name: "{userdesktop}\{#Name}"; Filename: "{app}\KaniSub.exe"; Comment: "{cm:About}"; AppUserModelID: "app.kanisub.editor"; Tasks: desktop
+Name: "{userprograms}\{#Name}"; Filename: "{app}\KaniSub.exe"; Comment: "{cm:About}"; AppUserModelID: "{#AppUserModel}"
+Name: "{userdesktop}\{#Name}"; Filename: "{app}\KaniSub.exe"; Comment: "{cm:About}"; AppUserModelID: "{#AppUserModel}"; Tasks: desktop
 
 [UninstallDelete]
 ; NVIDIA's driver leaves these beside every program that draws.
