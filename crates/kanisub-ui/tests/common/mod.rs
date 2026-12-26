@@ -62,8 +62,9 @@ pub fn open_blank_video(app: &mut Headless) {
     app.settle();
     app.press("Open").unwrap();
     soon(app, "the video", |app| !app.shows("No video is open. Open one, or time against a blank video."));
-    // The keyboard comes back from the dialog a moment later.
-    std::thread::sleep(Duration::from_millis(40));
+    // The keyboard comes back from the dialog a moment later, and later still on a
+    // busy machine.
+    std::thread::sleep(Duration::from_millis(200));
     app.settle();
 }
 
