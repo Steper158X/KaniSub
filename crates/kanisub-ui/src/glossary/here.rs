@@ -1,6 +1,6 @@
 //! What the glossary has to say about the line being translated.
 
-use std::{ops::Range, sync::Arc};
+use std::{cell::Cell, ops::Range, sync::Arc};
 
 use kanisub_core::{
     Document, Line,
@@ -142,7 +142,15 @@ fn speech_at(glossary: &Glossary, document: &Document, row: usize) -> Option<Spe
 impl Editor {
     /// Keeps [`Glossaries::here`](super::Glossaries::here) as the line, its
     /// text and the glossary are.
+    /// It comes and goes with the switch for all of it.
     pub(crate) fn follow_glossary(self) {
+        let was_on = Cell::new(self.glossary.is_on.get_untracked());
+        effect(move || {
+            let is_on = self.glossary.is_on.get();
+            if was_on.replace(is_on) != is_on {
+                untracked(|| self.glossary.turned(self, is_on));
+            }
+        });
         let here = computed(move || {
             if self.settings.panels.layout.get() != Layout::Translation {
                 return Here::default();

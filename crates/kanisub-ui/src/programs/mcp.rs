@@ -202,7 +202,8 @@ impl<F: FnMut(&mut Windows)> Bridge<F> {
             return Err(NOT_OPEN.to_owned());
         }
         if tool == tools::OPEN {
-            return Ok(json!({ "open": open, "note": tools::NOTE }));
+            let note = tools::note(open.iter().any(|one| one.get(tools::GLOSSARY).is_some()));
+            return Ok(json!({ "open": open, "note": note }));
         }
         let mut found = found.ok_or(NOT_THERE)?;
         match found["refused"].as_str() {

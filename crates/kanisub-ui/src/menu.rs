@@ -49,9 +49,11 @@ enum Entry {
     Others,
     /// Something kept on or off.
     Switch(fn() -> String, fn(Editor) -> Kept<bool>),
+    /// There while the user wants a glossary.
+    OfGlossary(&'static [Entry]),
 }
 
-use Entry::{Do, Line, More, Others, Recents, Switch, Tracks};
+use Entry::{Do, Line, More, OfGlossary, Others, Recents, Switch, Tracks};
 
 const FILE: &[Entry] = &[
     Do(New),
@@ -278,10 +280,7 @@ const TOOLS: &[Entry] = &[
     Do(Command::Translate(Translate::NextWaiting)),
     Do(Command::Translate(Translate::Finish)),
     More(|| t!("menu.proposals"), PROPOSALS),
-    Line,
-    Do(Command::Term(Term::Open)),
-    Do(Command::Term(Term::Add)),
-    Do(Command::Term(Term::Insert)),
+    OfGlossary(&[Line, Do(Command::Term(Term::Open)), Do(Command::Term(Term::Add)), Do(Command::Term(Term::Insert))]),
     Line,
     Do(Preferences),
 ];
@@ -299,6 +298,9 @@ const PROPOSALS: &[Entry] = &[
     Do(Command::Review(Review::ThrowAwayAll)),
 ];
 const HELP: &[Entry] = &[Do(Video(Picture::Visual(Visual::Help))), Do(Audio(Sound::KaraokeHelp)), Line, Do(About)];
+/// About a text.
+const ADD: &[Entry] = &[Do(Command::Term(Term::Add))];
+const IN_TEXT: &[Entry] = &[OfGlossary(ADD), Do(SplitKeep), Do(SplitEstimate), Do(SplitAtFrame)];
 /// About the selected lines.
 const LINES: &[Entry] = &[
     Do(InsertBefore),
@@ -318,7 +320,7 @@ const LINES: &[Entry] = &[
     Do(Recombine),
     More(|| t!("menu.sort_selected"), &sorting(true)),
     More(|| t!("menu.proposals"), PROPOSALS),
-    Do(Command::Term(Term::Leave)),
+    OfGlossary(&[Do(Command::Term(Term::Leave))]),
     Line,
     Do(Cut),
     Do(Copy),
@@ -350,6 +352,7 @@ pub fn names() -> Vec<String> {
                     of(inside, names);
                 }
                 Switch(name, _) => names.push(name()),
+                OfGlossary(inside) => of(inside, names),
                 Do(_) | Line | Recents | Tracks | Others => {}
             }
         }
@@ -499,6 +502,7 @@ fn entry(editor: Editor, what: &'static Entry) -> AnyElement {
             let value = value(editor);
             option(*label, move || value.get(), nothing(), move || value.update(|on| *on = !*on)).into_element()
         }
+        OfGlossary(entries) => of_glossary(editor, entries).into_element(),
         Recents => when(!cfg!(target_arch = "wasm32"), move || recents(editor)).into_element(),
         More(label, entries) => {
             let mut more = submenu().trigger(nested(None, *label));
@@ -508,6 +512,13 @@ fn entry(editor: Editor, what: &'static Entry) -> AnyElement {
             more.into_element()
         }
     }
+}
+
+fn of_glossary(editor: Editor, entries: &'static [Entry]) -> impl IntoElement {
+    when(
+        move || editor.glossary.is_on.get(),
+        move || entries.iter().fold(view(), |all, inside| all.child(entry(editor, inside))),
+    )
 }
 
 fn tracks(editor: Editor) -> impl IntoElement {
@@ -786,7 +797,7 @@ pub fn with_original_menu(editor: Editor, about: impl IntoElement) -> impl IntoE
             let at = crate::editor::to_bytes(&field.value(), at);
             Some(original_items(editor, at)?.child(separator()))
         }))
-        .child(item(editor, Command::Term(Term::Add)))
+        .child(of_glossary(editor, ADD))
         .child(copy)
         .open(move || Some(is_open.get()));
     view().element_ref(&area).flex_1().child(about).child(menu)
@@ -828,9 +839,8 @@ fn text_menu(editor: Editor, spot: Option<Signal<Option<Point<Points>>>>, about:
         .child(of_text(Icon::Paste, || t!("text.paste"), "Ctrl+V", EditorCommand::Paste))
         .child(of_text(Icon::SelectAll, || t!("text.select_all"), "Ctrl+A", EditorCommand::SelectAll))
         .child(separator());
-    for inside in [Do(Command::Term(Term::Add)), Do(SplitKeep), Do(SplitEstimate), Do(SplitAtFrame)] {
-        let Do(command) = inside else { continue };
-        menu = menu.child(item(editor, command));
+    for inside in IN_TEXT {
+        menu = menu.child(entry(editor, inside));
     }
     match spot {
         // The app opened it, so nothing else says that it did.
@@ -1005,7 +1015,7 @@ mod tests {
     fn commands(entries: &[Entry]) -> Vec<Command> {
         let of = |entry: &Entry| match entry {
             Do(command) => vec![*command],
-            More(_, entries) => commands(entries),
+            More(_, entries) | OfGlossary(entries) => commands(entries),
             Line | Recents | Tracks | Others | Switch(..) => Vec::new(),
         };
         entries.iter().flat_map(of).collect()

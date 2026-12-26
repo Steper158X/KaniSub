@@ -48,7 +48,15 @@ enum Letter {
     Withdraw(String, String, Option<Vec<LineId>>, Reply<usize>),
     /// What waits for the glossary, as it was and with what a program
     /// proposes, and how many entries that are.
-    Offer(String, String, Box<[Arc<Glossary>; 2]>, usize, Reply<bool>),
+    Offer(String, String, Box<[Arc<Glossary>; 2]>, usize, Reply<Offered>),
+}
+
+/// What became of entries for the glossary.
+enum Offered {
+    Kept,
+    OtherScript,
+    /// The user turned the glossary off.
+    Off,
 }
 
 /// What a program calls itself, short enough for the interface.
@@ -137,13 +145,16 @@ fn answer(question: &Value, by: &str, tell: &Sender<Letter>) -> Option<Value> {
             let count = have(tell, |reply| Letter::Withdraw(look.script.clone(), by.to_owned(), lines, reply))?;
             json!({ "withdrawn": count })
         }
+        Wish::Offer(..) if !look.has_glossary => return refused(tools::GLOSSARY_OFF.to_owned()),
         Wish::Offer(words, characters) => {
             let (waiting, done) = tools::offer(&look, words, characters, by);
             let count = done["kept"].as_u64().unwrap_or_default() as usize;
             if count > 0 {
                 let (both, by) = (Box::new([look.offered.clone(), Arc::new(waiting)]), by.to_owned());
-                if !have(tell, |reply| Letter::Offer(look.script.clone(), by, both, count, reply))? {
-                    return other();
+                match have(tell, |reply| Letter::Offer(look.script.clone(), by, both, count, reply))? {
+                    Offered::Kept => {}
+                    Offered::OtherScript => return other(),
+                    Offered::Off => return refused(tools::GLOSSARY_OFF.to_owned()),
                 }
             }
             done
@@ -204,13 +215,17 @@ impl Editor {
                 let _ = reply.send(count);
             }
             Letter::Offer(script, by, both, count, reply) => {
-                let is_open = is_open(&script);
-                if is_open {
-                    let [before, after] = *both;
-                    self.glossary.change_offers(self, |now| *now = merge(&before, &after, now));
-                    self.status.set(Status::EntriesCame(by, count));
-                }
-                let _ = reply.send(is_open);
+                let done = match (is_open(&script), self.glossary.is_on.get_untracked()) {
+                    (false, _) => Offered::OtherScript,
+                    (true, false) => Offered::Off,
+                    (true, true) => {
+                        let [before, after] = *both;
+                        self.glossary.change_offers(self, |now| *now = merge(&before, &after, now));
+                        self.status.set(Status::EntriesCame(by, count));
+                        Offered::Kept
+                    }
+                };
+                let _ = reply.send(done);
             }
         }
     }
@@ -226,6 +241,7 @@ impl Editor {
             pace: self.pace(),
             picture,
             widths,
+            has_glossary: self.glossary.is_on.get(),
             glossary: self.glossary.checker.get(),
             offered: self.glossary.offered.get(),
         }

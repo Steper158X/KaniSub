@@ -667,9 +667,15 @@ pub fn translation(editor: Editor, settings: Settings) -> impl IntoElement {
                 .child(button(Command::PlayLine))
                 .child(button(Command::Audio(AudioCommand::PlaySelection)))
                 .child(divider())
-                .child(button(Command::Term(Term::Open)))
-                .child(button(Command::Term(Term::Add)))
-                .child(divider())
+                .child(when(
+                    move || editor.glossary.is_on.get(),
+                    move || {
+                        let both = view().flex_row().items_center().gap(px(3.0));
+                        both.child(button(Command::Term(Term::Open)))
+                            .child(button(Command::Term(Term::Add)))
+                            .child(divider())
+                    },
+                ))
                 .child(of(Translate::FromFile))
                 .child(when(
                     move || editor.lacks_original(),

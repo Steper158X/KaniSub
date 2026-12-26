@@ -43,6 +43,7 @@ fn main() -> impl std::process::Termination {
     if let Some(programs) = host::programs::host() {
         kanisub_ui::platform::programs::host_with(programs);
     }
+    kanisub_ui::platform::others::watch_with(host::others::watch);
     set_ui_sets(vec![nsh_base::registry()]);
     host::prepare(data.folder.as_deref());
     // Nothing is downloaded, and the folder for that would be the user's.
@@ -88,5 +89,44 @@ mod tests {
         assert_eq!(made, ["io.github.steper158x.KaniSub"]);
         assert!(all.join("io.github.steper158x.KaniSub/storage.json").exists());
         std::fs::remove_dir_all(&all).unwrap();
+    }
+
+    /// Two windows with the same data, as two programs have it.
+    #[test]
+    fn a_switch_for_all_windows_is_one() {
+        use std::time::{Duration, Instant};
+        kanisub_ui::platform::others::watch_with(super::host::others::watch);
+        let data = std::env::temp_dir().join(format!("kanisub-test-windows-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        // What each keeps is its own here: only what is told can come over.
+        let kept = [0, 1].map(|_| nsh_testing::MemoryStorage::new([("language".to_owned(), "en".to_owned())]));
+        let mut windows = kept.clone().map(|kept| {
+            let mut config = EngineConfig::new(super::root());
+            config.ui_sets = vec![nsh_base::registry()];
+            config.data_dir = Some(data.clone());
+            config.environment.os = nsh_core::platform::Os::Windows;
+            config.storage = Some(kept);
+            let mut app = Headless::start(config).unwrap();
+            app.first_render().unwrap();
+            app.settle();
+            app.press_key("alt+o").unwrap();
+            app.wait_for("Interface").unwrap();
+            app.press("Interface").unwrap();
+            app.settle();
+            app
+        });
+        let name = "label:Use a glossary while translating";
+        // From the first to the second, and back.
+        for (from, to) in [(0, false), (1, true), (0, false)] {
+            windows[from].press(name).unwrap();
+            let start = Instant::now();
+            while kept.iter().any(|kept| kept.entries().get("glossary") != Some(&to.to_string())) {
+                assert!(start.elapsed() < Duration::from_secs(10), "it never came to be {to}");
+                std::thread::sleep(Duration::from_millis(5));
+                windows.iter_mut().for_each(|app| _ = app.settle());
+            }
+        }
+        drop(windows);
+        let _ = std::fs::remove_dir_all(&data);
     }
 }

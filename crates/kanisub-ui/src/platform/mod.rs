@@ -8,6 +8,7 @@
 //! | [`glossary`] | a file beside the script, shared by windows | nothing: it lives as long as the page |
 //! | [`home`] | the folder of the app's data | none |
 //! | [`recovery`] | a folder in the app's data | none: a page may not write files |
+//! | [`others`] | a folder in the app's data that the host watches | none |
 //! | [`preview`] | libass, through `kanisub-media` | none |
 //! | [`settings`] | nsh's `storage.json` | the browser's local storage, through nsh |
 //! | [`clipboard`] | nsh | nsh |
@@ -45,6 +46,7 @@ pub mod glossary;
 pub mod home;
 pub mod keys;
 pub mod media;
+pub mod others;
 pub mod preview;
 pub mod programs;
 pub mod proposals;

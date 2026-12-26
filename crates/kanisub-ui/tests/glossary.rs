@@ -511,3 +511,133 @@ fn what_a_program_proposes_waits_beside() {
     let wrong = done["problems"][0]["wrong"].to_string();
     assert!(wrong.contains("Dragon Gate is ประตูมังกร"), "{wrong}");
 }
+
+// --- The switch ---
+
+/// Turns all of it off or on where the user does.
+fn turn_it(app: &mut Headless) {
+    key(app, "alt+o");
+    app.press("Interface").unwrap();
+    app.settle();
+    app.press("label:Use a glossary while translating").unwrap();
+    app.settle();
+    key(app, "escape");
+}
+
+fn says_glossary(app: &Headless) -> bool {
+    app.screen().texts().iter().any(|text| text.to_lowercase().contains("glossary"))
+}
+
+fn written(app: &Headless) -> String {
+    app.screen().input_text(TEXT).unwrap().unwrap().to_owned()
+}
+
+#[test]
+fn turned_off_there_is_nothing_of_it_and_turned_on_all_is_there_again() {
+    let _turn = turn();
+    let (folder, script) = series("glossary-off", Some(GLOSSARY));
+    let mut app = translating(&script);
+    see(&mut app, "Dragon Gate → ประตูมังกร");
+    write(&mut app, "เปิดแล้ว");
+    soon(&mut app, "a sign", |app| signs(app) == 1);
+    // A change that is not in the file yet when it is turned off.
+    key(&mut app, "mod+shift+g");
+    fill(&mut app, "Word in the original", "Moon");
+    see(&mut app, "In the glossary: Moon");
+    turn_it(&mut app);
+    let texts = app.screen().texts().join("\n");
+    assert!(!says_glossary(&app), "{texts}");
+    assert!(!texts.contains("ประตูมังกร") && !texts.contains("Ann: ฉัน") && signs(&app) == 0, "{texts}");
+    assert_eq!(written(&app), "เปิดแล้ว");
+    soon_kept(&mut app, &folder, "what was due", |now| now.word("Moon").is_some());
+
+    // No key and no menu has anything of it.
+    all_of(&mut app);
+    for keys in ["f6", "mod+shift+g", "alt+g"] {
+        key(&mut app, keys);
+    }
+    assert!(!app.shows("Add to Glossary") && !app.shows("Words (3)"));
+    assert_eq!(written(&app), "เปิดแล้ว");
+    app.press("Tools").unwrap();
+    see(&mut app, "Preferences…");
+    assert!(!app.shows("Glossary…") && !app.shows("Add to Glossary…"), "{:?}", app.screen().texts());
+    key(&mut app, "escape");
+    // Nor is there one for another script: this one would be said to be damaged.
+    fs::create_dir(folder.0.join("else")).unwrap();
+    let next = folder.file("else/Other - 01.ass", SCRIPT);
+    let damaged = GLOSSARY.replace("{\"word\": [\"winter\"]", "{\"word\": winter\"]");
+    folder.file("else/Other.glossary.kanisub", &damaged);
+    save(&mut app, &script, &["เปิดแล้ว"]);
+    open(&mut app, &next);
+    translate(&mut app);
+    settled(&mut app);
+    assert!(!says_glossary(&app) && !app.shows("Dragon Gate → ประตูมังกร"));
+    turn_it(&mut app);
+    see(&mut app, "Dragon Gate → ประตูมังกร");
+    see(&mut app, "The glossary “Other” is damaged. Entries that could not be read: 1. A copy of the file is kept.");
+
+    // In the middle of a line, and somebody else goes on with the file.
+    open(&mut app, &script);
+    see(&mut app, "Dragon Gate → ประตูมังกร");
+    write(&mut app, "ประตู");
+    turn_it(&mut app);
+    let now = fs::read_to_string(folder.0.join("Show.glossary.kanisub")).unwrap();
+    folder.file("Show.glossary.kanisub", now.replace("ประตูมังกร", "ประตูใหญ่"));
+    assert!(!says_glossary(&app));
+    turn_it(&mut app);
+    see(&mut app, "Dragon Gate → ประตูใหญ่");
+    assert_eq!(written(&app), "ประตู");
+    key(&mut app, "f6");
+    see(&mut app, "Words (3)");
+}
+
+#[test]
+fn a_program_hears_nothing_of_one_that_is_off() {
+    let _turn = turn();
+    let (folder, script) = series("glossary-off-ai", Some(GLOSSARY));
+    let mut app = translating(&script);
+    see(&mut app, "Dragon Gate → ประตูมังกร");
+    let claude = Client::new("claude");
+    let id = claude.script(&mut app);
+    let moon = json!({ "script": id, "words": [{ "word": "Moon", "translation": "พระจันทร์" }] });
+    claude.call(&mut app, "propose_glossary", moon.clone()).unwrap();
+    see(&mut app, "Glossary proposals: 1…");
+
+    turn_it(&mut app);
+    assert!(!app.shows("Glossary proposals: 1…"));
+    let open = claude.call(&mut app, "get_open_subtitles", json!({})).unwrap();
+    let read = claude.call(&mut app, "read_lines", json!({ "script": id })).unwrap();
+    let line = read["lines"][0]["line"].as_str().unwrap();
+    let done = claude.propose(&mut app, &id, &[(line, "เปิดแล้ว")]);
+    for said in [&open, &read, &done] {
+        assert!(!said.to_string().to_lowercase().contains("glossary"), "{said}");
+    }
+    let refused = claude.call(&mut app, "propose_glossary", moon).unwrap_err();
+    assert!(refused.starts_with("The person has turned the glossary off in KaniSub"), "{refused}");
+    assert!(!refused.trim_end_matches('.').contains(". "), "one sentence: {refused}");
+
+    turn_it(&mut app);
+    see(&mut app, "Glossary proposals: 1…");
+    let open = claude.call(&mut app, "get_open_subtitles", json!({})).unwrap();
+    assert_eq!(open["open"][0]["glossary"]["words"], 2);
+    assert_eq!(open["open"][0]["glossary_proposals_waiting"], 1);
+    assert_eq!(kept(&folder.0).words.len(), 2);
+}
+
+#[test]
+fn one_that_waits_for_a_file_comes_back_too() {
+    let _turn = turn();
+    let folder = Folder::new("glossary-off-unsaved");
+    let mut app = english();
+    translate(&mut app);
+    key(&mut app, "mod+shift+g");
+    fill(&mut app, "Word in the original", "Moon");
+    see(&mut app, "In the glossary: Moon");
+    turn_it(&mut app);
+    app.on_save_dialog(Some(folder.0.join("Show - 01.ass"))).unwrap();
+    key(&mut app, "mod+s");
+    see(&mut app, "Saved Show - 01.ass");
+    assert!(kept(&folder.0).words.is_empty());
+    turn_it(&mut app);
+    soon_kept(&mut app, &folder, "it beside the script", |now| now.word("Moon").is_some());
+}

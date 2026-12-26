@@ -229,6 +229,7 @@ pub fn table(editor: Editor) -> Vec<Setting> {
     add! { Interface, "preferences.translating":
         "translate.see", Tick, settings.see_line;
         "translate.hear", Tick, settings.hear_line;
+        "preferences.glossary", Tick, editor.glossary.is_on, more "preferences.glossary_more";
     }
     add! { Colours, "preferences.program":
         "menu.theme", Choice(themes), settings.theme;

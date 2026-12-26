@@ -141,6 +141,36 @@ headings in either language, `,` `;` or tab, and columns in any order. A cell
 that a spreadsheet would take for a formula gets a `'` in front, which is taken
 off again.
 
+## Turning it off
+
+*Preferences → Interface → Translating → Use a glossary while translating*, for
+people who do not want one more thing in their way. It is on at first: without
+a glossary only the two buttons and the menu entries are there.
+
+- **Off, there is nothing of it**: no buttons, no words above the line, no
+  marks, no menu entries. Its keys do nothing. The hotkey page still lists its
+  commands, because their keys stay the person's. The menu entries are gone and
+  not grey: grey is for what can be had by doing something else first.
+- **It costs nothing**: no glossary is looked for, read, written or watched.
+  What was not in its file yet is written at the moment it is turned off, and
+  that is the last.
+- **Nothing is deleted.** Turned on again, the same glossary and the same
+  proposals are there, with what others wrote meanwhile. One that was waiting
+  for its subtitles to be saved goes beside them then.
+- **One place is asked**: `editor.glossary.is_on`. While it is off,
+  `Glossaries` holds no checker, no proposals and no file, so whatever goes by
+  those has nothing to show or to say. The check before handing over does the
+  same.
+- **An AI program** gets answers without a word of a glossary, and
+  `propose_glossary` is refused with a sentence that says where it is turned on
+  again. The tool itself stays in the list: programs ask for that once, often
+  before any window is open.
+- **All open windows** follow at once. Each is a program of its own that reads
+  the settings when it starts, so the switch is also written into a small file
+  in `told` in the data folder, and the system wakes the other windows when
+  something changes there (`platform::others`). No timer runs for it. Other
+  settings still count for the other windows from their next start.
+
 ## Not done
 
 - **Checking pronouns and endings.** See above.

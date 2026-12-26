@@ -35,6 +35,7 @@ use crate::{
         settings, work,
     },
     scripts::File,
+    settings::{Kept, kept},
 };
 
 /// How long a change waits for others before it is written.
@@ -59,13 +60,16 @@ struct Shelf {
     is_waiting: Cell<bool>,
     /// The file is being read or written.
     is_busy: Cell<bool>,
+    /// Somebody looks for what other windows write into it.
+    is_watched: Cell<bool>,
 }
 
 impl Shelf {
     fn new(home: Home, glossary: Arc<Glossary>, stamp: Stamp) -> Rc<Self> {
         let (now, had) = (RefCell::new(glossary.clone()), RefCell::new(glossary));
         let no = || Cell::new(false);
-        Rc::new(Shelf { home, now, had, stamp: Cell::new(stamp), is_due: no(), is_waiting: no(), is_busy: no() })
+        let stamp = Cell::new(stamp);
+        Rc::new(Shelf { home, now, had, stamp, is_due: no(), is_waiting: no(), is_busy: no(), is_watched: no() })
     }
 
     fn of(shelved: Shelved) -> Rc<Self> {
@@ -74,6 +78,11 @@ impl Shelf {
 
     fn now(&self) -> Arc<Glossary> {
         self.now.borrow().clone()
+    }
+
+    /// Something of it is not in the file yet, or on its way there.
+    fn is_unwritten(&self) -> bool {
+        self.is_due.get() || self.is_busy.get()
     }
 
     async fn wait(&self) {
@@ -146,6 +155,10 @@ type Steps = (Vec<Step>, Vec<Step>);
 
 #[derive(Clone, Copy, PartialEq)]
 pub struct Glossaries {
+    /// Whether the user wants any of this. Nothing else asks for that: while
+    /// it is off there is no checker, no offer and no file here, and whoever
+    /// goes by those has nothing to say.
+    pub is_on: Kept<bool>,
     /// Ready for looking at lines. `None` while there is not one entry.
     pub checker: Signal<Option<Arc<Checker>>>,
     /// What programs propose for it.
@@ -156,6 +169,13 @@ pub struct Glossaries {
     offers: Signal<Option<Rc<Shelf>>>,
     /// Changes with both.
     now: Signal<Arc<Glossary>>,
+    /// Those that were left with something still to be written.
+    left: Signal<Vec<Rc<Shelf>>>,
+    /// The two of the open script, while all of this is off.
+    resting: Signal<Option<[Option<Rc<Shelf>>; 2]>>,
+    /// Counts what makes an answer that is on its way one too late: another
+    /// script, and turning this off.
+    round: Signal<u64>,
     /// The script whose glossary this is.
     about: Signal<About>,
     /// Its glossary is being looked for.
@@ -164,6 +184,21 @@ pub struct Glossaries {
     steps: Signal<Steps>,
     /// The words of the active line, while it is translated.
     pub here: Signal<Here>,
+}
+
+/// Tells of the glossary, in the status line.
+fn is_of_glossary(status: &Status) -> bool {
+    matches!(
+        status,
+        Status::GlossaryDamaged(..)
+            | Status::NoGlossary(_)
+            | Status::GlossaryMoved(_)
+            | Status::GlossaryAdded(_)
+            | Status::EntriesCame(..)
+            | Status::NothingToInsert
+            | Status::NothingToLeave
+            | Status::MarksLeft(_)
+    )
 }
 
 fn series_key(about: &About) -> String {
@@ -203,12 +238,16 @@ impl Glossaries {
     pub fn new() -> Self {
         let never = || SignalEquals::Never;
         Glossaries {
+            is_on: kept("glossary", true).in_all_windows(),
             checker: signal_with(None, never()),
             offered: signal_with(Arc::default(), never()),
             file: signal(None),
             shelf: signal_with(None, never()),
             offers: signal_with(None, never()),
             now: signal_with(Arc::default(), never()),
+            left: signal_with(Vec::new(), never()),
+            resting: signal_with(None, never()),
+            round: signal(0),
             about: signal_with(About::default(), never()),
             is_looking: signal(false),
             steps: signal_with(Steps::default(), never()),
@@ -240,22 +279,78 @@ impl Glossaries {
 
     /// Another script is on screen.
     pub fn opened(self, editor: Editor) {
+        self.leave();
+        self.about.set(editor.file.with_untracked(about));
+        self.resting.set(None);
+        if self.is_on.get_untracked() {
+            self.find(editor);
+        }
+    }
+
+    /// Nothing is open any more. What is due is written to its end.
+    fn leave(self) {
+        let shelves = [self.shelf.get_untracked(), self.offers.get_untracked()];
         batch(|| {
-            self.about.set(editor.file.with_untracked(about));
+            self.round.update(|round| *round += 1);
+            self.is_looking.set(false);
+            self.left.update(|left| left.extend(shelves.into_iter().flatten().filter(|shelf| shelf.is_unwritten())));
             self.shelf.set(None);
             self.offers.set(None);
             self.steps.set(Steps::default());
             self.show();
             self.show_offers();
         });
-        self.find(editor);
+        work::start(self.keep());
+    }
+
+    /// Follows the switch.
+    fn turned(self, editor: Editor, is_on: bool) {
+        if !is_on {
+            if editor.modal.with_untracked(|modal| matches!(modal, Some(Modal::Glossary(_) | Modal::Term(_)))) {
+                editor.modal.set(None);
+            }
+            if editor.status.with_untracked(is_of_glossary) {
+                editor.status.set(Status::Ready);
+            }
+            self.resting.set(Some([self.shelf.get_untracked(), self.offers.get_untracked()]));
+            return self.leave();
+        }
+        match self.resting.get_untracked() {
+            Some([Some(shelf), offers]) => {
+                self.put(shelf.clone());
+                self.offers.set(offers.clone());
+                self.show_offers();
+                offers.iter().for_each(|shelf| self.watch(shelf.clone()));
+                // Others may have gone on with them.
+                work::start(async move {
+                    for shelf in std::iter::once(shelf).chain(offers) {
+                        shelf.wait().await;
+                        shelf.look().await;
+                    }
+                    self.show_open();
+                });
+            }
+            _ => self.find(editor),
+        }
+        self.resting.set(None);
+        // The script may have been saved at another place meanwhile.
+        self.saved(editor);
+    }
+
+    /// What is open now, as it is on its shelves.
+    fn show_open(self) {
+        batch(|| {
+            self.show();
+            self.show_offers();
+        });
     }
 
     fn find(self, editor: Editor) {
         self.is_looking.set(true);
-        let opened = editor.opened.get_untracked();
+        let (round, about) = (self.round.get_untracked(), self.about.get_untracked());
         work::start(async move {
-            let about = self.about.get_untracked();
+            // It may be the file that was left just now.
+            self.keep().await;
             let (inside, key) = (files::inside(), series_key(&about));
             let found = work::run(move || {
                 let offers = inside.offers(&key);
@@ -263,7 +358,7 @@ impl Glossaries {
                 (inside.find(&about), offers, waiting)
             });
             let found = found.await;
-            if editor.opened.get_untracked() != opened {
+            if self.round.get_untracked() != round {
                 return;
             }
             self.is_looking.set(false);
@@ -300,7 +395,7 @@ impl Glossaries {
 
     /// Looks for what other windows write, as long as this is the glossary.
     fn watch(self, shelf: Rc<Shelf>) {
-        if !HAVE_PLACES {
+        if !HAVE_PLACES || shelf.is_watched.replace(true) {
             return;
         }
         work::start(async move {
@@ -309,7 +404,7 @@ impl Glossaries {
                 let is_offers =
                     self.offers.with_untracked(|open| open.as_ref().is_some_and(|open| Rc::ptr_eq(open, &shelf)));
                 if !is_offers && !self.is_open(&shelf) {
-                    return;
+                    return shelf.is_watched.set(false);
                 }
                 if shelf.look().await {
                     if is_offers { self.show_offers() } else { self.show() }
@@ -327,21 +422,27 @@ impl Glossaries {
 
     /// The script was saved, maybe at another place than before.
     pub fn saved(self, editor: Editor) {
+        if !self.is_on.get_untracked() {
+            return;
+        }
         let now = editor.file.with_untracked(about);
         let before = self.about.get_untracked();
         if now.place == before.place {
             return;
         }
         self.about.set(now.clone());
-        let opened = editor.opened.get_untracked();
+        let round = self.round.get_untracked();
         work::start(async move {
             self.found().await;
+            if self.round.get_untracked() != round {
+                return;
+            }
             let Some(shelf) = self.shelf.get_untracked() else { return self.find(editor) };
             let _ = shelf.keep().await;
             let (inside, of) = (files::inside(), now.clone());
             let both = work::run(move || (inside.find(&of).found, inside.found(&of))).await;
             let Some((found, new)) = both else { return };
-            if editor.opened.get_untracked() != opened || !self.is_open(&shelf) {
+            if self.round.get_untracked() != round || !self.is_open(&shelf) {
                 return;
             }
             // It was only waiting for the script to have a place.
@@ -384,6 +485,9 @@ impl Glossaries {
         let Some(home) = files::inside().offers(&series_key(now)) else { return };
         let (inside, of) = (files::inside(), home.clone());
         let there = work::run(move || inside.read(&of)).await.flatten();
+        if self.offers.with_untracked(|open| open.as_ref().is_none_or(|open| !Rc::ptr_eq(open, &old))) {
+            return;
+        }
         let next = there.map_or_else(|| Shelf::new(home, Arc::default(), None), Shelf::of);
         let both = merge(&Glossary::default(), &old.now(), &next.now());
         *next.now.borrow_mut() = Arc::new(both);
@@ -401,7 +505,7 @@ impl Glossaries {
     /// series has none until the user says so.
     pub async fn choose_file(self, editor: Editor, place: Option<Place>) {
         let Some(place) = place else { return };
-        let key = place.key();
+        let (key, round) = (place.key(), self.round.get_untracked());
         #[cfg(not(target_arch = "wasm32"))]
         let read = {
             let inside = files::inside();
@@ -413,6 +517,7 @@ impl Glossaries {
             None
         };
         match read {
+            _ if self.round.get_untracked() != round => {}
             Some(Ok(found)) => {
                 if found.lost > 0 {
                     editor.status.set(Status::GlossaryDamaged(found.home.name(), found.lost));
@@ -429,13 +534,13 @@ impl Glossaries {
 
     /// The series gets another glossary, empty and in a file of its own. The
     /// one there was stays where it is.
-    pub fn begin_new(self, editor: Editor) {
-        let opened = editor.opened.get_untracked();
+    pub fn begin_new(self) {
+        let round = self.round.get_untracked();
         work::start(async move {
             self.keep().await;
             let (inside, of) = (files::inside(), self.about.get_untracked());
             let home = work::run(move || inside.found(&of)).await.flatten();
-            let Some(home) = home.filter(|_| editor.opened.get_untracked() == opened) else { return };
+            let Some(home) = home.filter(|_| self.round.get_untracked() == round) else { return };
             self.about.with_untracked(|about| choose(about, home.key()));
             self.put(Shelf::new(home, Arc::default(), None));
         });
@@ -446,17 +551,20 @@ impl Glossaries {
     /// Does `change` to the glossary, as a step to take back. The first one
     /// begins the glossary.
     pub fn change(self, editor: Editor, change: impl FnOnce(&mut Glossary) + 'static) {
+        if !self.is_on.get_untracked() {
+            return;
+        }
         if self.shelf.with_untracked(Option::is_some) {
             return self.change_now(editor, change);
         }
-        let opened = editor.opened.get_untracked();
+        let round = self.round.get_untracked();
         work::start(async move {
             self.found().await;
             if self.shelf.with_untracked(Option::is_none) {
                 let about = self.about.get_untracked();
                 let (inside, of) = (files::inside(), about.clone());
                 let home = work::run(move || inside.found(&of)).await.flatten();
-                if editor.opened.get_untracked() != opened {
+                if self.round.get_untracked() != round {
                     return;
                 }
                 let home = home.unwrap_or_else(Home::nowhere);
@@ -468,7 +576,7 @@ impl Glossaries {
                     self.put(Shelf::new(home, Arc::default(), None));
                 }
             }
-            if editor.opened.get_untracked() == opened {
+            if self.round.get_untracked() == round {
                 self.change_now(editor, change);
             }
         });
@@ -541,19 +649,24 @@ impl Glossaries {
 
     /// Whether something is not in its file yet.
     pub fn is_due(self) -> bool {
-        let is_due = |shelf: &Option<Rc<Shelf>>| shelf.as_ref().is_some_and(|shelf| shelf.is_due.get());
-        self.shelf.with_untracked(is_due) || self.offers.with_untracked(is_due)
+        let is_due = |shelf: &Option<Rc<Shelf>>| shelf.as_ref().is_some_and(|shelf| shelf.is_unwritten());
+        self.shelf.with_untracked(is_due)
+            || self.offers.with_untracked(is_due)
+            || self.left.with_untracked(|left| left.iter().any(|shelf| shelf.is_unwritten()))
     }
 
-    /// Writes what is due now, of the glossary that is open at this moment.
+    /// Writes what is due now, of the glossary that is open at this moment and
+    /// of those that were left.
     pub fn keep(self) -> impl Future<Output = ()> + use<> {
-        let shelves = [self.shelf.get_untracked(), self.offers.get_untracked()];
+        let open = [self.shelf.get_untracked(), self.offers.get_untracked()];
+        let shelves: Vec<_> = open.into_iter().flatten().chain(self.left.get_untracked()).collect();
         async move {
-            for shelf in shelves.into_iter().flatten() {
+            for shelf in shelves {
                 if let Err(error) = shelf.keep().await {
                     log::warn!("a glossary could not be written: {error}");
                 }
             }
+            self.left.update(|left| left.retain(|shelf| shelf.is_unwritten()));
         }
     }
 
@@ -561,6 +674,9 @@ impl Glossaries {
 
     /// Changes what waits for the user.
     pub fn change_offers(self, editor: Editor, change: impl FnOnce(&mut Glossary)) {
+        if !self.is_on.get_untracked() {
+            return;
+        }
         let shelf = self.offers.get_untracked().unwrap_or_else(|| {
             let shelf = Shelf::new(Home::nowhere(), Arc::default(), None);
             self.offers.set(Some(shelf.clone()));
@@ -616,6 +732,9 @@ impl Term {
     }
 
     pub fn enabled(self, editor: Editor) -> bool {
+        if !editor.glossary.is_on.get() {
+            return false;
+        }
         let is_shown = || editor.settings.panels.layout.get() == Layout::Translation;
         match self {
             Term::Insert | Term::Leave => is_shown() && editor.glossary.checker.with(Option::is_some),

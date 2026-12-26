@@ -4,6 +4,7 @@ use std::{
     cell::{Cell, RefCell},
     fmt::Display,
     ops::Deref,
+    rc::Rc,
     str::FromStr,
 };
 
@@ -160,6 +161,26 @@ impl<T: Clone + PartialEq + Display + FromStr + 'static> Value for Kept<T> {
 
     fn reset(&self) {
         self.value.set(self.first.get_untracked());
+    }
+}
+
+impl<T: Clone + PartialEq + Display + FromStr + 'static> Kept<T> {
+    /// Holds in every window that is open, at once.
+    pub fn in_all_windows(self) -> Self {
+        let known = Rc::new(RefCell::new(self.text()));
+        let heard = known.clone();
+        let tell = platform::others::follow(self.key, move |text| {
+            heard.borrow_mut().clone_from(&text);
+            self.put(&text);
+        });
+        effect(move || {
+            let text = self.text();
+            if *known.borrow() != text {
+                known.borrow_mut().clone_from(&text);
+                tell(text);
+            }
+        });
+        self
     }
 }
 

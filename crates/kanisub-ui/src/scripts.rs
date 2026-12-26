@@ -479,7 +479,6 @@ impl Editor {
         self.carried.follow_script(self, None);
         self.remember_view();
         work::start(self.programs.keep(self));
-        work::start(self.glossary.keep());
         let row = self.recall_view(&file);
         file.is_translation |= self.settings.panels.layout.get_untracked() == Layout::Translation;
         batch(|| {

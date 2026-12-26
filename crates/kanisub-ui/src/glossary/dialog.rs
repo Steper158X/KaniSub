@@ -1080,12 +1080,12 @@ pub fn glossary(editor: Editor, at: Option<Entry>) -> impl IntoElement {
                     Box::new(move || table.answer(table.entries(), false)),
                 ))
                 .child(small(
-                    || t!("proposal.take_all"),
+                    || t!("glossary.take_all"),
                     Box::new(any),
                     Box::new(move || table.answer(listed.get_untracked(), true)),
                 ))
                 .child(small(
-                    || t!("proposal.throw_away_all"),
+                    || t!("glossary.throw_away_all"),
                     Box::new(any),
                     Box::new(move || table.answer(listed.get_untracked(), false)),
                 ));
@@ -1118,7 +1118,7 @@ pub fn glossary(editor: Editor, at: Option<Entry>) -> impl IntoElement {
     let bottom = if HAVE_PLACES {
         bottom
             .child(small(|| t!("glossary.choose_file"), Box::new(|| true), Box::new(move || table.choose_file())))
-            .child(small(|| t!("glossary.new_file"), Box::new(is_there), Box::new(move || glossary.begin_new(editor))))
+            .child(small(|| t!("glossary.new_file"), Box::new(is_there), Box::new(move || glossary.begin_new())))
     } else {
         bottom
     };

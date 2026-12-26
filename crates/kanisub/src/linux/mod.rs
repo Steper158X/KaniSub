@@ -2,6 +2,7 @@
 
 mod fonts;
 mod keys;
+pub mod others;
 pub mod programs;
 mod screen;
 
