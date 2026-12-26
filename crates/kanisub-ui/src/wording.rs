@@ -273,7 +273,7 @@ fn texts_keep_the_rules_of_wording() {
         let is_word = |raw: &&str| !raw.contains('\\') && !raw.trim_end_matches(['.', ')']).contains('.');
         let said = said.split_whitespace().filter(is_word).collect::<Vec<_>>().join(" ");
         let said = if key == "styles.sample" { "" } else { &*said };
-        for wrong in speller.misspellings(&said) {
+        for wrong in speller.misspellings(said) {
             let what = "is not in the American dictionary";
             let word = &said[wrong];
             if KNOWN.contains(&&*word.to_lowercase()) {
