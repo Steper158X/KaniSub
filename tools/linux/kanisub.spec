@@ -39,6 +39,6 @@ cp -a %{stage}/. %{buildroot}/
 /usr/lib/kanisub/ffmpeg
 /usr/lib/kanisub/libass
 %license /usr/lib/kanisub/licences
-/usr/share/applications/app.kanisub.editor.desktop
-/usr/share/metainfo/app.kanisub.editor.metainfo.xml
-/usr/share/icons/hicolor/*/apps/app.kanisub.editor.*
+/usr/share/applications/io.github.steper158x.KaniSub.desktop
+/usr/share/metainfo/io.github.steper158x.KaniSub.metainfo.xml
+/usr/share/icons/hicolor/*/apps/io.github.steper158x.KaniSub.*

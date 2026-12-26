@@ -16,6 +16,10 @@ stage=$work/stage
 made=$work/made
 cd "$root"
 stop() { echo "$1" >&2; exit 1; }
+# The name of the desktop file, the icons and the window: one without the other
+# would give a window without an icon and a name.
+id=io.github.steper158x.KaniSub
+grep -q "APP_ID: &str = \"$id\"" crates/kanisub-ui/src/lib.rs || stop "The program does not call itself $id."
 
 # What is published can be found again: only a whole commit is packed.
 [ -z "$(git status --porcelain)" ] || stop 'There are changes that are not committed. Commit them first.'
@@ -53,7 +57,6 @@ install -m 644 crates/kanisub-core/data/README_en_US.txt "$own/licences/en_US.tx
 install -m 644 "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$own/licences/rust-standard-library.html"
 python3 tools/win/notices.py "$own/licences/THIRD-PARTY-NOTICES.txt"
 
-id=app.kanisub.editor
 install -m 644 "tools/linux/share/$id.desktop" "$stage/usr/share/applications"
 sed "s/{version}/$version/; s/{date}/$date/" "tools/linux/share/$id.metainfo.xml" > "$stage/usr/share/metainfo/$id.metainfo.xml"
 for picture in crates/kanisub-ui/assets/logo/linux/*.png; do

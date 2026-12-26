@@ -110,8 +110,8 @@ def use(system, name, program, video):
                 print("  said:", line[:300])
     text = (home / "ทดลอง.ass").read_text("utf-8-sig")
     print("  the edit is in the file:", "เลย edited" in text)
-    print("  settings:", sorted(p.name for p in (home / ".local/share/app.kanisub.editor").iterdir()), "caches:",
-          sorted(p.name for p in (home / ".cache/app.kanisub.editor").iterdir()) if (home / ".cache/app.kanisub.editor").exists() else None)
+    print("  settings:", sorted(p.name for p in (home / ".local/share/io.github.steper158x.KaniSub").iterdir()), "caches:",
+          sorted(p.name for p in (home / ".cache/io.github.steper158x.KaniSub").iterdir()) if (home / ".cache/io.github.steper158x.KaniSub").exists() else None)
 
 
 def main(package, root, video):
@@ -139,7 +139,7 @@ def main(package, root, video):
             use(system, name, ["kanisub"], video)
             system.remove("kanisub")
             print("  left after removing it:", system.files())
-        kept = system.root / "home/person/.local/share/app.kanisub.editor/storage.json"
+        kept = system.root / "home/person/.local/share/io.github.steper158x.KaniSub/storage.json"
         print("  settings remain:", kept.exists() and bool(json.loads(kept.read_text("utf-8"))))
         (system.root / "tmp" / package.name).unlink()
 
