@@ -133,6 +133,12 @@ def use(system, name, program, video, data=DATA):
         app.key("ctrl+end")
         app.type(" edited")
         app.key("ctrl+s", wait=1)
+        # On a busy disk that takes a while, and until then closing asks about it.
+        for _ in range(200):
+            if " edited" in (home / "ทดลอง.ass").read_text("utf-8-sig"):
+                break
+            time.sleep(.1)
+        time.sleep(.5)
         app.shot(f"{name}-saved.png")
         end(app)
     text = (home / "ทดลอง.ass").read_text("utf-8-sig")
