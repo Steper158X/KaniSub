@@ -36,9 +36,10 @@ subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "1.5", "-i", str(HERE / "h
 # On its side, as a telephone writes it.
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-display_rotation", "-90", "-i", str(HERE / "h264.mp4"), "-c", "copy",
                 "-fflags", "+bitexact", str(HERE / "sideways.mp4")], check=True)
-# With a font, before the pictures and at the end.
+# With a font, before the pictures and at the end. Its name is given, or
+# FFmpeg writes the whole path into the file.
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(HERE / "variable.mkv"), "-c", "copy", "-attach", str(HERE / "box.ttf"),
-                "-metadata:s:t", "mimetype=font/ttf", "-fflags", "+bitexact", str(HERE / "attached.mkv")], check=True)
+                "-metadata:s:t", "mimetype=font/ttf", "-metadata:s:t", "filename=box.ttf", "-fflags", "+bitexact", str(HERE / "attached.mkv")], check=True)
 
 
 def moved_to_the_end(file):

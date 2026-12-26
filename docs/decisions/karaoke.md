@@ -1,74 +1,74 @@
-# คาราโอเกะ
+# Karaoke
 
-- **เลือก**: `karaoke.rs`, `kanji.rs` และ `syllables.rs` ใน core ถือกฎทั้งหมด ทดสอบได้โดยไม่มีหน้าจอ สองไฟล์แรกแปลงมาจาก `libaegisub/ass/karaoke.cpp`, `src/audio_timing_karaoke.cpp`, `libaegisub/common/karaoke_matcher.cpp` และ `src/dialog_kara_timing_copy.cpp` จึงมีประกาศ ISC และ BSD-3-Clause ในไฟล์
-- **ผลรวมเท่ากับความยาวบรรทัดเสมอ**: เก็บเฉพาะเวลาเริ่มของแต่ละพยางค์ พยางค์จบเมื่อพยางค์ถัดไปเริ่มหรือบรรทัดจบ ค่า `\k` จึงคำนวณตอนเขียนและรวมกันไม่ผิด มี test ที่แก้แบบสุ่มด้วย
-- **คำสั่งเดิม** รวมเป็นคาราโอเกะและแยกตามคาราโอเกะใช้ตัวอ่านเดียวกันแล้ว ผลยังตรงกับผลของ Aegisub ที่เก็บไว้ใน test ทั้ง 48 กรณี
+- **Chosen**: `karaoke.rs`, `kanji.rs` and `syllables.rs` in core hold all the rules and can be tested without a screen. The first two are ported from `libaegisub/ass/karaoke.cpp`, `src/audio_timing_karaoke.cpp`, `libaegisub/common/karaoke_matcher.cpp` and `src/dialog_kara_timing_copy.cpp`, so the files have the ISC and BSD-3-Clause notices.
+- **The sum is always the length of the line**: only the start time of each syllable is kept, and a syllable ends when the next one starts or the line ends. The `\k` values are computed when written, so they cannot add up wrong. There is a test with random edits too.
+- **The old commands** to join as karaoke and split by karaoke now use the same reader. The results still agree with those of Aegisub kept in the tests, in all 48 cases.
 
-## เทียบกับ Aegisub 3.5.1
+## Compared with Aegisub 3.5.1
 
-`python tools/bench/compare_karaoke.py <โฟลเดอร์ Aegisub> <โฟลเดอร์ทำงาน>` สั่ง Aegisub จริงบน desktop ที่ไม่แสดง ด้วยเมาส์และปุ่ม ใช้เสียงเงียบและไม่เล่นเสียง แล้วเทียบข้อความที่บันทึกกับ KaniSub 326 กรณี เท่ากัน 321 อีก 5 ต่างโดยตั้งใจ
+`python tools/bench/compare_karaoke.py <Aegisub folder> <work folder>` drives the real Aegisub on a desktop that is not shown, with mouse and keys, using blank audio and playing no sound, then compares the saved text with KaniSub's. Of 326 cases 321 are equal, and the other 5 differ on purpose.
 
-- โหมดคาราโอเกะ 310 กรณี: ไม่มี `\k`, มี `\k \kf \ko \K` ปนกัน, `\pos` และ `\t` ระหว่างพยางค์, พยางค์ว่าง, `\k` เดียวกับช่องว่าง, บรรทัดที่ไม่มีเวลา, พยางค์แรกเริ่มช้า, ช่องว่างที่ขอบ, `\kt`, ไทย ญี่ปุ่น อังกฤษ และเวลาบรรทัดที่เปลี่ยน; แยก รวม ลาก เปลี่ยนความยาว เปลี่ยนชนิด tag ยืนยัน และยกเลิก
-- Kanji Timer 16 กรณี รวมภาษาไทย ย้อนกลับ และข้ามบรรทัด
-- test ของ Aegisub เองสำหรับ `karaoke_matcher` อยู่ใน `kanji.rs` ได้คำตอบเดียวกันทุกข้อ
-- อ่านจาก source เท่านั้น ไม่ได้ขับจริง: คลิกขวาเพื่อเล่นพยางค์ ลำดับการเล่นเมื่อไปพยางค์ถัดไป และการเลื่อนจอระหว่างลาก
-- Aegisub ตัดช่องว่างท้ายบรรทัดทิ้งตอนอ่านไฟล์ KaniSub เก็บไว้ กรณีเทียบจึงไม่มีช่องว่างท้ายบรรทัด
+- Karaoke mode, 310 cases: no `\k`; `\k \kf \ko \K` mixed; `\pos` and `\t` between syllables; empty syllables; one `\k` with spaces; lines without times; a first syllable that starts late; spaces at the edges; `\kt`; Thai, Japanese and English; and line times that change. Splitting, joining, dragging, changing the length, changing the kind of tag, accepting and canceling.
+- Kanji Timer, 16 cases, with Thai, going back and skipping lines.
+- Aegisub's own tests for `karaoke_matcher` are in `kanji.rs`, and every one gives the same answer.
+- Only read in the source, not driven for real: right-click to play a syllable, the order of playing when going to the next syllable, and the display scrolling during a drag.
+- Aegisub drops spaces at the end of a line when it reads a file. KaniSub keeps them, so the compared cases have no spaces at the end of a line.
 
-## ต่างจาก Aegisub โดยตั้งใจ
+## Different from Aegisub on purpose
 
-| เรื่อง | Aegisub | KaniSub | เหตุผล |
+| Matter | Aegisub | KaniSub | Reason |
 |---|---|---|---|
-| tag สองชุดที่ตำแหน่งเดียวกันเมื่อรวมพยางค์ | เหลือชุดเดียว | เก็บทั้งสอง | ไม่ทำ tag หาย |
-| แยกด้วยมือแล้วกดยืนยันเวลา (G) | ที่แยกไว้หาย | เขียนลงบรรทัด | ปุ่มยืนยันต้องไม่ทิ้งงาน |
-| Kanji Timer กับ tag ของบรรทัดปลายทาง | ลบทั้งหมด | เก็บไว้ที่ตัวอักษรเดิม ยกเว้น `\k` เดิม | ไม่ทำ tag หาย |
-| Kanji Timer เมื่อปลายทางเหลือข้อความ | ข้อความที่เหลือหายจากบรรทัด | ไปอยู่กับพยางค์สุดท้าย | ไม่ทำเนื้อเพลงหาย |
-| Kanji Timer เมื่อสองบรรทัดยาวไม่เท่ากัน | ผลรวมเท่ากับบรรทัดต้นทาง | เท่ากับบรรทัดปลายทาง | กฎผลรวมข้างบน |
-| แยกพยางค์กลางตัวอักษร | แยกได้ทุกตัวอักษร | `\N`, `\h` และพยัญชนะไทยกับสระ เครื่องหมาย และตัวที่ต้องอยู่ด้วยกันแยกไม่ได้ | ไม่มีวรรณยุกต์ลอย |
+| Two sets of tags in the same place when syllables are joined | Only one is left | Both are kept | No tags are lost |
+| Splitting by hand, then pressing commit times (G) | The splits are lost | They are written to the line | A commit button must not throw work away |
+| Kanji Timer and the tags of the destination line | All deleted | Kept at the same letters, except the old `\k` | No tags are lost |
+| Kanji Timer with text left over in the destination | The text left over disappears from the line | Goes to the last syllable | No lyrics are lost |
+| Kanji Timer with two lines of different lengths | The sum is that of the source line | The sum is that of the destination line | The rule about the sum above |
+| Splitting a syllable inside a character | Can split at every character | `\N`, `\h`, and Thai consonants with the vowels, marks and letters that belong to them cannot be split | No tone marks left hanging |
 
-### โหมดคาราโอเกะในแผงเสียง
+### Karaoke mode in the audio panel
 
-ปุ่ม สี ตำแหน่ง และปุ่มลัดเหมือน Aegisub สวิตช์อยู่ท้ายแถบปุ่มของเสียงและในเมนูเสียง คนที่ไม่ใช้เห็นเพียงสวิตช์นี้
+Buttons, colors, places and hotkeys are Aegisub's. The switch is at the end of the audio toolbar and in the Audio menu. People who do not use it see only this switch.
 
-| เรื่อง | Aegisub | KaniSub | เหตุผล |
+| Matter | Aegisub | KaniSub | Reason |
 |---|---|---|---|
-| ลากโดยเปิดยืนยันอัตโนมัติ | เขียนทุกครั้งที่ขยับ และการลากหลายครั้งติดกันเป็น undo เดียว | เส้นอยู่ใต้เมาส์ แล้วเขียนครั้งเดียวเมื่อปล่อย ภาพเปลี่ยนตอนนั้น | หนึ่งครั้งที่ลากคือหนึ่ง undo |
-| Esc ระหว่างลาก | ไม่มีผล | เส้นกลับที่เดิม | ลากผิดแล้วถอยได้ |
-| ปุ่มยกเลิก | คืนเฉพาะที่แยกและรวม | คืนเวลาที่ยังไม่ยืนยันด้วย | บรรทัดกลับเป็นเดิมทุก byte |
-| ลากพร้อม Ctrl | พยางค์ที่ถูกดันไปชนท้ายบรรทัดไม่กลับ | คิดจากจุดเริ่มลาก ลากกลับแล้วระยะเดิมกลับมา | แก้ที่ลากเกินได้ |
-| บรรทัดเดิมถูกอ่านใหม่ | กลับไปพยางค์แรก | อยู่พยางค์เดิม | undo แล้วทำต่อได้ |
-| ใช้แถวพยางค์ด้วยแป้นพิมพ์ | ทำไม่ได้ | `K` ไปที่แถว ลูกศรเลือกที่ Enter แยก Delete รวม Esc กลับ | ทำทุกอย่างได้โดยไม่ใช้เมาส์ |
-| ชนิด tag | คลิกขวาที่แถว | คลิกขวา และปุ่มที่บอกชนิดที่ใช้อยู่ | มองเห็นได้ |
-| แยกตามภาษา | ไม่มี | ปุ่มท้ายแถว | ดูหัวข้อถัดไป |
-| ไม่มีเสียง | ปุ่มเป็นสีจาง | ปุ่มบอกเหตุผลด้วย | รู้ว่าต้องทำอะไร |
+| Dragging with auto commit on | Writes on every movement, and several drags in a row are one undo | The line follows the mouse, then it is written once on release, and the picture changes then | One drag is one undo |
+| Esc during a drag | Does nothing | The line goes back to where it was | A wrong drag can be taken back |
+| Cancel button | Only takes back splits and joins | Takes back times that are not accepted yet too | The line is as before in every byte |
+| Dragging with Ctrl | A syllable pushed against the end of the line does not come back | Counted from where the drag began, so dragging back brings back the old distance | A drag that went too far can be corrected |
+| The same line is read again | Goes back to the first syllable | Stays on the same syllable | You can undo and go on |
+| Using the row of syllables with the keyboard | Not possible | `K` goes to the row, arrow keys choose a place, Enter splits, Delete joins, Esc goes back | Everything can be done without a mouse |
+| Kind of tag | Right-click the row | Right-click, and a button that shows the kind in use | It can be seen |
+| Splitting by language | None | A button at the end of the row | See the next section |
+| No audio | The buttons are gray | The buttons give the reason too | You know what to do |
 
-- เหมือน Aegisub: บรรทัดที่อ่านแล้วเหลือพยางค์เดียวถูกแยกที่ช่องว่าง แม้มี `\k` แล้ว (`Karaoke::SetLine`) และพยางค์ว่างที่ไม่มีเวลาไม่นับเป็นพยางค์ ดังนั้น `{\k0}{\k100}one two` ที่เขียนลงไป เมื่อกลับมาที่บรรทัดจะแสดงเป็น `one ` กับ `two` ข้อความในไฟล์ไม่เปลี่ยนจนกว่าจะยืนยัน กรณีอื่นทั้งหมด พยางค์ที่เห็นก่อนยืนยันกับที่อ่านกลับมาเป็นชุดเดียวกัน
-- เหมือน Aegisub: เส้นไม่ดูดเข้าหาคีย์เฟรม, ไม่แสดงบรรทัดอื่น, โหมดปิดทุกครั้งที่เปิดโปรแกรม, `\kt` อ่านเป็น 0
-- `\k` ที่ติดลบอ่านเป็น 0
-- เส้นแบ่งพยางค์เป็นสีเหลืองเข้มในธีมสว่าง เพราะสีเหลืองของ Aegisub มองไม่เห็นบนพื้นขาว
+- Same as Aegisub: a line that is read as a single syllable is split at the spaces, even if it has a `\k` already (`Karaoke::SetLine`), and an empty syllable without time does not count as one. So when `{\k0}{\k100}one two` has been written, coming back to the line shows `one ` and `two`. The text in the file does not change until it is accepted. In all other cases the syllables seen before accepting are the same as those read back.
+- Same as Aegisub: the lines do not snap to keyframes, other subtitle lines are not shown, the mode is off every time the program opens, and `\kt` is read as 0.
+- A negative `\k` is read as 0.
+- The lines between syllables are dark yellow in the light theme, because Aegisub's yellow cannot be seen on white.
 
 ### Kanji Timer
 
-เป็นหน้าต่างย่อยในโปรแกรม วางส่วนต่าง ๆ และใช้ปุ่มลัดเหมือน Aegisub อยู่ในเมนูเวลา ไม่อยู่บนแถบเครื่องมือหลัก เพื่อไม่ให้คนที่ไม่ทำคาราโอเกะเห็นปุ่มเพิ่ม ใช้ได้โดยไม่มีเสียง
+It is a dialog inside the program, laid out like Aegisub's and with the same hotkeys. It is in the Timing menu and not on the main toolbar, so that people who do not do karaoke see no extra button. It works without audio.
 
-| เรื่อง | Aegisub | KaniSub | เหตุผล |
+| Matter | Aegisub | KaniSub | Reason |
 |---|---|---|---|
-| ปิดหน้าต่าง | ปิดแล้วเขียนเสมอ | ปิดและ Esc เขียนเหมือนกัน แต่มีปุ่มยกเลิกที่ไม่เขียน | ลองแล้วทิ้งได้ |
-| กดเริ่มอีกครั้ง | บรรทัดที่ยืนยันแล้วหาย | ยังอยู่ | ไม่ทิ้งงาน |
-| ย้อนกลับ | ถอยทั้งสองสไตล์หนึ่งบรรทัดเสมอ | ถอยขั้นล่าสุด ไม่ว่ายืนยันหรือข้าม | หลังข้ามบรรทัด คู่เดิมกลับมา |
-| Enter เมื่อต้นทางหมดแต่ปลายทางเหลือ และไม่มีอะไรถูกเลือก | ส่งเสียงเตือน | ยืนยันบรรทัด ข้อความที่เหลืออยู่กับพยางค์สุดท้าย | คำอย่าง 咲く ทำต่อได้ด้วยแป้นพิมพ์ |
-| แจ้งข้อผิดพลาด | หน้าต่างข้อความ | ข้อความในหน้าต่างเดิม | ไม่ต้องปิดทีละครั้ง |
+| Closing the window | Closing always writes | Closing and Esc write too, but there is a cancel button that does not | You can try it and throw it away |
+| Pressing Start again | Accepted lines are lost | They stay | No work is thrown away |
+| Going back | Always goes back one line in both styles | Goes back the last step, accepted or skipped | After skipping a line, the same pair comes back |
+| Enter when the source is used up but the destination is not, and nothing is selected | Beeps | Accepts the line, and the text left over goes to the last syllable | Words such as 咲く can be done with the keyboard |
+| Telling about an error | A message box | A text in the same window | Nothing to close each time |
 
-## แยกพยางค์ตามภาษา
+## Splitting syllables by language
 
-Aegisub แยกเองเฉพาะที่ช่องว่าง เพลงไทยและญี่ปุ่นจึงเป็นพยางค์เดียว KaniSub มีปุ่มเพิ่มและไม่ทำเองเมื่อไม่กด
+Aegisub splits by itself only at spaces, so Thai and Japanese songs become a single syllable. KaniSub has an extra button, and does nothing by itself when it is not pressed.
 
-- **ไทย**: แยกที่**พยางค์** ตัดคำด้วยพจนานุกรมเดิม แล้วหาแบบพยางค์ที่น่าจะเป็นที่สุดในแต่ละคำ คำที่เขียนไม่ตรงเสียงอยู่ในรายการสั้น ๆ ใน `syllables.rs`
-- **ผลวัด** จากเนื้อเพลงที่แต่งเองพร้อมเฉลย (`tests/data/lyrics`) สองชุดที่วัดครั้งแรกก่อนใช้ปรับกฎ:
+- **Thai**: splits at **syllables**. Words are split with the same dictionary as before, then the most likely pattern of syllables is found in each word. Words that are not written as they sound are in a short list in `syllables.rs`.
+- **Measured** on lyrics we wrote ourselves, with the answers (`tests/data/lyrics`), two sets measured for the first time before they were used to tune the rules:
 
-| ชุด | จุดแยกที่ถูก / ที่หาได้ / ที่มีจริง | บรรทัดที่ถูกทั้งบรรทัด |
+| Set | Places split right / found / really there | Lines right as a whole |
 |---|---|---|
-| held, 30 บรรทัด | 247 / 249 / 251 | 25 |
-| last, 20 บรรทัด | 161 / 163 / 161 | 19 |
+| held, 30 lines | 247 / 249 / 251 | 25 |
+| last, 20 lines | 161 / 163 / 161 | 19 |
 
-- หลังแก้ตามที่พบได้ 249 / 250 / 251 และ 161 / 161 / 161 ตัวเลขหลังแก้จึงดีกว่าที่ควรคาดกับเพลงใหม่ ชุดเล็กและแต่งเองทั้งหมด ชื่อเฉพาะและคำทับศัพท์น่าจะผิดบ่อยกว่านี้
-- **ญี่ปุ่น**: คานะทีละตัวพร้อมตัวเล็กที่ตามมา คันจิทีละตัว เพราะไม่รู้เสียงอ่าน
+- After correcting what was found, it is 249 / 250 / 251 and 161 / 161 / 161. The numbers after the correction are therefore better than should be expected with new songs. The sets are small and all written by us. Names and loanwords are probably wrong more often than this.
+- **Japanese**: kana one by one with the small ones that follow, and kanji one by one, because their reading is not known.

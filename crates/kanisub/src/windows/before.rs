@@ -1,5 +1,5 @@
-//! What KaniSub kept under the id it had before 0.1.0 was given out. Only its
-//! owner tried it then; the program copies that to the folder of its id now.
+//! What KaniSub kept under the id it had before 0.1.0 was given out. Only we
+//! tried it then; the program copies that to the folder of its id now.
 //! docs/decisions/data-folder.md says when this can go.
 
 use std::{
@@ -257,7 +257,7 @@ mod tests {
         assert_eq!((folders.read(&copy), folders.read("recovery/1-2.session")), (None, None));
     }
 
-    /// As for everybody but the owner.
+    /// As for everybody who starts with 0.1.0.
     #[test]
     fn without_an_old_folder_nothing_is_made() {
         let folders = Folders::new("none");

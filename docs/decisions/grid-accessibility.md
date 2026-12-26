@@ -1,7 +1,7 @@
-# ตารางกับโปรแกรมอ่านหน้าจอ
+# The grid and screen readers
 
-- **เลือก**: ตารางเป็นตัวควบคุมเดียวที่บอกบรรทัดปัจจุบัน ไม่เปิดเผยทุกช่อง
-- **เหตุผล**: เมื่อมีโปรแกรมใดฟัง UI Automation อยู่ การแจ้งว่าทุกช่องเปลี่ยนกินเวลา 61 % ของการเลื่อนหนึ่งหน้า (12.5 เหลือ 4.8 ms)
-- **ข้อแลก**: โปรแกรมอ่านหน้าจอไล่อ่านทีละช่องไม่ได้
-- **ไม่เลือก**: เปิดเผยทุกช่องเสมอ
-- **เปลี่ยนทีหลัง**: เพิ่มตัวเลือก "ตารางละเอียดสำหรับโปรแกรมอ่านหน้าจอ" โดยไม่ซ่อนแถว
+- **Chosen**: the grid is one control that tells the current line. It does not expose every cell.
+- **Reason**: when any program is listening to UI Automation, telling it that every cell changed took 61 % of the time of scrolling one page (from 12.5 down to 4.8 ms).
+- **Trade-off**: a screen reader cannot read cell by cell.
+- **Not chosen**: always exposing every cell.
+- **To change it later**: add the option "Detailed grid for screen readers", without hiding rows.

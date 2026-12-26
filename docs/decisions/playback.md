@@ -1,10 +1,10 @@
-# เล่นเสียงและนาฬิกา
+# Playing audio, and the clock
 
-- **เลือก**: `cpal` กับ buffer ที่ thread หนึ่งถอดล่วงหน้า; นาฬิกาคือ sample ที่อุปกรณ์เล่นไปแล้วจริง วิดีโอจะตามนาฬิกานี้
-- **เหตุผล**: เวลาของระบบกับของการ์ดเสียงเดินไม่เท่ากัน ถ้าใช้คนละอันภาพกับเสียงจะห่างกันเรื่อย ๆ
-- **อุปกรณ์**: ใช้ตัวที่ Windows ตั้งไว้ตอนเริ่มเล่น ค้างไว้ 2 วินาทีหลังจบเพื่อให้ครั้งต่อไปเริ่มเร็ว แล้วปล่อยให้เครื่องหลับได้; ถ้าอุปกรณ์หายไปจะหยุดและบอกเหตุผลที่แถบสถานะ กดเล่นใหม่จะใช้อุปกรณ์ปัจจุบัน
-- **คิวของอุปกรณ์**: ตัวอย่างที่ส่งไปแล้วยังไม่ได้ยินอีกราว 50 ms นาฬิกาจึงหักคิวนี้ออก ไม่อย่างนั้นเส้นเล่นจะนำเสียงไป 40 ms; ตอนเปิดไฟล์เสียงให้อุปกรณ์เดินเปล่าหนึ่งครั้ง เพราะครั้งแรกสุดช้ากว่าปกติ 50 ms
-- **ความดัง**: ค่ากลางของแถบคือเสียงเดิม (`(ค่า/50)³` อย่าง Aegisub) ปรับใน KaniSub ไม่แตะความดังของ Windows
-- **เล่นช่วงที่เลือก**: ถ้าลากท้ายบรรทัดระหว่างเล่น จุดหยุดขยับตาม ส่วนเล่นบรรทัด (`R`) หยุดที่เดิม
-- **ต่างจาก Aegisub**: เล่นสเตอริโอ Aegisub รวมเป็นช่องเดียว
-- **ทดสอบโดยไม่มีเสียง**: `KANISUB_AUDIO=silent` ส่งศูนย์เข้าอุปกรณ์จริง, `nowhere` ไม่ใช้อุปกรณ์เลย
+- **Chosen**: `cpal` with a buffer that one thread decodes ahead into. The clock is the sample the device has really played, and the video follows this clock.
+- **Reason**: the time of the system and that of the sound card do not run at the same rate. With one for each, the picture and the sound would drift apart.
+- **Device**: the one set in Windows when playing starts. It is kept for 2 seconds after the end so that the next start is quick, then let go so that the computer can sleep. If the device disappears, playing stops and the status bar gives the reason. Pressing play again uses the present device.
+- **The queue of the device**: samples already sent are not heard for about 50 ms, so the clock subtracts this queue. Otherwise the play line would be 40 ms ahead of the sound. When an audio file is opened, the device is run empty once, because the very first time is 50 ms slower than usual.
+- **Volume**: the middle of the slider is the original sound (`(value/50)³`, like Aegisub). Changing it in KaniSub does not touch the volume of Windows.
+- **Playing the selection**: if the end of the line is dragged while it plays, the stop moves along. Play line (`R`) stops where it was.
+- **Different from Aegisub**: plays in stereo. Aegisub mixes it into one channel.
+- **Testing without sound**: `KANISUB_AUDIO=silent` sends zeros to the real device; `nowhere` uses no device at all.

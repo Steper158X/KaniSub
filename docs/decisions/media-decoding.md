@@ -1,7 +1,7 @@
-# ถอดวิดีโอและเสียง
+# Decoding video and audio
 
-- **เลือก**: FFmpeg แบบ LGPL เป็น DLL สำหรับวิดีโอ ([วิธีโหลด](ffmpeg-loading.md)); `symphonia` เป็นตัวแรกสำหรับเสียง ([แบ่งงานกับ FFmpeg](audio-decoding.md)); WebCodecs สำหรับวิดีโอบนเว็บ
-- **เหตุผล**: รองรับไฟล์ได้กว้างและคุมเฟรมได้ตรง `symphonia` ใช้ตัวเดียวได้ทั้งเดสก์ท็อปและเว็บ
-- **ไม่เลือก**: FFMS2 เพราะ binary เป็น GPL; Media Foundation เพียงตัวเดียวเพราะไฟล์ที่เปิดได้ขึ้นกับเครื่อง; `Video` ของ nsh เพราะไม่รับประกันความตรงเฟรม
-- **เปลี่ยนทีหลัง**: ทั้งหมดอยู่หลัง `VideoSource` และ `AudioSource`
-- **ยังต้องตัดสิน**: สิทธิบัตรของ H.264, HEVC และ AAC ก่อนเผยแพร่ ดู [licensing.md](../licensing.md#สิทธิบัตร-codec)
+- **Chosen**: an LGPL FFmpeg as DLLs for video ([how it is loaded](ffmpeg-loading.md)); `symphonia` first for audio ([how it shares the work with FFmpeg](audio-decoding.md)); WebCodecs for video on the web.
+- **Reason**: many files can be opened, and frames can be controlled exactly. `symphonia` alone serves both the desktop and the web.
+- **Not chosen**: FFMS2, because its binary is GPL; Media Foundation alone, because which files open depends on the computer; nsh's `Video`, because it does not guarantee exact frames.
+- **To change it later**: everything is behind `VideoSource` and `AudioSource`.
+- **Still to be decided**: the patents on H.264, HEVC and AAC, before publishing. See [licensing.md](../licensing.md#codec-patents).

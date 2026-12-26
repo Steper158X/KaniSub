@@ -44,9 +44,9 @@ The hotkeys start out as Aegisub's. You can change them, or copy your own from A
 ## What it does not do yet
 
 - Lua scripts, and karaoke templates and effects made with them
-- Changing the resolution of a whole script, colour matrices and HDR
+- Changing the resolution of a whole script, color matrices and HDR
 - MicroDVD, TTXT and EBU STL files, and changing the frame rate of subtitles
-- Picking a colour or a font for part of a line from a dialog. Tags typed by hand work.
+- Picking a color or a font for part of a line from a dialog. Tags typed by hand work.
 - Saving a frame as a picture, the sound of a line, keyframes or timecodes to a file
 - A styling assistant and a thesaurus
 - Video and sound in a browser. The web version can only be built from the source so far, and edits subtitles alone.
@@ -63,7 +63,7 @@ Both programs were measured on the same computer with the same files. It is one 
 | Two hours of FLAC, until the sound is seen | 4.27 s (once) | 0.41 s (7 times) |
 | Jump far in a 1080p video | 166 ms (20 times) | 60 ms (100 times) |
 
-The values are medians; those that say "once" were measured a single time. The computer has a Ryzen 9 5900X, an RTX 3080 Ti and 32 GB of memory, with Windows 11 and other programs running. The video is H.264 with a keyframe every ten seconds. The two times for media count from starting the program or from the command until it is drawn. How all this was measured, and where KaniSub misses its own goals, is in [docs/performance.md](docs/performance.md) (in Thai).
+The values are medians; those that say "once" were measured a single time. The computer has a Ryzen 9 5900X, an RTX 3080 Ti and 32 GB of memory, with Windows 11 and other programs running. The video is H.264 with a keyframe every ten seconds. The two times for media count from starting the program or from the command until it is drawn. How all this was measured, and where KaniSub misses its own goals, is in [docs/performance.md](docs/performance.md).
 
 ## Build it on Windows
 
@@ -77,15 +77,19 @@ cargo run --release
 
 The first build takes a few minutes. Linux, the web version, tests and packages are in [docs/building.md](docs/building.md).
 
+## Help with it
+
+Everybody is welcome, in English or Thai. [CONTRIBUTING.md](CONTRIBUTING.md) says how, whether you change the code ([where things are](docs/architecture.md)), translate the interface into your language, or only try KaniSub on your computer and [say how it went](https://github.com/Steper158X/KaniSub/issues/new/choose).
+
 ## Read more
 
 - [CHANGELOG.md](CHANGELOG.md): what is new in each version
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to report a fault and send a change
 - [SECURITY.md](SECURITY.md): how to report a security problem in private
-- [docs](docs): studies, measurements and decisions, mostly in Thai
+- [docs](docs): studies, measurements and decisions
 
-## Licence
+## License
 
 KaniSub is under the [Apache License 2.0](LICENSE). FFmpeg and FriBidi, which come with it, are under the LGPL; their exact source is beside each release. Icons are from [Lucide](https://lucide.dev) (ISC).
 
-KaniSub is a project of its own, not made or endorsed by the Aegisub project. Parts of its code are ported from [Aegisub](https://github.com/TypesettingTools/Aegisub) under the ISC and BSD licences; the notices come with the program in `THIRD-PARTY-NOTICES.txt`. We thank the developers of Aegisub for their work.
+KaniSub is a project of its own, not made or endorsed by the Aegisub project. Parts of its code are ported from [Aegisub](https://github.com/TypesettingTools/Aegisub) under the ISC and BSD licenses; the notices come with the program in `THIRD-PARTY-NOTICES.txt`. We thank the developers of Aegisub for their work.

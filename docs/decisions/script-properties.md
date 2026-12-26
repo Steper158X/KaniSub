@@ -1,10 +1,10 @@
-# คุณสมบัติสคริปต์
+# Script Properties
 
-- **เลือก**: หน้าต่างย่อยเดียว (File → คุณสมบัติสคริปต์…) มีช่องครบตาม `src/dialog_properties.cpp` ของ Aegisub เรียงและจัดกลุ่มเหมือนกัน เพิ่ม Collisions กด OK แล้วเป็นการแก้ขั้นเดียวที่ย้อนกลับได้
-- **เขียนเท่าที่แก้**: แถวที่ค่าไม่เปลี่ยนคงเดิมทุกไบต์ แม้เขียนไม่ตรงแบบ เช่น `ScaledBorderAndShadow: Yes` หรือ `WrapStyle: 9` แถวที่ KaniSub ไม่รู้จักและหมายเหตุอยู่ที่เดิม ช่องว่างหมายถึงเอาแถวนั้นออก เหมือน Aegisub
-- **ต่างจาก Aegisub**: Aegisub เติม `WrapStyle` `PlayResX: 0` และอื่น ๆ ที่ไฟล์ไม่มีเมื่อกด OK KaniSub ไม่เติม และแสดงช่องความละเอียดว่างแทน 0
-- **ตามวิดีโอ**: ขนาดคิดสัดส่วนพิกเซลแบบ Aegisub คือขยายด้านเดียว ไม่ย่อ เมทริกซ์ใช้ค่าที่ libass แนะนำ คือ 601 กับ 709 ตามวิดีโอ นอกนั้นและวิดีโอเปล่าเป็น `None` กดเองเท่านั้น ไม่เปลี่ยนให้เมื่อเปิดวิดีโอ
-- **ค่าที่ไม่มีผลใน KaniSub**: เมทริกซ์ (KaniSub แสดงวิดีโอด้วยสีจริง ไม่แปลงสีตามสคริปต์) และ Collisions (libass ไม่อ่าน และ Aegisub ลบแถวนี้เมื่อเปิดไฟล์ เพราะค่าที่ผิดทำให้ VSFilter ล้ม) หน้าจอบอกทั้งสองข้อ Collisions เลือกได้เฉพาะ Normal กับ Reverse จึงไม่มีค่าที่ผิด
-- **เหตุผล**: ความละเอียดของสคริปต์กำหนดขนาดและที่วางของซับ ผู้แปลต้องแก้ได้โดยไม่กลัวว่าส่วนอื่นของไฟล์จะเปลี่ยน
-- **ไม่เลือก**: ซ่อนเมทริกซ์และ Collisions เพราะไฟล์ที่ส่งต่อยังต้องใช้; ปรับซับเดิมตามความละเอียดใหม่ในหน้าต่างนี้ เพราะเป็นอีกคำสั่งใน Aegisub (Resample Resolution)
-- **เปลี่ยนทีหลัง**: รายการแถวอยู่ที่ `crates/kanisub-core/src/properties.rs` หน้าจออยู่ที่ `crates/kanisub-ui/src/properties.rs`
+- **Chosen**: a single dialog (File → Script Properties…) with every field of Aegisub's `src/dialog_properties.cpp`, in the same order and groups, plus Collisions. Pressing OK is one edit that can be undone.
+- **Writes only what changed**: rows whose value did not change stay the same in every byte, even if they are not in the usual form, such as `ScaledBorderAndShadow: Yes` or `WrapStyle: 9`. Rows KaniSub does not know, and comments, stay where they are. An empty field means to take that row out, like Aegisub.
+- **Different from Aegisub**: on OK, Aegisub adds `WrapStyle`, `PlayResX: 0` and others that the file does not have. KaniSub does not, and shows an empty resolution field instead of 0.
+- **From Video**: the size takes the pixel aspect into account like Aegisub, stretching one side and never shrinking. The matrix is what libass recommends, 601 or 709 as in the video. For anything else, and for blank video, it is `None`. It happens only when pressed, and does not change when a video opens.
+- **Values that do nothing in KaniSub**: the matrix (KaniSub shows the video in its true colors and does not convert them for the script) and Collisions (libass does not read it, and Aegisub deletes this row when it opens a file, because a wrong value crashes VSFilter). The screen says so for both. Collisions can only be Normal or Reverse, so there is no wrong value.
+- **Reason**: the resolution of the script decides the size and place of the subtitles. A translator has to be able to change it without fear that something else in the file changes.
+- **Not chosen**: hiding the matrix and Collisions, because files passed on still need them; fitting the existing subtitles to the new resolution in this dialog, because that is another command in Aegisub (Resample Resolution).
+- **To change it later**: the list of rows is in `crates/kanisub-core/src/properties.rs`, and the screen in `crates/kanisub-ui/src/properties.rs`.

@@ -1,91 +1,91 @@
-# เครื่องมือบนภาพ
+# The tools on the picture
 
-ตั้งตำแหน่ง ลาก หมุน ย่อขยาย และตัดขอบซับด้วยเมาส์หรือแป้นพิมพ์บนวิดีโอ แล้วเขียนแท็กเดียวกับ Aegisub
+Place, drag, rotate, scale and clip subtitles with the mouse or the keyboard on the video, writing the same tags as Aegisub.
 
-- **ส่วนที่คำนวณ** อยู่ใน `kanisub-core` (`visual/`) ไม่รู้จักหน้าจอ ได้เอกสาร การเลือก เฟรม และที่ของภาพ แล้วตอบว่าข้อความจะเป็นอะไร พอร์ตจาก `src/visual_tool*.cpp`, `spline*.cpp` (ISC) คงเลข `float` 32 บิตและลำดับการคูณไว้ เลขท้ายในแท็กจึงตรงกัน
-- **ส่วนที่แสดง** อยู่ใน `kanisub-ui` (`video/visual/`): แถบเครื่องมือ การรับเมาส์และแป้น และการวาดจุดจับ
-- **พิกัด** แปลงที่เดียว (`Frame`) จากพิกเซลจริงของแผงเป็นพิกัดสคริปต์ ใช้ได้เมื่อซูม เลื่อนภาพ ความละเอียดของสคริปต์ไม่ตรงกับวิดีโอ และพิกเซลไม่เป็นจัตุรัส
+- **The part that computes** is in `kanisub-core` (`visual/`) and does not know the screen. It gets the document, the selection, the frame and the place of the picture, and answers what the text will be. Ported from `src/visual_tool*.cpp`, `spline*.cpp` (ISC), keeping the 32-bit `float` and the order of the multiplications, so the last digits in the tags agree.
+- **The part that shows** is in `kanisub-ui` (`video/visual/`): the toolbar, the mouse and keys, and drawing the handles.
+- **Coordinates** are converted in one place (`Frame`), from the real pixels of the panel to script coordinates. It works when zoomed, when the picture is moved, when the script resolution does not match the video, and when pixels are not square.
 
-## ลากแล้วเกิดอะไร
+## What happens in a drag
 
-- ระหว่างกดเมาส์ค้าง **สคริปต์ไม่ถูกแก้** ข้อความที่กำลังลองส่งให้ตัววาดซับอย่างเดียว ภาพจึงตามทันที ส่วนตารางและช่องข้อความเปลี่ยนเมื่อปล่อย
-- ปล่อยเมาส์เป็นการแก้ไขหนึ่งขั้น undo ครั้งเดียวกลับเหมือนเดิมทุกไบต์ ถ้าข้อความออกมาเหมือนเดิมจะไม่มีขั้น undo
-- `Esc` ระหว่างลากคืนทุกอย่าง รวมถึงการเลือกบรรทัด
-- ล้อเมาส์และปุ่มกลางไม่ทำงานระหว่างลาก ถ้าสคริปต์หรือที่ของภาพเปลี่ยนไปเอง เช่น เปลี่ยนขนาดหน้าต่าง การลากถูกยกเลิก
+- While the mouse button is down, **the script is not edited**. The text being tried goes only to the subtitle renderer, so the picture follows at once. The grid and the text box change on release.
+- Releasing makes one edit. One undo brings everything back in every byte. If the text comes out the same, there is no undo step.
+- `Esc` during a drag puts everything back, the selected lines too.
+- The mouse wheel and the middle button do nothing during a drag. If the script or the place of the picture changes by itself, such as when the window is resized, the drag is canceled.
 
-## แป้นพิมพ์
+## Keyboard
 
-ปุ่ม `A S D F G H J` เลือกเครื่องมือเหมือน Aegisub ปุ่มลูกศรบนวิดีโอยังเลื่อนเฟรมเหมือนเดิม
+The keys `A S D F G H J` choose a tool like in Aegisub. The arrow keys on the video still move by frames as before.
 
-`K` (ปุ่มของ KaniSub เอง เปลี่ยนได้) หรือ `Tab` ไปที่ภาพ ให้แป้นพิมพ์กับจุดจับ: ลูกศรขยับทีละ 1, `Shift` ทีละ 10, `PageUp`/`PageDown` เปลี่ยนจุด, `Enter` วางหรือเพิ่มจุด, `Delete` ลบจุด, `Esc` กลับไปแถบเลื่อน กดติดกันนับเป็นขั้น undo เดียว หยุดหนึ่งวินาทีจึงเริ่มขั้นใหม่
+`K` (KaniSub's own key, which can be changed) or `Tab` goes to the picture and gives the keyboard to the handles: arrow keys move by 1, with `Shift` by 10, `PageUp`/`PageDown` change the point, `Enter` places or adds a point, `Delete` deletes a point, `Esc` goes back to the slider. Presses in a row count as one undo step. A pause of one second begins a new one.
 
-โปรแกรมอ่านหน้าจอได้ยินชื่อเครื่องมือกับค่าปัจจุบัน
+Screen readers hear the name of the tool and the present value.
 
-## แถบเครื่องมือ
+## The toolbar
 
-- อยู่ซ้ายของภาพ ลำดับเดียวกับ Aegisub ปุ่มย่อยของ "ลาก" และ "ตัดขอบตามรูป" อยู่คอลัมน์ถัดไป แผงเตี้ยแบ่งเป็นหลายคอลัมน์แทนการล้น
-- ซ่อนได้จากเมนูวิดีโอ เมื่อซ่อน ภาพมีไว้ดูอย่างเดียว คนที่แค่แปลจึงไม่เผลอแก้ เลือกเครื่องมือจากเมนูหรือปุ่มลัดแล้วแถบกลับมา
-- คำสั่งที่กดไม่ได้บอกเหตุผล: ยังไม่เปิดวิดีโอ บรรทัดไม่อยู่ในภาพนี้ หรือเบราว์เซอร์ยังเปิดวิดีโอไม่ได้ ทั้งในคำใบ้ของปุ่มและต่อท้ายชื่อในเมนู
-- ไอคอนทุกตัวเป็น Lucide ไม่มีตัวที่วาดเอง
+- It is at the left of the picture, in Aegisub's order. The sub-buttons of "Drag" and "Clip to a Shape" are in the next column. A low panel gets several columns instead of overflowing.
+- It can be hidden in the Video menu. When it is hidden, the picture is only for watching, so people who only translate do not edit by accident. Choosing a tool from the menu or by hotkey brings the bar back.
+- Commands that cannot be pressed give the reason: no video is open, the line is not on this picture, or the browser cannot open videos yet. It is in the tooltip of the button and after the name in the menu.
+- All icons are Lucide. We drew none of them.
 
-![ทุกเครื่องมือในสองธีม](../images/visual-tools.webp)
+![Every tool in both themes](../images/visual-tools.webp)
 
-ที่ 1280×720: [ลากตำแหน่ง](../images/visual-drag-1280.webp), [ตัดขอบตามรูป](../images/visual-vector-clip-1280.webp)
+At 1280×720: [dragging the position](../images/visual-drag-1280.webp), [clipping to a shape](../images/visual-vector-clip-1280.webp)
 
-## ผลเทียบกับ Aegisub 3.5.1
+## Compared with Aegisub 3.5.1
 
-`tools/bench/compare_visual.py` กด ลาก และปล่อยที่พิกเซลเดียวกันในโปรแกรมจริง (สำเนาส่วนตัวบน desktop ที่ซ่อนไว้ วิดีโอเปล่าของ Aegisub) แล้วเทียบข้อความที่บันทึก
+`tools/bench/compare_visual.py` presses, drags and releases at the same pixels in the real program (a private copy on a hidden desktop, with Aegisub's blank video), then compares the saved text.
 
-**240 กรณี ตรงกันทุกตัวอักษร 236 กรณี อีก 4 ต่างโดยตั้งใจ** ทุกกรณีได้จากโปรแกรมจริง ไม่ใช่อ่านจาก source
+**Of 240 cases, 236 agree in every character, and the other 4 differ on purpose.** Every case comes from the real program, not from reading the source.
 
-| เรื่อง | ที่ลอง |
+| Matter | What was tried |
 |---|---|
-| ตำแหน่ง | จุดอ้างอิงทั้ง 9 จากสไตล์และจาก `\an`, `\a` แบบเก่า, ระยะขอบของบรรทัด |
-| แท็กที่มีอยู่ | `\pos`, `\move` มีและไม่มีเวลา, `\org`, แท็กกลางข้อความ, แท็กซ้ำ, `\t`, คอมเมนต์, รูปวาด |
-| หลายบรรทัด | เลือกด้วย Ctrl, เลือกทั้งหมด, ลากต่อกันหลายครั้ง, เปลี่ยนบรรทัด active ด้วยจุดจับ |
-| หมุนและย่อขยาย | ค่าของสไตล์ที่ไม่ใช่ค่าเริ่มต้น, Shift, Ctrl, ย้ายจุดหมุน, ข้ามจุดเริ่ม, ลากซ้ำ |
-| ตัดขอบ | `\clip`, `\iclip`, สี่เหลี่ยมเป็นรูป, มาตราส่วนของรูป, เครื่องมือย่อยทั้ง 8 |
-| ลากภาพด้วยปุ่มกลาง | ภาพที่พอดีกับแผง ลากใกล้ ๆ และไกลสุดทั้งสี่ทิศ แล้วใช้เครื่องมือต่อ ([ภาพ](../images/visual-panned.webp)) |
-| ความละเอียดสคริปต์ | 1280×720, 640×480, 384×288, 1920×1080 และ 640×360 บนภาพ 640×360 |
+| Position | All 9 anchor points, from the style and from `\an`, the old `\a`, the margins of the line |
+| Tags already there | `\pos`, `\move` with and without times, `\org`, tags in the middle of the text, repeated tags, `\t`, comments, drawings |
+| Several lines | Selected with Ctrl, all selected, several drags in a row, changing the active line with a handle |
+| Rotate and scale | Style values that are not the default, Shift, Ctrl, moving the point it turns around, crossing the start point, dragging again |
+| Clip | `\clip`, `\iclip`, a rectangle turned into a shape, the scale of a shape, all 8 sub-tools |
+| Dragging the picture with the middle button | A picture that fits the panel, dragged a little and as far as it goes in all four directions, then using the tools ([picture](../images/visual-panned.webp)) |
+| Script resolution | 1280×720, 640×480, 384×288, 1920×1080 and 640×360 on a 640×360 picture |
 
-โปรแกรมจริงแก้ความเข้าใจจาก source สองข้อ: ท้ายรูปใน `\clip` ไม่มีช่องว่าง และการลากครั้งถัดไปต่อจากค่าที่ยังไม่ปัดเศษ
+The real program corrected two things we had understood from the source: there is no space at the end of the shape in `\clip`, and the next drag goes on from the value before rounding.
 
-## ที่ต่างโดยตั้งใจ
+## Different on purpose
 
-ผลในแท็กต่างจาก Aegisub (สี่กรณีข้างบน):
+The tags come out different from Aegisub's (the four cases above):
 
-1. **สลับ `\pos` เป็น `\move`** ใช้เวลาจบของบรรทัดจริง Aegisub ใช้เวลาเริ่มทั้งสองค่า จึงได้เวลาจบติดลบ
-2. **คลิกจุดจับโดยไม่ลาก** (สองกรณี) ไม่เปลี่ยนเวลาของ `\move` ไว้เงียบ ๆ Aegisub จำเวลาที่เลื่อนไปและเขียนตอนลากครั้งต่อไป เวลาเริ่มจึงมาหลังเวลาจบได้
-3. **ลบจุดสุดท้ายของรูปหนึ่ง** ไม่ย้ายจุดเริ่มของรูปถัดไป
+1. **Changing `\pos` to `\move`** uses the real end time of the line. Aegisub uses the start time for both values, so the end time becomes negative.
+2. **Clicking a handle without dragging** (two cases) does not silently change the time of `\move`. Aegisub remembers the shifted time and writes it on the next drag, so the start can come after the end.
+3. **Deleting the last point of one shape** does not move the first point of the next shape.
 
-แก้ข้อความอย่างระวังกว่า แต่ค่าของแท็กเท่ากัน:
+Edits the text more carefully, but the values of the tags are the same:
 
-4. **แก้เฉพาะแท็กของเครื่องมือ** ส่วนอื่นคงเดิมทุกไบต์ Aegisub แยกแท็กทั้งก้อนแล้วเขียนใหม่ จึงตัดช่องว่างและข้อความแปลก ๆ ทิ้ง
-5. **แท็กใน `\t(...)` ไม่ใช่ของบรรทัด** จึงไม่ถูกลบหรืออ่านเป็นค่าเริ่ม
-6. ลากกรอบเลือกจุดในตัดขอบตามรูปไม่เขียน `\clip` ใหม่
-7. ลากหลายบรรทัดไม่สะสมการปัดเศษของ `\org`
-8. ตัวเลขไม่ออกมาแบบ `1e+04`
+4. **Only the tool's own tags are edited**, and everything else stays in every byte. Aegisub takes the whole block of tags apart and writes it again, so spaces and strange text are dropped.
+5. **Tags inside `\t(...)` do not belong to the line**, so they are not deleted or read as the starting value.
+6. Dragging a box to select points in a shape does not write `\clip` again.
+7. Dragging several lines does not add up the rounding of `\org`.
+8. Numbers never come out like `1e+04`.
 
-การใช้งาน:
+In use:
 
-9. จุดเล็กจับได้ในรัศมีกว้างขึ้น และเลือกจุดที่ใกล้ที่สุด สามเหลี่ยมจับได้ตรงที่เห็น Aegisub รับเหนือรูปเล็กน้อย
-10. คลิกจุดของบรรทัดอื่นแล้วภาพอยู่กับที่ ไม่กระโดดไปต้นบรรทัดนั้น
-11. ทุกเส้นและจุดมีขอบสว่างและขอบมืด เห็นได้ทั้งบนภาพสว่างและมืด กากบาทพิกัดเป็นสีขาวขอบดำแทนการกลับสี และตัวเลขมีพื้นดำ
-12. คลิกเร็ว ๆ ในตัดขอบตามรูปเพิ่มจุดทุกครั้ง Aegisub กลืนคลิกที่สอง
-13. เลือกเครื่องมือย่อยของตัดขอบตามรูปแล้วได้เครื่องมือหลักด้วย
+9. Small points can be taken within a larger radius, and the nearest one is chosen. A triangle is taken right where it is seen. Aegisub takes it a little above.
+10. Clicking the point of another line leaves the picture where it is, and does not jump to the start of that line.
+11. Every line and point has a light and a dark edge, so it is seen on both light and dark pictures. The crosshair is white with a black edge instead of inverted colors, and the numbers have a black background.
+12. Fast clicks while clipping to a shape add a point every time. Aegisub swallows the second click.
+13. Choosing a sub-tool of the shape clip chooses the main tool too.
 
-คงไว้ตาม Aegisub แม้น่าแปลกใจ: คลิกเฉย ๆ ด้วยหมุน ย่อขยาย หรือตัดขอบเขียนแท็กทันที, คลิกที่ว่างเหลือเลือกบรรทัดเดียวเมื่อมีหลายจุดจับ (กด Alt เพื่อคงไว้), ลบจุดหมดเหลือ `\clip()` และจับปลาย `\move` แล้วเวลาของปลายนั้นเป็นเวลาของเฟรมที่เห็น
+Kept as in Aegisub, though surprising: a mere click with rotate, scale or clip writes a tag at once; a click on an empty place leaves only one line selected when there are several handles (hold Alt to keep them); deleting every point leaves `\clip()`; and taking an end of `\move` gives that end the time of the frame you see.
 
-## สีและขนาด
+## Colors and sizes
 
-สี่สีและความทึบใช้ค่าเริ่มต้นของ Aegisub ตั้งได้ใน Preferences หน้าสี มีตัวเลือกแสดงจุดจับเฉพาะเมื่อเมาส์อยู่บนภาพในหน้าวิดีโอ ขนาดจุดจับขยายตามการแสดงผลของ Windows จึงไม่มีช่องให้ตั้ง
+The four colors and the opacity have Aegisub's defaults and can be set in Preferences, on the page of colors. On the video page there is an option to show handles only while the mouse is over the picture. The size of the handles scales with the display setting of Windows, so there is no field for it.
 
-## ตรวจซ้ำ
+## To check it again
 
-- `python tools/win/visual.py` ใช้ทุกเครื่องมือด้วยเมาส์ในหน้าต่างจริงที่ไม่แสดง ถ่ายภาพ แล้วใช้ บันทึก undo บันทึก และเทียบไฟล์ทุกไบต์
-- `python tools/measure.py --bench visual_drag,visual_turn,visual_clip --video <ไฟล์>` วัดเวลาที่จุดจับและซับตามเมาส์ ([ผล](../performance.md))
+- `python tools/win/visual.py` uses every tool with the mouse in a real window that is not shown, takes pictures, then applies, saves, undoes, saves, and compares the files in every byte.
+- `python tools/measure.py --bench visual_drag,visual_turn,visual_clip --video <file>` measures how long the handles and the subtitles take to follow the mouse ([results](../performance.md)).
 
-## ยังไม่ได้ตรวจ
+## Not checked yet
 
-- จอจริงที่ 125–200 %: มีแค่ชุดทดสอบของพิกัดและระยะจับ ยังไม่ได้ลองกับจอจริง
-- เวลาที่ภาพไปถึงจอจริง: ตัววัดหยุดที่หน้าต่างวาดเสร็จ
+- Real screens at 125–200 %: there are only tests for the coordinates and the distance to take a handle. It has not been tried on a real screen.
+- When the picture reaches the real screen: the measurement stops when the window has painted.

@@ -1,9 +1,9 @@
-# จอเสียง
+# The audio display
 
-- **เลือก**: วาด pixel ของเสียงสองภาพ ภาพหนึ่งเป็นสีตอนไม่ได้เลือก อีกภาพเป็นสีของบรรทัดที่กำลังทำงาน แล้วเปิดให้เห็นภาพที่สองเฉพาะระหว่างเครื่องหมายเริ่มกับจบ
-- **เหตุผล**: ลากเครื่องหมายเปลี่ยนแค่ตำแหน่งของช่องที่เปิด ไม่ต้องคำนวณหรือวาดคลื่นใหม่ ซึ่งเป็นส่วนที่ Aegisub ช้า
-- **สี**: ธีมมืดใช้สูตรสีเดิมของ Aegisub (Green สำหรับคลื่น, Icy Blue สำหรับสเปกตรัม) ธีมสว่างใช้ความหมายเดียวกันแต่กลับความสว่าง เสียงดังเป็นสีเข้มบนพื้นสว่าง Aegisub ไม่มีชุดสว่าง
-- **เครื่องหมาย**: แดงคือเริ่ม น้ำเงินคือจบ เทาคือบรรทัดอื่น จุดฟ้าคือทุกวินาที เส้นส้มบางคือตำแหน่งวิดีโอ; ขณะเล่นมีเส้นพร้อมเวลา
-- **ยังไม่ได้เปิดเสียง**: แสดงข้อความกับปุ่มเปิดไฟล์และเสียงเงียบ Aegisub ซ่อนแผงทั้งแผง; ถ้าขาด FFmpeg จะบอกตรงนี้ว่าขาดอะไร
-- **เว็บ**: ยังเปิดเสียงไม่ได้ แผงบอกตามนั้น ส่วนอื่นใช้ได้ตามปกติ เสียงบนเว็บคืองาน W-2
-- **ไม่เลือก**: canvas ของ nsh สำหรับตัวคลื่น เพราะสเปกตรัมมีสีต่างกันทุก pixel; shader เพราะต้องเขียนแยกทุกเป้าหมาย
+- **Chosen**: draw the pixels of the audio as two pictures, one in the colors of what is not selected and one in those of the active line, then let the second show only between the start and end markers.
+- **Reason**: dragging a marker only moves the opening. The waveform is not computed or drawn again, which is the part where Aegisub is slow.
+- **Colors**: the dark theme uses Aegisub's own color formulas (Green for the waveform, Icy Blue for the spectrum). The light theme keeps the meaning but turns the brightness around: loud is dark on a light ground. Aegisub has no light set.
+- **Markers**: red is the start, blue the end, gray other lines, light blue dots every second, and a thin orange line the video position. While playing there is a line with the time.
+- **No audio open yet**: shows a text with buttons to open a file and blank audio. Aegisub hides the whole panel. If FFmpeg is missing, it says here what is missing.
+- **Web**: audio cannot be opened yet, and the panel says so. The rest works as usual. Audio on the web is task W-2.
+- **Not chosen**: nsh's canvas for the waveform itself, because every pixel of the spectrum has its own color; a shader, because it would have to be written for each target separately.

@@ -1,8 +1,8 @@
-# อ่านคลื่นเสียงและสเปกตรัมอยู่เบื้องหลัง
+# Reading the waveform and the spectrum in the background
 
-- **เลือก**: สรุปยอดคลื่นหลายระดับด้วย thread ของตัวเองทีละก้อน เริ่มจากช่วงที่เห็น แล้วเก็บลงดิสก์; สเปกตรัมคำนวณเป็นแผ่นกว้าง 128 pixel เฉพาะที่เห็นกับข้างละหนึ่งจอ
-- **เหตุผล**: เห็นคลื่นช่วงแรกทันทีโดยไม่รอทั้งไฟล์ ไม่เก็บเสียงที่ถอดแล้วไว้ใน RAM (2 ชั่วโมงคือ 1.4 GB) และเปิดซ้ำไม่ต้องถอดใหม่
-- **ที่เก็บ**: `audio-cache` ในโฟลเดอร์ข้อมูลของ KaniSub จำกัดรวม 500 MB ลบไฟล์ที่ไม่ได้ใช้นานสุดก่อน; กุญแจคือ path ขนาด เวลาแก้ และ track ไฟล์ที่เปลี่ยนจึงอ่านใหม่เสมอ ลบทั้งโฟลเดอร์ได้ทุกเมื่อ
-- **เสียงที่ใช้วาด**: ค่าเฉลี่ยของทุกช่อง เหมือน Aegisub
-- **ไม่เลือก**: เก็บสเปกตรัมลงดิสก์ เพราะคำนวณทั้งจอเร็วกว่าที่จะคุ้มพื้นที่; ถอดทั้งไฟล์ลง RAM อย่าง Aegisub
-- **เปลี่ยนทีหลัง**: ถอด Opus หลายช่วงพร้อมกัน เพราะเป็นตัวเดียวที่ 2 ชั่วโมงเกิน 6 วินาที
+- **Chosen**: waveform peaks at several levels are made on a thread of their own, piece by piece, beginning with the visible range, and kept on disk. The spectrum is computed in tiles 128 pixels wide, only for what is seen and one screen on each side.
+- **Reason**: the first stretch of the waveform is seen at once without waiting for the whole file, decoded audio is not kept in RAM (2 hours are 1.4 GB), and opening again needs no decoding.
+- **Kept in**: `audio-cache` in KaniSub's data folder, limited to 500 MB in all, deleting what was not used for the longest time first. The key is the path, size, modification time and track, so a file that changed is always read again. The whole folder can be deleted at any time.
+- **The audio that is drawn**: the average of all channels, like Aegisub.
+- **Not chosen**: keeping the spectrum on disk, because computing a whole screen is too fast to be worth the space; decoding the whole file into RAM like Aegisub.
+- **To change it later**: decode several parts of an Opus file at once, because it is the only one that takes over 6 seconds for 2 hours.

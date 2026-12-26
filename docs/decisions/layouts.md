@@ -1,13 +1,13 @@
-# การจัดหน้าจอ
+# Layouts
 
-- **เลือก**: ห้าแบบ คือซับอย่างเดียว วิดีโอและซับ เสียงและซับ ทุกอย่าง และแปล สี่แบบแรกลำดับและชื่อคำสั่งเดียวกับ Aegisub (`app/display/…`) อยู่ในเมนู View และ Ctrl+Shift+1 ถึง 5
+- **Chosen**: five: subtitles only, video and subtitles, audio and subtitles, everything, and translation. The first four have the order and the command names of Aegisub (`app/display/…`). They are in the View menu and on Ctrl+Shift+1 to 5.
 
-## เหตุผล
+## Reasons
 
-- **ปุ่มลัด**: Aegisub ไม่มีปุ่มสำหรับการจัดหน้าจอ และ Alt+1 ถึง 4 ของ Aegisub เป็นปุ่มสี จึงเว้นไว้ ปุ่ม F ใช้ไม่ได้ เพราะเบราว์เซอร์ใช้ Ctrl+F4 และ Ctrl+F5
-- **ลากขอบ**: ขอบมีสามเส้น คือใต้แผงบน ข้างวิดีโอ และใต้เสียง ดับเบิลคลิกคืนขนาดเดิม ความสูงของแผงบนและความกว้างของวิดีโอเก็บเป็นส่วนของหน้าต่าง ความสูงของเสียงเก็บเป็นจุดเหมือน Aegisub แต่ละแบบมีขนาดของตัวเอง
-- **หน้าต่างเล็ก**: แผงมีขนาดต่ำสุดที่ไม่ตัดอะไรทิ้ง ตารางเหลืออย่างน้อย 110 จุด เสียงหดก่อนกล่องแก้ ค่าที่ผู้ใช้ตั้งไม่เปลี่ยน ขยายหน้าต่างแล้วได้ขนาดเดิม
-- **จำต่อไฟล์**: แบบ ขนาด และบรรทัดที่ค้างไว้ของ 200 ไฟล์ล่าสุด อยู่ในค่าตั้งของโปรแกรม ไม่อยู่ในไฟล์ซับ คำสั่งล้างรายการไฟล์ล่าสุดลบด้วย ไฟล์ที่ไม่เคยเปิดได้แบบและขนาดที่เลือกครั้งล่าสุด สำเนากู้คืนได้สภาพของไฟล์ต้นทาง
-- **วิดีโอที่ผูกกับสคริปต์**: ถ้าเปิดเองโดยไม่ถาม หน้าจออยู่อย่างที่ไฟล์นั้นถูกทิ้งไว้ ถ้าผู้ใช้ตอบว่าให้เปิด หรือเปิดไฟล์นั้นครั้งแรก แผงของวิดีโอจะแสดง
-- **วิดีโอ**: การจัดหน้าจอถือว่าวิดีโอเป็นแผงเดียว ไม่รู้ว่าข้างในมีอะไร
-- **ในเบราว์เซอร์**: หน้าเว็บไม่รู้ที่อยู่ของไฟล์ จึงจำเฉพาะแบบและขนาดล่าสุด ไม่จำต่อไฟล์
+- **Hotkeys**: Aegisub has no keys for layouts, and its Alt+1 to 4 are for colors, so those are left free. F keys cannot be used, because browsers use Ctrl+F4 and Ctrl+F5.
+- **Dragging the borders**: there are three: under the upper panels, beside the video, and under the audio. A double click brings back the default size. The height of the upper panels and the width of the video are kept as parts of the window, and the height of the audio in points, like Aegisub. Each layout has its own sizes.
+- **Small windows**: panels have a smallest size that cuts nothing off. At least 110 points are left for the grid. The audio shrinks before the edit box. The values the user set do not change, so a larger window brings the same sizes back.
+- **Remembered for each file**: the layout, the sizes and the line you were on, for the latest 200 files, in the program's own settings and not in the subtitle file. The command that clears the recent files deletes these too. A file never opened before gets the layout and sizes chosen last. A recovery copy gets those of its original.
+- **A video linked to the script**: if it opens by itself without asking, the screen is as that file was left. If the user answered to open it, or opens that file for the first time, the video panel is shown.
+- **Video**: to the layouts the video is one panel. They do not know what is inside.
+- **In a browser**: a web page does not know where a file is, so only the latest layout and sizes are remembered, not those of each file.

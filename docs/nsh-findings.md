@@ -1,179 +1,181 @@
-# ผลทดลอง nsh สำหรับ KaniSub
+# Trying nsh for KaniSub
 
-nsh 0.11.0, Rust 1.100.1, วัดเมื่อ 25 ธันวาคม 2026
+nsh 0.11.0, Rust 1.100.1, measured on 25 December 2026
 
-## คำตอบ
+## The answer
 
-- **nsh เร็วพอ ใช้ต่อได้** งานในตารางเทียบด้านล่างเร็วกว่า Aegisub ทุกข้อที่ 100,000 บรรทัด
-- **เป้าหมายบน Windows คือ Win32/Direct2D** ซึ่งเป็นค่าเริ่มต้นของ nsh ไม่ใช้ GPUI เพราะวาดภาษาไทยผิด
-- **โค้ดหน้าจอชุดเดียวใช้ได้ทั้ง Windows และเว็บ** ส่วนที่ต้องเขียนแยกคือไฟล์และการแสดงวิดีโอ
+- **nsh is fast enough to go on with.** Everything in the table below is faster than Aegisub with 100,000 lines.
+- **The target on Windows is Win32/Direct2D**, which is nsh's default. GPUI is not used, because it draws Thai wrong.
+- **One set of interface code works on both Windows and the web.** What has to be written separately is files and showing video.
 
-จุดที่ยังไม่ผ่านหรือยังไม่รู้:
+What does not pass yet, or is not known yet:
 
-- เลื่อนตารางทั้งหน้าใช้ 4.9 ms เกินเกณฑ์ 4 ms (Aegisub 9.7 ms) ส่วนการหมุนล้อใช้ 2.7 ms
-- ยังไม่ได้วัดอัตราเฟรมตามจอจริง เพราะจอของเครื่องดับตลอดช่วงที่วัด
+- Scrolling the grid by a whole page takes 4.9 ms, over the limit of 4 ms (Aegisub 9.7 ms). Turning the wheel takes 2.7 ms.
+- The frame rate on a real screen has not been measured, because the monitor was off the whole time.
 
-## เกณฑ์ P-2 ที่ 100,000 บรรทัด
+## Our limits with 100,000 lines
 
-| เกณฑ์ | ผล Win32 | ผ่าน |
+| Limit | Win32 result | Passes |
 |---|---:|---|
-| เปิดโปรแกรม ≤ 400 ms | 350 ms (336–443) | ผ่าน |
-| พิมพ์ ≤ 4 ms | 3.82 ms (3.77–4.11) | ผ่าน แต่เหลือที่ว่างน้อย |
-| หมุนล้อ 3 แถว ≤ 4 ms | 2.65 ms (2.53–2.66) | ผ่าน |
-| เลื่อนทั้งหน้า ≤ 4 ms | 4.86 ms (4.70–5.44) | **ไม่ผ่าน** |
+| Start the program ≤ 400 ms | 350 ms (336–443) | Yes |
+| Type ≤ 4 ms | 3.82 ms (3.77–4.11) | Yes, but with little room left |
+| Wheel, 3 rows ≤ 4 ms | 2.65 ms (2.53–2.66) | Yes |
+| Scroll a whole page ≤ 4 ms | 4.86 ms (4.70–5.44) | **No** |
 
-**สาเหตุของการเลื่อนทั้งหน้า**: ราว 2.3 ms เป็นงานของ nsh ฝั่ง engine (จัดวางข้อความใหม่ราว 75 ชิ้นด้วย DirectWrite) และอีกราว 2.5 ms เป็นการวาดบนเธรดของหน้าต่าง โค้ดของ KaniSub เองใช้ไม่ถึง 0.3 ms ลดมาแล้วจาก 12.5 ms
+A later round of measuring gave 4.1–4.9 ms for typing, which is over the limit ([performance.md](performance.md#typing-with-media-open-the-cause-and-the-result-of-the-fix)).
 
-ทางเลือกถ้าต้องการให้ต่ำกว่า 4 ms:
+**Why scrolling a whole page takes so long**: about 2.3 ms is work of nsh's engine (laying out about 75 new texts with DirectWrite), and about 2.5 ms more is painting on the window's thread. KaniSub's own code takes less than 0.3 ms. It is already down from 12.5 ms.
 
-| ทางเลือก | สิ่งที่ต้องจ่าย |
+The choices for getting below 4 ms:
+
+| Choice | The price |
 |---|---|
-| ยอมรับค่านี้ (**ที่เลือก**) | ไม่มี ยังน้อยกว่าหนึ่งในสามของเฟรมที่ 60 Hz |
-| รวมช่องเวลาเริ่มและจบเป็นข้อความเดียว | ประเมินว่าลดการจัดวางราวหนึ่งในห้า แต่จัดคอลัมน์และขีดเส้นใต้แยกช่องไม่ได้ |
-| วาดตารางเองใน Canvas เดียว | ต้องเขียนการเลือก การตัดข้อความ และการเข้าถึงเองทั้งหมด และไม่แน่ว่าจะเร็วกว่า |
+| Accept this value (**chosen**) | Nothing. It is still less than a third of a frame at 60 Hz |
+| Join the start and end cells into one text | Should cut the layout by about a fifth, but columns cannot be aligned and cells cannot be underlined separately |
+| Draw the grid ourselves in a single Canvas | Selection, cutting text and accessibility would all have to be written, and it may not be faster |
 
-## ตัวเลขเทียบกัน
+## The numbers side by side
 
-หน่วยเป็น ms ค่ากลางของ median แต่ละรอบ วงเล็บคือช่วงของ median ไฟล์ 100,000 บรรทัด Aegisub มาจาก [performance.md](performance.md)
+In ms. The middle value of the medians of all runs, with the range of the medians in brackets. A file of 100,000 lines. Aegisub's are from [performance.md](performance.md).
 
-| งาน | Aegisub | Win32 (5 รอบ) | GPUI (3 รอบ) | เว็บ (2–3 รอบ) | เป้าหมาย |
+| Work | Aegisub | Win32 (5 runs) | GPUI (3 runs) | Web (2–3 runs) | Goal |
 |---|---:|---:|---:|---:|---:|
-| เปิดโปรแกรมพร้อมไฟล์ | 856* | 350 (336–443) | 387 (384–403) | 550** | ≤ 400 |
-| เปิดหลังไล่ exe ออกจาก cache | 956* | 338 (328–364) | - | - | ≤ 600 |
-| เปิดไฟล์ | 356 | 88 (74–105) | 75 (72–82) | - | ≤ 150 |
-| บันทึก (3 รอบ) | 89.9 | 37 (35–37) | - | - | ≤ 60 |
-| แยกบรรทัดตามคาราโอเกะทั้งไฟล์ (1 รอบ) | - | 264 | - | - | ไม่ค้าง |
-| ทำซ้ำบรรทัดเว้นบรรทัด (1 รอบ) | - | 93 | - | - | ไม่ค้าง |
-| เลื่อนหนึ่งหน้า | 9.70 | 4.86 (4.70–5.44) | 6.69 (6.55–6.83) | 10.2 (9.9–10.3) | ≤ 4 |
-| หมุนล้อ 3 แถว | - | 2.65 (2.53–2.66) | 3.59 (3.44–3.81) | 5.2 (5.1–5.2) | ≤ 4 |
-| พิมพ์ | 10.1 | 3.82 (3.77–4.11) | 4.29 (3.85–4.36) | 5.2 (5.1–5.3) | ≤ 4 |
-| undo การพิมพ์ | 86.2 | 3.60 (3.56–4.68) | - | - | ≤ 8 |
-| บรรทัดถัดไป | 13.6 | 5.89 (5.78–6.57) | 9.12 (9.10–9.43) | 9.2 (8.9–9.2) | ≤ 8 |
-| เลือกทุกบรรทัด | - | 3.93 (3.86–4.24) | - | - | - |
-| เลื่อนเวลาทุกบรรทัด | 42.4 | 6.58 (6.12–7.61) | 11.1 (10.4–12.0) | 10.5 | ≤ 35 |
-| undo การเลื่อนเวลา | 79.4 | 5.77 (5.55–6.04) | - | - | ≤ 8 |
-| ลากเครื่องหมายบนคลื่นเสียง | - | 3.95 (3.69–3.96) | 8.25 (7.50–9.03) | 5.6 (5.5–5.6) | - |
-| ภาพ 1920×1080 หนึ่งภาพ | - | 3.52 (3.35–4.24) | 3.62*** | ดูหัวข้อเว็บ | - |
-| ขนาดโปรแกรม | - | 39.5 MB | 52.4 MB | 6.5 MB (Brotli 2.0) | - |
+| Start the program with the file | 856* | 350 (336–443) | 387 (384–403) | 550** | ≤ 400 |
+| Start after the exe is driven out of the cache | 956* | 338 (328–364) | - | - | ≤ 600 |
+| Open the file | 356 | 88 (74–105) | 75 (72–82) | - | ≤ 150 |
+| Save (3 runs) | 89.9 | 37 (35–37) | - | - | ≤ 60 |
+| Split lines by karaoke, whole file (1 run) | - | 264 | - | - | no freeze |
+| Duplicate every other line (1 run) | - | 93 | - | - | no freeze |
+| Scroll one page | 9.70 | 4.86 (4.70–5.44) | 6.69 (6.55–6.83) | 10.2 (9.9–10.3) | ≤ 4 |
+| Wheel, 3 rows | - | 2.65 (2.53–2.66) | 3.59 (3.44–3.81) | 5.2 (5.1–5.2) | ≤ 4 |
+| Type | 10.1 | 3.82 (3.77–4.11) | 4.29 (3.85–4.36) | 5.2 (5.1–5.3) | ≤ 4 |
+| Undo typing | 86.2 | 3.60 (3.56–4.68) | - | - | ≤ 8 |
+| Next line | 13.6 | 5.89 (5.78–6.57) | 9.12 (9.10–9.43) | 9.2 (8.9–9.2) | ≤ 8 |
+| Select every line | - | 3.93 (3.86–4.24) | - | - | - |
+| Shift the times of every line | 42.4 | 6.58 (6.12–7.61) | 11.1 (10.4–12.0) | 10.5 | ≤ 35 |
+| Undo the shift | 79.4 | 5.77 (5.55–6.04) | - | - | ≤ 8 |
+| Drag a marker on the waveform | - | 3.95 (3.69–3.96) | 8.25 (7.50–9.03) | 5.6 (5.5–5.6) | - |
+| One 1920×1080 picture | - | 3.52 (3.35–4.24) | 3.62*** | see the section on the web | - |
+| Program size | - | 39.5 MB | 52.4 MB | 6.5 MB (Brotli 2.0) | - |
 
-บันทึก แยก และทำซ้ำทำงานนอกเธรดหน้าจอ ช่วงที่หน้าจอไม่ตอบยาวที่สุดคือ 16.5, 20.6 และ 18.6 ms ตามลำดับ การบันทึกครั้งแรกซึ่งเก็บสำเนาไฟล์เดิมด้วยใช้ 35–38 ms
+Saving, splitting and duplicating run off the interface thread. The longest time the interface did not answer was 16.5, 20.6 and 18.6 ms in that order. The first save, which also keeps a copy of the old file, took 35–38 ms.
 
-\* Aegisub จับเวลาโดยไม่เปิดไฟล์ ส่วน KaniSub รวมการเปิด 100,000 บรรทัดด้วย
-\** นับจากเริ่มโหลดหน้าเว็บจากเครื่องเดียวกัน ไม่รวมเวลาเครือข่ายจริง
-\*** p95 ของ GPUI กระโดดไปที่ 481 ms ในสภาพจอดับ จึงสรุปความลื่นไม่ได้
+\* Aegisub was timed without opening a file, while KaniSub's time includes opening 100,000 lines
+\** From starting to load the page from the same computer, without real network time
+\*** GPUI's p95 jumps to 481 ms with the monitor off, so nothing can be concluded about smoothness
 
-ส่วนที่ช้าที่สุดบน Win32 (100,000 บรรทัด):
+The slowest parts on Win32 (100,000 lines):
 
-| งาน | p95 | ค่าเฉลี่ยของ 1 % ที่ช้าที่สุด |
+| Work | p95 | Mean of the slowest 1 % |
 |---|---:|---:|
-| เลื่อนหนึ่งหน้า | 6.97 | 17.1 |
-| หมุนล้อ | 3.65 | 4.2 |
-| พิมพ์ | 5.07 | 5.5 |
-| บรรทัดถัดไป | 8.15 | 17.8 |
+| Scroll one page | 6.97 | 17.1 |
+| Wheel | 3.65 | 4.2 |
+| Type | 5.07 | 5.5 |
+| Next line | 8.15 | 17.8 |
 
-ไฟล์ 10,000 บรรทัดบน Win32: เปิดโปรแกรม 330, เปิดไฟล์ 9.9, หนึ่งหน้า 5.08, หมุนล้อ 3.07, พิมพ์ 4.18, undo 3.57, บรรทัดถัดไป 7.32, เลื่อนเวลาทุกบรรทัด 7.58 ms หลายค่าสูงกว่าไฟล์ใหญ่เพราะเครื่องไม่ว่าง (มีงานอื่นใช้ CPU ถึง 35–47 % ก่อนเริ่มบางรอบ) จำนวนบรรทัดจึงแทบไม่มีผลต่อการเลื่อนและพิมพ์
+A file of 10,000 lines on Win32: start the program 330, open the file 9.9, one page 5.08, wheel 3.07, type 4.18, undo 3.57, next line 7.32, shift the times of every line 7.58 ms. Many of these are higher than for the large file because the computer was busy (other work used up to 35–47 % of the CPU before some runs). So the number of lines hardly affects scrolling and typing.
 
-หน่วยความจำ 121–124 MB ระหว่างเลื่อนไฟล์ 100,000 บรรทัด และ 114 MB (private) เมื่ออยู่เฉย ซึ่งใช้ CPU 31 ms ใน 10 วินาที
+Memory is 121–124 MB while scrolling a file of 100,000 lines, and 114 MB (private) when idle, which uses 31 ms of CPU in 10 seconds.
 
-ส่วน core ไม่รวมหน้าจอ (`cargo bench -p kanisub-core --bench core`, 100,000 บรรทัด): พิมพ์ 0.018 ms, เลื่อนเวลาทุกบรรทัด 0.068 ms, undo 0.00006 ms, อ่านไฟล์ 46 ms, เขียนไฟล์ 19 ms, สรุปยอดคลื่นเสียง 10 นาที 5.3 ms
+Core without the interface (`cargo bench -p kanisub-core --bench core`, 100,000 lines): type 0.018 ms, shift the times of every line 0.068 ms, undo 0.00006 ms, read the file 46 ms, write the file 19 ms, waveform peaks of 10 minutes of audio 5.3 ms.
 
-## วิธีวัด
+## How it was measured
 
-- เครื่อง: Ryzen 9 5900X, RAM 32 GB, RTX 3080 Ti, จอ 1920×1080 60 Hz, Windows 11 Pro 26300, ไม่ใช้สิทธิ์ admin
-- ใช้ release build แยกทีละตัว ไฟล์จาก `tools/bench/gen_samples.py` ชุดเดียวกับที่วัด Aegisub
-- **เวลา** นับจากสั่งเปลี่ยนจนวาดภาพที่แสดงผลเสร็จ ไม่รวมแป้นพิมพ์ compositor และจอ แต่ละรอบทำซ้ำ 30–200 ครั้ง (เปิดไฟล์ 7 ครั้ง)
-- ตัววัดรอให้ CPU ว่างกว่า 88 % ก่อนเริ่ม และเตือนเมื่อรอไม่ได้ รอบเปิดโปรแกรมและเปิดไฟล์ที่ 100,000 บรรทัดมีบางครั้งเริ่มขณะ CPU ถูกใช้ 23–28 %
-- GPUI ไม่วาดเลยเมื่อจอดับ จึงขอให้วาดทุก 2 ms (`--repaint`) ค่าของ GPUI จึงช้าเกินจริงได้ถึง 2 ms ซึ่งใกล้กับส่วนต่างหลายข้อ เหตุผลหลักที่ไม่เลือก GPUI จึงเป็นภาษาไทย ไม่ใช่ความเร็ว
-- เว็บใช้ Chrome 159 แบบ headless ปิดการรอจอ นับถึงหลัง paint
+- Computer: Ryzen 9 5900X, RAM 32 GB, RTX 3080 Ti, monitor 1920×1080 60 Hz, Windows 11 Pro 26300, without admin rights
+- Release builds, one at a time, with the files from `tools/bench/gen_samples.py` that Aegisub was measured with
+- **Times** count from giving the change until the picture with the result is painted, without the keyboard, the compositor and the monitor. Each run repeats it 30–200 times (opening a file 7 times)
+- The measuring tool waits until more than 88 % of the CPU is free before it starts, and warns if it cannot. Some of the runs that start the program and open a file with 100,000 lines began with 23–28 % of the CPU in use
+- GPUI does not paint at all when the monitor is off, so it was asked to paint every 2 ms (`--repaint`). GPUI's values can therefore be up to 2 ms too slow, which is close to many of the differences. The main reason for not choosing GPUI is therefore Thai, not speed
+- The web was measured in Chrome 159, headless, with waiting for the screen turned off, until after the paint
 
 ```
 python tools/measure.py --rows 100000 --bench page,scroll,type --repeat 5
 python tools/measure.py --exe target/release/kanisub-gpui.exe --rows 100000 --bench page --repaint
 ```
 
-## ผลทีละข้อ
+## Results one by one
 
-### ตาราง
+### The grid
 
-**ใช้ได้** สร้างเฉพาะแถวที่เห็น เลือกหลายแถวด้วย Shift, Ctrl และการลาก และเลื่อนด้วยลูกศร Page Up/Down, Home, End
+**Works.** Builds only the rows that are seen, selects several rows with Shift, Ctrl and dragging, and moves with the arrow keys, Page Up/Down, Home and End.
 
-ช่องว่างของ nsh ที่พบ:
+Gaps found in nsh:
 
-- ทุกช่องส่งเหตุการณ์ UI Automation เมื่อมีโปรแกรมฟังอยู่ กินเวลา 61 % ของการเลื่อน แก้โดยให้ตารางเป็นตัวควบคุมเดียว ([เหตุผล](decisions/grid-accessibility.md))
-- ข้อความที่ใช้แค่ `truncate` ถูกวัดซ้ำสองครั้ง แก้ด้วย `whitespace_nowrap`
-- บนเว็บไม่มีเหตุการณ์เลื่อนก่อนการเลื่อนครั้งแรก จึงอ่านความสูงจาก `on_layout`
+- Every cell sends UI Automation events when a program is listening, which took 61 % of the scrolling. Solved by making the grid a single control ([why](decisions/grid-accessibility.md))
+- Text with only `truncate` is measured twice. Solved with `whitespace_nowrap`
+- On the web there is no scroll event before the first scroll, so the height is read from `on_layout`
 
-### ภาษาไทย
+### Thai
 
-**ใช้ได้บน Win32 และเว็บ** สระและวรรณยุกต์อยู่ถูกที่ caret ข้ามทีละกลุ่มตัวอักษร การเลือกไม่ตัดกลางกลุ่ม พิมพ์ด้วยผังเกษมณีของ Windows ได้ และ IME ในเบราว์เซอร์ทำงาน
+**Works on Win32 and the web.** Vowels and tone marks are in the right place, the caret moves by whole clusters, a selection does not cut through one, typing with the Kedmanee layout of Windows works, and so does the IME in the browser.
 
-- ค่าเดิมของ nsh ให้ Backspace ลบทั้งกลุ่ม KaniSub แก้ให้ลบทีละตัว
-- nsh เองตัดบรรทัดไทยกลางพยางค์ KaniSub แก้ `nsh-base` ให้ตัดตามคำ ([เหตุผล](decisions/thai-line-breaking.md))
-- Ctrl+ลูกศร, Ctrl+Backspace และดับเบิลคลิกทำทีละคำไทย
+- By nsh's default, Backspace deletes a whole cluster. KaniSub changes that to one character at a time
+- nsh itself breaks Thai lines in the middle of syllables. KaniSub changes `nsh-base` to break between words ([why](decisions/thai-line-breaking.md))
+- Ctrl+arrow, Ctrl+Backspace and a double click work by Thai words
 
-### วิดีโอ
+### Video
 
-**ส่งภาพได้เร็วพอบน Windows แต่ยังไม่ยืนยันอัตราเฟรมบนจอ** ภาพ RGBA 1920×1080 ใช้ 3.52 ms ต่อภาพรวมการสร้างภาพทดสอบ (p95 4.8, 1 % ช้าสุด 6.5, n 1,000) เทียบกับ 16.7 ms ที่มีต่อเฟรมที่ 60 fps ต้องวัด `video_play` อีกครั้งที่หน้าเครื่องเมื่อจอเปิดอยู่ ยังไม่ได้ลอง `gpu_view`
+**Pictures can be sent fast enough on Windows, but the frame rate on the screen is not confirmed.** An RGBA picture of 1920×1080 takes 3.52 ms, including making the test picture (p95 4.8, slowest 1 % 6.5, n 1,000), against the 16.7 ms there are per frame at 60 fps. `video_play` has to be measured again at the computer itself with the monitor on. `gpu_view` has not been tried yet.
 
-**`next_frame` หยุดเมื่อจอที่เครื่องดับ แม้ดูผ่าน Remote Desktop อยู่** nsh ถือว่าไม่มีใครเห็น (`presence.rs`: `GUID_CONSOLE_DISPLAY_STATE`) งานที่ต้องเดินต่อ เช่น เล่นวิดีโอ จึงใช้เวลาเป็นตัวเดินแทน ([วิธี](decisions/video-panel.md)) ภาพที่ส่งด้วย `redraw()` ยังขึ้นจอตามปกติ
+**`next_frame` stops when the computer's monitor is off, even when it is watched through Remote Desktop.** nsh takes it that nobody sees it (`presence.rs`: `GUID_CONSOLE_DISPLAY_STATE`). Work that has to go on, such as playing video, is therefore driven by time instead ([how](decisions/video-panel.md)). Pictures sent with `redraw()` still reach the screen as usual.
 
-### คลื่นเสียง
+### Waveform
 
-**ใช้ได้** บน Windows วาด pixel เองลง bitmap ของ Direct2D เครื่องหมายและเส้นเล่นเป็น view ของ nsh ที่ซ้อนอยู่ข้างบน การลากเครื่องหมายจึงไม่วาดคลื่นใหม่ ผลวัดอยู่ใน [performance.md](performance.md#ผลของ-kanisub-กับเสียง-2-ชั่วโมง)
+**Works.** On Windows we draw the pixels ourselves into a Direct2D bitmap. The markers and the play line are nsh views on top of it, so dragging a marker does not draw the waveform again. The measurements are in [performance.md](performance.md#kanisub-with-2-hours-of-audio).
 
-- `on_touch` คือปุ่มซ้ายเท่านั้น ลากด้วยปุ่มขวาต้องประกอบจาก `on_context_menu`, `on_mouse_move` และ `on_mouse_up` และเมื่อออกนอกแผงแล้วจะไม่ได้รับการเลื่อนเมาส์อีก
-- ภาพที่ส่งด้วย `redraw()` ขึ้นจอก่อนส่วนอื่นหนึ่งเฟรม ส่งเป็น property ของ component แล้วขึ้นพร้อมกัน และเร็วขึ้น 2–3 ms ต่อการไปบรรทัดถัดไป
+- `on_touch` is the left button only. Dragging with the right button has to be put together from `on_context_menu`, `on_mouse_move` and `on_mouse_up`, and mouse movement is no longer received once it leaves the panel
+- A picture sent with `redraw()` reaches the screen one frame before everything else. Sent as a property of the component, it appears together with the rest, and going to the next line is 2–3 ms faster
 
-### ปุ่มลัด กล่องไฟล์ และกล่องโต้ตอบ
+### Hotkeys, file dialogs and dialogs
 
-| รายการ | ผล |
+| Item | Result |
 |---|---|
-| ปุ่มลัดทั้งระบบ (Ctrl+Alt+P) | Windows ให้ KaniSub จองปุ่มและคืนเมื่อปิดตัวเลือก ไม่ได้ลองกดจริงเพราะจะปลุกจอ |
-| กล่องเปิดไฟล์ของ Windows | nsh เรียกแล้ว แต่กล่องไม่ขึ้น กล่องของ .NET บนเครื่องนี้ก็ไม่ขึ้นในเวลาเดียวกัน **จึงยังไม่ยืนยัน** |
-| กล่องในแอป | focus วนอยู่ข้างใน, Esc ปิดแล้ว focus กลับที่เดิม, กล่องสูงเลื่อนได้ในหน้าต่าง 700×330 |
-| แผงค้นหา | ไม่บังการแก้ไข ย้ายได้ระหว่างด้านขวาและด้านล่าง |
-| numpad | `keymap` แยกจากแถวเลขไม่ได้ และ nsh ไม่บอกขณะพิมพ์ในช่องข้อความ แยกได้ด้วยการดักข้อความของ thread หน้าต่าง ([ปุ่มลัด](decisions/hotkeys.md), [จับเวลา](decisions/audio-timing.md)) |
+| System-wide hotkey (Ctrl+Alt+P) | Windows lets KaniSub take the key, and gets it back when the option is turned off. It was not really pressed, because that would wake the monitor |
+| The file dialog of Windows | nsh called it, but the dialog did not appear. The .NET dialog on this computer did not appear at that time either, **so this is not confirmed** |
+| Dialogs in the app | The focus stays inside, Esc closes and the focus goes back to where it was, a tall dialog can be scrolled in a window of 700×330 |
+| Search panel | Does not cover the editing, and can be moved between the right and the bottom |
+| numpad | `keymap` cannot tell it from the number row, and nsh does not say while you type in a text box. It can be told by reading the messages of the window's thread ([hotkeys](decisions/hotkeys.md), [timing](decisions/audio-timing.md)) |
 
 ### GPUI
 
-โค้ดหน้าจอเดียวกัน compile และทำงาน แต่ **ข้อความไทยซ้อนและเลื่อนตำแหน่ง** ทั้ง Tahoma และ Leelawadee UI สองภาพบนคือ GPUI (Leelawadee UI, Tahoma) ภาพล่างคือ Win32:
+The same interface code compiles and runs, but **Thai text overlaps and is out of place**, with both Tahoma and Leelawadee UI. The two upper pictures are GPUI (Leelawadee UI, Tahoma), the lower one is Win32:
 
-![ภาษาไทยบน GPUI เทียบกับ Win32](images/gpui-thai.png)
+![Thai on GPUI beside Win32](images/gpui-thai.png)
 
-GPUI ยังไม่มีปุ่มลัดทั้งระบบ และไฟล์ใหญ่กว่า 13 MB
+GPUI has no system-wide hotkeys yet, and the file is over 13 MB larger.
 
-### เว็บ
+### Web
 
-![KaniSub ใน Chrome](images/web-light-th.png)
+![KaniSub in Chrome](images/web-light-th.png)
 
-| รายการ | ผลใน Chrome |
+| Item | Result in Chrome |
 |---|---|
-| ผังหน้าจอ, ธีม, ภาษา และการจำค่า | ใช้ได้ |
-| พิมพ์ไทย, Backspace, IME | ใช้ได้ |
-| ตาราง 100,000 บรรทัด | ใช้ได้ |
-| เสียง | ยังเปิดไฟล์ไม่ได้ แผงเสียงบอกตามนั้น (งาน W-2) |
-| กล่องในแอป, focus, Esc | ใช้ได้ |
-| เปิดไฟล์ | ใช้ได้ผ่านตัวเลือกของเบราว์เซอร์และลากวาง |
-| ถาม charset (Windows-874), นำเข้าข้อความล้วน, ถามก่อนทิ้งงาน | ใช้ได้ |
-| บันทึก | ได้เป็นไฟล์ดาวน์โหลด เขียนทับไฟล์เดิมไม่ได้ |
-| ปิดแท็บขณะยังไม่บันทึก | เบราว์เซอร์เตือน |
-| เปิดไฟล์วิดีโอ | ยังไม่ได้ แผงวิดีโอบอกตามนั้น (งาน W-3) |
-| ส่งภาพ 1920×1080 | **13 ภาพต่อวินาที ไม่พอ** และทำให้ทั้งหน้าช้าลงเท่ากัน |
+| Layout, themes, languages and remembering settings | Works |
+| Typing Thai, Backspace, IME | Works |
+| A grid of 100,000 lines | Works |
+| Audio | Files cannot be opened yet, and the audio panel says so (task W-2) |
+| Dialogs in the app, focus, Esc | Works |
+| Opening files | Works through the browser's file picker and by drag and drop |
+| Asking for the charset (Windows-874), importing plain text, asking before work is thrown away | Works |
+| Saving | Gives a downloaded file. The old file cannot be written over |
+| Closing the tab with unsaved work | The browser warns |
+| Opening video files | Not yet, and the video panel says so (task W-3) |
+| Sending 1920×1080 pictures | **13 pictures per second, not enough**, and it slows down the whole page just as much |
 
-ภาพช้าเพราะ nsh แปลงทุกเฟรมเป็นไฟล์ภาพบนเธรดเดียวกับหน้าจอ ทางแก้คือให้หน้าเว็บถอดด้วย WebCodecs แล้ววาดลง canvas ของตัวเอง ซึ่งยังไม่ได้ทดลอง
+Pictures are slow because nsh turns every frame into an image file on the interface thread. The way out is to let the page decode with WebCodecs and draw on a canvas of its own, which has not been tried yet.
 
-สิ่งที่ใช้ร่วมกันได้คือ `kanisub-core` และ `kanisub-ui` ทั้งหมด สิ่งที่ต้องเขียนสองครั้งคือการเข้าถึงไฟล์ การถอดและแสดงวิดีโอกับเสียง และงานเบื้องหลัง ซึ่งอยู่ใน `crates/kanisub-ui/src/platform` และ `web/host.js` การรองรับเว็บไม่ทำให้ Windows ช้าลง เพราะส่วนที่ต่างเลือกตอน compile
+All of `kanisub-core` and `kanisub-ui` can be shared. What has to be written twice is access to files, decoding and showing video and audio, and background work, which are in `crates/kanisub-ui/src/platform` and `web/host.js`. Supporting the web does not slow Windows down, because what differs is chosen when compiling.
 
-ลองบนเครื่องตัวเอง (ต้องมี `nsh` CLI 0.11.0 และ LLVM/clang ตั้ง `CC_wasm32_unknown_unknown` และ `AR_wasm32_unknown_unknown`):
+To try it on your own computer (needs the `nsh` CLI 0.11.0 and LLVM/clang, with `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` set):
 
 ```
 python tools/web.py
 ```
 
-ได้หน้าเว็บใน `.nsh/page/KaniSub` ใช้ `nsh package` ตรง ๆ ไม่ได้ เพราะ nsh ไม่รับแอปที่แก้ `nsh-base` ([วิธีเลี่ยง](../vendor/README.md))
+The page is then in `.nsh/page/KaniSub`. `nsh package` cannot be used directly, because nsh does not take apps that change `nsh-base` ([the way around it](../vendor/README.md)).
 
-## ความเสี่ยงที่เหลือ
+## Risks that are left
 
-- nsh เป็นรุ่น 0.x จึงตรึง `=0.11.0` และต้องรันชุดวัดนี้ก่อนเลื่อนรุ่น
-- เวลาพิมพ์เหลือที่ว่าง 0.2 ms ก่อนถึงเกณฑ์ งานที่เพิ่มในช่องแก้ไขต้องวัดทุกครั้ง โดยเฉพาะตัวตรวจสะกด
-- ไฟล์โปรแกรม 39.5 MB ยังไม่ได้หาว่าส่วนใดใหญ่
+- nsh is at 0.x, so it is pinned to `=0.11.0`, and this set of measurements has to be run before moving to another version
+- Typing has 0.2 ms of room before the limit. Anything added to the edit box has to be measured every time, above all the spell checker
+- The program file is 39.5 MB, and nobody has looked yet at which part is large

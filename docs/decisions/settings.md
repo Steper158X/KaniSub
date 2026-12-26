@@ -1,75 +1,75 @@
-# หน้าตั้งค่า
+# The preferences
 
-- **เลือก**: หน้าต่างย่อยเดียวในหน้าต่างหลัก (`Alt+O`) มีหน้าเรียงตาม Aegisub อยู่ซ้าย ช่องค้นหาอยู่บน ทุกข้อมาจากตารางเดียวใน `crates/kanisub-ui/src/preferences.rs` หน้าจอ การค้นหา การคืนค่า และการทดสอบใช้ตารางนี้ เพิ่มข้อใหม่คือเพิ่มหนึ่งแถว
-- **มีผลเมื่อไร**: ทันทีทุกข้อ ยกเว้น “เปิดเสียงมาพร้อมวิดีโอ” ซึ่งหน้าจอบอกว่ามีผลกับวิดีโอที่เปิดครั้งต่อไป ไม่มีปุ่ม Apply
-- **คืนค่า**: ปุ่มย้อนกลับอยู่ข้างข้อที่ถูกเปลี่ยน ปุ่มล่างซ้ายคืนค่าทุกข้อหลังถามหนึ่งครั้ง ปุ่มลัดคืนค่าในหน้าของมันเอง ขนาดแผงและคอลัมน์ที่ซ่อนไม่ใช่การตั้งค่า จึงไม่ถูกคืน
-- **ค้นหา**: หาชื่อข้อ ชื่อหัวข้อ ชื่อหน้า และคำอธิบายในทุกภาษาที่มีพร้อมกัน พิมพ์ไทยขณะหน้าจอเป็นอังกฤษก็พบ
-- **ไฟล์เสีย**: ค่าที่อ่านไม่ได้หรือเกินขอบเขตใช้ค่าเริ่มต้น เก็บของเดิมทั้งหมดไว้ใน `settings-old.json` ข้างไฟล์ตั้งค่า แล้วบอกในแถบสถานะ ไฟล์จาก KaniSub ที่ใหม่กว่าทำแบบเดียวกัน แต่ค่าที่อ่านได้ยังใช้ต่อ ถ้าทั้งไฟล์ไม่ใช่ JSON nsh ย้ายไปเป็น `storage.json.corrupt` แล้วเริ่มใหม่ ในเบราว์เซอร์ของเดิมเก็บเป็นค่าชื่อ `settings_old`
-- **สี**: มีธีมสว่างขาว ธีมมืดเทากลาง และตามระบบ เพิ่มชุดสีของสเปกตรัมกับคลื่นเสียง (เขียวหรือฟ้า ตาม Green และ Icy Blue ของ Aegisub) และสวิตช์สีแท็ก การแก้สีทีละค่ายังรอตาม [colour-settings.md](colour-settings.md)
-- **เหตุผล**: ผู้ที่ย้ายมาหาข้อเดิมเจอในหน้าเดิม และข้อที่ไม่มีผลไม่ควรอยู่บนหน้าจอ
-- **ไม่เลือก**: ลอกทุกข้อของ Aegisub มาแสดงแล้วปิดไว้; ปุ่ม OK/Cancel/Apply เพราะเห็นผลทันทีดีกว่าและย้อนกลับได้ทีละข้อ
-- **หน้าต่างเล็ก**: หน้าต่างย่อยไม่กว้างเกินหน้าต่างหลัก และเลื่อนได้เมื่อเตี้ย ใช้ได้ที่ 1280×720 เมื่อ Windows ขยาย 200 % ลองกับข้อความที่ยาวขึ้น 40 % แล้วไม่มีป้ายใดถูกตัด
-- **เปลี่ยนทีหลัง**: เพิ่มแถวในตาราง ถ้าความหมายของค่าเดิมเปลี่ยนให้เพิ่ม `VERSION` ใน `settings.rs`
+- **Chosen**: a single dialog in the main window (`Alt+O`), with pages in Aegisub's order on the left and a search field on top. Every setting comes from one table in `crates/kanisub-ui/src/preferences.rs`. The screen, the search, the reset and the tests all use it, so a new setting is one new row.
+- **When it takes effect**: at once, for every setting except "Open the sound of a video with it", where the screen says that it counts from the next video you open. There is no Apply button.
+- **Resetting**: a back button beside each setting that was changed. The button at the bottom left resets everything after asking once. Hotkeys are reset on their own page. Panel sizes and hidden columns are not settings, so they are not reset.
+- **Search**: looks for names of settings, sections and pages, and in the descriptions, in every language at once. Typing Thai while the interface is in English works too.
+- **Damaged file**: values that cannot be read or are out of range get the default. Everything old is kept in `settings-old.json` beside the settings file, and the status bar says so. A file from a newer KaniSub is treated the same, but the values that can be read are still used. If the whole file is not JSON, nsh moves it to `storage.json.corrupt` and starts fresh. In a browser the old content is kept as a value named `settings_old`.
+- **Colors**: there are a white light theme, a neutral gray dark theme, and the system's. New are color schemes for the spectrum and the waveform (green or blue, after Aegisub's Green and Icy Blue), and a switch for the colors of tags. Changing single colors still waits, as in [colour-settings.md](colour-settings.md).
+- **Reason**: people who move over find a setting on the page they know, and a setting that does nothing should not be on the screen.
+- **Not chosen**: showing all of Aegisub's settings with some turned off; OK/Cancel/Apply buttons, because it is better to see the result at once and each setting can be taken back.
+- **Small windows**: the dialog is never wider than the main window, and scrolls when it is short. It works at 1280×720 with Windows scaled to 200 %. With texts made 40 % longer, no label was cut off.
+- **To change it later**: add a row to the table. If the meaning of an old value changes, raise `VERSION` in `settings.rs`.
 
-## ทุกข้อของ Aegisub
+## Every setting of Aegisub
 
-อ่านจาก `src/preferences.cpp` ที่ commit `b8896988`
+Read from `src/preferences.cpp` at commit `b8896988`.
 
-| หน้า | ข้อ | ผล | เหตุผล |
+| Page | Setting | Result | Reason |
 |---|---|---|---|
-| General | Show main toolbar | มี | |
-| General | Save UI state in subtitles files | ไม่มี | KaniSub จำมุมมองของแต่ละไฟล์ไว้เอง ไม่เขียนลงสคริปต์ |
-| General | Toolbar icon size | ภายหลัง | แถบเครื่องมือมีขนาดเดียว ขยายตามการแสดงผลของ Windows |
-| General | Automatically load linked files | มี | ถาม เปิด หรือไม่เปิด |
-| General | Undo levels | ไม่มี | จำกัดด้วยหน่วยความจำ 256 MB แทนจำนวนขั้น |
-| General | Files (recently used) | มี | |
-| General | Find/Replace (recently used) | มี | ใช้กับช่องค้นหา แทนที่ และเลือกบรรทัด |
-| Default styles | คลัง style ต่อรูปแบบไฟล์ | ภายหลัง | คลังมีแล้ว ([styles.md](styles.md)) เหลือการเลือกคลังต่อรูปแบบ |
-| Audio | Default mouse wheel to zoom | มี | |
-| Audio | Lock scroll on cursor | ภายหลัง | จอเสียงยังไม่เลื่อนตามขณะเล่น |
-| Audio | Snap markers by default | มี | |
-| Audio | Auto-focus on mouse over | มี | |
-| Audio | Play audio when stepping in video | ภายหลัง | ยังไม่เล่นเสียงทีละเฟรม |
-| Audio | Left-click-drag moves end marker | ไม่มี | ทำแบบค่าเริ่มต้นของ Aegisub เสมอ |
-| Audio | Default timing length, lead-in, lead-out | มี | |
-| Audio | Marker drag-start sensitivity | ไม่มี | เส้นตามเมาส์ทันที ไม่มีระยะหน่วง |
-| Audio | Line boundary thickness | ไม่มี | เส้นขยายตามการแสดงผลแล้ว |
-| Audio | Maximum snap distance | มี | เป็นระยะจับเส้นด้วย |
-| Audio | Show inactive lines | มี | |
-| Audio | Include commented inactive lines | ภายหลัง | ยังไม่แสดงบรรทัด comment |
-| Audio | Show keyframes in dialogue/karaoke mode | มี | ข้อเดียว karaoke พักไว้ |
-| Audio | Show cursor time, video position, seconds boundaries | ไม่มี | แสดงเสมอ ไม่บังเสียง |
-| Audio | Waveform style | ภายหลัง | มีแบบเดียว |
-| Audio | Audio label font | ไม่มี | ไม่มีป้ายบนเสียง |
-| Video | Show keyframes in slider | มี | |
-| Video | Only show visual tools when mouse is over video | มี | |
-| Video | Seek video to line start on selection change | มี | |
-| Video | Automatically open audio when opening video | มี | |
-| Video | Mouse wheel / Ctrl scroll action, reverse zoom | ไม่มี | ล้อซูมที่ภาพ เลื่อนเฟรมที่แถบเลื่อน |
-| Video | Default zoom | ไม่มี | ภาพพอดีกับแผงและจำขนาดแผง |
-| Video | Fast jump step | มี | |
-| Video | Screenshot save path | ภายหลัง | ยังไม่มีการบันทึกภาพ |
-| Video | Script/Layout resolution, match video resolution, matrix | ภายหลัง | ตั้งต่อไฟล์ใน[คุณสมบัติสคริปต์](script-properties.md) และเอาจากวิดีโอได้เมื่อกด ยังไม่ถามเองเมื่อไม่ตรงกับวิดีโอ |
-| Interface | Enable call tips | ภายหลัง | ยังไม่มีคำใบ้ของแท็ก |
-| Interface | Overwrite in time boxes | ไม่มี | พิมพ์ทับเสมอ ตามค่าเริ่มต้น |
-| Interface | Shift+Enter adds \n | มี | |
-| Interface | Enable syntax highlighting | มี | อยู่ในหน้าสี |
-| Interface | Dictionaries path | ภายหลัง | มากับพจนานุกรมภาษาอื่น ไทยและอังกฤษอยู่ในโปรแกรมแล้ว |
-| Interface | ฟอนต์ช่องแก้ไข | มี | ฟอนต์และขนาด |
-| Interface | Maximum characters per line, CPS warning/error | มี | |
-| Interface | Ignore whitespace, ignore punctuation | มี | ถามกลับด้านว่า “นับ” |
-| Interface | Focus grid on click | มี | |
-| Interface | Highlight visible subtitles | มี | |
-| Interface | Hide overrides symbol | ไม่มี | ใช้ ◦ เสมอ เลือกแสดงหรือซ่อนแท็กได้ |
-| Interface | ฟอนต์ตาราง | มี | ฟอนต์และขนาด |
-| Interface | Skip over whitespace (translation) | ไม่มี | ข้ามเสมอ |
-| Interface | Visual tools size, colours | มี | สี่สีและความทึบ อยู่ในหน้าสี ขนาดขยายตามการแสดงผลของ Windows |
-| Colors | สีทีละค่า 40 ค่า | ภายหลัง | [colour-settings.md](colour-settings.md) |
-| Colors | Spectrum/Waveform colour scheme | มี | สองชุดที่วาดได้ตอนนี้ |
-| Hotkeys | รายการปุ่ม | มี | [hotkeys.md](hotkeys.md) |
-| Backup | Automatic save, automatic backup, โฟลเดอร์ | ไม่มี | ทำเสมอตาม [recovery.md](recovery.md) ปิดแล้วเสี่ยงงานหาย |
-| Backup | Save after every change | ภายหลัง | ข้อ 35 ใน features.md |
-| Automation | ทั้งหน้า | ภายหลัง | มากับ Lua |
-| Advanced | ทั้งสามหน้า (provider, cache, ไดรเวอร์) | ไม่มี | KaniSub เลือกตัวถอดรหัส ขนาด cache และเสียงเอง |
+| General | Show main toolbar | yes | |
+| General | Save UI state in subtitles files | no | KaniSub remembers the view of each file itself and does not write it into the script |
+| General | Toolbar icon size | later | The toolbar has one size and scales with the display setting of Windows |
+| General | Automatically load linked files | yes | Ask, open, or do not open |
+| General | Undo levels | no | Limited by memory, 256 MB, instead of a number of steps |
+| General | Files (recently used) | yes | |
+| General | Find/Replace (recently used) | yes | For the fields to find, replace and select lines |
+| Default styles | Style storage for each file format | later | There are storages already ([styles.md](styles.md)); choosing one for each format is left |
+| Audio | Default mouse wheel to zoom | yes | |
+| Audio | Lock scroll on cursor | later | The audio display does not scroll along while playing yet |
+| Audio | Snap markers by default | yes | |
+| Audio | Auto-focus on mouse over | yes | |
+| Audio | Play audio when stepping in video | later | Audio is not played frame by frame yet |
+| Audio | Left-click-drag moves end marker | no | Always works like Aegisub's default |
+| Audio | Default timing length, lead-in, lead-out | yes | |
+| Audio | Marker drag-start sensitivity | no | The line follows the mouse at once, without a delay |
+| Audio | Line boundary thickness | no | The lines already scale with the display |
+| Audio | Maximum snap distance | yes | Is also the distance for taking hold of a line |
+| Audio | Show inactive lines | yes | |
+| Audio | Include commented inactive lines | later | Comment lines are not shown yet |
+| Audio | Show keyframes in dialogue/karaoke mode | yes | One setting for each mode, since karaoke came ([karaoke.md](karaoke.md)) |
+| Audio | Show cursor time, video position, seconds boundaries | no | Always shown; they do not cover the audio |
+| Audio | Waveform style | later | There is only one |
+| Audio | Audio label font | no | There are no labels on the audio |
+| Video | Show keyframes in slider | yes | |
+| Video | Only show visual tools when mouse is over video | yes | |
+| Video | Seek video to line start on selection change | yes | |
+| Video | Automatically open audio when opening video | yes | |
+| Video | Mouse wheel / Ctrl scroll action, reverse zoom | no | The wheel zooms on the picture and moves by frames on the slider |
+| Video | Default zoom | no | The picture fits the panel, and the panel size is remembered |
+| Video | Fast jump step | yes | |
+| Video | Screenshot save path | later | Pictures cannot be saved yet |
+| Video | Script/Layout resolution, match video resolution, matrix | later | Set for each file in [Script Properties](script-properties.md), and taken from the video when pressed. It does not ask by itself yet when it does not match the video |
+| Interface | Enable call tips | later | There are no hints for tags yet |
+| Interface | Overwrite in time boxes | no | Always types over, as the default does |
+| Interface | Shift+Enter adds \n | yes | |
+| Interface | Enable syntax highlighting | yes | On the page of colors |
+| Interface | Dictionaries path | later | Comes with dictionaries for other languages. Thai and English are in the program already |
+| Interface | Font of the edit box | yes | Font and size |
+| Interface | Maximum characters per line, CPS warning/error | yes | |
+| Interface | Ignore whitespace, ignore punctuation | yes | Asked the other way round, as "count" |
+| Interface | Focus grid on click | yes | |
+| Interface | Highlight visible subtitles | yes | |
+| Interface | Hide overrides symbol | no | Always ◦. Tags can be shown or hidden |
+| Interface | Font of the grid | yes | Font and size |
+| Interface | Skip over whitespace (translation) | no | Always skipped |
+| Interface | Visual tools size, colours | yes | Four colors and the opacity, on the page of colors. The size scales with the display setting of Windows |
+| Colors | 40 single colors | later | [colour-settings.md](colour-settings.md) |
+| Colors | Spectrum/Waveform colour scheme | yes | The two that can be drawn now |
+| Hotkeys | List of keys | yes | [hotkeys.md](hotkeys.md) |
+| Backup | Automatic save, automatic backup, folders | no | Always done, as in [recovery.md](recovery.md). Turning it off would risk losing work |
+| Backup | Save after every change | later | Number 35 in features.md |
+| Automation | The whole page | later | Comes with Lua |
+| Advanced | All three pages (provider, cache, drivers) | no | KaniSub chooses the decoder, the cache size and the audio itself |
 
-ข้อที่ Aegisub ไม่มี: ภาษา (ใน Aegisub เป็นคำสั่งแยก) ธีม การแสดงแท็กในตาราง ยืนยันแล้วไปบรรทัดถัดไป แสดงต้นฉบับ ภาพและเสียงระหว่างแปล ปุ่มเล่นจากทุกโปรแกรม และตารางละเอียดสำหรับโปรแกรมอ่านหน้าจอ
+Settings Aegisub does not have: the language (a separate command in Aegisub), the theme, how tags show in the grid, going to the next line after commit, showing the original, picture and sound while translating, a play key from any program, and the detailed grid for screen readers.

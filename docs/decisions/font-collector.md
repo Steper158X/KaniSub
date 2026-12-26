@@ -1,40 +1,40 @@
-# รวบรวมฟอนต์
+# Collecting fonts
 
-- **เลือก**: หน้าต่าง "รวบรวมฟอนต์" ทำได้ห้าอย่าง สี่อย่างแรกเหมือน Aegisub คือตรวจ คัดลอกไปยังโฟลเดอร์ คัดลอกไปไว้กับสคริปต์ และทำเป็น zip อย่างที่ห้าคือแนบในสคริปต์เป็น undo ขั้นเดียว
-- **เหตุผล**: ผู้ใช้ Aegisub รู้จักงานนี้อยู่แล้ว ส่วนการแนบในสคริปต์เดิมต้องคัดลอกออกมาก่อนแล้วแนบเองทีละไฟล์
+- **Chosen**: the "Fonts Collector" window does five things. The first four are Aegisub's: check, copy to a folder, copy to the script's folder, and make a zip. The fifth attaches the fonts to the script, as a single undo step.
+- **Reason**: people who use Aegisub know this job already. To attach the fonts to the script, they used to have to copy them out first and attach them one by one.
 
-## หาฟอนต์อย่างไร
+## How fonts are found
 
-- **ในสคริปต์**: อ่านทุกบรรทัดที่ไม่ใช่คอมเมนต์ ตามสไตล์ `\fn` `\r` `\b` `\i` แล้วจดว่าแต่ละแบบใช้ตัวอักษรอะไร ที่บรรทัดไหน
-- **ลำดับที่หา**: ฟอนต์ใน `[Fonts]` ฟอนต์ของวิดีโอ แล้วจึงฟอนต์ใน Windows เหมือนลำดับที่ libass วาด
-- **ใน Windows**: ให้ GDI เลือกฟอนต์ แล้วถาม DirectWrite ว่าไฟล์อยู่ที่ไหนและมีตัวอักษรอะไร พอร์ตจาก `font_file_lister_gdi.cpp` ของ Aegisub (ISC, ประกาศอยู่หัวไฟล์ `crates/kanisub/src/windows/font_files.rs`)
-- **ฟอนต์ที่ไม่ได้ติดตั้ง**: อ่านด้วย `skrifa` รุ่นเดียวกับที่ nsh ใช้ โปรแกรมจึงไม่มีสองรุ่น
+- **In the script**: every line that is not a comment is read, following styles, `\fn` `\r` `\b` `\i`, noting which characters each kind uses and in which lines.
+- **Order**: the fonts in `[Fonts]`, then those of the video, then those in Windows, the same order in which libass draws.
+- **In Windows**: GDI chooses the font, then DirectWrite is asked where its file is and which characters it has. Ported from Aegisub's `font_file_lister_gdi.cpp` (ISC, the notice is at the top of `crates/kanisub/src/windows/font_files.rs`).
+- **Fonts that are not installed**: read with the same version of `skrifa` that nsh uses, so the program does not hold two versions.
 
-## ต่างจาก Aegisub
+## Different from Aegisub
 
-- **ตรวจทันทีที่เปิด** ผลจึงขึ้นก่อนกดปุ่มใด ปุ่ม "เริ่ม" ตรวจใหม่แล้วทำสิ่งที่เลือก
-- **ผลเป็นรายการ ไม่ใช่ log**: ฟอนต์ที่มีปัญหาอยู่บนสุด เลือกแล้วเห็นที่อยู่ สไตล์ ตัวอักษรที่ขาด และทุกบรรทัดที่ใช้ กด Enter ที่บรรทัดเพื่อไปที่นั่น ตารางแสดงเฉพาะบรรทัดที่ขาดตัวอักษรได้ Aegisub บอกแค่เลขบรรทัดที่ใช้ tag
-- **ยกเลิกได้** ระหว่างทำ Aegisub ยกเลิกไม่ได้
-- **ฟอนต์ที่แนบมา**: นับว่าพบ Aegisub ดูเฉพาะฟอนต์ใน Windows จึงบอกว่าไม่พบ
-- **สไตล์ที่ไม่มีในสคริปต์**: บอกชื่อและบรรทัด แล้วหาฟอนต์ตามสไตล์ที่โปรแกรมเล่นใช้แทน (Default หรือสไตล์แรก) Aegisub ข้ามบรรทัดนั้น ฟอนต์ที่ใช้จริงจึงอาจไม่ถูกรวบรวม
-- **`\r` ไปยังสไตล์ที่ไม่มี**: กลับไปสไตล์ของบรรทัดเหมือน libass Aegisub หาฟอนต์ที่ไม่มีชื่อแล้วบอกว่าไม่พบ
-- **ชื่อที่ขึ้นต้นด้วย `@`** (ฟอนต์แนวตั้ง) นับเป็นฟอนต์เดียวกับชื่อที่ไม่มี `@`
-- **ตัวพิมพ์ใหญ่เล็ก**: `Arial` กับ `ARIAL` เป็นรายการเดียว
-- **tag ใน `\t`**: นับด้วย เพราะ libass เปลี่ยนฟอนต์ ตัวหนา และตัวเอียงในนั้น
-- **ตัวอักษรที่มองไม่เห็น** เช่น zero width space ไม่ถูกนับว่าขาด เพราะไม่ทำให้ภาพผิด
-- **ไฟล์ที่มีอยู่**: ถามก่อนแทนที่ รวมถึงไฟล์ zip Aegisub เขียนทับ zip เดิมโดยไม่ถาม
-- **zip**: เขียนลงไฟล์ชั่วคราวก่อน ถ้ายกเลิกจึงไม่มี zip ครึ่งไฟล์
+- **Checks as soon as it opens**, so the result is there before any button is pressed. The "Start!" button checks again and does what is chosen.
+- **The result is a list, not a log**: fonts with problems are on top. Choose one to see its place, styles, missing characters and every line that uses it. Press Enter on a line to go there. The table can show only the lines with missing characters. Aegisub only gives the numbers of the lines that use a tag.
+- **Can be canceled** while it works. Aegisub's cannot.
+- **Attached fonts** count as found. Aegisub looks only at the fonts in Windows and says they were not found.
+- **Styles that are not in the script**: gives the name and the lines, then looks for the font of the style that players use instead (Default, or the first style). Aegisub skips that line, so the font really used may not be collected.
+- **`\r` to a style that does not exist**: goes back to the style of the line, like libass. Aegisub looks for a font without a name and says it was not found.
+- **Names that begin with `@`** (vertical fonts) count as the same font as the name without the `@`.
+- **Case**: `Arial` and `ARIAL` are one entry.
+- **Tags inside `\t`** count too, because libass changes the font, bold and italic in there.
+- **Characters that cannot be seen**, such as the zero width space, are not counted as missing, because they do not make the picture wrong.
+- **Files that exist already**: asks before replacing, zip files too. Aegisub writes over an old zip without asking.
+- **zip**: written to a temporary file first, so canceling leaves no half zip.
 
-## ในเบราว์เซอร์
+## In a browser
 
-เบราว์เซอร์ไม่บอกว่าติดตั้งฟอนต์อะไรไว้ จึงตรวจได้เฉพาะฟอนต์ในสคริปต์ ฟอนต์อื่นขึ้นว่า "ไม่ทราบ" ไม่ใช่ "ไม่พบ" ใช้ได้สามอย่างคือตรวจ ทำเป็น zip ซึ่งไปอยู่ในโฟลเดอร์ดาวน์โหลด และแนบในสคริปต์
+A browser does not say which fonts are installed, so only the fonts in the script can be checked. Others are shown as "Not known", not as "not found". Three of the five work: check, make a zip, which goes to the downloads folder, and attach to the script.
 
-## สัญญาอนุญาตของฟอนต์
+## Licenses of the fonts
 
-ใต้ช่องเลือกมีหนึ่งบรรทัดบอกว่าฟอนต์จะแจกต่อได้หรือไม่ขึ้นอยู่กับสัญญาอนุญาตของฟอนต์นั้น KaniSub ไม่ตัดสินแทน เพราะค่าในไฟล์ฟอนต์ไม่ตรงกับสัญญาจริงเสมอไป
+Under the choices there is one line saying that whether a font may be passed on depends on its license. KaniSub does not judge that, because the values in the font file do not always agree with the real license.
 
-## ผลเทียบและผลวัด
+## Compared and measured
 
-- **เทียบกับ Aegisub 3.5.1** ด้วย `tools/bench/compare_collector.py`: สคริปต์ที่ใช้ทุกฟอนต์ในเครื่องแบบละสี่หน้า (952 บรรทัด) ได้ไฟล์ชุดเดียวกัน 359 ไฟล์ ตรงกันทุกไบต์ ไม่พบ 16 ฟอนต์เหมือนกัน และขาดตัวอักษร 880 รายการเท่ากัน สคริปต์ที่รวม tag หลายแบบ (16 บรรทัด) ก็ตรงกันทั้งหมด ส่วนที่ไม่ตรงมีสามกรณีซึ่งตั้งใจ คือ tag ใน `\t` สไตล์ที่ไม่มี และ `\r` ไปยังสไตล์ที่ไม่มี ตามเหตุผลข้างบน
-- **100,000 บรรทัด** (release, 10 ครั้ง): ตรวจเสร็จใน 0.09–0.13 วินาที และคัดลอกด้วยใน 0.13–0.16 วินาที หน้าต่างหยุดตอบนานที่สุด 7.1 ms เพดานคือหนึ่งเฟรม 16.7 ms
-- **งานอื่นไม่ช้าลง** (100,000 บรรทัด ค่ากลาง วัดสลับกับโปรแกรมก่อนงานนี้ในรอบเดียวกัน): เปิดโปรแกรม 396 ms เทียบกับ 403 เปิดไฟล์ 69 เทียบกับ 81 พิมพ์ 5.0 เทียบกับ 5.1 (รอบละ 5 ครั้ง) และเลื่อนหน้า 5.7 เทียบกับ 6.0 (3 ครั้ง)
+- **Against Aegisub 3.5.1** with `tools/bench/compare_collector.py`: a script that uses every font on the computer in four faces each (952 lines) gave the same set of 359 files, equal in every byte, the same 16 fonts not found and the same 880 entries of missing characters. A script that joins many kinds of tags (16 lines) agreed completely too. What does not agree are three cases, on purpose: tags in `\t`, styles that do not exist, and `\r` to a style that does not exist, for the reasons above.
+- **100,000 lines** (release, 10 times): the check is done in 0.09–0.13 seconds, and with copying in 0.13–0.16 seconds. The window did not answer for at most 7.1 ms. The ceiling is one frame, 16.7 ms.
+- **Other work is no slower** (100,000 lines, medians, measured in turn with the program from before this work, in the same round): starting the program 396 ms against 403, opening the file 69 against 81, typing 5.0 against 5.1 (5 times each), and paging 5.7 against 6.0 (3 times)

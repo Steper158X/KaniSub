@@ -1,23 +1,23 @@
-# ค้นหา แทนที่ และเลือกบรรทัด
+# Find, replace and select lines
 
-- **เลือก**: เครื่องมือค้นอยู่ใน `search.rs` ของ core ใช้ร่วมกันทั้งสองแผง regex ใช้ `fancy-regex` ข้อความธรรมดาเทียบทีละตัวอักษรแบบไม่สนตัวพิมพ์
-- **เหมือน Aegisub**: รัน Aegisub 3.5.1 จริงเทียบด้วย `python tools/bench/compare_tools.py` 40 กรณีของการแทนที่และ 15 กรณีของการเลือก บน 66 บรรทัดที่มี tag กลางคำ สระและวรรณยุกต์ไทย คอมเมนต์ และบรรทัดว่าง ได้เท่ากันทุกบรรทัด ยกเว้นสองกรณีที่ตั้งใจให้ต่าง ค่าเริ่มต้น ชื่อช่อง และลำดับเหมือนเดิม
-- **แผงเดียวสำหรับค้นและแทนที่** อยู่ขวาหรือล่างได้ จำตำแหน่งไว้ และทำงานกับตารางไปพร้อมกัน `Ctrl+F` ซ่อนช่องแทนที่ `F3` หาต่อได้เมื่อปิดแผง
-- **ไม่ค้าง**: ค้นทั้งไฟล์นอก UI thread หยุดเองที่ 10 วินาที (บนเว็บ 2 วินาที) และจำกัดจำนวนก้าวของ regex ถ้าเกินบอกว่าช้าเกินไปและไม่เปลี่ยนไฟล์ regex ที่ผิดบอกเหตุผลใต้ช่องระหว่างพิมพ์
-- **แทนที่ทั้งหมด** เป็น undo ขั้นเดียว ถ้าผู้ใช้แก้อย่างอื่นก่อนเสร็จ จะทำใหม่กับข้อมูลล่าสุด
+- **Chosen**: the search engine is `search.rs` in core, shared by both panels. Regular expressions use `fancy-regex`. Plain text is compared letter by letter without regard to case.
+- **Same as Aegisub**: compared with the real Aegisub 3.5.1 by `python tools/bench/compare_tools.py`: 40 cases of replacing and 15 of selecting, on 66 lines with tags inside words, Thai vowels and tone marks, comments and empty lines. Every line came out the same, except in two cases that differ on purpose. Defaults, field names and their order are as before.
+- **One panel for find and replace**, on the right or at the bottom. It remembers its place and works alongside the grid. `Ctrl+F` hides the replace field, and `F3` finds the next one with the panel closed.
+- **Does not freeze**: searches the whole file off the UI thread, stops by itself at 10 seconds (2 seconds on the web), and limits the number of regex steps. If that is exceeded, it says it is too slow and does not change the file. A wrong regex gives the reason under the field as you type.
+- **Replace all** is a single undo step. If the user edits something else before it is done, it is done again on the latest text.
 
-## ต่างจาก Aegisub โดยตั้งใจ
+## Different from Aegisub on purpose
 
-| เรื่อง | Aegisub | KaniSub | เหตุผล |
+| Matter | Aegisub | KaniSub | Reason |
 |---|---|---|---|
-| แทนที่ทั้งหมดด้วย regex และข้าม tag | แทนที่ใน tag ด้วย | เปลี่ยนเฉพาะที่อยู่นอก tag | ผู้ใช้เลือกข้าม tag ไว้แล้ว และ tag ที่พังมองไม่เห็นในตาราง |
-| ตัวอักษรกับเครื่องหมายที่เก็บแยกกัน (NFD) | เขียนทุกบรรทัดในขอบเขตใหม่เป็น NFC แม้ไม่พบอะไร และหาคำที่พิมพ์แบบแยกไม่พบ | เทียบแบบ NFC ทั้งสองฝั่ง บรรทัดที่ไม่พบอะไรไม่ถูกแตะ | บรรทัดที่ไม่เกี่ยวต้องเหมือนเดิมทุกไบต์ |
-| regex ที่ไม่จับอะไรเลยตรงเคอร์เซอร์ | หาพบที่เดิมทุกครั้ง | ข้ามไปที่ถัดไป | กดหาต่อแล้วต้องไปต่อ |
-| หาวนกลับมาบรรทัดเริ่ม | ไม่ดูส่วนที่อยู่ก่อนเคอร์เซอร์ | ดูจนถึงเคอร์เซอร์ | ไม่บอกว่าไม่พบทั้งที่ยังมี |
-| `\n` ในคำที่ใช้แทน | ใส่อักขระขึ้นบรรทัดลงในไฟล์ | ใส่ `\N` | บรรทัดของไฟล์ ASS แยกกลางไม่ได้ |
-| lookaround และกลุ่มเมื่อหาทีละที่ | เห็นเฉพาะข้อความตั้งแต่จุดที่เริ่ม | เห็นทั้งบรรทัด | ได้ผลเดียวกันไม่ว่าเริ่มที่ใด |
-| เลือกแล้วไม่ได้บรรทัดใด | การเลือกว่าง | คงการเลือกเดิมและบอกว่าไม่พบ | ใน KaniSub มีบรรทัดที่กำลังแก้เสมอ |
+| Replace all with a regex, skipping tags | Replaces inside tags too | Changes only what is outside tags | The user chose to skip tags, and a broken tag cannot be seen in the grid |
+| Letters and marks stored apart (NFD) | Rewrites every line in scope as NFC even when nothing is found, and does not find words typed that way | Compares both sides as NFC, and lines without a match are not touched | Lines that have nothing to do with it must stay the same in every byte |
+| A regex that matches nothing at the cursor | Finds the same place every time | Goes on to the next place | Find next has to move on |
+| Search that wraps around to the line it began in | Does not look at the part before the cursor | Looks up to the cursor | Never says "not found" when there still is one |
+| `\n` in the replacement | Puts a line feed character into the file | Puts `\N` | A line of an ASS file cannot be split in the middle |
+| Lookaround and groups when finding one at a time | Sees only the text from the starting point | Sees the whole line | The same result wherever it starts |
+| A selection that gives no lines | The selection becomes empty | Keeps the old selection and says nothing was found | KaniSub always has a line being edited |
 
-ไวยากรณ์ regex เป็นของ Rust ไม่ใช่ ICU ส่วนที่ใช้บ่อย (กลุ่ม กลุ่มมีชื่อ lookaround อ้างกลุ่ม `$1` `\1` `$&` `\U…\E`) เหมือนกัน
+The regex syntax is Rust's, not ICU's. The common parts (groups, named groups, lookaround, group references `$1` `\1` `$&` `\U…\E`) are the same.
 
-ใช้ `icu_normalizer` ทำ NFC เพราะ `icu_segmenter` ดึงมันมาอยู่แล้ว
+`icu_normalizer` does the NFC, because `icu_segmenter` already brings it in.

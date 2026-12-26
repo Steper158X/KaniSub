@@ -1,0 +1,148 @@
+# Runs tools/check.ps1 on Windows and tools/check.sh on Ubuntu, for every pull
+# request and for what lands on main. What is checked is written there and not
+# here. The one check to require on GitHub is "Check", the last job.
+name: Check
+
+on:
+  # Never pull_request_target: that would run a stranger's code with rights here.
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request ends the run of the one before. On main each push
+# is checked to its end: the next may be of documents alone and build nothing.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  # These machines have no sound card.
+  KANISUB_AUDIO: nowhere
+  # Smaller, for the cache.
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.look.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: look
+        name: Look for more than documents
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # A pull request is merged into main for the check: main is its first parent.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then before=HEAD^1; else
+            before=$BEFORE
+            git fetch -q --depth=1 origin "$before" || true
+          fi
+          # When in doubt, everything is built.
+          code=true
+          if changed=$(git diff --name-only --no-renames "$before" HEAD -- . ':!docs' ':(exclude,glob)*.md' \
+              ':!LICENSE' ':!.github/ISSUE_TEMPLATE' ':!.github/pull_request_template.md') && [ -z "$changed" ]; then
+            code=false
+            echo 'Only documents changed, so nothing is built.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "$changed"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      # Documents and their pictures too.
+      - name: No folder of a user in any file
+        run: python3 tools/paths.py
+
+  windows:
+    name: Windows
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    # Not 2022: its tar unpacks no .xz, which libass comes in.
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust, as rust-toolchain.toml has it
+        run: rustup toolchain install
+      - name: FFmpeg and libass of an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools
+          key: tools-windows-2025-${{ hashFiles('tools/ffmpeg/fetch.ps1', 'tools/libass/fetch.ps1', 'tools/libass/meson.build') }}
+      - name: Dependencies built by an earlier run
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: cargo-deny
+        shell: bash
+        env:
+          NAME: cargo-deny-0.22.3-x86_64-pc-windows-msvc
+          HASH: 244ce1116e926a0c16dec32fffcaac92f6580c14768c8609c3be6861291d724c
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLO --retry 3 "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/$NAME.tar.gz"
+          echo "$HASH *$NAME.tar.gz" | sha256sum -c
+          tar xzf "$NAME.tar.gz"
+          cygpath -w "$PWD/$NAME" >> "$GITHUB_PATH"
+      - name: tools\check.ps1
+        # Windows PowerShell, as on a developer's machine.
+        shell: powershell
+        run: |
+          # The compiler and libraries that come with Perl are not for libass.
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch 'strawberry|mingw' }) -join ';'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\check.ps1
+          exit $LASTEXITCODE
+
+  linux:
+    name: Ubuntu 24.04
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: GTK, fonts and a screen nobody sees
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends build-essential pkg-config libgtk-4-dev libasound2-dev \
+            meson ninja-build nasm fonts-noto-core fonts-dejavu-core fonts-liberation xvfb xauth
+      - name: Rust, as rust-toolchain.toml has it
+        run: rustup toolchain install
+      - name: FFmpeg and libass of an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools
+          key: tools-ubuntu-24.04-${{ hashFiles('tools/ffmpeg/fetch.sh', 'tools/libass/fetch.sh') }}
+      - name: Dependencies built by an earlier run
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: tools/check.sh
+        run: xvfb-run -a tools/check.sh
+
+  # Passes when both did, and when there was nothing to build. A job that was
+  # skipped counts as passed on GitHub, so this one always runs.
+  check:
+    name: Check
+    if: always()
+    needs: [changes, windows, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }} ${{ needs.changes.outputs.code }}
+          BUILDS: ${{ needs.windows.result }} ${{ needs.linux.result }}
+        run: |
+          echo "$CHANGES: $BUILDS"
+          case "$CHANGES: $BUILDS" in
+            'success true: success success' | 'success false: skipped skipped') ;;
+            *) exit 1 ;;
+          esac
