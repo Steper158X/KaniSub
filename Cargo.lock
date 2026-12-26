@@ -4139,8 +4139,6 @@ dependencies = [
 [[package]]
 name = "nsh-platform-windows"
 version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1aee8da78da814e4e4c302709c1fa8004aff486861c35dc3ef38de46c1298855"
 dependencies = [
  "cc",
  "crossbeam-channel",

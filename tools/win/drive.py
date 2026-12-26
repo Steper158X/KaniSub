@@ -127,9 +127,10 @@ class App:
             user32.AttachThreadInput(me, its, True)
         state = (ctypes.c_ubyte * 256)()
         user32.GetKeyboardState(state)
-        for mod in mods:
-            for vk in {"shift": (0x10, 0xA0), "ctrl": (0x11, 0xA2), "alt": (0x12, 0xA4)}[mod]:
-                state[vk] = 0x80 if down else 0
+        # And none but these: attaching brings what is held on the real keyboard.
+        for mod, keys in {"shift": (0x10, 0xA0, 0xA1), "ctrl": (0x11, 0xA2, 0xA3), "alt": (0x12, 0xA4, 0xA5)}.items():
+            for vk in keys:
+                state[vk] = 0x80 if down and mod in mods and vk != keys[2] else 0
         user32.SetKeyboardState(state)
         if not down:
             user32.AttachThreadInput(me, its, False)

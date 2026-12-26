@@ -12,6 +12,7 @@
 #ifndef Program
   #define Program "KaniSub.exe"
 #endif
+; With NoFiles a try-out stays away from the kinds of files.
 #define Classes "Software\Classes"
 #define Own "Software\" + Name
 
@@ -30,7 +31,8 @@ VersionInfoDescription={#Name} setup
 LicenseFile={#Folder}\licences\KaniSub.txt
 SetupIconFile=..\..\crates\kanisub-ui\assets\logo\kanisub.ico
 WizardSmallImageFile=..\..\crates\kanisub-ui\assets\logo\192.png
-WizardImageFile=
+; The logo at 192 pixels, on nothing.
+WizardImageFile=setup.png
 WizardStyle=modern dynamic
 UninstallDisplayIcon={app}\KaniSub.exe
 UninstallDisplayName={#Name}
@@ -40,7 +42,9 @@ DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
+#ifndef NoFiles
 ChangesAssociations=yes
+#endif
 ; It asks by itself, below: Windows would end KaniSub with its unsaved work.
 CloseApplications=no
 ShowLanguageDialog=yes
@@ -70,8 +74,12 @@ en.AssGroup=Subtitle files ({#Name} is in "Open with" either way):
 th.AssGroup=ไฟล์ซับ ({#Name} อยู่ในเมนู “เปิดด้วย” อยู่แล้วไม่ว่าจะเลือกหรือไม่):
 en.AssKept=Windows keeps the program you chose earlier for .ass files.%n%nTo change it: right-click an .ass file, choose Open with > Choose another app, then {#Name} and Always.
 th.AssKept=Windows ยังใช้โปรแกรมที่คุณเคยเลือกไว้กับไฟล์ .ass%n%nถ้าต้องการเปลี่ยน: คลิกขวาที่ไฟล์ .ass เลือก เปิดด้วย > เลือกแอปอื่น แล้วเลือก {#Name} และ เสมอ
-en.Open={#Name} is open. Save your work, close it, and press Retry.%n%nNothing was changed.
-th.Open={#Name} เปิดอยู่ บันทึกงานแล้วปิดโปรแกรม จากนั้นกดลองอีกครั้ง%n%nยังไม่มีอะไรเปลี่ยน
+en.Open={#Name} is open
+en.OpenHow=Save your work, close it, and choose Try again. Nothing was changed yet.
+en.Again=&Try again
+th.Open={#Name} เปิดอยู่
+th.OpenHow=บันทึกงานแล้วปิดโปรแกรม จากนั้นกดลองอีกครั้ง ยังไม่มีอะไรเปลี่ยน
+th.Again=ลองอีกครั้ง
 en.StillOpen={#Name} is open. Close it, then run this setup again.
 th.StillOpen={#Name} เปิดอยู่ ปิดโปรแกรมแล้วเปิดตัวติดตั้งนี้อีกครั้ง
 en.About=Subtitle editor
@@ -79,7 +87,9 @@ th.About=โปรแกรมแก้ไขซับ
 
 [Tasks]
 Name: "desktop"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+#ifndef NoFiles
 Name: "ass"; Description: "{cm:AssTask}"; GroupDescription: "{cm:AssGroup}"; Flags: unchecked
+#endif
 
 [InstallDelete]
 ; What an older version had and this one may not.
@@ -102,6 +112,7 @@ Type: files; Name: "{app}\NVIDIA Corporation\umdlogs\*"
 Type: dirifempty; Name: "{app}\NVIDIA Corporation\umdlogs"
 Type: dirifempty; Name: "{app}\NVIDIA Corporation"
 
+#ifndef NoFiles
 [Registry]
 ; In "Open with", and among the default apps in Windows' settings.
 #dim Endings[3] {".ass", ".ssa", ".srt"}
@@ -126,6 +137,7 @@ Root: HKCU; Subkey: "{#Own}"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "{#Own}\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#Name}"
 Root: HKCU; Subkey: "{#Own}\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:About}"
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#Name}"; ValueData: "{#Own}\Capabilities"; Flags: uninsdeletevalue
+#endif
 
 [Run]
 Filename: "{app}\KaniSub.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
@@ -154,7 +166,9 @@ end;
 function IsClosed(): Boolean;
 begin
   while IsOpen() do
-    if SuppressibleMsgBox(CustomMessage('Open'), mbInformation, MB_RETRYCANCEL, IDCANCEL) = IDCANCEL then begin
+    { With its own words on the buttons: a plain box has those of Windows. }
+    if SuppressibleTaskDialogMsgBox(CustomMessage('Open'), CustomMessage('OpenHow'), mbInformation,
+      MB_RETRYCANCEL, [CustomMessage('Again'), SetupMessage(msgButtonCancel)], 0, IDCANCEL) = IDCANCEL then begin
       Result := False;
       Exit;
     end;
@@ -197,6 +211,7 @@ begin
   RegDeleteValue(HKCU, '{#Own}', Before);
 end;
 
+#ifndef NoFiles
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Chosen: String;
@@ -217,3 +232,4 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then GiveAssBack();
 end;
+#endif
