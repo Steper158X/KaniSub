@@ -44,6 +44,7 @@ python tools/lgpl_sources.py
 **ครั้งแรกครั้งเดียว** ก่อนเปิดเป็นสาธารณะ:
 
 1. **แทน main เก่า**: main บน GitHub เป็น commit แรกก่อนแก้ประวัติ ซึ่งมีอีเมลส่วนตัว และ push ธรรมดาจะไม่ผ่าน ถ้า repository นั้นยังไม่มี issue หรืออย่างอื่นที่ต้องเก็บ วิธีที่สะอาดคือลบแล้วสร้างใหม่ด้วยชื่อเดิมแบบว่างเปล่า จากนั้น `git push -u origin main` การ push ทับ (`git push --force-with-lease origin main`) ก็ได้ แต่ GitHub อาจยังให้เปิด commit เก่าด้วยรหัสของมันได้
+   จนกว่าจะแทนแล้ว **อย่ากด Pull** ทั้งใน GitHub Desktop และด้วย `git pull` เพราะจะดึง commit เก่ากลับเข้ามา
 2. **push เฉพาะ `main` และ tag** อย่าใช้ `--all` หรือ `--mirror` และอย่าอัปโหลดไฟล์สำรองของประวัติเก่า
 3. **เปิด repository เป็นสาธารณะ**: Settings > General > Danger Zone > Change visibility ก่อนหน้านี้ลิงก์และภาพในข้อความทั้งหมดยังเปิดไม่ได้สำหรับคนอื่น
 4. **เปิดรับแจ้งช่องโหว่**: Settings > Advanced Security (หรือ Code security) > Private vulnerability reporting > Enable ใช้ได้เมื่อเป็นสาธารณะแล้ว ถ้าไม่เปิด ลิงก์ใน `SECURITY.md`, หน้า issue และข้อความของรุ่นจะใช้ไม่ได้
