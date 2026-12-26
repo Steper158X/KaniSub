@@ -104,6 +104,10 @@ impl Editor {
     /// if the user has it so. `has_asked` when opening it brought a question
     /// already: one is enough.
     pub(crate) async fn follow_links(self, has_asked: bool) {
+        // A question about them, and what they show, are for whoever looks.
+        if !self.in_view().await {
+            return;
+        }
         let opened = self.opened.get_untracked();
         let wanted = self.settings.linked_files.get_untracked();
         let Some(script) = self.script_place().filter(|_| wanted != LinkedFiles::Never) else { return };

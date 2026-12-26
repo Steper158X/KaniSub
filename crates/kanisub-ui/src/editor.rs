@@ -1,6 +1,12 @@
 //! The state all panels share, and what can be done to it.
 
-use std::{iter, ops::Range, rc::Rc, sync::Arc, time::Duration};
+use std::{
+    iter,
+    ops::{Deref, Range},
+    rc::Rc,
+    sync::Arc,
+    time::Duration,
+};
 
 use kanisub_core::{
     Document, Edit, History, Line, Selection, Span, Style, ass,
@@ -29,22 +35,22 @@ use crate::{
     collector::Collecting,
     find::Finding,
     glossary::{Draft, Glossaries},
-    hotkeys::{Keys, Stroke},
+    hotkeys::Stroke,
+    layout::Arrangement,
     linked::Linked,
-    platform::{clipboard, export::Written, work},
+    platform::{clipboard, export::Written, files, work},
     post::Posting,
     programs::Programs,
     recovery::{Copy, Keeper},
-    scripts::{self, Discard, File, Lossy},
+    scripts::{Discard, File, Lossy},
     select::Choosing,
-    settings::Settings,
     shift::Shifting,
     spelling::Spelling,
     styles::{Ask, Editing, Styling},
-    tool::Tools,
+    tabs::{Aside, Leave, Window},
     tracks::Purpose,
     translation::Translation,
-    updates::{Shown, Updates},
+    updates::Shown,
     video::{self, TableKind, Video},
     wide::{Tally, Wide},
 };
@@ -68,6 +74,14 @@ pub enum Status {
     /// Opened, but so many places in it are not as they should be.
     Damaged(String, usize),
     Saved(String),
+    /// All tabs were, so many of them.
+    AllSaved(usize),
+    /// This file was open already.
+    OpenAlready(String),
+    /// This file is open in another tab: nothing was written.
+    OpenInTab(String),
+    /// Of the files that came together these were not opened.
+    LeftOut(String),
     Failed(Why),
     /// None were found where styles were looked for.
     NoStyles,
@@ -231,6 +245,11 @@ pub enum Modal {
     },
     /// Unsaved changes would be lost.
     Discard(Answer<Discard>),
+    /// Those of several files.
+    Leave {
+        unsaved: Vec<Editor>,
+        answer: Answer<Leave>,
+    },
     /// A style, to change it or to make one.
     Style(Editing),
     NewStorage,
@@ -259,7 +278,7 @@ pub enum Modal {
     Copies {
         crashed: bool,
         copies: Vec<Copy>,
-        answer: Answer<Copy>,
+        answer: Answer<Vec<Copy>>,
     },
     /// A script names files that could open with it, and some that are gone.
     Linked {
@@ -291,9 +310,22 @@ pub enum Modal {
     },
 }
 
+/// An open file and all the work on it: one for each tab, whether it is in
+/// view or not. What the tabs share is the [`Window`]'s, which this gives way
+/// to: `editor.settings` is the same in all of them. Whatever is added here is
+/// of the file alone; what the user chooses is kept with `kept()` and with that
+/// the window's.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Editor {
-    pub settings: Settings,
+    pub window: Window,
+    /// Which tab this is. No other has or had this number.
+    pub(crate) tab: u32,
+    /// A file is on its way here, and is called this.
+    pub(crate) coming: Signal<Option<String>>,
+    /// And is this one, if it has a place.
+    pub(crate) expected: Signal<Option<files::Place>>,
+    /// What only the view knows, while it is away.
+    pub(crate) aside: Signal<Aside>,
     pub(crate) history: Signal<History>,
     pub(crate) file: Signal<File>,
     /// Grows with every opened script: what is measured per file is
@@ -304,23 +336,15 @@ pub struct Editor {
     pub(crate) saved: Signal<Option<u64>>,
     /// A save is on its way to the disk.
     pub(crate) saving: Signal<bool>,
-    /// The files opened last, by where they are.
-    pub recent: Signal<Vec<String>>,
     pub(crate) keeper: Keeper,
     pub selection: Signal<Selection>,
     pub styles: Signal<Vec<Arc<str>>>,
     pub status: Signal<Status>,
-    /// A button of the open dialog has the keyboard.
-    pub on_button: Signal<bool>,
-    /// A list of choices has the keyboard, and whether it is open: only then
-    /// Enter is its own.
-    pub on_choice: Signal<Option<bool>>,
-    /// How many things in it have a use for Enter now.
-    pub keeps_enter: Signal<usize>,
     /// What opens now came with the script, unasked: the layout stays.
     pub keeps_layout: Signal<bool>,
     pub modal: Signal<Option<Modal>>,
-    pub tools: Tools,
+    /// Which panels show and how large they are.
+    pub panels: Arrangement,
     pub finding: Finding,
     pub choosing: Choosing,
     pub shifting: Shifting,
@@ -346,18 +370,10 @@ pub struct Editor {
     before_slider: Signal<Place>,
     /// The video's slider.
     pub slider: ElementRef,
-    pub keys: Keys,
-    /// How many menus are open.
-    pub menus: Signal<u32>,
-    /// Grows whenever the keyboard is to go to the menu bar.
-    pub menus_asked: Signal<u32>,
     pub text_box: ComponentRef<TextEditor>,
     pub translation: Translation,
     pub programs: Programs,
     pub glossary: Glossaries,
-    pub updates: Updates,
-    /// The lines copied last, for their originals.
-    copied: Signal<Copied>,
     caret_to: Signal<Option<Caret>>,
     retiming: Signal<Option<Retiming>>,
     /// Times show as frames of the video.
@@ -392,7 +408,7 @@ struct Retiming {
 /// The clipboard has only what other programs know of a line. While it has
 /// what was copied here, pasted lines keep their originals too.
 #[derive(Clone, Default)]
-struct Copied {
+pub(crate) struct Copied {
     text: String,
     source: Option<Arc<Source>>,
     origins: Vec<(Origin, u32)>,
@@ -412,28 +428,38 @@ pub enum Place {
     Translation,
 }
 
+impl Deref for Editor {
+    type Target = Window;
+
+    fn deref(&self) -> &Window {
+        &self.window
+    }
+}
+
 impl Editor {
-    pub fn new(settings: Settings) -> Self {
+    /// An untouched empty script.
+    pub(crate) fn new(window: Window, tab: u32) -> Self {
         let never = || SignalEquals::Never;
+        let settings = window.settings;
         let editor = Editor {
-            settings,
+            window,
+            tab,
+            coming: signal(None),
+            expected: signal(None),
+            aside: signal(Aside::default()),
             history: signal_with(History::default(), never()),
             file: signal_with(File::default(), never()),
             opened: signal(0),
             dirty: signal(false),
             saved: signal(None),
             saving: signal(false),
-            recent: signal(scripts::recent()),
             keeper: Keeper::new(),
             selection: signal(Selection::at(0)),
             styles: signal(Vec::new()),
             status: signal(Status::Ready),
-            on_button: signal(false),
-            on_choice: signal(None),
-            keeps_enter: signal(0),
             keeps_layout: signal(false),
             modal: signal(None),
-            tools: Tools::new(),
+            panels: Arrangement::load(),
             finding: Finding::load(settings),
             choosing: Choosing::load(settings),
             shifting: Shifting::load(),
@@ -453,15 +479,10 @@ impl Editor {
             keyboard: signal(None),
             before_slider: signal(Place::Text),
             slider: element_ref(),
-            keys: Keys::new(settings),
-            menus: signal(0),
-            menus_asked: signal(0),
             text_box: component_ref::<TextEditor>(),
             translation: Translation::new(),
             programs: Programs::load(),
             glossary: Glossaries::new(),
-            updates: Updates::new(),
-            copied: signal_with(Copied::default(), never()),
             caret_to: signal(None),
             retiming: signal_with(None, never()),
             by_frame: signal(false),
@@ -472,6 +493,15 @@ impl Editor {
         };
         editor.start_empty();
         editor
+    }
+
+    /// Lets go of what is kept here beside the script.
+    pub(crate) fn forget(&self) {
+        self.caret_to.set(None);
+        self.retiming.set(None);
+        self.original.set("".into());
+        self.aside.set(Aside::default());
+        self.dirty.set(false);
     }
 
     // --- Reading ---

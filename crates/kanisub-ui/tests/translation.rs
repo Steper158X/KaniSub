@@ -258,7 +258,7 @@ fn under_another_name_the_original_goes_along() {
 fn a_changed_missing_or_broken_store_holds_up_nothing() {
     let folder = Folder::new("translate-broken");
     let file = folder.file("show.srt", cues(3));
-    let mut app = english();
+    let mut app = english_without_tabs();
     open(&mut app, &file, "Opened show.srt, lines: 3");
     translate(&mut app);
     write(&mut app, "หนึ่ง");

@@ -28,7 +28,7 @@ use crate::{
         files::{self, HAVE_PLACES},
         settings as store, work,
     },
-    settings::{Kept, kept},
+    settings::{Kept, kept, once},
     theme::*,
     tool::{Action, Dock, Panel, group},
     widgets::{Say, choice, field, icon_button, one_line, small_button, tick},
@@ -108,7 +108,7 @@ pub struct Styling {
 impl Styling {
     pub fn load() -> Self {
         Styling {
-            storages: signal(Vec::new()),
+            storages: once(STORAGES, || signal(Vec::new())),
             storage: kept("style_storage", FIRST.to_owned()),
             script: signal(Rc::default()),
             chosen: [signal(Selection::at(0)), signal(Selection::at(0))],

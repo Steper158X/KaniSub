@@ -14,7 +14,10 @@ mod here {
         fs,
         io::{self, ErrorKind},
         path::PathBuf,
-        sync::{Arc, Mutex},
+        sync::{
+            Arc, Mutex,
+            atomic::{AtomicU32, Ordering},
+        },
     };
 
     use kanisub_core::{
@@ -55,7 +58,9 @@ mod here {
 
         pub fn claim(mut self, now: u64) -> io::Result<Self> {
             fs::create_dir_all(&self.path)?;
-            self.owner = format!("{}-{now}", std::process::id());
+            // Each tab has one, and several may be made at the same moment.
+            static COUNT: AtomicU32 = AtomicU32::new(0);
+            self.owner = format!("{}-{now}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
             let lock = fs::File::create(self.lock_file(&self.owner))?;
             lock.try_lock()?;
             self.lock = Some(Arc::new(lock));
@@ -152,11 +157,11 @@ mod here {
             self.described(file, name, session.place.clone(), Kind::Autosave, script.versions[0].time)
         }
 
-        /// Forgets those crashes, or that of the `chosen` copy and those
+        /// Forgets those crashes, or those of the `chosen` copies and those
         /// without one.
-        pub fn forget(&self, crashed: Vec<Crashed>, chosen: Option<&str>) {
+        pub fn forget(&self, crashed: Vec<Crashed>, chosen: Option<&[String]>) {
             for Crashed { session, owner, _lock: lock } in crashed {
-                if chosen.is_some_and(|chosen| session.copy.as_deref().is_some_and(|copy| copy != chosen)) {
+                if chosen.is_some_and(|chosen| session.copy.as_ref().is_some_and(|copy| !chosen.contains(copy))) {
                     continue;
                 }
                 // What it was writing when it ended is not whole.
@@ -282,7 +287,7 @@ mod here {
             match self.0 {}
         }
 
-        pub fn forget(&self, _: Vec<Crashed>, _: Option<&str>) {
+        pub fn forget(&self, _: Vec<Crashed>, _: Option<&[String]>) {
             match self.0 {}
         }
 

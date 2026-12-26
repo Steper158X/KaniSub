@@ -206,13 +206,20 @@ pub fn tick(
     on: impl Fn() -> bool + Copy + 'static,
     set: impl Fn(bool) + 'static,
 ) -> impl IntoElement {
+    tick_of(label.clone(), on, set, text(label).text_size(SMALL).text_color(TEXT))
+}
+
+/// The same with more than a text `about` it; `label` is for screen readers.
+pub fn tick_of(
+    label: impl Fn() -> String + 'static,
+    on: impl Fn() -> bool + Copy + 'static,
+    set: impl Fn(bool) + 'static,
+    about: impl IntoElement,
+) -> impl IntoElement {
     checkbox()
         .checked(on)
         .on_change(move |next: &bool| set(*next))
-        .accessibility_label({
-            let label = label.clone();
-            move || Some(SharedString::from(label()))
-        })
+        .accessibility_label(move || Some(SharedString::from(label())))
         .flex_row()
         .items_center()
         .gap(px(5.0))
@@ -233,7 +240,7 @@ pub fn tick(
                 .text_color(ON_ACCENT)
                 .child(when(on, || svg(nsh_core::element::ImageSrc::svg_markup(Icon::Check.markup())).size(px(12.0)))),
         )
-        .child(text(label).text_size(SMALL).text_color(TEXT))
+        .child(about)
 }
 
 /// One of a few choices that are all in view.

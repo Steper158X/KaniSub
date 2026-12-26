@@ -41,7 +41,7 @@ fn files(folder: &Path) -> Vec<(String, u64)> {
 fn fonts_of_the_video_are_used_and_none_is_missed() {
     let folder = Folder::new("fonts-used");
     let film = video(&folder);
-    let mut app = english();
+    let mut app = english_without_tabs();
     drop_file(&mut app, &film);
     sees(&mut app, "Fonts from film.mkv used for this file: 2. Not used, damaged or too large: 1");
     choose(&mut app, &["File", "Subtitles from an MKV Video…"]);

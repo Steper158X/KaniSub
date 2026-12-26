@@ -1,7 +1,9 @@
 //! What the user chose, kept for the next launch.
 
 use std::{
+    any::Any,
     cell::{Cell, RefCell},
+    collections::HashMap,
     fmt::Display,
     ops::Deref,
     rc::Rc,
@@ -13,7 +15,6 @@ use nsh_core::{i18n::available_locales, platform::Locale, prelude::*};
 
 use crate::{
     hotkeys::Hotkeys,
-    layout::Arrangement,
     platform::{self, settings::write},
     preferences::Page,
     theme::{FONT, Theme},
@@ -41,6 +42,7 @@ pub(crate) use by_name;
 
 by_name!(Tags);
 by_name!(LinkedFiles);
+by_name!(OpenIn);
 
 /// How the grid shows override tags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,8 +191,38 @@ thread_local! {
     static UNREAD: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
 }
 
-/// A value kept under `key`.
+/// What there is once in a window, whichever tab asks for it first.
+#[derive(Clone)]
+struct Shared {
+    /// It lives as long as the window, not as long as that tab.
+    owner: Owner,
+    all: Rc<RefCell<HashMap<&'static str, Box<dyn Any>>>>,
+}
+
+/// From here on there is one window, with one of each thing made by [`once`].
+pub fn begin() {
+    provide_context(Shared { owner: Owner::current(), all: Rc::default() });
+}
+
+/// The one thing of this name that the window has; `make` makes it for whoever
+/// is first. Everything else that belongs to an open file is its tab's own.
+pub fn once<T: Copy + 'static>(name: &'static str, make: impl FnOnce() -> T) -> T {
+    let Some(Shared { owner, all }) = use_context::<Shared>() else { return make() };
+    if let Some(there) = all.borrow().get(name) {
+        return *there.downcast_ref().expect("a name is of one thing");
+    }
+    let made = owner.run(make);
+    all.borrow_mut().insert(name, Box::new(made));
+    made
+}
+
+/// The value kept under `key`. It is the user's choice, so there is one for
+/// all tabs of the window.
 pub fn kept<T: Clone + PartialEq + Display + FromStr + 'static>(key: &'static str, first: T) -> Kept<T> {
+    once(key, || read_kept(key, first))
+}
+
+fn read_kept<T: Clone + PartialEq + Display + FromStr + 'static>(key: &'static str, first: T) -> Kept<T> {
     let stored = platform::settings::read(key);
     let value = stored.as_ref().and_then(|text| read(key, text));
     if stored.is_some() && value.is_none() {
@@ -231,12 +263,13 @@ pub struct Settings {
     /// The tag of the language chosen, or nothing for the user's own.
     pub language: Kept<String>,
     pub theme: Kept<Theme>,
-    pub panels: Arrangement,
     pub toolbar: Kept<bool>,
     /// The page of the settings that was open last.
     pub page: Kept<Page>,
     /// What to do with the files a script names.
     pub linked_files: Kept<LinkedFiles>,
+    /// Where another file opens.
+    pub open_in: Kept<OpenIn>,
     /// How many files the menu remembers.
     pub recent_files: Kept<u32>,
     /// How many texts each field for searching remembers.
@@ -302,6 +335,19 @@ impl LinkedFiles {
         [(LinkedFiles::Ask, "ask"), (LinkedFiles::Always, "always"), (LinkedFiles::Never, "never")];
 }
 
+/// Where a file opens while another is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenIn {
+    /// In a tab of the same window.
+    Tabs,
+    /// In place of the other, or from outside in a window of its own.
+    Windows,
+}
+
+impl OpenIn {
+    pub const ALL: [(OpenIn, &str); 2] = [(OpenIn::Tabs, "tabs"), (OpenIn::Windows, "windows")];
+}
+
 impl Settings {
     /// Reads them and shows the interface in the language and the theme
     /// chosen.
@@ -309,10 +355,10 @@ impl Settings {
         let settings = Settings {
             language: kept("language", String::new()),
             theme: kept("theme", Theme::System),
-            panels: Arrangement::load(),
             toolbar: kept("toolbar", true),
             page: kept("preferences_page", Page::General),
             linked_files: kept("linked_files", LinkedFiles::Ask),
+            open_in: kept("open_in", OpenIn::Tabs),
             recent_files: kept("recent_files", 16),
             recent_texts: kept("recent_texts", 16),
             see_line: kept("see_line", true),

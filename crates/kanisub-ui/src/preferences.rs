@@ -18,7 +18,7 @@ use crate::{
     icons::Icon,
     platform::{self, fonts},
     programs::setup,
-    settings::{LinkedFiles, Tags, Value, by_name, languages, limits},
+    settings::{LinkedFiles, OpenIn, Tags, Value, by_name, languages, limits},
     theme::*,
     widgets::{choice, field, icon_button, one_line, text_field, tick, title},
 };
@@ -129,6 +129,14 @@ fn links() -> Vec<(String, String)> {
     LinkedFiles::ALL.map(|(what, kept)| (kept.to_owned(), name(what))).into()
 }
 
+fn places_to_open() -> Vec<(String, String)> {
+    let name = |what| match what {
+        OpenIn::Tabs => t!("open_in.tabs"),
+        OpenIn::Windows => t!("open_in.windows"),
+    };
+    OpenIn::ALL.map(|(what, kept)| (kept.to_owned(), name(what))).into()
+}
+
 fn ways_of_tags() -> Vec<(String, String)> {
     Tags::ALL.map(|(tags, kept)| (kept.to_owned(), Command::Show(tags).label())).into()
 }
@@ -165,6 +173,7 @@ pub fn table(editor: Editor) -> Vec<Setting> {
     }
     if has_files {
         add! { General, "preferences.files":
+            "preferences.open_in", Choice(places_to_open), settings.open_in;
             "preferences.linked", Choice(links), settings.linked_files;
             "preferences.recent_files", Number, settings.recent_files;
         }

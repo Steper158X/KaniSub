@@ -40,6 +40,7 @@ mod shift;
 mod spelling;
 mod style_editor;
 mod styles;
+mod tabs;
 mod theme;
 mod tool;
 mod tracks;

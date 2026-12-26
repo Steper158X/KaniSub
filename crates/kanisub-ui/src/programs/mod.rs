@@ -370,7 +370,7 @@ impl Review {
     }
 
     pub fn enabled(self, editor: Editor) -> bool {
-        if editor.settings.panels.layout.get() != Layout::Translation {
+        if editor.panels.layout.get() != Layout::Translation {
             return false;
         }
         match self {

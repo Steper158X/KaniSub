@@ -176,7 +176,7 @@ fn each_window_answers_for_its_own_script() {
     let _turn = turn();
     let folder = Folder::new("programs-two");
     let file = folder.file("show.ass", SCRIPT);
-    let mut app = ready(None, &file);
+    let mut app = ready_in("windows", None, &file);
     other_window();
     let claude = Client::new("claude");
     let open = claude.call(&mut app, "get_open_subtitles", json!({})).unwrap();

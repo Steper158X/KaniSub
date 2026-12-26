@@ -248,8 +248,9 @@ async fn open(editor: Editor, times: u32) -> Value {
     for _ in 0..times {
         nsh_core::element::timer(Duration::from_millis(100)).await;
         let start = nsh_core::time::now();
-        let Some(opened) = files::at_start(&media_extensions()).await else { break };
-        editor.load(opened).await;
+        let mut all = files::at_start().await.into_iter().flatten().filter_map(|file| file.place().cloned());
+        let Some(place) = all.find(|place| !place.has_one_of(&media_extensions())) else { break };
+        editor.load(files::read(place).await, false).await;
         if let Some(at) = until_shown(mark()).await {
             taken.push(ms(at - start));
         }

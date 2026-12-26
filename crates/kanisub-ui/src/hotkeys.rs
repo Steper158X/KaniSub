@@ -21,6 +21,7 @@ use crate::{
     editor::{Editor, Place, Status},
     platform::{keys, updates},
     settings::{Kept, Settings, by_name},
+    tabs::Window,
 };
 
 /// Where a key does what it is there for.
@@ -158,7 +159,9 @@ impl Stroke {
 
     /// Whether it is the program's or Windows' own, and stays that.
     fn is_kept_back(&self) -> bool {
-        let is_own = ["alt+f4", "f11"].contains(&&*self.0) || ["escape", "tab"].contains(&self.key());
+        let is_own = ["alt+f4", "f11"].contains(&&*self.0) || self.key() == "escape";
+        // Only that of the tabs: the others go on to the next field.
+        let is_own = is_own || (self.key() == "tab" && (!self.holds("mod") || self.holds("alt")));
         is_own || (!keys::are_here() && self.is_of_host())
     }
 
@@ -743,22 +746,22 @@ fn listen(editor: Editor) {
 
 /// Plays and pauses, or what else has such keys, from any program, while the
 /// user wants that.
-pub fn bind_everywhere(editor: Editor, settings: Settings) {
+pub fn bind_everywhere(window: Window) {
     let wanted = computed(move || {
-        let table = editor.keys.table();
+        let table = window.keys.table();
         let each = table.all.iter().filter(|one| one.place == System);
         let each = each.filter_map(|one| Some((one.stroke.clone()?, one.command)));
-        if settings.global_play_key.get() { each.collect::<Vec<_>>() } else { Vec::new() }
+        if window.settings.global_play_key.get() { each.collect::<Vec<_>>() } else { Vec::new() }
     });
     effect(move || {
         for (stroke, command) in wanted.get() {
-            let run = move || command.run(editor);
+            let run = move || command.run(window.editor_now());
             let free = nsh_core::element::desktop::register_global_shortcut(&stroke.0, run);
             spawn(async move {
                 let free = free.await;
                 log::info!("global key {stroke} registered: {free}");
                 if !free {
-                    editor.status.set(Status::KeyTaken(stroke));
+                    window.editor_now().status.set(Status::KeyTaken(stroke));
                 }
             });
         }
@@ -786,13 +789,16 @@ fn every_key() -> impl Iterator<Item = Keystroke> {
         Key::PageDown,
     ];
     let keys = signs.chain(named).chain((1..=24).map(Key::F));
-    keys.flat_map(|key| {
+    let tabs = [false, true]
+        .map(|shift| Keystroke { modifiers: Modifiers { ctrl: true, shift, ..Modifiers::default() }, key: Key::Tab });
+    let keys = keys.flat_map(|key| {
         (0..16).map(move |held| {
             let has = |bit: u8| held & (1 << bit) != 0;
             let modifiers = Modifiers { ctrl: has(0), alt: has(1), shift: has(2), cmd: has(3), ..Modifiers::default() };
             Keystroke { modifiers, key }
         })
-    })
+    });
+    keys.chain(tabs)
 }
 
 /// A field that takes the next key pressed while it has the keyboard, and

@@ -57,7 +57,7 @@ fn a_file_opens_as_it_was_left_and_a_new_one_as_the_last() {
     let folder = Folder::new("layouts");
     let (one, two, three) =
         (folder.file("one.srt", script(5)), folder.file("two.srt", script(4)), folder.file("three.srt", script(3)));
-    let storage = storage("en");
+    let storage = without_tabs();
     let mut app = start(&storage);
     open(&mut app, &one, "Opened one.srt, lines: 5");
     panels(&mut app, "mod+shift+1");

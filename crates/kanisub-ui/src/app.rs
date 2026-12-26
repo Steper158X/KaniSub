@@ -14,8 +14,9 @@ use crate::{
     hotkeys,
     layout::panels,
     menu::{menu_bar, toolbar},
-    platform::{self, files, sound, work},
+    platform::{self, files, work},
     settings::{Settings, look_after},
+    tabs::{self, Window},
     theme::*,
     tool::{Dock, tools},
     video::{Size, TableKind},
@@ -33,6 +34,10 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::Restored(name, lines) => t!("status.restored", name = name, lines = lines),
         Status::Damaged(name, places) => t!("status.damaged", name = name, places = places),
         Status::Saved(name) => t!("status.saved", name = name),
+        Status::AllSaved(count) => t!("status.all_saved", count = count),
+        Status::OpenAlready(name) => t!("status.open_already", name = name),
+        Status::OpenInTab(name) => t!("status.open_in_tab", name = name),
+        Status::LeftOut(names) => t!("status.left_out", names = names),
         Status::Failed(why) => t!("status.failed", error = why.text()),
         Status::Replaced(lines) => t!("status.replaced", lines = lines),
         Status::MatchesReplaced(count) => t!("status.matches_replaced", count = count),
@@ -120,37 +125,62 @@ fn title(editor: Editor) -> String {
     format!("{}{name} – {}", if editor.dirty.get() { "* " } else { "" }, crate::NAME)
 }
 
-fn main_view(editor: Editor, settings: Settings) -> impl IntoElement {
-    hotkeys::bind(editor);
-    #[cfg(test)]
-    {
-        crate::language::probe(editor);
-        crate::preferences::probe(editor);
-    }
-    let size = editor.video.size;
-    let bars = move || view().flex_none().style_when(move || size.get() == Size::Whole, |s| s.hidden());
+/// The parts of the window that are about a file are made anew for the tab that
+/// comes into view. What must not end with that, as the row of tabs that is
+/// dragged in, stands between them.
+fn main_view(window: Window) -> impl IntoElement {
+    let settings = window.settings;
+    // Made anew only when it is another tab.
+    let now = computed(move || window.editor());
+    let of_tab = move |part: fn(Editor, Settings) -> AnyElement| {
+        dynamic(move || {
+            let editor = now.get();
+            provide_context(editor);
+            untracked(|| part(editor, settings))
+        })
+    };
+    let is_whole = move || now.get().video.size.get() == Size::Whole;
     view()
         .flex_1()
         .bg(WINDOW)
-        .on_file_drop(move |files: &FileDropEvent| editor.open_dropped(files))
-        .child(
-            bars()
+        .on_file_drop(move |files: &FileDropEvent| window.editor_now().open_dropped(files))
+        .child(of_tab(|editor, settings| {
+            hotkeys::bind(editor);
+            #[cfg(test)]
+            {
+                crate::language::probe(editor);
+                crate::preferences::probe(editor);
+            }
+            bar(editor)
                 .child(menu_bar(editor, settings))
-                .child(when(move || settings.toolbar.get(), move || toolbar(editor))),
-        )
-        .child(
+                .child(when(move || settings.toolbar.get(), move || toolbar(editor)))
+                .into_element()
+        }))
+        .child(when(move || window.has_tabs() && !is_whole(), move || tabs::row(window)))
+        .child(of_tab(|editor, settings| {
             view()
                 .flex_1()
                 .min_h(px(0.0))
-                .flex_row()
-                .child(dynamic(move || panels(editor, settings, settings.panels.layout.get())))
-                .child(tools(editor, settings, Dock::Right)),
-        )
-        .child(tools(editor, settings, Dock::Bottom))
-        .child(bars().child(crate::updates::question(editor)).child(status_line(editor)))
-        .child(dialogs(editor, settings))
+                .child(
+                    view()
+                        .flex_1()
+                        .min_h(px(0.0))
+                        .flex_row()
+                        .child(dynamic(move || panels(editor, settings, editor.panels.layout.get())))
+                        .child(tools(editor, settings, Dock::Right)),
+                )
+                .child(tools(editor, settings, Dock::Bottom))
+                .child(bar(editor).child(crate::updates::question(editor)).child(status_line(editor)))
+                .into_element()
+        }))
+        .child(of_tab(|editor, settings| dialogs(editor, settings).into_element()))
         .child(when(platform::keys::are_here, || native(platform::keys::LISTENER).absolute().size(px(1.0))))
         .child(bench::probe())
+}
+
+/// A part that is gone while the picture has the whole window.
+fn bar(editor: Editor) -> View {
+    view().flex_none().style_when(move || editor.video.size.get() == Size::Whole, |s| s.hidden())
 }
 
 #[component]
@@ -161,55 +191,45 @@ pub fn App() -> impl IntoElement {
     work::step_up();
     set_tokens(crate::theme::tokens());
     crate::edit_box::teach_words();
-    // Written at every start.
-    let is_first_start = platform::settings::read("settings_version").is_none();
-    let settings = Settings::load();
-    let editor = Editor::new(settings);
-    provide_context(editor);
+    let window = Window::open();
+    let editor = window.editor_now();
     if look_after() {
         editor.status.set(Status::SettingsUnread);
     }
-    editor.run_clock();
-    editor.follow_line();
-    editor.wide.follow(editor);
-    editor.follow_styles();
-    editor.programs.follow(editor);
-    editor.follow_glossary();
-    editor.updates.follow(is_first_start);
-    hotkeys::bind_everywhere(editor, settings);
-    desktop::on_quit_request(move || editor.quit());
+    hotkeys::bind_everywhere(window);
+    desktop::on_quit_request(move || window.quit());
     // Logging out and shutting down ask first too.
     desktop::set_quit_request_options(QuitRequestOptions::default().system(true));
-    let video = files::place_at_start(&platform::video::EXTENSIONS);
-    let sound = files::place_at_start(&sound::EXTENSIONS).filter(|_| video.is_none());
-    let has_media = video.is_some() || sound.is_some();
-    if let Some(place) = video {
-        editor.video.open(editor, place);
-    }
-    if let Some(place) = sound {
-        editor.audio.open(editor, place, None);
-    }
     spawn(async move {
-        if let Some(opened) = files::at_start(&platform::media_extensions()).await {
-            editor.load_beside(opened, has_media).await;
+        let (mut files, mut failed) = (Vec::new(), None);
+        for file in files::at_start().await {
+            match file {
+                Ok(file) => files.push(file),
+                Err(error) => failed = Some(error),
+            }
         }
+        window.open_together(editor, files).await;
+        if let Some(error) = failed {
+            editor.status.set(Status::Failed(error.into()));
+        }
+        let editor = window.editor_now();
         editor.focus(crate::editor::Place::Text);
         work::start(async move {
             if let Some((folder, instead)) = platform::home::missed() {
                 editor.ask(|answer| Modal::Missed { folder, instead, answer }).await;
             }
-            editor.keeper.start(editor).await;
-            editor.offer_crashed().await;
+            window.keep().await;
+            window.editor_now().offer_crashed().await;
         });
         bench::start(editor).await;
     });
-    // Only `leave` closes the window: there may be changes to save.
+    // Only `quit` closes the window: there may be changes to save.
     let mut attributes = WindowAttributes::default();
     attributes.close_on_press = Some(false);
     app_window()
         .id("main")
-        .title(move || title(editor))
+        .title(move || title(window.editor()))
         .attributes(attributes)
-        .content(move || main_view(editor, settings))
-        .on_close_press(move |_| editor.quit())
+        .content(move || main_view(window))
+        .on_close_press(move |_| window.quit())
 }

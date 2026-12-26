@@ -21,16 +21,24 @@ use crate::{
     editor::{Editor, Modal, Status, Why},
     layout::Layout,
     platform::{
+        clipboard,
         files::{self, Opened, Picked, Place},
-        home, settings, sound, video, work,
+        home, settings, work,
     },
     recovery::Copy,
+    tabs::Coming,
     tracks::{self, Purpose},
     video::{Stage, TABLES},
 };
 
 /// The extensions of the scripts KaniSub reads.
 const EXTENSIONS: [&str; 4] = ["ass", "ssa", "srt", "txt"];
+
+/// Whether a file of this name is one with subtitles.
+pub(crate) fn is_script(name: &str) -> bool {
+    let extension = name.rsplit_once('.').map(|(_, extension)| extension.to_lowercase());
+    extension.is_some_and(|extension| EXTENSIONS.contains(&&*extension))
+}
 
 /// Those, and the videos that can have scripts in them.
 fn with_videos() -> Vec<&'static str> {
@@ -210,7 +218,10 @@ impl Editor {
 
     pub fn start_new(self) {
         work::start(async move {
-            if self.may_lose().await {
+            // One that was just made is empty already.
+            if let Some(there) = self.window.room(self, true).await
+                && there == self
+            {
                 self.start_empty();
             }
         });
@@ -218,18 +229,14 @@ impl Editor {
 
     pub fn open(self) {
         work::start(async move {
-            if !self.may_lose().await {
-                return;
-            }
+            let has_tabs = self.uses_tabs();
             let mut kinds = vec![(t!("file.all"), with_videos())];
             kinds.extend(
                 [Format::Ass, Format::Srt, Format::Ssa, Format::Text].map(|f| (kind_name(f), vec![f.extension()])),
             );
             kinds.push((t!("tracks.files"), tracks::EXTENSIONS.to_vec()));
-            match files::open_or_find(kinds, &tracks::EXTENSIONS).await {
-                Ok(Some(Picked::Read(file))) => self.load(Ok(file)).await,
-                Ok(Some(Picked::Large(place))) => self.take_from(place, Purpose::Script, true).await,
-                Ok(None) => {}
+            match files::choose(kinds, has_tabs).await {
+                Ok(chosen) => self.window.open_chosen(self, chosen).await,
                 Err(error) => self.status.set(Status::Failed(error.into())),
             }
         });
@@ -238,53 +245,14 @@ impl Editor {
     pub fn open_recent(self, key: String) {
         work::start(async move {
             let Some(place) = Place::of(&key) else { return };
-            if !self.may_lose().await {
-                return;
-            }
-            let opened = files::read(place).await;
-            if opened.is_err() {
-                self.recent.update(|recent| recent.retain(|other| *other != key));
-                self.keep_recent();
-            }
-            self.load(opened).await;
+            self.window.open_files(self, vec![Coming::new(Picked::There(place))]).await;
         });
     }
 
     pub fn open_dropped(self, event: &FileDropEvent) {
-        if self.modal.with_untracked(Option::is_some) {
-            return;
+        if self.modal.with_untracked(Option::is_none) {
+            work::start(self.window.open_together(self, files::dropped(event)));
         }
-        // One with subtitles only; other videos open as such.
-        if let Some(place) = files::dropped_place(event, &["mks"]) {
-            return work::start(self.take_from(place, Purpose::Script, false));
-        }
-        // A sound or a video beside a script opens too.
-        let video = files::dropped_place(event, &video::EXTENSIONS);
-        let sound = files::dropped_place(event, &sound::EXTENSIONS).filter(|_| video.is_none());
-        let has_script = files::dropped_place(event, &EXTENSIONS).is_some();
-        let has_media = video.is_some() || sound.is_some();
-        if let Some(place) = video {
-            self.video.open(self, place);
-        }
-        if let Some(place) = sound {
-            self.audio.open(self, place, None);
-        }
-        if has_media && !has_script {
-            return;
-        }
-        let Some(file) = files::dropped(event, &EXTENSIONS) else { return };
-        let may_be_table = files::dropped_place(event, &TABLES).is_some();
-        work::start(async move {
-            if may_be_table {
-                // Times of frames are no script, and take the place of none.
-                let Some(file) = self.but_a_table(file.await).await else { return };
-                if self.may_lose().await {
-                    self.load_script(file, has_media).await;
-                }
-            } else if self.may_lose().await {
-                self.load_beside(file.await, has_media).await;
-            }
-        });
     }
 
     /// Whether the open file can be read again in another charset.
@@ -303,35 +271,30 @@ impl Editor {
                 (None, Some(bytes)) => Ok(Opened { name: file.name, bytes: bytes.to_vec(), place: None }),
                 (None, None) => return,
             };
-            self.take(opened, true, None, true).await;
+            self.take(opened, true, None).await;
         });
     }
 
-    /// Shows what the user opened.
-    pub async fn load(self, opened: Result<Opened, String>) {
-        self.load_beside(opened, false).await;
-    }
-
-    /// The same, with a video or a sound the user opens with it if
-    /// `has_media`: then those the script names stay closed.
-    pub async fn load_beside(self, opened: Result<Opened, String>, has_media: bool) {
-        if let Some(opened) = self.but_a_table(opened).await {
-            self.load_script(opened, has_media).await;
-        }
-    }
-
-    async fn load_script(self, opened: Result<Opened, String>, has_media: bool) {
-        self.take(opened, false, None, has_media).await;
+    /// Shows what the user opened. With `has_media` a video or a sound was
+    /// opened with it. The answer is that of [`take`](Self::take).
+    pub(crate) async fn load(self, opened: Result<Opened, String>, has_media: bool) -> Option<bool> {
+        let has_asked = self.take(opened, false, None).await;
         if has_media {
-            self.join_media();
-            // The script may have been left without a panel for it.
-            self.make_room(self.video.stage.with_untracked(|stage| *stage != Stage::Empty));
+            self.belongs_together();
         }
+        has_asked
+    }
+
+    /// What was opened with the script belongs to it, and has its panel.
+    pub(crate) fn belongs_together(self) {
+        self.join_media();
+        // The script may have been left without a panel for it.
+        self.make_room(self.video.stage.with_untracked(|stage| *stage != Stage::Empty));
     }
 
     /// Uses a file that says when frames are, or where scenes begin. Any
     /// other is given back: both look like texts.
-    async fn but_a_table(self, opened: Result<Opened, String>) -> Option<Result<Opened, String>> {
+    pub(crate) async fn but_a_table(self, opened: Result<Opened, String>) -> Option<Result<Opened, String>> {
         match opened {
             Ok(file) if TABLES.iter().any(|kind| file.name.to_lowercase().ends_with(&format!(".{kind}"))) => {
                 self.video.use_table(self, file, None).await.map(Ok)
@@ -341,21 +304,41 @@ impl Editor {
     }
 
     /// Opens a recovery copy as unsaved work.
-    pub async fn restore(self, copy: Copy) {
-        if self.may_lose().await {
-            let bytes = self.keeper.read(copy.file.clone()).await;
-            let opened = bytes.map(|bytes| Opened { name: copy.name.clone(), bytes, place: None });
-            self.take(opened, false, Some(copy), false).await;
+    ///
+    /// The first of several comes into view. The tab it is in now, for the
+    /// next to come after it.
+    async fn restore(self, copy: Copy, is_first: bool) -> Option<Self> {
+        let editor = self.window.room(self, is_first).await?;
+        let coming = editor.expect(copy.name.clone());
+        let bytes = self.keeper.read(copy.file.clone()).await;
+        let opened = bytes.map(|bytes| Opened { name: copy.name.clone(), bytes, place: None });
+        let is_open = editor.take(opened, false, Some(copy)).await.is_some();
+        drop(coming);
+        self.window.settle(editor, is_open).await;
+        if is_open {
+            work::start(editor.follow_links(true));
+        }
+        is_open.then_some(editor)
+    }
+
+    async fn restore_all(self, copies: Vec<Copy>) {
+        let mut last = self;
+        for (n, copy) in copies.into_iter().enumerate() {
+            last = last.restore(copy, n == 0).await.unwrap_or(last);
         }
     }
 
     /// Reads away from the interface, asks what the file does not tell, and
-    /// shows it.
-    async fn take(self, opened: Result<Opened, String>, ask_charset: bool, copy: Option<Copy>, has_media: bool) {
+    /// shows it. Whether anything was asked; `None` when it is not open now,
+    /// and the status says why.
+    async fn take(self, opened: Result<Opened, String>, ask_charset: bool, copy: Option<Copy>) -> Option<bool> {
         let before = self.state();
         let Opened { name, bytes, place } = match opened {
             Ok(opened) => opened,
-            Err(error) => return self.status.set(Status::Failed(error.into())),
+            Err(error) => {
+                self.status.set(Status::Failed(error.into()));
+                return None;
+            }
         };
         self.status.set(Status::Loading(name.clone()));
         let stored = match (&copy, &place) {
@@ -369,14 +352,11 @@ impl Editor {
             Some(Vec::new())
         });
         let bytes = Arc::new(bytes);
-        let Some((loaded, damaged, charset, original, has_asked)) =
-            self.understand(&name, bytes.clone(), ask_charset, stored).await
-        else {
-            return;
-        };
+        let (loaded, damaged, charset, original, has_asked) =
+            self.understand(&name, bytes.clone(), ask_charset, stored).await?;
         // The user may have gone on while it was read.
-        if self.state() != before && !self.may_lose().await {
-            return;
+        if self.state() != before && !self.may_lose().await || !self.is_there() {
+            return None;
         }
         let Loaded { document, warnings } = loaded;
         let damaged = damaged + warnings.len();
@@ -407,9 +387,7 @@ impl Editor {
             Status::OpenedIn(name, lines, charset.name())
         });
         self.remember();
-        if !has_media {
-            self.follow_links(has_asked || is_copy).await;
-        }
+        Some(has_asked)
     }
 
     /// Makes a script of what is in a file, and asks what the file does not
@@ -480,7 +458,7 @@ impl Editor {
         self.remember_view();
         work::start(self.programs.keep(self));
         let row = self.recall_view(&file);
-        file.is_translation |= self.settings.panels.layout.get_untracked() == Layout::Translation;
+        file.is_translation |= self.panels.layout.get_untracked() == Layout::Translation;
         batch(|| {
             self.styles.set(script.styles().into_iter().map(|style| style.name.into()).collect());
             if script.is_empty() {
@@ -519,6 +497,31 @@ impl Editor {
             recent.truncate(self.settings.recent_files.get_untracked() as usize);
         });
         self.keep_recent();
+    }
+
+    /// It cannot be opened any more.
+    pub(crate) fn not_recent(self, place: &Place) {
+        let Some(key) = place.key().filter(|key| self.recent.with_untracked(|recent| recent.contains(key))) else {
+            return;
+        };
+        self.recent.update(|recent| recent.retain(|other| *other != key));
+        self.keep_recent();
+    }
+
+    /// Shows where the file is, in the program for files.
+    pub fn show_in_folder(self) {
+        let Some(place) = self.file.with_untracked(|file| file.place.clone()) else { return };
+        work::start(async move {
+            if let Err(error) = files::show(place).await {
+                self.window.editor_now().status.set(Status::Failed(error.into()));
+            }
+        });
+    }
+
+    pub fn copy_path(self) {
+        if let Some(path) = self.file.with_untracked(|file| file.place.as_ref()?.key()) {
+            clipboard::write(path);
+        }
     }
 
     pub fn forget_recent(self) {
@@ -586,6 +589,12 @@ impl Editor {
                 if now != format {
                     (format, accepted) = (now, Vec::new());
                 }
+            }
+            // Two tabs that write the same file would undo each other's work.
+            let other = place.as_ref().and_then(|place| self.window.find(place)).filter(|other| *other != self);
+            if other.is_some() {
+                self.status.set(Status::OpenInTab(name));
+                return Ok(false);
             }
             let (state, mut script, agreed) = (self.state(), self.document(), accepted.clone());
             // Only this format has a place for them.
@@ -702,14 +711,14 @@ impl Editor {
         work::start(async move {
             let kinds = vec![(t!("file.all"), with_videos())];
             match files::open_or_find(kinds, &tracks::EXTENSIONS).await {
-                Ok(Some(Picked::Large(place))) => self.take_from(place, Purpose::Original, false).await,
+                Ok(Some(Picked::Large(place))) => self.take_from(place, Purpose::Original).await,
                 Ok(Some(Picked::Read(file))) => {
                     let bytes = Arc::new(file.bytes);
                     if let Some((loaded, ..)) = self.understand(&file.name, bytes, false, None).await {
                         self.use_original(file.name, loaded.document).await;
                     }
                 }
-                Ok(None) => {}
+                Ok(Some(Picked::There(_)) | None) => {}
                 Err(error) => self.status.set(Status::Failed(error.into())),
             }
         });
@@ -779,31 +788,6 @@ impl Editor {
         formats.into_iter().map(|format| (kind_name(format), vec![format.extension()])).collect()
     }
 
-    // --- Leaving ---
-
-    pub fn quit(self) {
-        self.remember_view();
-        // A browser lets a page go only when it is told at once.
-        let is_kept = !untracked(|| self.keeper.is_on()) && !self.glossary.is_due();
-        if !self.dirty.get_untracked() && !self.saving.get_untracked() && is_kept {
-            return nsh_core::element::desktop::quit();
-        }
-        work::start(async move {
-            if !self.may_lose().await {
-                return nsh_core::element::desktop::cancel_quit_request();
-            }
-            // Not in the middle of writing a file.
-            while self.saving.get_untracked() {
-                timer(Duration::from_millis(10)).await;
-            }
-            self.dirty.set(false);
-            self.programs.keep(self).await;
-            self.glossary.keep().await;
-            self.keeper.end().await;
-            nsh_core::element::desktop::quit();
-        });
-    }
-
     // --- Recovery ---
 
     /// Offers what a KaniSub that did not end properly was working on.
@@ -812,11 +796,11 @@ impl Editor {
         if !copies.is_empty() {
             let chosen = self.ask(|answer| Modal::Copies { crashed: true, copies, answer }).await;
             // Its crash is forgotten last: until then it is offered again.
-            let file = chosen.as_ref().map(|copy| copy.file.clone());
-            if let Some(copy) = chosen {
-                self.restore(copy).await;
+            let files = chosen.as_ref().map(|copies| copies.iter().map(|copy| copy.file.clone()).collect());
+            if let Some(copies) = chosen {
+                self.restore_all(copies).await;
             }
-            self.keeper.forget_crashed(file).await;
+            self.keeper.forget_crashed(files).await;
         }
         self.keeper.prune().await;
     }
@@ -827,8 +811,8 @@ impl Editor {
             if copies.is_empty() {
                 return self.status.set(Status::NoCopies);
             }
-            if let Some(copy) = self.ask(|answer| Modal::Copies { crashed: false, copies, answer }).await {
-                self.restore(copy).await;
+            if let Some(chosen) = self.ask(|answer| Modal::Copies { crashed: false, copies, answer }).await {
+                self.restore_all(chosen).await;
             }
         });
     }

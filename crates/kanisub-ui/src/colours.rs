@@ -17,6 +17,7 @@ use crate::{
     fields::number,
     icons::{Icon, icon},
     platform::settings as store,
+    settings::once,
     theme::*,
     widgets::{field, hint, popup, text_field},
 };
@@ -31,8 +32,10 @@ pub struct Recent(Signal<Vec<Colour>>);
 
 impl Recent {
     pub fn load() -> Self {
-        let kept = store::read(RECENT).unwrap_or_default();
-        Recent(signal(kept.split(' ').filter_map(Colour::parse).take(MOST).collect()))
+        once(RECENT, || {
+            let kept = store::read(RECENT).unwrap_or_default();
+            Recent(signal(kept.split(' ').filter_map(Colour::parse).take(MOST).collect()))
+        })
     }
 
     fn add(self, colour: Colour) {

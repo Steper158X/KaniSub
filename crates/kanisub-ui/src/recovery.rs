@@ -57,9 +57,9 @@ struct State {
 pub struct Keeper(Stored<State>, Signal<bool>);
 
 impl PartialEq for Keeper {
-    /// There is one.
-    fn eq(&self, _: &Self) -> bool {
-        true
+    /// Each tab has one.
+    fn eq(&self, other: &Self) -> bool {
+        self.1 == other.1
     }
 }
 
@@ -260,8 +260,8 @@ impl Keeper {
     }
 
     /// They were offered: not again at the next start. The copies stay. When
-    /// one of several was `chosen`, the others are still to be.
-    pub async fn forget_crashed(self, chosen: Option<String>) {
+    /// some were `chosen`, the others are still to be.
+    pub async fn forget_crashed(self, chosen: Option<Vec<String>>) {
         let crashed = self.0.with(|state| std::mem::take(&mut state.crashed));
         if let Some(folder) = self.0.with(|state| state.folder.clone()) {
             work::run(move || folder.forget(crashed, chosen.as_deref())).await;

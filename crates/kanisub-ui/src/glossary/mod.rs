@@ -35,7 +35,7 @@ use crate::{
         settings, work,
     },
     scripts::File,
-    settings::{Kept, kept},
+    settings::{Kept, kept, once},
 };
 
 /// How long a change waits for others before it is written.
@@ -238,7 +238,7 @@ impl Glossaries {
     pub fn new() -> Self {
         let never = || SignalEquals::Never;
         Glossaries {
-            is_on: kept("glossary", true).in_all_windows(),
+            is_on: once("glossary_everywhere", || kept("glossary", true).in_all_windows()),
             checker: signal_with(None, never()),
             offered: signal_with(Arc::default(), never()),
             file: signal(None),
@@ -735,7 +735,7 @@ impl Term {
         if !editor.glossary.is_on.get() {
             return false;
         }
-        let is_shown = || editor.settings.panels.layout.get() == Layout::Translation;
+        let is_shown = || editor.panels.layout.get() == Layout::Translation;
         match self {
             Term::Insert | Term::Leave => is_shown() && editor.glossary.checker.with(Option::is_some),
             Term::Add | Term::Open => true,

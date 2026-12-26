@@ -115,10 +115,10 @@ impl Editor {
         work::start(async move {
             let open = self.video.loaded.with_untracked(|video| video.as_ref()?.place.clone());
             if let Some(place) = open.filter(|place| place.has_one_of(&EXTENSIONS)) {
-                return self.take_from(place, Purpose::Script, false).await;
+                return self.take_from(place, Purpose::Script).await;
             }
             match files::pick(vec![(t!("tracks.files"), EXTENSIONS.to_vec())]).await {
-                Ok(Some(place)) => self.take_from(place, Purpose::Script, false).await,
+                Ok(Some(place)) => self.take_from(place, Purpose::Script).await,
                 Ok(None) => {}
                 Err(error) => self.status.set(Status::Failed(error.into())),
             }
@@ -126,8 +126,8 @@ impl Editor {
     }
 
     /// Shows the tracks of subtitles in a file, and takes the one chosen out
-    /// of it. `asked` when the user was asked already about unsaved changes.
-    pub async fn take_from(self, place: Place, purpose: Purpose, asked: bool) {
+    /// of it: a script gets the tab that is there for it.
+    pub async fn take_from(self, place: Place, purpose: Purpose) {
         let name = place.name();
         self.status.set(Status::Loading(name.clone()));
         let tracks = match files::with_file(place.clone(), matroska::tracks).await {
@@ -145,13 +145,22 @@ impl Editor {
         let Some((track, purpose)) = chosen.and_then(|(at, purpose)| Some((tracks.get(at)?.clone(), purpose))) else {
             return;
         };
-        if purpose == Purpose::Script && !asked && !self.may_lose().await {
+        if purpose == Purpose::Original {
+            self.take_as(&name, &place, &track, purpose).await;
             return;
         }
+        let Some(editor) = self.window.room(self, true).await else { return };
+        let coming = editor.expect(name.clone());
+        let is_open = editor.take_as(&name, &place, &track, purpose).await;
+        drop(coming);
+        self.window.settle(editor, is_open).await;
+    }
+
+    async fn take_as(self, name: &str, place: &Place, track: &Track, purpose: Purpose) -> bool {
         let before = self.state();
-        let Some(taken) = self.take_track(&name, place.clone(), track.clone()).await else { return };
+        let Some(taken) = self.take_track(name, place.clone(), track.clone()).await else { return false };
         let (document, warnings) = (taken.loaded.document, taken.loaded.warnings.len());
-        let (lines, script) = (document.len(), script_name(&name, &track));
+        let (lines, script) = (document.len(), script_name(name, track));
         match purpose {
             Purpose::Original => {
                 if !self.is_translating() {
@@ -159,28 +168,29 @@ impl Editor {
                 }
                 self.use_original(script.clone(), document).await;
                 if !taken.is_cut {
-                    return;
+                    return true;
                 }
             }
             Purpose::Script => {
                 // The user may have gone on while it was read.
-                if self.state() != before && !self.may_lose().await {
-                    return;
+                if self.state() != before && !self.may_lose().await || !self.is_there() {
+                    return false;
                 }
-                self.show(document, File::taken(script.clone(), &place), None);
-                self.join_source(&place);
+                self.show(document, File::taken(script.clone(), place), None);
+                self.join_source(place);
             }
         }
         self.status.set(if taken.is_cut {
-            Status::TakenInPart(name, lines)
+            Status::TakenInPart(name.to_owned(), lines)
         } else if warnings > 0 {
             Status::Damaged(script, warnings)
         } else {
             Status::Opened(script, lines)
         });
         if purpose == Purpose::Script {
-            self.carried.follow_script(self, Some(&place));
+            self.carried.follow_script(self, Some(place));
         }
+        true
     }
 
     /// Reads a track away from the interface. When that takes a while a

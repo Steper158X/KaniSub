@@ -33,10 +33,19 @@ pub enum Command {
     FromVideo,
     Save,
     SaveAs,
+    /// Every open file with unsaved changes.
+    SaveAll,
     /// What the script says of itself.
     Properties,
     Attachments,
     Fonts,
+    CloseTab,
+    CloseOthers,
+    NextTab,
+    PreviousTab,
+    /// Of the open file, in the program for files.
+    ShowInFolder,
+    CopyPath,
     Quit,
     Undo,
     Redo,
@@ -159,9 +168,16 @@ impl Command {
         (OpenCopy, "subtitle/open/autosave"),
         (Save, "subtitle/save"),
         (SaveAs, "subtitle/save/as"),
+        (SaveAll, "subtitle/save/all"),
         (Properties, "subtitle/properties"),
         (Attachments, "subtitle/attachment"),
         (Fonts, "tool/font_collector"),
+        (ShowInFolder, "subtitle/show_in_folder"),
+        (CopyPath, "subtitle/copy_path"),
+        (CloseTab, "tab/close"),
+        (CloseOthers, "tab/close/others"),
+        (NextTab, "tab/next"),
+        (PreviousTab, "tab/previous"),
         (Quit, "app/exit"),
         (Undo, "edit/undo"),
         (Redo, "edit/redo"),
@@ -379,6 +395,13 @@ impl Command {
             Properties => t!("command.properties"),
             Attachments => t!("command.attachments"),
             Fonts => t!("command.fonts"),
+            SaveAll => t!("command.save_all"),
+            CloseTab => t!("command.close_tab"),
+            CloseOthers => t!("command.close_others"),
+            NextTab => t!("command.next_tab"),
+            PreviousTab => t!("command.previous_tab"),
+            ShowInFolder => t!("command.show_in_folder"),
+            CopyPath => t!("command.copy_path"),
             Quit => t!("command.quit"),
             Undo => t!("command.undo"),
             Redo => t!("command.redo"),
@@ -505,6 +528,12 @@ impl Command {
             FromVideo => Icon::Subtitles,
             Save => Icon::Save,
             SaveAs => Icon::SaveAs,
+            SaveAll => Icon::SaveAs,
+            CloseTab | CloseOthers => Icon::Close,
+            NextTab => Icon::ArrowRight,
+            PreviousTab => Icon::ArrowLeft,
+            ShowInFolder => Icon::Open,
+            CopyPath => Icon::Copy,
             Undo => Icon::Undo,
             Redo => Icon::Redo,
             Insert | InsertAtTime => Icon::InsertAfter,
@@ -601,6 +630,10 @@ impl Command {
             Open => &[("mod+o", Everywhere)],
             Save => &[("mod+s", Everywhere), ("f2", Everywhere)],
             SaveAs => &[("mod+shift+s", Everywhere)],
+            // A browser keeps these for its own tabs.
+            CloseTab => &[("mod+w", Everywhere), ("mod+f4", Everywhere)],
+            NextTab => &[("mod+tab", Everywhere), ("mod+alt+pagedown", Everywhere)],
+            PreviousTab => &[("mod+shift+tab", Everywhere), ("mod+alt+pageup", Everywhere)],
             Quit => &[("mod+q", Everywhere)],
             Undo => &[("mod+z", Everywhere)],
             Redo => &[("mod+y", Everywhere)],
@@ -693,6 +726,8 @@ impl Command {
             Undo | Redo
                 | PreviousLine
                 | NextLine
+                | NextTab
+                | PreviousTab
                 | MoveUp
                 | MoveDown
                 | FindNext
@@ -723,6 +758,11 @@ impl Command {
         match self {
             Reopen => editor.can_reopen(),
             OpenCopy => editor.keeper.is_on(),
+            SaveAll => editor.window.is_any_unsaved(),
+            // The only one gives way to an empty script.
+            CloseTab => editor.window.has_tabs() || !editor.is_untouched(),
+            CloseOthers | NextTab | PreviousTab => editor.window.has_tabs(),
+            ShowInFolder | CopyPath => editor.file.with(|file| file.place.is_some()),
             Undo => editor.can_undo(),
             Redo => editor.can_redo(),
             PreviousLine => editor.active() > 0,
@@ -748,7 +788,7 @@ impl Command {
             }
             FitLines => editor.wide.can_tell(),
             FitAll | NextWide => editor.wide.warns.get() && editor.wide.can_tell(),
-            Command::Slider => editor.video.is_open() && editor.settings.panels.layout.get().has_video(),
+            Command::Slider => editor.video.is_open() && editor.panels.layout.get().has_video(),
             // Frames are a video's.
             InsertAtTime | InsertBeforeAtTime | SplitAtFrame | SplitBefore | SplitAfter | PlayPause | PlayLine
             | ToStart | ToEnd | Step(_) | NextEdge | PreviousEdge | Jump | SnapStart | SnapEnd | SelectVisible
@@ -798,7 +838,14 @@ impl Command {
             OpenCopy => editor.open_copy(),
             Save => editor.save(false),
             SaveAs => editor.save(true),
-            Quit => editor.quit(),
+            SaveAll => editor.window.save_all(),
+            CloseTab => editor.window.close(vec![editor]),
+            CloseOthers => editor.window.close_others(editor),
+            NextTab => editor.window.step(1),
+            PreviousTab => editor.window.step(-1),
+            ShowInFolder => editor.show_in_folder(),
+            CopyPath => editor.copy_path(),
+            Quit => editor.window.quit(),
             Undo => editor.undo(),
             Redo => editor.redo(),
             Insert => editor.run(move |d, s| edit::insert(d, s, Side::After, length)),

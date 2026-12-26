@@ -66,11 +66,17 @@ const FILE: &[Entry] = &[
     Line,
     Do(Save),
     Do(SaveAs),
+    Do(SaveAll),
     Line,
     Do(Properties),
     Do(Attachments),
     Do(Fonts),
     Line,
+    Do(ShowInFolder),
+    Do(CopyPath),
+    Line,
+    Do(CloseTab),
+    Do(CloseOthers),
     Do(Quit),
 ];
 const EDIT: &[Entry] = &[
@@ -298,6 +304,8 @@ const PROPOSALS: &[Entry] = &[
     Do(Command::Review(Review::ThrowAwayChosen)),
     Do(Command::Review(Review::ThrowAwayAll)),
 ];
+/// About a tab.
+const TAB: &[Entry] = &[Do(Save), Line, Do(CloseTab), Do(CloseOthers), Line, Do(ShowInFolder), Do(CopyPath)];
 /// About a text.
 const ADD: &[Entry] = &[Do(Command::Term(Term::Add))];
 const IN_TEXT: &[Entry] = &[OfGlossary(ADD), Do(SplitKeep), Do(SplitEstimate), Do(SplitAtFrame)];
@@ -362,7 +370,7 @@ pub fn names() -> Vec<String> {
     let mut names = vec![t!("menu.recent"), t!("menu.forget_recent"), t!("theme.system"), t!("language.system")];
     names.extend([t!("audio.track"), t!("audio.others"), t!("audio.others_previous"), t!("audio.others_neighbours")]);
     names.extend(Column::ALL.map(Column::name));
-    for menu in [FILE, EDIT, SUBTITLE, TIMING, AUDIO_MENU, VIDEO_MENU, PICTURE, TOOLS, HELP, LINES] {
+    for menu in [FILE, EDIT, SUBTITLE, TIMING, AUDIO_MENU, VIDEO_MENU, PICTURE, TOOLS, HELP, LINES, TAB] {
         of(menu, &mut names);
     }
     names
@@ -613,6 +621,11 @@ fn commands(editor: Editor, label: impl IntoReactive<SharedString>, entries: &'s
 /// `about` with the menu of its lines at the right mouse button.
 pub fn with_line_menu(editor: Editor, about: impl IntoElement) -> impl IntoElement {
     with_menu(editor, about, LINES)
+}
+
+/// A tab with the menu of what can be done with its file.
+pub fn with_tab_menu(editor: Editor, about: impl IntoElement) -> impl IntoElement {
+    with_menu(editor, about, TAB)
 }
 
 /// The picture with the menu of what can be done on it.
@@ -875,7 +888,8 @@ pub fn follow_menu(editor: Editor) -> impl Fn(bool) + std::marker::Copy {
         if open {
             asked.set(editor.tools.asked.get_untracked());
         } else {
-            editor.back_to_work(asked.get_untracked());
+            // Another tab may be in view by now.
+            editor.window.editor_now().back_to_work(asked.get_untracked());
         }
     }
 }
@@ -921,7 +935,7 @@ fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
         .trigger(title(move || t!("menu.view")));
     for (layout, _) in Layout::ALL {
         let choose = Arrange(layout);
-        let is_on = move || settings.panels.layout.get() == layout;
+        let is_on = move || editor.panels.layout.get() == layout;
         menu = menu.child(option(move || choose.label(), is_on, printed(editor, choose), move || choose.run(editor)));
     }
     menu.child(separator())
@@ -931,6 +945,9 @@ fn view_menu(editor: Editor, settings: Settings) -> impl IntoElement {
         .child(show(Tags::Show))
         .child(show(Tags::Sign))
         .child(show(Tags::Hide))
+        .child(separator())
+        .child(item(editor, NextTab))
+        .child(item(editor, PreviousTab))
 }
 
 /// The menus. F10 brings the keyboard to them, as in every Windows program;

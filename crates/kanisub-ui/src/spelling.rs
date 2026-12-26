@@ -25,7 +25,7 @@ use crate::{
     icons::Icon,
     menu,
     platform::{settings as store, work},
-    settings::{Kept, kept},
+    settings::{Kept, kept, once},
     theme::*,
     tool::{Action, Dock, Panel, Tool, group, switch},
     widgets::{field, one_line},
@@ -114,8 +114,8 @@ impl Spelling {
             marks: kept("spell_check", true),
             skip_uppercase: kept("spell_skip_uppercase", false),
             skip_comments: kept("spell_skip_comments", false),
-            speller: signal_with(None, SignalEquals::Never),
-            is_loading: signal(false),
+            speller: once("speller", || signal_with(None, SignalEquals::Never)),
+            is_loading: once("speller_loading", || signal(false)),
             typing: signal(None),
             typed: signal(0),
             stage: signal(Stage::Looking),
@@ -125,18 +125,20 @@ impl Spelling {
             pressed: signal_with(None, SignalEquals::Never),
             about: signal(None),
         };
-        effect(move || {
-            let skips = spelling.skip_uppercase.get();
-            spelling.change(|speller| speller.skip_uppercase = skips);
-        });
-        effect(move || {
-            if spelling.marks.get() {
-                spawn(async move {
-                    // The window comes first.
-                    timer(Duration::from_millis(300)).await;
-                    spelling.ready().await;
-                });
-            }
+        once("speller_follows", || {
+            effect(move || {
+                let skips = spelling.skip_uppercase.get();
+                spelling.change(|speller| speller.skip_uppercase = skips);
+            });
+            effect(move || {
+                if spelling.marks.get() {
+                    spawn(async move {
+                        // The window comes first.
+                        timer(Duration::from_millis(300)).await;
+                        spelling.ready().await;
+                    });
+                }
+            });
         });
         spelling
     }

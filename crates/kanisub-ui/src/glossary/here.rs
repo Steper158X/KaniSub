@@ -152,7 +152,7 @@ impl Editor {
             }
         });
         let here = computed(move || {
-            if self.settings.panels.layout.get() != Layout::Translation {
+            if self.panels.layout.get() != Layout::Translation {
                 return Here::default();
             }
             self.glossary.checker.with(|checker| {

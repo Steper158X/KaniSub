@@ -21,6 +21,7 @@ macro_rules! icons {
 
 icons! {
     New = "file-plus", Open = "folder-open", Save = "save", Undo = "undo-2", Redo = "redo-2",
+    ArrowRight = "arrow-right", ArrowLeft = "arrow-left",
     Search = "search", Settings = "settings", Play = "play", Pause = "pause",
     Previous = "skip-back", Next = "skip-forward", Bold = "bold", Italic = "italic",
     Underline = "underline", Strike = "strikethrough", Check = "check",

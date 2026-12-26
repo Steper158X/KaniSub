@@ -180,7 +180,7 @@ impl Editor {
     pub fn choose_layout(self, layout: Layout) {
         batch(|| {
             self.seal();
-            self.settings.panels.layout.set(layout);
+            self.panels.layout.set(layout);
             self.video.size.set(Size::Beside);
         });
         store::write(LAYOUT, layout.name().to_owned());
@@ -201,7 +201,7 @@ impl Editor {
         if self.keeps_layout.get_untracked() {
             return;
         }
-        let layout = self.settings.panels.layout;
+        let layout = self.panels.layout;
         let to = match (layout.get_untracked(), for_video) {
             (Layout::Subtitles, true) => Layout::Video,
             (Layout::Subtitles, false) => Layout::Audio,
@@ -217,7 +217,7 @@ impl Editor {
     /// Keeps how the open file is seen now.
     pub(crate) fn remember_view(&self) {
         let Some(key) = self.file.with_untracked(key) else { return };
-        let panels = self.settings.panels;
+        let panels = self.panels;
         let (layout, sizes) = untracked(|| (panels.layout.get(), panels.sizes()));
         let row = self.selection.with_untracked(kanisub_core::Selection::active);
         let mut seen = seen();
@@ -240,8 +240,8 @@ impl Editor {
             row = at;
         }
         batch(|| {
-            self.settings.panels.sizes.set(sizes);
-            self.settings.panels.layout.set(layout);
+            self.panels.sizes.set(sizes);
+            self.panels.layout.set(layout);
             if !layout.has_video() {
                 self.video.size.set(Size::Beside);
             }
@@ -332,7 +332,7 @@ fn edge(
             _ => {
                 from.set(None);
                 is_held.set(false);
-                editor.settings.panels.keep_sizes();
+                editor.panels.keep_sizes();
                 editor.remember_view();
             }
         }
@@ -349,7 +349,7 @@ fn within(size: f32, least: f32, room: f32) -> f32 {
 /// first, down to where something would be cut off. A larger video takes the
 /// room of what matters less while it is watched.
 pub fn panels(editor: Editor, settings: Settings, layout: Layout) -> impl IntoElement {
-    let arrangement = settings.panels;
+    let arrangement = editor.panels;
     let size = editor.video.size;
     let is = move |which: Size| move || size.get() == which;
     let is_larger = move || size.get() != Size::Beside;

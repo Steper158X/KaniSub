@@ -34,12 +34,13 @@ use crate::{
     settings::{Kept, LinkedFiles, Settings},
     style_editor::style_editor,
     styles,
+    tabs::Leave,
     theme::{self, *},
     tracks::{Purpose, kind},
     updates,
     video::{blank, visual_help},
     wide::fit_all,
-    widgets::{self, choice, field, one_of, text_field, tick},
+    widgets::{self, choice, field, one_of, text_field, tick, tick_of},
 };
 
 /// What pasting over can change, in the order it is offered. The place says
@@ -67,7 +68,7 @@ pub fn frame(
     title: impl Fn() -> String + Clone + 'static,
     width: f32,
     contents: impl IntoElement,
-    ok: (fn() -> String, impl Fn() + Clone + 'static),
+    ok: (impl Fn() -> String + 'static, impl Fn() + Clone + 'static),
     others: Vec<Choice>,
 ) -> impl IntoElement {
     let contents = scroll().flex_shrink(1.0).flex_grow(0.0).child(view().p(px(14.0)).gap(px(12.0)).child(contents));
@@ -83,7 +84,7 @@ pub fn shell(
     width: f32,
     contents: impl IntoElement,
     aside: impl IntoElement,
-    ok: (fn() -> String, impl Fn() + Clone + 'static),
+    ok: (impl Fn() -> String + 'static, impl Fn() + Clone + 'static),
     others: Vec<Choice>,
 ) -> impl IntoElement {
     shell_closing(editor, title, width, contents, aside, ok, others, move || editor.modal.set(None))
@@ -97,7 +98,7 @@ pub fn shell_closing(
     width: f32,
     contents: impl IntoElement,
     aside: impl IntoElement,
-    ok: (fn() -> String, impl Fn() + Clone + 'static),
+    ok: (impl Fn() -> String + 'static, impl Fn() + Clone + 'static),
     others: Vec<Choice>,
     close: impl Fn() + 'static,
 ) -> impl IntoElement {
@@ -697,42 +698,92 @@ fn losses(editor: Editor, name: String, losses: Vec<Loss>, answer: Answer<Lossy>
     frame(editor, || t!("loss.title"), 480.0, contents, (|| t!("loss.keep"), give(Lossy::KeepAss)), others)
 }
 
+/// The files with unsaved changes, each with a tick: those that have none
+/// lose their changes.
+fn leave(editor: Editor, unsaved: Vec<Editor>, answer: Answer<Leave>) -> impl IntoElement {
+    let all: Leave = unsaved.iter().map(|one| one.tab).collect();
+    let chosen = signal(all.clone());
+    let mut list = view().border_1().border_color(FIELD_LINE).rounded(px(2.0)).bg(PAPER).py(px(3.0));
+    for one in unsaved {
+        let tab = one.tab;
+        let on = move || chosen.with(|chosen| chosen.contains(&tab));
+        let set = move |on: bool| {
+            chosen.update(|chosen| {
+                chosen.retain(|other| *other != tab);
+                chosen.extend(on.then_some(tab));
+            });
+        };
+        list = list.child(view().px(px(8.0)).py(px(4.0)).child(tick(move || one.tab_name(), on, set)));
+    }
+    let give = move |what: &'static dyn Fn(Leave) -> Leave| {
+        let answer = answer.clone();
+        move || {
+            answer.give(what(chosen.get_untracked()));
+            editor.modal.set(None);
+        }
+    };
+    let count = all.len();
+    let label_of = move || match chosen.with(Vec::len) {
+        0 => t!("discard.ok"),
+        some if some < count => t!("leave.save_some"),
+        _ => t!("leave.save_all"),
+    };
+    let others: Vec<Choice> = vec![(|| t!("discard.ok"), Box::new(give(&|_| Leave::new()))), cancel(editor)];
+    let contents = view().gap(px(12.0)).child(label(|| t!("leave.text"))).child(list);
+    frame(editor, || t!("discard.title"), 460.0, contents, (label_of, give(&|chosen| chosen)), others)
+}
+
+/// Copies to open. After a crash those of all tabs are ticked, else one is
+/// chosen.
 fn copies(
     editor: Editor,
     crashed: bool,
     copies: Vec<recovery::Copy>,
-    answer: Answer<recovery::Copy>,
+    answer: Answer<Vec<recovery::Copy>>,
 ) -> impl IntoElement {
-    let chosen = signal(0_usize);
+    let has_ticks = crashed && copies.len() > 1 && editor.window.uses_tabs();
+    let chosen = signal(if has_ticks { (0..copies.len()).collect() } else { vec![0_usize] });
     let part = |content: Text, width: f32| content.w(px(width)).flex_none().truncate();
     let mut list = view().border_1().border_color(FIELD_LINE).rounded(px(2.0)).bg(PAPER);
     for (n, copy) in copies.iter().enumerate() {
-        let on = move || chosen.get() == n;
+        let on = move || chosen.with(|chosen| chosen.contains(&n));
         let (is_original, lines) = (copy.is_original(), copy.lines);
         let kind = move || if is_original { t!("copies.original") } else { t!("copies.autosave") };
         let spoken = format!("{} {}", copy.name, copy.time);
-        list = list.child(
+        let about = view()
+            .flex_1()
+            .flex_row()
+            .items_center()
+            .gap(px(10.0))
+            .child(label(copy.name.clone()).flex_1().min_w(px(0.0)).truncate())
+            .child(part(label(copy.time.clone()), 130.0))
+            .child(part(label(kind).text_color(FAINT), 120.0))
+            .child(part(label(move || t!("copies.lines", lines = lines)), 90.0).text_right());
+        let row = view().px(px(8.0)).py(px(5.0)).bg(move || if on() { ROW_SELECTED } else { PAPER });
+        list = list.child(if has_ticks {
+            let set = move |on: bool| {
+                chosen.update(|chosen| {
+                    chosen.retain(|other| *other != n);
+                    chosen.extend(on.then_some(n));
+                    chosen.sort_unstable();
+                });
+            };
+            row.child(tick_of(move || spoken.clone(), on, set, about)).into_element()
+        } else {
             radio()
                 .checked(on)
-                .on_change(move |_: &bool| chosen.set(n))
+                .on_change(move |_: &bool| chosen.set(vec![n]))
                 .accessibility_label(move || Some(SharedString::from(spoken.clone())))
-                .flex_row()
-                .items_center()
-                .gap(px(10.0))
-                .px(px(8.0))
-                .py(px(5.0))
-                .bg(move || if on() { ROW_SELECTED } else { PAPER })
-                .child(label(copy.name.clone()).flex_1().min_w(px(0.0)).truncate())
-                .child(part(label(copy.time.clone()), 130.0))
-                .child(part(label(kind).text_color(FAINT), 120.0))
-                .child(part(label(move || t!("copies.lines", lines = lines)), 90.0).text_right()),
-        );
+                .child(row.child(about))
+                .into_element()
+        });
     }
     let what = move || if crashed { t!("copies.crashed") } else { t!("copies.what") };
     let contents = view().gap(px(12.0)).child(label(what)).child(list);
     let ok = move || {
-        if let Some(copy) = copies.get(chosen.get_untracked()) {
-            answer.give(copy.clone());
+        let wanted: Vec<_> = chosen.get_untracked().iter().filter_map(|&n| copies.get(n).cloned()).collect();
+        if !wanted.is_empty() {
+            answer.give(wanted);
         }
         editor.modal.set(None);
     };
@@ -991,6 +1042,7 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::AskStyles(ask, answer) => styles::ask(editor, ask, answer).into_element(),
             Modal::ImportStyles { name, styles, answer } => styles::import(editor, name, styles, answer).into_element(),
             Modal::Discard(answer) => discard(editor, answer).into_element(),
+            Modal::Leave { unsaved, answer } => leave(editor, unsaved, answer).into_element(),
             Modal::Charset { file, found, answer } => which_charset(editor, file, &found, answer).into_element(),
             Modal::Import(answer) => import(editor, settings, answer).into_element(),
             Modal::Losses { name, losses: lost, answer } => losses(editor, name, lost, answer).into_element(),

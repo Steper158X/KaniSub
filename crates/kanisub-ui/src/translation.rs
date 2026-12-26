@@ -92,7 +92,7 @@ fn untranslated(line: &Line, source: Option<&Source>, part: usize, before: &str)
 
 impl Editor {
     pub fn is_translating(&self) -> bool {
-        self.settings.panels.layout.get_untracked() == Layout::Translation
+        self.panels.layout.get_untracked() == Layout::Translation
     }
 
     /// The part being translated, and how many the line has.
@@ -319,7 +319,7 @@ impl Translate {
     }
 
     pub fn enabled(self, editor: Editor) -> bool {
-        let is_shown = || editor.settings.panels.layout.get() == Layout::Translation;
+        let is_shown = || editor.panels.layout.get() == Layout::Translation;
         match self {
             Translate::FromFile => true,
             Translate::FromText => editor.lacks_original(),

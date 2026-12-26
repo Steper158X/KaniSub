@@ -61,7 +61,11 @@ fn soon_kept(app: &mut Headless, folder: &Folder, what: &str, is_so: impl Fn(&Gl
 
 /// The app with the script of `folder`, translating it.
 fn translating(script: &Path) -> Headless {
-    let mut app = ready(None, script);
+    translating_in("tabs", script)
+}
+
+fn translating_in(open_in: &str, script: &Path) -> Headless {
+    let mut app = ready_in(open_in, None, script);
     translate(&mut app);
     app
 }
@@ -536,7 +540,7 @@ fn written(app: &Headless) -> String {
 fn turned_off_there_is_nothing_of_it_and_turned_on_all_is_there_again() {
     let _turn = turn();
     let (folder, script) = series("glossary-off", Some(GLOSSARY));
-    let mut app = translating(&script);
+    let mut app = translating_in("windows", &script);
     see(&mut app, "Dragon Gate → ประตูมังกร");
     write(&mut app, "เปิดแล้ว");
     soon(&mut app, "a sign", |app| signs(app) == 1);

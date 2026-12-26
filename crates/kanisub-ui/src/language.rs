@@ -40,7 +40,7 @@ use crate::{
 };
 
 /// Every dialog there is. [`number`] has to know them all.
-fn every() -> Vec<Modal> {
+fn every(editor: Editor) -> Vec<Modal> {
     let place = |name: &str| Place::of(name).unwrap();
     let copy = |name: &str, kind| Copy {
         file: String::new(),
@@ -82,6 +82,7 @@ fn every() -> Vec<Modal> {
         Modal::BlankVideo,
         Modal::Details,
         Modal::Discard(question().0),
+        Modal::Leave { unsaved: vec![editor, editor], answer: question().0 },
         Modal::Charset {
             file: ("a.srt".to_owned(), Arc::new(text.clone())),
             found: charset::detect(&text).unwrap(),
@@ -174,9 +175,10 @@ fn number(modal: &Modal) -> usize {
             Shown::Failed(updates::Why::Limit(_)) => 36,
             Shown::Failed(updates::Why::NoBrowser(_)) => 37,
         },
+        Modal::Leave { .. } => 38,
     }
 }
-const DIALOGS: usize = 38;
+const DIALOGS: usize = 39;
 
 /// Something of each kind that says more than its own words.
 fn statuses() -> Vec<Status> {
@@ -213,7 +215,7 @@ pub fn probe(editor: Editor) {
         move |_| {
             let at = next.replace(next.get() + 1);
             NAMES.get_or_init(names);
-            let mut modals = every();
+            let mut modals = every(editor);
             modals.sort_by_key(number);
             // Nothing opens where a number is missing or there twice, and the
             // test looks for that: a panic in here would not be noticed.

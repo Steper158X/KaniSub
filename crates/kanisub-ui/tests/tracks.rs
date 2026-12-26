@@ -50,7 +50,7 @@ fn a_track_becomes_the_script() {
 fn a_track_becomes_the_original() {
     let folder = Folder::new("track-original");
     let file = video(&folder, "film.mkv");
-    let mut app = english();
+    let mut app = english_without_tabs();
     // A translation of the same times.
     let theirs = include_str!("../../kanisub-core/tests/data/ffmpeg.srt").replace("Plain", "ธรรมดา");
     app.on_open_dialog(vec![folder.file("thai.srt", theirs)]).unwrap();
@@ -72,10 +72,10 @@ fn a_track_becomes_the_original() {
     app.settle();
     app.on_open_dialog(vec![file]).unwrap();
     app.press_key("mod+o").unwrap();
-    see(&mut app, "Unsaved Changes");
-    app.press("Do Not Save").unwrap();
     see(&mut app, "Subtitles in film.mkv:");
     app.press("Open").unwrap();
+    see(&mut app, "Unsaved Changes");
+    app.press("Do Not Save").unwrap();
     see(&mut app, "Opened film.tha.ass, lines: 16");
 }
 
@@ -85,7 +85,7 @@ fn a_track_becomes_the_original() {
 fn a_track_of_the_open_video_belongs_with_it() {
     let folder = Folder::new("track-of-open");
     let video = folder.file("ep 1.mkv", include_bytes!("../../kanisub-core/tests/data/video.mkv"));
-    let mut app = english();
+    let mut app = english_without_tabs();
     // Not the first script: what is open belonged to that one.
     app.on_open_dialog(vec![folder.file("old.srt", "1\n00:00:01,000 --> 00:00:02,000\nold\n")]).unwrap();
     app.press_key("mod+o").unwrap();

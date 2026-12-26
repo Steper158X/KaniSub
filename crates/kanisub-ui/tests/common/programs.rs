@@ -173,7 +173,13 @@ pub fn translate(app: &mut Headless) {
 
 /// The app with the script, letting programs in.
 pub fn ready(folder: Option<&Path>, file: &Path) -> Headless {
-    let kept = [("language", "en"), ("ai_programs", "true")].map(|(key, value)| (key.to_owned(), value.to_owned()));
+    ready_in("tabs", folder, file)
+}
+
+/// The same where another file opens in `open_in`.
+pub fn ready_in(open_in: &str, folder: Option<&Path>, file: &Path) -> Headless {
+    let kept = [("language", "en"), ("ai_programs", "true"), ("open_in", open_in)]
+        .map(|(key, value)| (key.to_owned(), value.to_owned()));
     let storage = nsh_testing::MemoryStorage::new(kept);
     let mut app = start_in(&storage, folder);
     app.wait_for("File").unwrap();

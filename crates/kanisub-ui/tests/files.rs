@@ -128,7 +128,7 @@ fn nothing_replaces_unsaved_changes_without_asking() {
     let folder = Folder::new("asking");
     let first = folder.file("first.srt", THAI);
     let second = folder.file("second.srt", THAI.replace("น้ำใจที่ให้กัน", "second"));
-    let mut app = english();
+    let mut app = english_without_tabs();
     open(&mut app, &second);
     app.wait_for("Opened second.srt, lines: 2").unwrap();
     app.drop_files("CPS", vec![uri(&first)]).unwrap();
@@ -182,7 +182,7 @@ fn nothing_replaces_unsaved_changes_without_asking() {
 fn enter_on_a_button_presses_that_button() {
     let folder = Folder::new("enter");
     let file = folder.file("first.srt", THAI);
-    let mut app = english();
+    let mut app = english_without_tabs();
     open(&mut app, &file);
     app.wait_for("Opened first.srt, lines: 2").unwrap();
     change(&mut app);

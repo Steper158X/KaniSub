@@ -19,6 +19,8 @@ pub struct Opened {
 /// may be too large to read whole.
 pub enum Picked {
     Read(Opened),
+    /// It is read by whoever shows it.
+    There(Place),
     Large(Place),
 }
 
@@ -207,6 +209,20 @@ mod here {
         }
     }
 
+    /// Asks for one file or, if `many`, for several. None is read yet.
+    pub async fn choose(kinds: Vec<Kind>, many: bool) -> Result<Vec<Picked>, String> {
+        let chosen = match many {
+            true => dialog(kinds).open_files().await?,
+            false => dialog(kinds).open_file().await?.into_iter().collect(),
+        };
+        Ok(chosen.into_iter().map(|path| Picked::There(Place(path))).collect())
+    }
+
+    /// Shows the file in the program for files.
+    pub async fn show(place: Place) -> Result<(), String> {
+        nsh_core::element::reveal_path(place.0).await
+    }
+
     /// Runs `job` with the file, away from the interface.
     pub async fn with_file<T: Send + 'static>(
         place: Place,
@@ -368,39 +384,18 @@ mod here {
         extension.is_some_and(|e| extensions.iter().any(|known| known.eq_ignore_ascii_case(e)))
     }
 
-    /// Where the first dropped file with one of the extensions is.
-    pub fn dropped_place(event: &FileDropEvent, extensions: &[&str]) -> Option<Place> {
-        let mut paths = event.uris.iter().filter_map(|uri| nsh_core::access::file_url_path(uri));
-        paths.find(|path| has_one_of(path, extensions)).map(Place)
+    pub fn dropped(event: &FileDropEvent) -> Vec<Picked> {
+        let paths = event.uris.iter().filter_map(|uri| nsh_core::access::file_url_path(uri));
+        paths.map(|path| Picked::There(Place(path))).collect()
     }
 
-    /// The first of the dropped files that has one of the extensions, or
-    /// the first at all.
-    pub fn dropped(
-        event: &FileDropEvent,
-        extensions: &[&str],
-    ) -> Option<impl Future<Output = Result<Opened, String>> + use<>> {
-        let mut places = event.uris.iter().filter_map(|uri| nsh_core::access::file_url_path(uri)).collect::<Vec<_>>();
-        let first = places.iter().position(|path| has_one_of(path, extensions)).unwrap_or(0);
-        (first < places.len()).then(|| read(Place(places.swap_remove(first))))
-    }
-
-    /// The files named on the command line.
-    fn named() -> impl Iterator<Item = PathBuf> {
+    /// The files of the command line.
+    pub async fn at_start() -> Vec<Result<Picked, String>> {
         // Others may start it from their folder; recent files must not
         // depend on it.
-        std::env::args_os().skip(1).map(|path| std::path::absolute(&path).unwrap_or_else(|_| path.into()))
-    }
-
-    /// The first file of the command line without one of `others`.
-    pub async fn at_start(others: &[&str]) -> Option<Result<Opened, String>> {
-        let path = named().find(|path| !has_one_of(path, others))?;
-        Some(read(Place(path)).await)
-    }
-
-    /// Where the first file of the command line with one of the extensions is.
-    pub fn place_at_start(extensions: &[&str]) -> Option<Place> {
-        named().find(|path| has_one_of(path, extensions)).map(Place)
+        let paths = std::env::args_os().skip(1);
+        let whole = paths.map(|path| std::path::absolute(&path).unwrap_or_else(|_| path.into()));
+        whole.map(|path| Ok(Picked::There(Place(path)))).collect()
     }
 }
 
@@ -524,12 +519,11 @@ mod here {
         Ok(None)
     }
 
-    pub fn dropped_place(_: &FileDropEvent, _: &[&str]) -> Option<Place> {
-        None
-    }
-
-    pub fn place_at_start(_: &[&str]) -> Option<Place> {
-        None
+    pub async fn choose(kinds: Vec<Kind>, many: bool) -> Result<Vec<Picked>, String> {
+        let kinds = kinds.into_iter().map(|(name, extensions)| FileFilter::new(name, extensions));
+        let most = if many { 100 } else { 1 };
+        let request = kinds.fold(FilePickRequest::new(many, most), FilePickRequest::filter);
+        Ok(pick_files(request).await.iter().map(|file| Picked::Read(opened(file))).collect())
     }
 
     /// The browser asks, or puts it with the downloads.
@@ -546,34 +540,55 @@ mod here {
         host_call("file.save", args).await.map(|_| ()).map_err(|e| e.to_string())
     }
 
-    pub fn dropped(event: &FileDropEvent, _: &[&str]) -> Option<impl Future<Output = Result<Opened, String>> + use<>> {
-        let file = opened(event.files.first()?);
-        Some(async { Ok(file) })
+    /// A page knows of no folders.
+    pub async fn show(_: Place) -> Result<(), String> {
+        Ok(())
+    }
+
+    pub fn dropped(event: &FileDropEvent) -> Vec<Picked> {
+        event.files.iter().map(|file| Picked::Read(opened(file))).collect()
     }
 
     /// The script the page's address names, if any.
-    pub async fn at_start(_: &[&str]) -> Option<Result<Opened, String>> {
+    pub async fn at_start() -> Vec<Result<Picked, String>> {
         match host_call("file.at_start", serde_json::Value::Null).await {
             Ok(file) => {
                 let part = |name: &str| file[name].as_str().map(str::to_owned);
-                let (name, text) = part("name").zip(part("text"))?;
-                Some(Ok(Opened { name, bytes: text.into_bytes(), place: None }))
+                let found = part("name").zip(part("text"));
+                let read = |(name, text): (String, String)| Opened { name, bytes: text.into_bytes(), place: None };
+                found.map(|found| Ok(Picked::Read(read(found)))).into_iter().collect()
             }
-            Err(error) => Some(Err(error.to_string())),
+            Err(error) => vec![Err(error.to_string())],
         }
     }
 }
 
 pub use here::{
-    HAVE_PLACES, aegisubs_hotkeys, aegisubs_styles, ask_where, at_start, delete, dropped, dropped_place, find,
-    open_or_find, pick, pick_folder, pick_many, place_at_start, read, read_if_there, with_file, write,
+    HAVE_PLACES, aegisubs_hotkeys, aegisubs_styles, ask_where, at_start, choose, delete, dropped, find, open_or_find,
+    pick, pick_folder, pick_many, read, read_if_there, show, with_file, write,
 };
+
+impl Picked {
+    pub fn name(&self) -> String {
+        match self {
+            Picked::Read(file) => file.name.clone(),
+            Picked::There(place) | Picked::Large(place) => place.name(),
+        }
+    }
+
+    pub fn place(&self) -> Option<&Place> {
+        match self {
+            Picked::Read(file) => file.place.as_ref(),
+            Picked::There(place) | Picked::Large(place) => Some(place),
+        }
+    }
+}
 
 /// Asks for a file and reads it.
 pub async fn open(kinds: Vec<Kind>) -> Result<Option<Opened>, String> {
     Ok(open_or_find(kinds, &[]).await?.and_then(|picked| match picked {
         Picked::Read(file) => Some(file),
-        Picked::Large(_) => None,
+        Picked::Large(_) | Picked::There(_) => None,
     }))
 }
 

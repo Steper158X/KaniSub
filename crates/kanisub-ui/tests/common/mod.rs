@@ -80,6 +80,18 @@ pub fn open_blank_video(app: &mut Headless) {
     wait_for_the_keyboard(app);
 }
 
+/// Each file opens in place of the one before, as the user can have it.
+pub fn without_tabs() -> Arc<MemoryStorage> {
+    let kept = storage("en").entries().into_iter();
+    MemoryStorage::new(kept.chain([("open_in".to_owned(), "windows".to_owned())]))
+}
+
+pub fn english_without_tabs() -> Headless {
+    let mut app = start(&without_tabs());
+    app.wait_for("File").unwrap();
+    app
+}
+
 pub fn english() -> Headless {
     let mut app = start(&storage("en"));
     app.wait_for("File").unwrap();

@@ -85,7 +85,7 @@ fn what_opens_unasked_leaves_the_window_as_the_file_was_left() {
     let (folder, script) = project("left", "Video File: ep 1.mkv\n", "PlayResX: 320\nPlayResY: 180\n");
     let other = folder.file("ep 2.ass", format!("[Script Info]\n\n{EVENTS}"));
     let has_panel = |app: &Headless| app.screen().layout("label:Position in the video").unwrap().is_some();
-    let mut app = english();
+    let mut app = english_without_tabs();
     key(&mut app, "mod+shift+1");
     drop(&mut app, &[&script]);
     soon(&mut app, "the question", |app| app.shows(TITLE));
@@ -113,7 +113,7 @@ fn what_opens_unasked_leaves_the_window_as_the_file_was_left() {
 fn a_script_keeps_what_it_names_when_nothing_was_opened() {
     let (_folder, script) = project("kept", "Video File: ep 1.mkv\nKeyframes File: k.txt\n", "");
     let before = std::fs::read_to_string(&script).unwrap();
-    let mut app = english();
+    let mut app = english_without_tabs();
     drop(&mut app, &[&script]);
     soon(&mut app, "the question", |app| app.shows(TITLE));
     app.press("Do this every time").unwrap();
@@ -234,7 +234,7 @@ fn a_script_for_another_shape_can_be_mended() {
 fn what_opens_with_a_script_gets_its_panel() {
     let (folder, script) = project("room", "Video File: ep 1.mkv\n", "PlayResX: 320\nPlayResY: 180\n");
     let has_panel = |app: &Headless| app.screen().layout("label:Position in the video").unwrap().is_some();
-    let mut app = english();
+    let mut app = english_without_tabs();
     key(&mut app, "mod+shift+1");
     drop(&mut app, &[&script]);
     soon(&mut app, "the question", |app| app.shows(TITLE));
@@ -246,7 +246,7 @@ fn what_opens_with_a_script_gets_its_panel() {
     app.press("Open").unwrap();
     soon(&mut app, "the panel", has_panel);
 
-    let mut app = english();
+    let mut app = english_without_tabs();
     key(&mut app, "mod+shift+1");
     drop(&mut app, &[&folder.0.join("ep 1.mkv"), &script]);
     soon(&mut app, "the panel, with the script", |app| app.shows("one") && has_panel(app));

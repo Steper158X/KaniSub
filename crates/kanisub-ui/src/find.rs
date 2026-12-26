@@ -14,7 +14,7 @@ use crate::{
     editor::{Caret, Editor, Status, Why},
     icons::{Icon, icon},
     platform::{settings as store, work},
-    settings::{Kept, Settings, kept},
+    settings::{Kept, Settings, kept, once},
     theme::*,
     tool::{self, Action, Dock, Panel, Tool, choices, group, one, switch},
     widgets::{field, icon_button, one_line, popup},
@@ -34,8 +34,10 @@ pub struct Recent {
 
 impl Recent {
     pub fn load(key: &'static str, most: Kept<u32>) -> Self {
-        let kept = store::read(key).and_then(|kept| serde_json::from_str(&kept).ok());
-        Recent { key, all: signal(kept.unwrap_or_default()), most }
+        once(key, || {
+            let kept = store::read(key).and_then(|kept| serde_json::from_str(&kept).ok());
+            Recent { key, all: signal(kept.unwrap_or_default()), most }
+        })
     }
 
     pub fn add(&self, text: &str) {
@@ -80,9 +82,9 @@ pub struct Finding {
 impl Finding {
     pub fn load(settings: Settings) -> Self {
         Finding {
-            find: signal(String::new()),
-            with: signal(String::new()),
-            replaces: signal(true),
+            find: once("find_text", || signal(String::new())),
+            with: once("find_with", || signal(String::new())),
+            replaces: once("find_replaces", || signal(true)),
             at_bottom: *kept("find_at_bottom", false),
             match_case: *kept("find_match_case", false),
             regex: *kept("find_regex", false),

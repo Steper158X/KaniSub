@@ -164,7 +164,7 @@ fn a_file_that_cannot_be_written_stays_unsaved() {
         rights.set_readonly(on);
         fs::set_permissions(&file, rights).unwrap();
     };
-    let mut app = english();
+    let mut app = english_without_tabs();
     open(&mut app, &file);
     set(true);
     app.press_key("mod+delete").unwrap();
