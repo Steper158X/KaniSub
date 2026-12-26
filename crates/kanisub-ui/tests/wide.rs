@@ -29,7 +29,7 @@ fn with(store: &Arc<MemoryStorage>, texts: &[&str]) -> Headless {
         let mut style = script.styles().remove(0);
         style.size = 88.0;
         script.set_style(0, &style);
-        let folder = Folder::new("wide-style");
+        let folder = Folder::new(&format!("wide-style-{:?}", std::thread::current().id()));
         app.on_open_dialog(vec![folder.file("larger.ass", kanisub_core::ass::write(&script))]).unwrap();
         app.press_key("mod+o").unwrap();
         soon(&mut app, "the style", |app| {

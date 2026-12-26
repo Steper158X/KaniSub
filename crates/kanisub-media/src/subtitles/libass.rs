@@ -155,8 +155,8 @@ impl Said {
             let digits = rest.split(' ').next().unwrap_or_default();
             let character = u32::from_str_radix(digits, 16).ok().and_then(char::from_u32);
             self.characters.extend(character.filter(|_| !self.looking));
-        } else if message.starts_with('(') {
-            let is_asked = message[1..].strip_prefix(&*self.asked).is_some_and(|rest| rest.starts_with(", "));
+        } else if let Some(asked) = message.strip_prefix('(') {
+            let is_asked = asked.strip_prefix(&*self.asked).is_some_and(|rest| rest.starts_with(", "));
             self.named |= !self.defaulted && is_asked;
             // (what was asked for, weight, slant) -> file, face, name
             self.chosen = message.split_once(") -> ").map(|(_, chosen)| chosen.to_owned());
