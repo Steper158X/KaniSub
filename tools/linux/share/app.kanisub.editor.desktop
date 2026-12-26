@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=KaniSub
+GenericName=Subtitle Editor
+GenericName[th]=โปรแกรมแก้ไขซับ
+Comment=Edit, time and translate subtitles
+Comment[th]=แก้ไข จับเวลา และแปลซับ
+Exec=kanisub %F
+Icon=app.kanisub.editor
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+Keywords=subtitle;subtitles;caption;ass;ssa;srt;karaoke;
+Keywords[th]=ซับ;คำบรรยาย;คาราโอเกะ;ass;ssa;srt;
+MimeType=text/x-ssa;application/x-subrip;
+StartupNotify=true
+StartupWMClass=app.kanisub.editor

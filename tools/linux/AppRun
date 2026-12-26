@@ -1,0 +1,24 @@
+#!/bin/sh
+# Starts KaniSub from its AppImage. GTK 4 is the desktop's own, so that its
+# theme, drivers and input methods work; without it nothing can be shown, and
+# this says so with whatever there is.
+here=$(dirname "$(readlink -f "$0")")
+program=$here/usr/lib/kanisub/kanisub
+# What it lacks, and versions that are too old.
+lacks=$(ldd "$program" 2>&1 | sed -n 's/^\t*\([^ ]*\) => not found.*/\1/p; s/.*version .\(GLIBC_[0-9.]*\). not found.*/\1/p' | sort -u | tr '\n' ' ')
+if [ -n "$lacks" ]; then
+    text="KaniSub cannot start: this system has no $lacks
+KaniSub needs GTK 4.14 or later and glibc 2.39 or later, as Ubuntu 24.04 and Fedora 40 have them.
+Ubuntu, Debian: sudo apt install libgtk-4-1
+Fedora: sudo dnf install gtk4
+Arch: sudo pacman -S gtk4
+
+KaniSub เปิดไม่ได้ เพราะเครื่องนี้ไม่มีไลบรารีข้างต้น ติดตั้ง GTK 4 ด้วยคำสั่งข้างบนแล้วเปิดใหม่"
+    echo "$text" >&2
+    if command -v zenity >/dev/null; then zenity --error --no-markup --title=KaniSub --text="$text"
+    elif command -v kdialog >/dev/null; then kdialog --title KaniSub --error "$text"
+    elif command -v xmessage >/dev/null; then xmessage "$text"
+    fi
+    exit 1
+fi
+exec "$program" "$@"

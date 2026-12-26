@@ -26,8 +26,9 @@ displays, taking = itertools.count(90 + os.getpid() % 400), threading.Lock()
 
 
 class App:
-    def __init__(self, name, *files, exe=ROOT / "target/quick/kanisub", size=(1600, 900), first=False, home=None, env=None, **settings):
-        """`first` starts it without any settings. With `home` it chooses its folders by itself, as for a user with that home."""
+    def __init__(self, name, *files, exe=ROOT / "target/quick/kanisub", size=(1600, 900), first=False, home=None, env=None, bus=True, **settings):
+        """`first` starts it without any settings. With `home` it chooses its folders by itself, as for a user with that home.
+        `exe` may be a list, of a program that starts it."""
         self.name, self.x, self.p = name, None, None
         data = OUT / f"data-{name}"
         shutil.rmtree(data, ignore_errors=True)
@@ -47,7 +48,7 @@ class App:
         self.data, self.log = data, open(OUT / f"{name}.log", "wb")
         with taking:
             self.start_x(size)
-        self.p = subprocess.Popen(["dbus-run-session", "--", str(exe), *map(str, files)], env=self.env, stdout=self.log,
+        self.p = subprocess.Popen([*(["dbus-run-session", "--"] if bus else []), *(exe if isinstance(exe, list) else [str(exe)]), *map(str, files)], env=self.env, stdout=self.log,
                                   stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
         end = time.time() + 30
         while not (found := self.windows("KaniSub$")):

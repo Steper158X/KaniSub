@@ -1,6 +1,6 @@
-"""Writes what the authors of the parts of KaniSub want said with it, for the
-Windows program: its crates, nsh, code ported from Aegisub, icons, dictionaries
-and the DLLs.
+"""Writes what the authors of the parts of KaniSub want said with it: its crates,
+nsh, code ported from Aegisub, icons, dictionaries and the DLLs. For the program
+of Windows, or on Linux for the one of Linux.
 
     python tools/win/notices.py THIRD-PARTY-NOTICES.txt
 
@@ -13,7 +13,8 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-TARGET = "x86_64-pc-windows-msvc"
+ON_LINUX = sys.platform == "linux"
+TARGET = "x86_64-unknown-linux-gnu" if ON_LINUX else "x86_64-pc-windows-msvc"
 FILES = re.compile(r"(licen[sc]e|copying|notice|copyright|unlicense)", re.I)
 MIT = """Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
 "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,
@@ -43,6 +44,16 @@ Thai words (words_th.txt and tnc_freq.txt of PyThaiNLP 5.4.1, https://github.com
 The runtime library of Microsoft Visual C++ is in KaniSub.exe and in the two DLLs of libass, as Microsoft's licence of Visual Studio allows.
 The installer, and the uninstaller it puts beside the program, are made with Inno Setup: licences/Inno-Setup.txt
 KaniSub brings no font."""
+LIBRARIES = """FFmpeg 9.1 (folder "ffmpeg"), LGPL version 3 or later
+  Not changed. licences/ffmpeg/source.txt says where its source is and how it was built, licences/ffmpeg/LIST.txt and
+  licences/ffmpeg/linux/LIST.txt which libraries are inside it. Each of those has a file there with its licence, its copyright lines and the
+  place of its source. You may replace these files with your own build of the same major versions.
+  This software is based in part on the work of the Independent JPEG Group.
+libass 0.17.5 (libass/libass.so.9), ISC: licences/libass/libass.txt
+American English dictionary (SCOWL, from LibreOffice), like BSD: licences/en_US.txt
+Thai words (words_th.txt and tnc_freq.txt of PyThaiNLP 5.4.1, https://github.com/PyThaiNLP/pythainlp), CC0-1.0: licences/CC0-1.0.txt
+The AppImage begins with the AppImage runtime, MIT, with libfuse in it, LGPL version 2.1: licences/appimage-runtime.txt
+GTK, Fontconfig, FreeType, FriBidi, HarfBuzz and all other libraries are the system's. KaniSub brings no font."""
 
 def cargo(*words):
     return subprocess.run(["cargo", *words], cwd=ROOT, check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
@@ -96,7 +107,7 @@ def main(out):
             # The same words, however they are broken into lines.
             by_text.setdefault(" ".join(text.split()), (text, []))[1].append(name)
     parts = [("KaniSub is under the Apache License 2.0, see KaniSub.txt. It has these parts of others in it.", ""),
-             ("Files beside the program, and data in it", DLLS),
+             ("Files beside the program, and data in it", LIBRARIES if ON_LINUX else DLLS),
              ("Icons: Lucide, https://lucide.dev", read(ROOT / "crates/kanisub-ui/assets/icons/LICENSE")),
              ("The standard library of Rust, https://github.com/rust-lang/rust, MIT or Apache-2.0", "What it says of itself and of its parts: licences/rust-standard-library.html"),
              ("nsh-base was changed for KaniSub: vendor/nsh-base.patch in its source says how", ""),
