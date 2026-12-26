@@ -29,7 +29,7 @@ def is_in(data, word):
 
 def main(folder):
     def git(what):
-        """All it knows: the repository may have another address than the user."""
+        """All it knows, from the settings of the repository and of the user."""
         said = subprocess.run(["git", "config", "--get-all", what], cwd=ROOT, stdout=subprocess.PIPE, encoding="utf-8").stdout
         return dict.fromkeys(said.split("\n")[:-1])
 
