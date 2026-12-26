@@ -13,6 +13,7 @@ $root = Split-Path (Split-Path $PSScriptRoot)
 if (-not $To) { $To = Join-Path $root 'dist\KaniSub' }
 $To = [IO.Path]::GetFullPath($To).TrimEnd('\')
 $old = "$To.old"
+$near = "$To.new"
 $work = Join-Path $root 'target\portable'
 $stage = Join-Path $work 'folder'
 # Names every file this script made, with its hash: only those are ever deleted.
@@ -77,10 +78,40 @@ function Move-Rest($Made, [string]$Inside) {
     }
 }
 
-foreach ($folder in (Split-Path $To), $To, $old) {
+# Another drive cannot take a folder over by a move: the new one is copied there
+# first, whole and checked, and then moved beside the old one like any other.
+function Copy-Near {
+    Clear-Near
+    [IO.Directory]::CreateDirectory("$near\licences") | Out-Null
+    # The list first: it says whose the folder is if this is stopped.
+    Copy-Item -LiteralPath "$stage\$list" "$near\$list"
+    $made = Get-Made $stage
+    foreach ($name in $made.Keys) {
+        if ($name -eq $list) { continue }
+        [IO.Directory]::CreateDirectory((Split-Path "$near\$name")) | Out-Null
+        Copy-Item -LiteralPath "$stage\$name" "$near\$name"
+        if ((Get-FileHash -LiteralPath "$near\$name" -Algorithm SHA256).Hash -ne $made[$name]) { throw "$name did not arrive whole." }
+    }
+}
+
+# Takes away a copy that was not finished.
+function Clear-Near {
+    if (-not [IO.Directory]::Exists($near)) { return }
+    $made = Get-Made $near
+    foreach ($name in $made.Keys) { if ($name -ne $list -and [IO.File]::Exists("$near\$name")) { [IO.File]::Delete("$near\$name") } }
+    foreach ($folder in [IO.Directory]::GetDirectories($near, '*', 'AllDirectories') | Sort-Object Length -Descending) {
+        if (-not [IO.Directory]::GetFileSystemEntries($folder)) { [IO.Directory]::Delete($folder) }
+    }
+    $left = [IO.Directory]::GetFileSystemEntries($near, '*', 'AllDirectories') | Where-Object { $_ -notin "$near\licences", "$near\$list" }
+    if ($left) { throw "$near has files this script did not make. Move it away or rename it, and run this again." }
+    if ($made) { [IO.File]::Delete("$near\$list"); [IO.Directory]::Delete("$near\licences") }
+    [IO.Directory]::Delete($near)
+}
+
+foreach ($folder in (Split-Path $To), $To, $old, $near) {
     if ([IO.Directory]::Exists($folder) -and (Test-Link $folder)) { throw "$folder is a link to another place. Nothing was changed." }
 }
-foreach ($folder in $To, $old) {
+foreach ($folder in $To, $old, $near) {
     if ([IO.Directory]::Exists($folder) -and [IO.Directory]::GetFileSystemEntries($folder) -and -not (Get-Made $folder)) {
         throw "$folder was not made by this script, so it is left alone. Move it away or rename it, and run this again."
     }
@@ -139,14 +170,24 @@ if ([IO.Directory]::Exists($old) -and -not [IO.Directory]::Exists($To)) { [IO.Di
 Clear-Old
 if (-not (Test-Free $To)) { throw $busy }
 [IO.Directory]::CreateDirectory((Split-Path $To)) | Out-Null
+$new = $stage
+if ([IO.Path]::GetPathRoot($stage) -ne [IO.Path]::GetPathRoot($To)) {
+    try { Copy-Near; $new = $near }
+    catch {
+        $why = $_
+        try { Clear-Near } catch { Write-Host "$_" }
+        throw "The new folder could not be copied to its drive. Nothing in $To was changed: $why"
+    }
+}
 if ([IO.Directory]::Exists($To)) {
     try { [IO.Directory]::Move($To, $old) }
-    catch { throw "$To is in use, maybe by KaniSub or an open Explorer window. Close them and run this again. Nothing in that folder was changed." }
+    catch { try { Clear-Near } catch { Write-Host "$_" }; throw "$To is in use, maybe by KaniSub or an open Explorer window. Close them and run this again. Nothing in that folder was changed." }
 }
-try { [IO.Directory]::Move($stage, $To) }
+try { [IO.Directory]::Move($new, $To) }
 catch {
     $why = $_
     if ([IO.Directory]::Exists($old)) { [IO.Directory]::Move($old, $To) }
+    try { Clear-Near } catch { Write-Host "$_" }
     throw "The new folder could not be put in place, so the old one is back: $why"
 }
 Clear-Old
