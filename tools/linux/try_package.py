@@ -123,12 +123,12 @@ def main(package, root, video):
         inside = f"/tmp/{package.name}"
         if package.suffix == ".AppImage":
             program = [inside, "--appimage-extract-and-run"]
-            gtk = "libgtk-4-1" if system.apt else "gtk4"
+            needs = ["libgtk-4-1", "libasound2t64"] if system.apt else ["gtk4", "alsa-lib"]
             has = system.run("ldconfig", "-p").stdout.count("libgtk-4.so.1")
             if not has:
                 said = system.run("chroot", "--userspec=1000:1000", "/", *program, check=False)
                 print("  without GTK it ends with", said.returncode, "and says:", said.stderr.strip().splitlines()[:1])
-            system.install(gtk, "fuse3")
+            system.install(*needs, "fuse3")
             use(system, name, program, video)
             if pathlib.Path("/dev/fuse").exists():
                 use(system, name + "-fuse", [inside], video)
