@@ -70,7 +70,7 @@ The goals for sound and video are beside their results below.
 
 ### Effect of the translation view and the layouts
 
-A file of 100,000 lines, median of each run, measured in turn with the build before this work (`c32ba48`), 150 pages or 100 characters in each run.
+A file of 100,000 lines, median of each run, measured in turn with the build before this work (`06045f7`), 150 pages or 100 characters in each run.
 
 | Item | New | Before this work | Runs | Goal |
 |---|---:|---:|---:|---:|
@@ -82,7 +82,7 @@ Typing in the translation view against the edit box: 4.68 to 4.58 ms from 16 pai
 
 ### Effect of the preferences and the hotkeys that can be changed
 
-A file of 100,000 lines, measured in turn with the build before this work (`810ec13`). Median and range over the runs. Other work was running on the computer while this was measured (33–55 %), so it only shows that nothing got slower and is not to be held against the goals.
+A file of 100,000 lines, measured in turn with the build before this work (`ab8f67a`). Median and range over the runs. Other work was running on the computer while this was measured (33–55 %), so it only shows that nothing got slower and is not to be held against the goals.
 
 | Item | New | Before this work | Runs |
 |---|---:|---:|---:|
@@ -93,7 +93,7 @@ A file of 100,000 lines, measured in turn with the build before this work (`810e
 
 One run gave a p95 for paging of 12.5 ms against 9.0 ms, so it was measured again on an idle computer (6–12 %), in turn, 12 runs per build with 1,800 pages each. **It was noise in the measurement, not a slowdown.**
 
-| Scroll one page | With the preferences (`9c97377`) | Before this work (`810ec13`) |
+| Scroll one page | With the preferences (`be8b61a`) | Before this work (`ab8f67a`) |
 |---|---:|---:|
 | Median (range over the runs) | 5.29 ms (4.68–6.02) | 5.39 ms (4.84–6.90) |
 | p95, median over the runs (range) | 7.71 ms (6.5–12.9) | 7.53 ms (7.0–15.6) |
@@ -105,7 +105,7 @@ A single run of either build can give a p95 of up to 11–16 ms, so many runs ha
 
 A file of 100,000 lines (96,971 that are not comments, 48,402 different texts). Three builds measured in turn on 26 December 2026, 7 runs per build, counting only runs with no other build going on on the computer. Median and range over the runs, in ms.
 
-| Item | With the check | main with attached fonts (`bc6022f`) | Before this work (`987fec9`) |
+| Item | With the check | main with attached fonts (`edcc7f3`) | Before this work (`425724e`) |
 |---|---:|---:|---:|
 | Start the program | 392 (368–411) | 395 (375–699) | 395 (368–419) |
 | Open the file | 73.8 (63.6–79.4) | 74.4 (60.3–81.9) | 69.8 (61.7–81.9) |
@@ -149,7 +149,7 @@ The UI does not stop during find and replace, because they run off the UI thread
 
 ### With all the tools in (find, shift times, post-processor, spell checker, styles)
 
-Build `015dcd3` against the build from before this work began. A file of 100,000 lines, measured in turn with no compiler running (2026-12-25). Typing was measured with the spell checker on.
+Build `e673a15` against the build from before this work began. A file of 100,000 lines, measured in turn with no compiler running (2026-12-25). Typing was measured with the spell checker on.
 
 | Item | Before | Now | p95 before | p95 now | Count | Goal |
 |---|---:|---:|---:|---:|---:|---:|
@@ -166,7 +166,7 @@ The tools in the same round: find in every line 78.9 ms (p95 95.0), replace all 
 
 ### Long audio, 2 hours
 
-Measured on the same computer with a release build (opening and drawing at commit `50c0b60`), a 2-hour FLAC file on an SSD, with `tools/measure.py --audio`. The sound was sent nowhere, not to the speakers. Opening counts from starting the program. For "first open" KaniSub's cache was deleted before every time, but Windows may have remembered the file already.
+Measured on the same computer with a release build (opening and drawing at commit `926e756`), a 2-hour FLAC file on an SSD, with `tools/measure.py --audio`. The sound was sent nowhere, not to the speakers. Opening counts from starting the program. For "first open" KaniSub's cache was deleted before every time, but Windows may have remembered the file already.
 
 | Item | KaniSub | Range | n | Goal |
 |---|---:|---:|---:|---:|
@@ -268,7 +268,7 @@ The table above is from before the fix. The new measurement after it is in the n
 - **The high p95** comes from subtitles on the picture that are not ready in time for the first frame and appear in the next one. The letters in the edit box are no later.
 - **Our own part is fixed:** finding the lines on the picture used to go through all 100,000 lines on every key (7 % of the engine's time). It now skips the chunks that are outside the time. Column widths no longer hash every chunk again (4 %), and the interface thread got the same priority as the media threads.
 
-Measured in turn with the build from before the fix (`9e77126`) in the same round:
+Measured in turn with the build from before the fix (`58c348f`) in the same round:
 
 | State | Before | After | p95 before | p95 after | n |
 |---|---:|---:|---:|---:|---:|
@@ -289,9 +289,9 @@ Dragging on a 1080p video with `tools/measure.py --bench visual_drag,visual_turn
 | Rotate on the X and Y axes | 2.1 ms | 3.7 ms | ≤ 16.7 ms | 2.1 ms | 9.6 ms | ≤ 33.3 ms | 100 |
 | Clip to a rectangle | 1.3 ms | 2.1 ms | ≤ 16.7 ms | 1.1 ms | 1.8 ms | ≤ 33.3 ms | 99 |
 
-The work that was there before, measured in turn with `c861f4d` (median over the runs, range):
+The work that was there before, measured in turn with `b36195d` (median over the runs, range):
 
-| Item | c861f4d | Now | Runs |
+| Item | b36195d | Now | Runs |
 |---|---:|---:|---:|
 | Start the program with a file of 10,000 lines | 371 ms (334–666) | 357 ms (341–389) | 5 |
 | Open a file of 10,000 lines | 8.5 ms (7.4–9.0) | 8.1 ms (7.5–9.1) | 5 |
@@ -312,16 +312,16 @@ Dragging the line between syllables with `tools/measure.py --rows 100000 --bench
 | Drag the line | 1.96 ms (1.81–2.20) | 4.93 ms | ≤ 8 ms | 1,000 |
 | Drag the line, writing the tags into the subtitle line every time | 4.50 ms (4.39–5.06) | 6.44 ms | ≤ 8 ms | 500 |
 
-The work that was there before, measured in turn with `5c27740`, 100,000 subtitle lines, 5 runs (median over the runs, range):
+The work that was there before, measured in turn with `165afee`, 100,000 subtitle lines, 5 runs (median over the runs, range):
 
-| Item | 5c27740 | Now |
+| Item | 165afee | Now |
 |---|---:|---:|
 | Start the program with the file | 708 ms (578–763) | 626 ms (548–1,035) |
 | Open the file | 82.4 ms (80.6–85.9) | 83.7 ms (77.0–83.9) |
 | Type | 5.98 ms (5.53–6.55) | 6.19 ms (5.63–8.00) |
 | Scroll one page | 8.12 ms (7.83–9.05) | 7.79 ms (7.72–8.62) |
 
-- Measured at `a48dee4`. Nothing was being built while measuring, but the computer had other work: up to 39–55% of the CPU was in use before each run. The values are therefore higher than on an idle computer, above all the start of the program, whose range is very wide.
+- Measured at `c382085`. Nothing was being built while measuring, but the computer had other work: up to 39–55% of the CPU was in use before each run. The values are therefore higher than on an idle computer, above all the start of the program, whose range is very wide.
 - The ranges of the two versions overlap in every row, so no slowdown is seen, but a difference smaller than these ranges cannot be told yet.
 - Runs during which something was being built are not counted. An earlier round of the dragging, on a computer with up to 100% of the CPU in use, gave a median of 1.86 ms and a p95 of 5.22 ms.
 
