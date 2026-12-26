@@ -24,8 +24,7 @@ fn a_portable_one_says_where_its_data_is_and_follows_its_files() {
         ("program_folder".to_owned(), text(&before)),
         ("recent".to_owned(), serde_json::json!([text(&moved), text(&stayed)]).to_string()),
     ]);
-    let missed = now.join("data");
-    tell(Home { program: Some(now), missed: Some(missed.clone()), instead: Some(instead.clone()) });
+    tell(Home { program: Some(now.clone()), missed: Some(now.join("data")), instead: Some(instead.clone()) });
 
     let mut app = start_in(&storage, Some(&instead));
     let title = "KaniSub Cannot Write to Its Folder";
@@ -33,12 +32,12 @@ fn a_portable_one_says_where_its_data_is_and_follows_its_files() {
     let says = |app: &nsh_testing::Headless, path: &std::path::Path| {
         app.screen().texts().iter().any(|said| said.contains(path.to_str().unwrap()))
     };
-    assert!(says(&app, &missed) && says(&app, &instead));
+    assert!(says(&app, &instead));
     app.press_key("escape").unwrap();
     // Only then it looks for lost work, and keeps copies.
     soon(&mut app, "the folder of copies", |_| instead.join("recovery").is_dir());
-    let kept: Vec<String> = serde_json::from_str(&storage.entries()["recent"]).unwrap();
-    assert_eq!(kept, [text(&folder.0.join("now/moved.srt")), text(&stayed)]);
+    let kept: Vec<std::path::PathBuf> = serde_json::from_str(&storage.entries()["recent"]).unwrap();
+    assert_eq!(kept, [folder.0.join("now/moved.srt"), stayed]);
     choose(&mut app, &["Help", "About KaniSub"]);
     app.settle();
     assert!(says(&app, &instead));

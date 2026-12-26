@@ -195,9 +195,9 @@ def try_flatpak(system, name, package, video):
     (keys / "hotkey.json").write_text("{}")
     system.run("chown", "-R", "1000:1000", "/home/person")
     use(system, name, [*inside, ID], video, f".var/app/{ID}/data/{ID}")
-    look = "cat ~/.config/aegisub/hotkey.json; touch /media/x 2>&1 | head -1; fc-match -f '%{file}\n' 'sans:lang=th'; fc-list | grep -c /run/host/; ls /sys/class/net"
+    look = "cat ~/.config/aegisub/hotkey.json; touch /media/x 2>&1 | head -1; fc-match -f '%{file}\n' 'sans:lang=th'; fc-list | grep -c /run/host/; grep -c : /proc/net/dev"
     said = system.run("chroot", "--userspec=1000:1000", "/", "env", "HOME=/home/person", "XDG_RUNTIME_DIR=/tmp/run-person", *inside, "--command=sh", ID, "-c", look, check=False)
-    print("  inside: the hotkeys of Aegisub, /media, the font for Thai, fonts of the system, networks:", said.stdout.split("\n"))
+    print("  inside: the hotkeys of Aegisub, /media, the font for Thai, fonts of the system, networks (1 is the computer itself):", said.stdout.split("\n"))
     system.run("flatpak", "uninstall", "--system", "-y", "--noninteractive", ID)
     print("  left after removing it:", system.run("flatpak", "list", "--app").stdout.split())
     system.run("sh", "-c", "kill $(cat /run/dbus/pid)")

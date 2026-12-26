@@ -515,7 +515,7 @@ fn about(editor: Editor) -> impl IntoElement {
 /// The folder for the data cannot be written to.
 fn missed(editor: Editor, folder: String, instead: Option<String>, answer: Answer<()>) -> impl IntoElement {
     let what = move || match &instead {
-        Some(instead) => t!("missed.instead", folder = folder, instead = instead),
+        Some(instead) => t!("missed.instead", instead = instead),
         None => t!("missed.nowhere", folder = folder),
     };
     let ok = move || {
