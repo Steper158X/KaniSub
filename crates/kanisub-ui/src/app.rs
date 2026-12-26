@@ -10,7 +10,7 @@ use nsh_core::{
 use crate::{
     bench,
     dialogs::dialogs,
-    editor::{Editor, Status},
+    editor::{Editor, Modal, Status},
     hotkeys,
     layout::panels,
     menu::{menu_bar, toolbar},
@@ -171,6 +171,9 @@ pub fn App() -> impl IntoElement {
         }
         editor.focus(crate::editor::Place::Text);
         work::start(async move {
+            if let Some((folder, instead)) = platform::home::missed() {
+                editor.ask(|answer| Modal::Missed { folder, instead, answer }).await;
+            }
             editor.keeper.start(editor).await;
             editor.offer_crashed().await;
         });

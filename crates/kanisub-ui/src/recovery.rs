@@ -88,6 +88,9 @@ impl Keeper {
         let folder = work::run(move || folder.claim(now()))
             .await
             .and_then(|claimed| claimed.inspect_err(|error| log::warn!("no recovery copies: {error}")).ok());
+        if folder.is_none() {
+            editor.status.set(crate::editor::Status::NoCopy);
+        }
         self.1.set(folder.is_some());
         self.0.with(|state| state.folder = folder);
         self.write_session().await;

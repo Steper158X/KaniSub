@@ -6,7 +6,7 @@ mod screen;
 
 use std::path::Path;
 
-pub use nsh_platform_linux::{AppOptions, AppSource, run_app, set_ui_sets};
+pub use nsh_platform_linux::{AppOptions, AppSource, CacheOptions, run_app, set_ui_sets};
 
 pub use self::screen::components;
 use kanisub_ui::platform::fonts::Finder;

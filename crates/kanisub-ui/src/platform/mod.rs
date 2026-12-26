@@ -5,6 +5,7 @@
 //! | Service | Desktop | Web |
 //! |---|---|---|
 //! | [`files`] | the system's dialogs and paths | the browser's picker and a download |
+//! | [`home`] | the folder of the app's data | none |
 //! | [`recovery`] | a folder in the app's data | none: a page may not write files |
 //! | [`preview`] | libass, through `kanisub-media` | none |
 //! | [`settings`] | nsh's `storage.json` | the browser's local storage, through nsh |
@@ -37,6 +38,7 @@ pub mod clipboard;
 pub mod export;
 pub mod files;
 pub mod fonts;
+pub mod home;
 pub mod keys;
 pub mod media;
 pub mod preview;

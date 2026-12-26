@@ -25,7 +25,7 @@ use crate::{
     icons::logo,
     kanji::kanji_timer,
     linked::{Linked, Source},
-    platform::files::Place,
+    platform::{files::Place, home},
     preferences::preferences,
     properties::properties,
     recovery,
@@ -503,9 +503,26 @@ fn about(editor: Editor) -> impl IntoElement {
         .child(label(|| t!("about.what")))
         .child(label(|| t!("about.licence")).text_color(FAINT))
         .child(label(|| t!("about.icons")).text_color(FAINT));
+    let words = match home::folder() {
+        Some(folder) => words.child(label(move || t!("about.data", folder = folder.clone())).text_color(FAINT)),
+        None => words,
+    };
     let contents = view().flex_row().items_center().gap(px(16.0)).child(logo(72.0)).child(words);
     let ok = move || editor.modal.set(None);
     frame(editor, || t!("command.about"), 380.0, contents, (|| t!("dialog.close"), ok), Vec::new())
+}
+
+/// The folder for the data cannot be written to.
+fn missed(editor: Editor, folder: String, instead: Option<String>, answer: Answer<()>) -> impl IntoElement {
+    let what = move || match &instead {
+        Some(instead) => t!("missed.instead", folder = folder, instead = instead),
+        None => t!("missed.nowhere", folder = folder),
+    };
+    let ok = move || {
+        answer.give(());
+        editor.modal.set(None);
+    };
+    frame(editor, || t!("missed.title"), 480.0, label(what), (|| t!("dialog.close"), ok), vec![])
 }
 
 fn discard(editor: Editor, answer: Answer<Discard>) -> impl IntoElement {
@@ -956,6 +973,7 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::Fonts => collector(editor).into_element(),
             Modal::Kanji => kanji_timer(editor).into_element(),
             Modal::KaraokeHelp => karaoke_help(editor).into_element(),
+            Modal::Missed { folder, instead, answer } => missed(editor, folder, instead, answer).into_element(),
             Modal::Style(editing) => style_editor(editor, editing).into_element(),
             Modal::NewStorage => styles::new_storage(editor).into_element(),
             Modal::AskStyles(ask, answer) => styles::ask(editor, ask, answer).into_element(),

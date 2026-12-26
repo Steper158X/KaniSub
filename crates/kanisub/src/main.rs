@@ -3,12 +3,13 @@
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod carry;
+mod data;
 #[cfg_attr(windows, path = "windows/mod.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/mod.rs")]
 mod host;
 
-use std::path::PathBuf;
-
+use data::Data;
 use host::{AppOptions, AppSource, run_app, set_ui_sets};
 use nsh_core::element::Root;
 
@@ -20,15 +21,23 @@ fn root() -> Root {
 
 fn main() -> impl std::process::Termination {
     env_logger::init();
+    let data = Data::find();
+    // GTK, Fontconfig and the graphics drivers would write to the user's.
+    #[cfg(target_os = "linux")]
+    if let (true, Some(folder)) = (data.is_portable(), &data.folder) {
+        // SAFETY: no other thread was started yet.
+        unsafe { std::env::set_var("XDG_CACHE_HOME", folder.join("cache")) };
+    }
     // The window's thread mostly waits; what it does is seen.
     kanisub_ui::platform::work::step_up();
     kanisub_ui::platform::keys::promise();
     kanisub_ui::platform::fonts::find_with(host::FINDER);
     set_ui_sets(vec![nsh_base::registry()]);
-    // Test runs keep their settings apart and leave the user's window alone.
+    host::prepare(data.folder.as_deref());
+    // Nothing is downloaded, and the folder for that would be the user's.
+    let cache = if data.is_portable() { host::CacheOptions::off() } else { host::CacheOptions::default() };
+    kanisub_ui::platform::home::tell(data.home);
     let set = |name| std::env::var_os(name);
-    let data = set("KANISUB_DATA").map(PathBuf::from);
-    host::prepare(data.as_deref());
     run_app(
         AppSource::Rust(root()),
         AppOptions {
@@ -36,7 +45,9 @@ fn main() -> impl std::process::Termination {
             app_id: kanisub_ui::APP_ID.to_owned(),
             size: (1586, 862),
             components: host::components(),
-            data_dir: data,
+            data_dir: data.folder,
+            cache,
+            // Test runs leave the user's window alone.
             background: set("KANISUB_BACKGROUND").is_some(),
             // Logs what each change cost, with RUST_LOG=info.
             trace: set("KANISUB_TRACE").is_some(),

@@ -22,7 +22,7 @@ use crate::{
     layout::Layout,
     platform::{
         files::{self, Opened, Picked, Place},
-        settings, sound, video, work,
+        home, settings, sound, video, work,
     },
     recovery::Copy,
     tracks::{self, Purpose},
@@ -828,7 +828,13 @@ impl Editor {
 
 /// The recent files as they were kept.
 pub fn recent() -> Vec<String> {
-    settings::read("recent").and_then(|kept| serde_json::from_str(&kept).ok()).unwrap_or_default()
+    let kept: Vec<String> =
+        settings::read("recent").and_then(|kept| serde_json::from_str(&kept).ok()).unwrap_or_default();
+    let recent = home::follow(kept.clone());
+    if recent != kept {
+        settings::write("recent", serde_json::json!(recent).to_string());
+    }
+    recent
 }
 
 impl Copy {

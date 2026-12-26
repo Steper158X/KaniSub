@@ -1,6 +1,5 @@
-//! What KaniSub kept under the id it had before 0.1.0 was given out. Only we
-//! tried it then; the program copies that to the folder of its id now.
-//! docs/decisions/data-folder.md says when this can go.
+//! Copies data from one folder of KaniSub to another, each file only once:
+//! docs/decisions/data-folder.md.
 
 use std::{
     collections::BTreeSet,
@@ -11,17 +10,23 @@ use std::{
 
 use kanisub_core::{original, recovery};
 
-/// The id until 2026-12-26.
-pub const APP_ID: &str = "app.kanisub.editor";
 /// The names of all that was copied, so that nothing comes back once it was
 /// deleted here.
 const LIST: &str = "carried-over.txt";
 /// Caches only save time, and these are to cost none.
 const MOST_CACHED: u64 = 64 * 1024 * 1024;
 
+/// What to copy besides the recovery copies.
+#[derive(Clone, Copy)]
+pub struct What {
+    /// Only where there are none yet.
+    pub settings: bool,
+    pub caches: bool,
+}
+
 /// Copies what is of use in `from` and never was copied to `to`. What is
 /// there already stays, and `from` stays as it is.
-pub fn carry_over(from: &Path, to: &Path) {
+pub fn carry_over(from: &Path, to: &Path, what: What) {
     if !from.is_dir() {
         return;
     }
@@ -45,14 +50,14 @@ pub fn carry_over(from: &Path, to: &Path) {
         }
     };
 
-    if !["storage.json", "storage.log"].iter().any(|file| to.join(file).exists()) {
+    if what.settings && !["storage.json", "storage.log"].iter().any(|file| to.join(file).exists()) {
         // The log first: a KaniSub that is open there may write all of it to
         // the other file, and then remove it.
         carry("", "storage.log");
         carry("", "storage.json");
     }
-    for (file, _) in files(from).iter().filter(|(file, _)| file.starts_with("settings-old") && file.ends_with(".json"))
-    {
+    let is_old = |file: &str| file.starts_with("settings-old") && file.ends_with(".json");
+    for (file, _) in files(from).iter().filter(|(file, _)| what.settings && is_old(file)) {
         carry("", file);
     }
 
@@ -68,7 +73,7 @@ pub fn carry_over(from: &Path, to: &Path) {
         }
     }
 
-    let mut room = MOST_CACHED;
+    let mut room = if what.caches { MOST_CACHED } else { 0 };
     for (folder, extension) in [("video-index/", "pictures"), ("audio-cache/", "peaks")] {
         for (file, size) in files(&from.join(folder)) {
             if is_cached(&file, extension) && size <= room {
@@ -149,7 +154,7 @@ mod tests {
         fn new(name: &str) -> Self {
             let all = std::env::temp_dir().join(format!("kanisub-test-before-{name}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&all);
-            let (from, to) = (all.join(APP_ID), all.join("own"));
+            let (from, to) = (all.join("theirs"), all.join("own"));
             for folder in ["recovery", "video-index", "audio-cache", "of-another"] {
                 fs::create_dir_all(from.join(folder)).unwrap();
             }
@@ -161,7 +166,7 @@ mod tests {
         }
 
         fn carry(&self) {
-            carry_over(&self.1, &self.2);
+            carry_over(&self.1, &self.2, What { settings: true, caches: true });
         }
 
         fn read(&self, name: &str) -> Option<String> {
@@ -233,6 +238,16 @@ mod tests {
         expected.sort_unstable();
         assert_eq!(names, expected);
         assert_eq!(folders.read(&copy).as_deref(), Some("script"));
+    }
+
+    #[test]
+    fn only_work_is_carried_when_no_more_is_wanted() {
+        let folders = Folders::new("work");
+        let (copy, peaks) = (format!("recovery/{COPY}"), format!("audio-cache/{PEAKS}"));
+        folders.write(&[("storage.json", "{}"), ("settings-old.json", "{}"), (&copy, "script"), (&peaks, "wave")]);
+        carry_over(&folders.1, &folders.2, What { settings: false, caches: false });
+        assert_eq!(folders.read(LIST).as_deref(), Some(&*format!("{copy}\n")));
+        assert_eq!(all_of(&folders.2).len(), 2);
     }
 
     #[test]

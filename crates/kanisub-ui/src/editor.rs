@@ -186,6 +186,13 @@ pub enum Modal {
     Kanji,
     /// How karaoke is timed.
     KaraokeHelp,
+    /// The data is not in the `folder` where it should be, but in another or
+    /// nowhere.
+    Missed {
+        folder: String,
+        instead: Option<String>,
+        answer: Answer<()>,
+    },
     /// Unsaved changes would be lost.
     Discard(Answer<Discard>),
     /// A style, to change it or to make one.
