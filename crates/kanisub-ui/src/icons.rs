@@ -66,6 +66,11 @@ icons! {
     CloseGaps = "unfold-horizontal", Tags = "braces", Eye = "eye", EyeOff = "eye-off",
 }
 
+/// KaniSub's own icon, in its own colours.
+pub fn logo(size: f32) -> impl IntoElement {
+    svg(ImageSrc::svg_markup(include_str!("../assets/logo/kanisub.svg"))).size(px(size)).flex_shrink(0.0)
+}
+
 pub fn icon(icon: Icon) -> impl IntoElement {
     svg(ImageSrc::svg_markup(icon.markup())).size(px(16.0))
 }

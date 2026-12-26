@@ -20,6 +20,8 @@ jiff.workspace = true
 [dev-dependencies]
 nsh-engine.workspace = true
 nsh-testing.workspace = true
+# For examples/icons.rs.
+resvg.workspace = true
 
 [lints]
 workspace = true

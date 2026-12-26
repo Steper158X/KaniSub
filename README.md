@@ -1,3 +1,5 @@
+<img src="crates/kanisub-ui/assets/logo/kanisub.svg" width="96" height="96" alt="">
+
 # KaniSub
 
 A subtitle editor for Windows, written in Rust on [Native Shell](https://nsh.dev) (nsh). Early work: scripts open, edit and
@@ -55,6 +57,11 @@ the sound for the web.
 
 `python tools/measure.py --rows 100000 --bench page,type` measures the release build with large scripts; `docs/nsh-findings.md` has the
 results and what they mean. With `--audio FILE` or `--video FILE` it opens that too, its sound played nowhere; `KANISUB_AUDIO=nowhere` does the same for any run.
+
+## Icon
+
+`crates/kanisub-ui/assets/logo/kanisub.svg` is the drawing. After a change to it, `cargo run -p kanisub-ui --example icons` makes the sizes beside it
+again; `-- --small OTHER.svg` takes another drawing up to 24 pixels.
 
 ## Layout
 

@@ -3359,6 +3359,7 @@ dependencies = [
 name = "kanisub"
 version = "0.1.0"
 dependencies = [
+ "embed-resource",
  "env_logger",
  "kanisub-core",
  "kanisub-ui",
@@ -3429,6 +3430,7 @@ dependencies = [
  "nsh-core",
  "nsh-engine",
  "nsh-testing",
+ "resvg 0.48.1",
  "serde_json",
 ]
 
