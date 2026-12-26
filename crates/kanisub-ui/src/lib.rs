@@ -19,6 +19,7 @@ mod grid;
 mod hotkey_list;
 mod hotkeys;
 mod icons;
+mod kanji;
 #[cfg(test)]
 mod language;
 mod layout;

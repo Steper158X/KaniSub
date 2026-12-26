@@ -7,7 +7,7 @@ use nsh_core::prelude::*;
 use super::BESIDE;
 use crate::{
     command::Command,
-    editor::{Editor, Status},
+    editor::{Editor, Modal, Status},
     hotkeys::Where,
     icons::Icon,
     platform::{files, sound, work},
@@ -62,6 +62,7 @@ pub enum AudioCommand {
     Karaoke,
     /// The keyboard goes to the row where syllables are split.
     Syllables,
+    KaraokeHelp,
 }
 
 use AudioCommand::*;
@@ -110,6 +111,7 @@ impl AudioCommand {
             Previous => t!("audio.previous"),
             Karaoke => t!("karaoke.mode"),
             Syllables => t!("karaoke.to_row"),
+            KaraokeHelp => t!("karaoke.help"),
         }
     }
 
@@ -151,6 +153,7 @@ impl AudioCommand {
             Previous => Icon::Previous,
             Karaoke => Icon::Sing,
             Syllables => Icon::Split,
+            KaraokeHelp => Icon::Help,
             StartLater => Icon::StartLater,
             StartEarlier => Icon::StartEarlier,
         }
@@ -207,7 +210,7 @@ impl AudioCommand {
     pub fn enabled(self, editor: Editor) -> bool {
         match self {
             Open | Blank | Noise => sound::HERE,
-            AutoScroll | AutoCommit | AutoNext | Spectrum | Waveform | Link => true,
+            AutoScroll | AutoCommit | AutoNext | Spectrum | Waveform | Link | KaraokeHelp => true,
             Stop => editor.audio.played.with(Option::is_some) || editor.playing.get(),
             Next if !editor.audio.sings() => Command::NextLine.enabled(editor),
             Previous if !editor.audio.sings() => Command::PreviousLine.enabled(editor),
@@ -300,6 +303,7 @@ impl AudioCommand {
             Previous => Command::PreviousLine.run(editor),
             Karaoke => audio.toggle_karaoke(editor),
             Syllables => audio.syllables_view.focus(),
+            KaraokeHelp => editor.modal.set(Some(Modal::KaraokeHelp)),
         }
     }
 }

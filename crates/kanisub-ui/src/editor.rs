@@ -182,6 +182,10 @@ pub enum Modal {
     /// Break every line that is wider than the picture.
     Fit,
     Fonts,
+    /// The Kanji Timer.
+    Kanji,
+    /// How karaoke is timed.
+    KaraokeHelp,
     /// Unsaved changes would be lost.
     Discard(Answer<Discard>),
     /// A style, to change it or to make one.

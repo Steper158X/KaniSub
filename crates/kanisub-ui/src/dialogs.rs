@@ -19,8 +19,10 @@ use nsh_core::{keymap::When, prelude::*};
 use crate::{
     ask::Answer,
     attachments::attachments,
+    audio::karaoke_help,
     collector::collector,
     editor::{Editor, Modal},
+    kanji::kanji_timer,
     linked::{Linked, Source},
     platform::files::Place,
     preferences::preferences,
@@ -88,7 +90,21 @@ pub fn shell(
     ok: (fn() -> String, impl Fn() + Clone + 'static),
     others: Vec<Choice>,
 ) -> impl IntoElement {
-    let close = move || editor.modal.set(None);
+    shell_closing(editor, title, (width, side), contents, aside, ok, others, move || editor.modal.set(None))
+}
+
+/// The same for a dialog where Escape does more than close it.
+#[allow(clippy::too_many_arguments, reason = "those of a shell, and one")]
+pub fn shell_closing(
+    editor: Editor,
+    title: impl Fn() -> String + Clone + 'static,
+    (width, side): (f32, Side),
+    contents: impl IntoElement,
+    aside: impl IntoElement,
+    ok: (fn() -> String, impl Fn() + Clone + 'static),
+    others: Vec<Choice>,
+    close: impl Fn() + 'static,
+) -> impl IntoElement {
     let (ok_label, ok) = ok;
     let enter = ok.clone();
     // Enter on a button presses that button; anywhere else, on a choice
@@ -942,6 +958,8 @@ pub fn dialogs(editor: Editor, settings: Settings) -> impl IntoElement {
             Modal::Attachments => attachments(editor).into_element(),
             Modal::Fit => fit_all(editor).into_element(),
             Modal::Fonts => collector(editor).into_element(),
+            Modal::Kanji => kanji_timer(editor).into_element(),
+            Modal::KaraokeHelp => karaoke_help(editor).into_element(),
             Modal::Style(editing) => style_editor(editor, editing).into_element(),
             Modal::NewStorage => styles::new_storage(editor).into_element(),
             Modal::AskStyles(ask, answer) => styles::ask(editor, ask, answer).into_element(),

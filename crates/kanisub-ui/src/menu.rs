@@ -121,6 +121,7 @@ const JOIN: &[Entry] =
 const TIMING: &[Entry] = &[
     Do(Shift),
     Do(PostProcess),
+    Do(KanjiTimer),
     Line,
     Do(SnapStart),
     Do(SnapEnd),
@@ -276,7 +277,7 @@ const TOOLS: &[Entry] = &[
     Do(Preferences),
 ];
 const ORIGINAL: &[Entry] = &[Do(Command::Translate(Translate::FromFile)), Do(Command::Translate(Translate::FromText))];
-const HELP: &[Entry] = &[Do(Video(Picture::Visual(Visual::Help))), Line, Do(About)];
+const HELP: &[Entry] = &[Do(Video(Picture::Visual(Visual::Help))), Do(Audio(Sound::KaraokeHelp)), Line, Do(About)];
 /// About the selected lines, in the order of Aegisub's.
 const LINES: &[Entry] = &[
     Do(InsertBefore),

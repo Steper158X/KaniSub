@@ -2,6 +2,7 @@
 //! against it.
 
 mod command;
+mod help;
 mod karaoke;
 mod paint;
 mod panel;
@@ -16,7 +17,7 @@ use kanisub_core::{
 use kanisub_media::{Error, Made, Missing, Sound, Spectrum, Track, Wave};
 use nsh_core::{element::SignalEquals, prelude::*};
 
-pub use self::{command::AudioCommand, karaoke::ROW as SYLLABLES, panel::audio};
+pub use self::{command::AudioCommand, help::help as karaoke_help, karaoke::ROW as SYLLABLES, panel::audio};
 use crate::{
     editor::{Editor, Status, Why},
     platform::{files::Place, sound, work},

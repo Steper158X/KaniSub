@@ -88,6 +88,8 @@ pub enum Command {
     Shift,
     /// The timing post-processor.
     PostProcess,
+    /// Times of syllables from one line to another.
+    KanjiTimer,
     Spelling,
     /// Breaks the selected lines that are wider than the picture, or all of
     /// them.
@@ -214,6 +216,7 @@ impl Command {
         (Strikeout, "edit/style/strikeout"),
         (Shift, "time/shift"),
         (PostProcess, "tool/time/postprocess"),
+        (KanjiTimer, "tool/time/kanji"),
         (Spelling, "subtitle/spellcheck"),
         (FitLines, "edit/line/fit"),
         (FitAll, "subtitle/fit"),
@@ -340,6 +343,7 @@ impl Command {
         (Preferences, "app/options"),
         (GoToMenus, "app/menus"),
         (Video(Picture::Visual(Visual::Help)), "help/video"),
+        (Audio(Sound::KaraokeHelp), "help/karaoke"),
         (About, "app/about"),
     ];
 
@@ -406,6 +410,7 @@ impl Command {
             SelectLines => t!("command.select_lines"),
             Shift => t!("command.shift"),
             PostProcess => t!("command.post"),
+            KanjiTimer => t!("command.kanji_timer"),
             Spelling => t!("command.spelling"),
             FitLines => t!("command.fit_lines"),
             FitAll => t!("command.fit_all"),
@@ -496,6 +501,7 @@ impl Command {
             SelectLines => Icon::Filter,
             Shift => Icon::Shift,
             PostProcess => Icon::Wand,
+            KanjiTimer => Icon::Languages,
             Spelling => Icon::Spelling,
             FitLines | FitAll => Icon::Break,
             NextWide => Icon::Warning,
@@ -761,6 +767,7 @@ impl Command {
             Copy => editor.copy(),
             Paste => editor.paste(),
             PasteOver => editor.modal.set(Some(Modal::PasteOver)),
+            KanjiTimer => editor.modal.set(Some(Modal::Kanji)),
             SelectAll => {
                 let count = editor.document().len();
                 editor.select(|s| s.select_all(count));
