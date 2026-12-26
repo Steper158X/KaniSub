@@ -16,6 +16,21 @@ body:
       placeholder: Windows 11
     validations:
       required: true
+  - type: dropdown
+    id: file
+    attributes:
+      label: How you got KaniSub / ใช้ไฟล์แบบไหน
+      options:
+        - Windows, installer (setup.exe)
+        - Windows, portable (zip)
+        - Linux, AppImage
+        - Linux, deb
+        - Linux, rpm
+        - Linux, Flatpak
+        - Linux, portable (tar.gz)
+        - Built from the source / build เอง
+    validations:
+      required: true
   - type: textarea
     id: steps
     attributes:

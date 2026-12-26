@@ -97,5 +97,8 @@ Why KaniSub is as it is: what was chosen, what was not, and what would change it
 | Note | |
 |---|---|
 | [The folder that can be used at once](portable-folder.md) | The folder that runs without installing |
-| [The installer and the zip](release-packages.md) | The installer and the zip for Windows |
-| [The packages for Linux](linux-packages.md) | The deb, the rpm and the AppImage |
+| [Portable versions](portable-data.md) | The two that keep their data beside the program, and what is still written elsewhere |
+| [The installer and the zip](release-packages.md) | The installer and the portable zip for Windows |
+| [The packages for Linux](linux-packages.md) | The deb, the rpm, the AppImage and the portable archive |
+| [The Flatpak](flatpak.md) | Its runtime, what it may do on the computer, and what Flathub would ask |
+| [Signatures](signatures.md) | Why every file has an OpenPGP signature, and what that does not do |

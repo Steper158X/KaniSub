@@ -7,7 +7,7 @@
 - **Fonts**: asks Fontconfig, as libass does. The way a face is chosen is ported from libass, so a font the program says is there is the one that is really drawn.
 - **New scripts**: use Tahoma if it is there, and otherwise the font that computer uses for Thai. Without this, every new script would begin with a warning that a font is missing.
 - **Keys**: the numeric keypad and `Ctrl+Q` are read from the window before nsh, as on Windows (`src/linux/keys.rs`).
-- **Folders**: the settings and the recovery files are in `$XDG_DATA_HOME/io.github.steper158x.KaniSub` (usually `~/.local/share`), and what can be made again in `$XDG_CACHE_HOME/io.github.steper158x.KaniSub` (usually `~/.cache`). If `KANISUB_DATA` is set, everything is there.
+- **Folders**: the settings and the recovery files are in `$XDG_DATA_HOME/io.github.steper158x.KaniSub` (usually `~/.local/share`), and what can be made again in `$XDG_CACHE_HOME/io.github.steper158x.KaniSub` (usually `~/.cache`). If `KANISUB_DATA` is set, or it is [portable](portable-data.md), everything is in one folder.
 - **Open and save**: uses the desktop's dialogs through GTK, which asks the portal if there is one.
 
 ## Tried, and how to check it again

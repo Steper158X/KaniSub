@@ -1,8 +1,9 @@
-# Makes the two packages of KaniSub for Windows, and their SHA-256 sums, in
-# dist\release:
+# Makes the two packages of KaniSub for Windows, and their SHA-256 sums for
+# tools\sign.py, in dist\release:
 #   powershell -ExecutionPolicy Bypass -File tools\win\release.ps1 [-To folder]
-# KaniSub-<version>-windows-x64.zip, one folder that runs as it is, and
-# KaniSub-<version>-windows-x64-setup.exe, the same files with an installer. Both
+# KaniSub-<version>-windows-x64-portable.zip, one folder that runs as it is and
+# keeps its data beside the program, and KaniSub-<version>-windows-x64-setup.exe,
+# the same files with an installer. Both
 # come from the folder portable.ps1 makes, and the version from Cargo.toml. Needs
 # what portable.ps1 needs, and Inno Setup 6.6 or later (https://jrsoftware.org).
 # It publishes nothing and installs nothing.
@@ -35,15 +36,15 @@ if ($LASTEXITCODE) { throw 'Something of this computer is in the files, see abov
 $name = "KaniSub-$version-windows-x64"
 $made = Join-Path $work 'made'
 New-Item -ItemType Directory $made | Out-Null
-& python "$PSScriptRoot\zip.py" $folder "$made\$name.zip" "$(& git -C $root log -1 --format=%ct)"
+& python "$PSScriptRoot\zip.py" $folder "$made\$name-portable.zip" "$(& git -C $root log -1 --format=%ct)" "KaniSub-$version" "$root\tools\portable.txt"
 if ($LASTEXITCODE) { throw 'The zip was not made.' }
 & $iscc /Qp "/DVersion=$version" "/DFolder=$folder" "/DTo=$made" "$PSScriptRoot\setup.iss"
 if ($LASTEXITCODE) { throw 'The installer was not made.' }
 & python "$PSScriptRoot\private.py" $made
 if ($LASTEXITCODE) { throw 'Something of this computer is in the packages, see above.' }
 
-$sums = foreach ($file in "$name-setup.exe", "$name.zip") { "$((Get-FileHash -LiteralPath "$made\$file" -Algorithm SHA256).Hash.ToLower())  $file" }
-[IO.File]::WriteAllText("$made\$name-SHA256SUMS.txt", ($sums -join "`n") + "`n")
+$sums = foreach ($file in "$name-portable.zip", "$name-setup.exe") { "$((Get-FileHash -LiteralPath "$made\$file" -Algorithm SHA256).Hash.ToLower())  $file" }
+[IO.File]::WriteAllText("$made\$name.sha256", ($sums -join "`n") + "`n")
 New-Item -ItemType Directory $To -Force | Out-Null
 Get-ChildItem -LiteralPath $made | Copy-Item -Destination $To -Force
 $sums

@@ -1,0 +1,44 @@
+KaniSub {version} ({commit}), portable
+A subtitle editor for 64-bit Linux with GTK 4.14 or later
+
+
+To start
+
+Open KaniSub.sh, or type ./KaniSub.sh in a terminal in this folder. If the file manager shows
+its text instead, right-click it and choose Run as a Program.
+If GTK is missing, KaniSub says how to install it.
+
+The folder can be moved or copied anywhere, but only as a whole. A drive formatted as FAT or
+exFAT may not let programs run; that depends on how the system opens the drive.
+
+What it can do and how to begin: https://github.com/Steper158X/KaniSub
+
+
+Where settings are kept
+
+In the folder data beside the program: your settings, recovery copies of work not yet saved,
+and what opens a video faster the next time. Take the folder to another computer and they come
+along. If nothing can be written there, KaniSub says so and keeps them on that computer.
+
+
+To update
+
+1. Close KaniSub.
+2. Unpack the new version beside the old one. Each has a folder of its own.
+3. Copy the folder data from the old folder into the new one, before you open the new one.
+4. When all is well, delete the old folder.
+
+
+To remove it
+
+Close KaniSub and delete this folder. Your settings and recovery copies are in it and go too.
+Subtitles and videos you keep elsewhere are not touched.
+
+
+Licence
+
+KaniSub is under the Apache License 2.0 (licences/KaniSub.txt). The licences of its parts
+are in the folder licences; THIRD-PARTY-NOTICES.txt there is the place to begin.
+FFmpeg is under the LGPL: you may replace its files in the folder ffmpeg with your own build.
+The source of exactly this version is in KaniSub-{version}-lgpl-sources.tar, on the page
+of this version: https://github.com/Steper158X/KaniSub/releases

@@ -19,13 +19,16 @@ KaniSub เป็นโปรแกรมทำซับไตเติลที
 
 | เครื่องของคุณ | ไฟล์ |
 |---|---|
-| Windows 10 หรือ 11 แบบ 64 บิต | `KaniSub-0.1.0-windows-x64-setup.exe` หรือไฟล์ `.zip` ถ้าไม่อยากติดตั้ง |
+| Windows 10 หรือ 11 แบบ 64 บิต | `KaniSub-0.1.0-windows-x64-setup.exe` |
+| Windows แบบไม่ติดตั้ง | `KaniSub-0.1.0-windows-x64-portable.zip` เก็บการตั้งค่าไว้ในโฟลเดอร์ของตัวเอง |
 | Ubuntu 24.04, Debian 13 หรือใหม่กว่า | `kanisub_0.1.0_amd64.deb` [วิธีติดตั้ง](docs/linux-install.md#ไทย) |
 | Fedora 40 หรือใหม่กว่า | `kanisub-0.1.0-1.x86_64.rpm` [วิธีติดตั้ง](docs/linux-install.md#ไทย) |
 | Linux อื่นแบบ 64 บิตที่มี GTK 4.14 ขึ้นไป | `KaniSub-0.1.0-x86_64.AppImage` [วิธีเปิด](docs/linux-install.md#ไทย) |
+| Linux ที่ใช้ Flatpak แบบ 64 บิต | `KaniSub-0.1.0-x86_64.flatpak` [วิธีติดตั้ง](docs/linux-install.md#ไทย) |
+| Linux แบบไม่ติดตั้ง | `KaniSub-0.1.0-linux-x64-portable.tar.gz` เก็บการตั้งค่าไว้ในโฟลเดอร์ของตัวเอง |
 | macOS | เร็ว ๆ นี้ |
 
-KaniSub ยังไม่มีลายเซ็นดิจิทัล Windows จึงเตือนตอนเปิดครั้งแรก [คำเตือนนี้คืออะไร และต้องทำอย่างไร](docs/windows-warning.md#ไทย)
+Windows ยังไม่รู้จัก KaniSub จึงเตือนตอนเปิดครั้งแรก [คำเตือนนี้คืออะไร และต้องทำอย่างไร](docs/windows-warning.md#ไทย) ถ้าอยากแน่ใจว่าไฟล์มาจากที่นี่จริง [ตรวจได้](docs/verify-downloads.md#ไทย)
 
 ## ทำอะไรได้
 

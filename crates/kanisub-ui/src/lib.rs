@@ -143,7 +143,8 @@ mod tests {
     #[test]
     fn the_id_is_the_same_wherever_it_is_written() {
         let here = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let (entry, about) = (
+        let (flatpak, entry, about) = (
+            format!("../../tools/linux/{APP_ID}.json"),
             format!("../../tools/linux/share/{APP_ID}.desktop"),
             format!("../../tools/linux/share/{APP_ID}.metainfo.xml"),
         );
@@ -153,6 +154,7 @@ mod tests {
             ("../../tools/win/thai.isl", format!("%APPDATA%\\{APP_ID}%n")),
             ("../../tools/linux/release.sh", format!("\nid={APP_ID}\n")),
             ("../../tools/linux/kanisub.spec", format!("/{APP_ID}.desktop\n")),
+            (flatpak.as_str(), format!("\"id\": \"{APP_ID}\"")),
             (entry.as_str(), format!("\nIcon={APP_ID}\n")),
             (entry.as_str(), format!("\nStartupWMClass={APP_ID}\n")),
             (about.as_str(), format!("<id>{APP_ID}</id>")),

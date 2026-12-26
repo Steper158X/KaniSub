@@ -1,9 +1,11 @@
 #!/bin/sh
-# Starts KaniSub from its AppImage. GTK 4 is the desktop's own, so that its
+# Starts KaniSub from its AppImage, or from the folder of the portable one, where
+# this is KaniSub.sh. GTK 4 is the desktop's own, so that its
 # theme, drivers and input methods work; without it nothing can be shown, and
 # this says so with whatever there is.
 here=$(dirname "$(readlink -f "$0")")
 program=$here/usr/lib/kanisub/kanisub
+[ -e "$program" ] || program=$here/kanisub
 # What it lacks, and versions that are too old.
 lacks=$(ldd "$program" 2>&1 | sed -n 's/^\t*\([^ ]*\) => not found.*/\1/p; s/.*version .\(GLIBC_[0-9.]*\). not found.*/\1/p' | sort -u | tr '\n' ' ')
 if [ -n "$lacks" ]; then

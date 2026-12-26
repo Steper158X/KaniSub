@@ -6,7 +6,7 @@ To start
 
 With the installer: open KaniSub from the Start menu.
 
-With the zip: take everything out of it first (right-click the zip > Extract All), then
+With the portable zip: take everything out of it first (right-click it > Extract All), then
 double-click KaniSub.exe in the folder you get. Nothing else has to be installed.
 The folder can be moved or copied anywhere, but only as a whole: the folders ffmpeg and
 libass beside the program open videos and sound and draw the subtitles on the picture.
@@ -45,17 +45,30 @@ Theme and language are in the View menu, all settings and hotkeys under Alt+O.
 
 Where settings are kept
 
-%APPDATA%\{id}
-Type that in the address bar of File Explorer to open it. It has your settings, recovery
-copies of work not yet saved, and data that opens a video faster the next time.
+With the installer: %APPDATA%\{id}
+Type that in the address bar of File Explorer to open it.
+With the portable zip: in the folder data beside KaniSub.exe. Take the whole folder to another
+computer and they come along. If nothing can be written there, KaniSub says so and keeps them
+on that computer.
+
+There are your settings, recovery copies of work not yet saved, and data that opens a video
+faster the next time. Help > About KaniSub says where they are.
+
+
+To update
+
+With the installer: close KaniSub and open the new installer. Your settings stay.
+With the portable zip: close KaniSub, extract the new version beside the old one, and copy the
+folder data from the old folder into the new one before you open it. When all is well, delete
+the old folder.
 
 
 To remove it
 
 1. Close KaniSub.
    With the installer: Windows Settings > Apps > Installed apps.
-   With the zip: delete this folder.
-2. If you do not want your settings and recovery copies any more, delete
+   With the portable zip: delete this folder. Your settings and recovery copies are in it.
+2. After uninstalling, if you do not want your settings and recovery copies any more, delete
    %APPDATA%\{id} too.
 Your subtitles and videos are not deleted.
 

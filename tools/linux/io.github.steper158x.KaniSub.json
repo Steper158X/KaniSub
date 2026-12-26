@@ -1,0 +1,39 @@
+{
+    "id": "io.github.steper158x.KaniSub",
+    "runtime": "org.gnome.Platform",
+    "runtime-version": "51",
+    "sdk": "org.gnome.Sdk",
+    "command": "kanisub",
+    "finish-args": [
+        "--socket=wayland",
+        "--socket=fallback-x11",
+        "--share=ipc",
+        "--device=dri",
+        "--socket=pulseaudio",
+        "--filesystem=home",
+        "--filesystem=/media",
+        "--filesystem=/run/media",
+        "--filesystem=/mnt"
+    ],
+    "build-options": {
+        "strip": false,
+        "no-debuginfo": true
+    },
+    "modules": [
+        {
+            "name": "kanisub",
+            "buildsystem": "simple",
+            "build-commands": [
+                "cp -a usr/. /app/",
+                "mkdir -p /app/share/licenses",
+                "ln -s ../../lib/kanisub/licences /app/share/licenses/io.github.steper158x.KaniSub"
+            ],
+            "sources": [
+                {
+                    "type": "dir",
+                    "path": "stage"
+                }
+            ]
+        }
+    ]
+}

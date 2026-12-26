@@ -19,13 +19,16 @@ Everything is on the [releases page](https://github.com/Steper158X/KaniSub/relea
 
 | Your computer | File |
 |---|---|
-| Windows 10 or 11, 64-bit | `KaniSub-0.1.0-windows-x64-setup.exe`, or the `.zip` to use it without installing |
+| Windows 10 or 11, 64-bit | `KaniSub-0.1.0-windows-x64-setup.exe` |
+| Windows, without installing | `KaniSub-0.1.0-windows-x64-portable.zip`, which keeps its settings in its own folder |
 | Ubuntu 24.04, Debian 13 or later | `kanisub_0.1.0_amd64.deb`. [How to install it](docs/linux-install.md) |
 | Fedora 40 or later | `kanisub-0.1.0-1.x86_64.rpm`. [How to install it](docs/linux-install.md) |
 | Other Linux, 64-bit, with GTK 4.14 or later | `KaniSub-0.1.0-x86_64.AppImage`. [How to open it](docs/linux-install.md) |
+| Any Linux with Flatpak, 64-bit | `KaniSub-0.1.0-x86_64.flatpak`. [How to install it](docs/linux-install.md#flatpak) |
+| Linux, without installing | `KaniSub-0.1.0-linux-x64-portable.tar.gz`, which keeps its settings in its own folder |
 | macOS | Coming soon |
 
-KaniSub has no digital signature yet, so Windows warns when you open it for the first time. [What the warning means and what to do](docs/windows-warning.md).
+Windows does not know KaniSub yet and warns when you open it for the first time. [What the warning means and what to do](docs/windows-warning.md). If you want to be sure that a file comes from here, [check it](docs/verify-downloads.md).
 
 ## What it does
 

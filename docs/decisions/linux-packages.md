@@ -1,7 +1,7 @@
 # The packages for Linux
 
-- **One command**: `tools/linux/release.sh`, from a checkout with everything committed, gives in `dist/release`: `kanisub_<version>_amd64.deb`, `kanisub-<version>-1.x86_64.rpm`, `KaniSub-<version>-x86_64.AppImage` and `KaniSub-<version>-linux-x64-SHA256SUMS.txt`. The version comes from `Cargo.toml` alone. Nothing is published or installed.
-- **One set of files**: all three are made from the same folder. The program is in `/usr/lib/kanisub` with `ffmpeg`, `libass` and `licences` beside it, as on Windows. `/usr/bin/kanisub` is a link.
+- **One command**: `tools/linux/release.sh`, from a checkout with everything committed, gives in `dist/release`: `kanisub_<version>_amd64.deb`, `kanisub-<version>-1.x86_64.rpm`, `KaniSub-<version>-x86_64.AppImage`, `KaniSub-<version>-linux-x64-portable.tar.gz`, `KaniSub-<version>-x86_64.flatpak` and `KaniSub-<version>-linux-x64.sha256`, which `tools/sign.py` takes into the one file of sums. The version comes from `Cargo.toml` alone. Nothing is published or installed.
+- **One set of files**: all are made from the same folder. What is special about two of them is in [portable-data.md](portable-data.md) and [flatpak.md](flatpak.md). The program is in `/usr/lib/kanisub` with `ffmpeg`, `libass` and `licences` beside it, as on Windows. `/usr/bin/kanisub` is a link.
 - **Made on Ubuntu 24.04**, because the program needs a glibc at least as new as that of the computer that builds it. It works on Ubuntu 24.04, Fedora 40 and newer, which are also the first with the GTK 4.14 that nsh needs.
 - **Not used**: `nsh package`, because it does not take apps that change `nsh-base`; and `appimagetool`, because an AppImage is only the runtime followed by a squashfs, which the system's `mksquashfs` can make.
 
@@ -9,8 +9,8 @@
 
 | Part | From | Reason |
 |---|---|---|
-| FFmpeg | The package, all three | The distributions' is GPL, which KaniSub refuses, and of other versions. We use BtbN's LGPL build from the same release as on Windows |
-| libass | The package, all three | Subtitles have to be drawn the same on every computer, and it is the version used on Windows |
+| FFmpeg | The package, all of them | The distributions' is GPL, which KaniSub refuses, and of other versions. We use BtbN's LGPL build from the same release as on Windows |
+| libass | The package, all of them | Subtitles have to be drawn the same on every computer, and it is the version used on Windows |
 | FreeType, FriBidi, HarfBuzz, Fontconfig | The system | GTK already uses them, and two sets in one process would clash |
 | GTK 4 | The system, even for the AppImage | It has to fit the graphics driver, the theme and the Thai input of that computer. If it is missing, the AppImage gives the command to install it, in Thai and English |
 
@@ -43,7 +43,9 @@ The texts are the same set as on Windows. What only Linux has is in `tools/linux
 | deb | passes | - |
 | rpm | - | passes |
 | AppImage through FUSE and unpacked | passes | passes |
+| Portable: used, moved, and where it cannot write | passes | passes |
+| Flatpak | passes | passes |
 | AppImage before GTK is there | says what is missing and the command to install it | says what is missing and the command to install it |
 
-- **These systems run as a chroot** on the kernel of WSL 2, with an invisible X server outside. That is not a full desktop, so the icon in the menu and the "Open with" of GNOME or KDE have not been seen yet.
+- **These systems run in a mount namespace** on the kernel of WSL 2, with an invisible X server outside. That is not a full desktop, so the icon in the menu and the "Open with" of GNOME or KDE have not been seen yet.
 - **Later versions of glibc**: BtbN's `libavcodec` has a piece of glibc that calls internal names (`GLIBC_PRIVATE`). If `dpkg-shlibdeps` read it too, the deb would refuse to install on glibc 2.40 and up. So it is not read, and `release.sh` stops if FFmpeg needs anything other than glibc and libgcc. Opening a video was tried with the glibc of both Ubuntu 24.04 and Fedora 45.

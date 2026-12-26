@@ -256,7 +256,9 @@ mod here {
         }
         let home = set("HOME")?;
         let old = home.join(".aegisub");
-        let new = || set("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config")).join("aegisub");
+        // A Flatpak is given a folder of its own under the usual name.
+        let named = if std::env::var_os("FLATPAK_ID").is_some() { "HOST_XDG_CONFIG_HOME" } else { "XDG_CONFIG_HOME" };
+        let new = || set(named).unwrap_or_else(|| home.join(".config")).join("aegisub");
         Some(if old.is_dir() { old } else { new() })
     }
 

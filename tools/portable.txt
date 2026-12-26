@@ -1,0 +1,5 @@
+KaniSub keeps its settings and recovery copies in the folder "data" beside it because this
+file is here. Without this file it uses the folder of your user account.
+
+KaniSub เก็บการตั้งค่าและสำเนากู้คืนไว้ในโฟลเดอร์ data ข้างตัวโปรแกรม เพราะมีไฟล์นี้อยู่
+ถ้าไม่มีไฟล์นี้ จะเก็บไว้ในโฟลเดอร์ของบัญชีผู้ใช้แทน

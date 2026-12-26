@@ -48,7 +48,7 @@ All steps of a release are in [releasing.md](releasing.md).
 powershell -ExecutionPolicy Bypass -File tools\win\release.ps1
 ```
 
-Makes the zip and the installer of what is committed, with their SHA-256 sums, in `dist\release`. Needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
+Makes the portable zip and the installer of what is committed, with their SHA-256 sums, in `dist\release`. The zip differs from the folder above only by `portable.txt`, which makes it keep its data beside itself. Needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
 It publishes nothing. [windows-warning.md](windows-warning.md) is what people are told about the warning of Windows.
 
 ## Linux
@@ -65,8 +65,15 @@ cargo run --release
 `tools/check.sh` is the check there. Its tests want the Noto, DejaVu and Liberation fonts, and an X server, which can be an invisible one:
 `xvfb-run -a tools/check.sh`. `python3 tools/linux/shots.py` takes the pictures of the dialogs in one of its own.
 
-`tools/linux/release.sh` makes the deb, the rpm and the AppImage of what is committed, with their SHA-256 sums, in `dist/release`. Run it on Ubuntu 24.04,
-the oldest system they are for, with `sudo apt install dpkg-dev rpm squashfs-tools appstream desktop-file-utils`. It publishes nothing.
+`tools/linux/release.sh` makes the deb, the rpm, the AppImage, the portable `tar.gz` and the Flatpak of what is committed, with their SHA-256 sums, in `dist/release`.
+Run it on Ubuntu 24.04, the oldest system they are for. It publishes nothing. It needs
+
+```
+sudo apt install dpkg-dev rpm squashfs-tools appstream desktop-file-utils librsvg2-common flatpak flatpak-builder
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flathub org.gnome.Platform//51 org.gnome.Sdk//51
+```
+
 `tools/linux/try_package.py` installs one on a clean system, uses it and removes it. [linux-install.md](linux-install.md) is what people are told about installing them.
 
 ## The sources of the LGPL parts
@@ -78,6 +85,10 @@ python tools/lgpl_sources.py
 Puts the exact source of every part of the packages that is under the LGPL, with the scripts that built it, into
 `KaniSub-<version>-lgpl-sources.tar` in `dist/release`, checked against the commits and sums it was built from. It goes beside the packages of
 each release ([why](licensing.md#lgpl-conditions)). It publishes nothing.
+
+## The signatures
+
+`python tools/sign.py --home <the folder of the key>` signs all that is in `dist/release` and checks it again. Only whoever has the key can do it: [releasing.md](releasing.md#7-sign).
 
 ## The web page
 

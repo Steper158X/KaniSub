@@ -1,13 +1,17 @@
 #!/bin/sh
-# Makes the packages of KaniSub for Linux, and their SHA-256 sums, in
-# dist/release:
+# Makes the packages of KaniSub for Linux, and their SHA-256 sums for
+# tools/sign.py, in dist/release:
 #   tools/linux/release.sh [folder]
-# kanisub_<version>_amd64.deb, kanisub-<version>-1.x86_64.rpm and
-# KaniSub-<version>-x86_64.AppImage have the same files in them; the version is
-# the one in Cargo.toml. They run on systems at least as new as the one they are
+# kanisub_<version>_amd64.deb, kanisub-<version>-1.x86_64.rpm,
+# KaniSub-<version>-x86_64.AppImage, KaniSub-<version>-x86_64.flatpak and
+# KaniSub-<version>-linux-x64-portable.tar.gz have the same program in them; the
+# version is the one in Cargo.toml. They run on systems at least as new as the one they are
 # made on, so make them on the oldest one wanted: Ubuntu 24.04. Besides what a
 # build needs it wants dpkg-dev, rpm, squashfs-tools, appstream,
-# desktop-file-utils and python3. It publishes nothing and installs nothing.
+# desktop-file-utils, librsvg2-common (its compose reads the icon with that),
+# python3 and flatpak-builder, with org.gnome.Platform and
+# org.gnome.Sdk of the version in the manifest from Flathub. It publishes nothing
+# and installs nothing.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 to=${1:-$root/dist/release}
@@ -136,8 +140,35 @@ mksquashfs "$app" "$work/app.squashfs" -root-owned -noappend -comp zstd -Xcompre
 cat "$runtime" "$work/app.squashfs" > "$image"
 chmod 755 "$image"
 
-sums=KaniSub-$version-linux-x64-SHA256SUMS.txt
-(cd "$made" && sha256sum -- *.AppImage *.deb *.rpm > "$sums")
+# --- portable ---
+# One folder, with the file in it that says that the data is beside the program.
+portable=$work/KaniSub-$version
+cp -a "$own" "$portable"
+install -m 755 tools/linux/AppRun "$portable/KaniSub.sh"
+install -m 644 tools/portable.txt "$portable"
+commit=$(git rev-parse --short HEAD)
+for text in tools/linux/portable/*.txt; do
+    sed "s/{version}/$version/; s/{commit}/$commit/" "$text" > "$portable/$(basename "$text")"
+done
+tar -C "$work" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" -cf - "KaniSub-$version" |
+    gzip -9n > "$made/KaniSub-$version-linux-x64-portable.tar.gz"
+
+# --- Flatpak ---
+# Built from the same folder, and with nothing from the network. The file says
+# where the runtime comes from, so that installing it brings that too.
+flat=$work/flatpak
+mkdir -p "$flat"
+cp "tools/linux/$id.json" "$flat"
+ln -s "$stage" "$flat/stage"
+flatpak-builder --force-clean --disable-download --disable-cache --disable-rofiles-fuse --override-source-date-epoch="$SOURCE_DATE_EPOCH" \
+    --default-branch=stable --state-dir="$flat/state" --repo="$flat/repo" "$flat/app" "$flat/$id.json"
+flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+    "$flat/repo" "$made/KaniSub-$version-x86_64.flatpak" "$id" stable
+LOGNAME=$HOME COMPUTERNAME=$(hostname) python3 tools/win/private.py "$flat/app/files" || stop 'Something of this computer is in the Flatpak, see above.'
+LOGNAME=$HOME COMPUTERNAME=$(hostname) python3 tools/win/private.py "$portable" || stop 'Something of this computer is in the portable one, see above.'
+
+sums=KaniSub-$version-linux-x64.sha256
+(cd "$made" && sha256sum -- *.AppImage *.deb *.flatpak *.rpm *.tar.gz > "$sums")
 mkdir -p "$to"
 cp "$made"/* "$to"
 cat "$made/$sums"

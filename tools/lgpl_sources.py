@@ -253,7 +253,7 @@ def main():
     part_.write_bytes(data)
     part_.replace(to / f"{top}.tar")
     line = f"{hashlib.sha256(data).hexdigest()}  {top}.tar\n"
-    (to / f"{top}-SHA256SUMS.txt").write_text(line, "utf-8", newline="\n")
+    (to / f"{top}.sha256").write_text(line, "utf-8", newline="\n")
     for name, body in sorted(parts.items(), key=lambda one: -len(one[1]))[:12]:
         print(f"{len(body):>12,}  {name}")
     print(line + f"{len(data):,} bytes in {to}")

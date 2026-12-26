@@ -1,9 +1,9 @@
 # The installer and the zip
 
-- **One command**: `powershell -ExecutionPolicy Bypass -File tools\win\release.ps1`, from a checkout with everything committed, gives in `dist\release`: `KaniSub-<version>-windows-x64.zip`, `KaniSub-<version>-windows-x64-setup.exe` and `KaniSub-<version>-windows-x64-SHA256SUMS.txt`. The version comes from `Cargo.toml` alone. Nothing is published or installed.
+- **One command**: `powershell -ExecutionPolicy Bypass -File tools\win\release.ps1`, from a checkout with everything committed, gives in `dist\release`: `KaniSub-<version>-windows-x64-portable.zip`, `KaniSub-<version>-windows-x64-setup.exe` and `KaniSub-<version>-windows-x64.sha256`, which `tools/sign.py` takes into the one file of sums. The version comes from `Cargo.toml` alone. Nothing is published or installed.
 - **One list of files**: both are made from the folder of `portable.ps1` ([the folder that can be used at once](portable-folder.md)), made new in `target\release-packages`, from where the program was never opened. `zip.py` stops if a file is extra, missing or changed, so there is no `NVIDIA Corporation`, which NVIDIA's driver makes beside a program that has been opened.
 - **Nothing from the computer that builds**: `private.py` looks for the user name, the computer name, folders, and the name and email in git, in every file, and stops if it finds any.
-- **zip**: a single folder named `KaniSub`. Thai file names are marked as UTF-8, which Explorer reads correctly. The date of the files is the date of the commit.
+- **zip**: a single folder named `KaniSub-<version>`, so that a new version can be unpacked beside the old one. `portable.txt` in it makes it [keep its data beside the program](portable-data.md). There is no zip without that, because two that look alike would only confuse. Thai file names are marked as UTF-8, which Explorer reads correctly. The date of the files is the date of the commit.
 
 ## The installer
 
@@ -19,7 +19,7 @@
 - **Uninstalling**: deletes everything that was put there, with the empty log folder of the NVIDIA driver. It keeps `%APPDATA%\io.github.steper158x.KaniSub` and says so in the texts before and after.
 - **The publisher** is `KaniSub contributors`, without a personal name, email or address.
 - **`AppId` must not change**, because a new version finds the old one by it. To try it on a computer in real use, use `/DId`, `/DName` and `/DNoFiles`, which touch no file types.
-- **Not signed yet.** The explanation for users is in [windows-warning.md](../windows-warning.md). Never advise turning off SmartScreen, Smart App Control or an antivirus program. The Thai button names in it have not been compared with a Thai Windows yet.
+- **Not signed for Windows yet** (Authenticode). The [OpenPGP signature](signatures.md) is another thing. The explanation for users is in [windows-warning.md](../windows-warning.md). Never advise turning off SmartScreen, Smart App Control or an antivirus program. The Thai button names in it have not been compared with a Thai Windows yet.
 
 ## Tried
 

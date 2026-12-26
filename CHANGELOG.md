@@ -30,6 +30,13 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 - Light and dark theme, menus in Thai and English
 - Familiar hotkeys, which can be changed or copied from Aegisub
 
+**Ways to get it**
+
+- Windows: an installer that asks for no administrator, or a portable zip
+- Linux: AppImage, deb, rpm, Flatpak, or a portable archive
+- The portable ones keep settings and recovery copies in their own folder
+- Every file has a signature to [check it](docs/verify-downloads.md) with
+
 **Not there yet**: Lua scripts and karaoke templates, changing the resolution of a script, MicroDVD, TTXT and EBU STL. The [README](README.md#what-it-does-not-do-yet) has the whole list.
 
 ---
@@ -63,5 +70,12 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 - สำเนากู้คืนของงานที่ยังไม่บันทึก
 - ธีมสว่างและมืด เมนูภาษาไทยและอังกฤษ
 - ปุ่มลัดที่คุ้นมือ เปลี่ยนเองหรือคัดลอกจาก Aegisub ได้
+
+**ไฟล์ที่ให้โหลด**
+
+- Windows: ตัวติดตั้งที่ไม่ขอสิทธิ์ผู้ดูแล หรือ zip แบบพกพา
+- Linux: AppImage, deb, rpm, Flatpak หรือแบบพกพา
+- แบบพกพาเก็บการตั้งค่าและสำเนากู้คืนไว้ในโฟลเดอร์ของตัวเอง
+- ทุกไฟล์มีลายเซ็นไว้[ตรวจ](docs/verify-downloads.md#ไทย)
 
 **ยังไม่มี**: สคริปต์ Lua และเทมเพลตคาราโอเกะ การเปลี่ยนความละเอียดของซับทั้งไฟล์ MicroDVD, TTXT และ EBU STL รายการทั้งหมดอยู่ใน [README](README.th.md#ยังทำอะไรไม่ได้)

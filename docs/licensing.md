@@ -149,7 +149,7 @@ FriBidi is built from unchanged source with `tools/libass/fetch.ps1` as a separa
 
 On the web, FriBidi is inside the WASM of libass. Make that a separate `.wasm` file, and distribute the source and how to build it, so that the file can be replaced.
 
-The folder from `portable.ps1`, the zip and the installer all have all of this in `licences`. Start reading at `THIRD-PARTY-NOTICES.txt`, which `tools/win/notices.py` makes from the crates that are really in the program.
+The folder from `portable.ps1`, the portable zip and the installer all have all of this in `licences`. Start reading at `THIRD-PARTY-NOTICES.txt`, which `tools/win/notices.py` makes from the crates that are really in the program.
 
 **The source that the LGPL wants to be available**: put `KaniSub-<version>-lgpl-sources.tar` and its SHA-256 beside the packages every time they are published, because the original addresses may disappear and whoever distributes is still responsible. `tools/lgpl_sources.py` makes this file from the commits that were really built. It holds
 
@@ -178,8 +178,10 @@ The decision to stay with this build is in [release-packages.md](decisions/relea
 
 ## The packages for Linux
 
-- **FFmpeg and libass** are separate `.so` files in `/usr/lib/kanisub` that the user can replace. An AppImage has to be unpacked with `--appimage-extract` first.
-- **GTK, FriBidi, HarfBuzz, FreeType, Fontconfig and ALSA** belong to the system. We do not distribute them.
+- **FFmpeg and libass** are separate `.so` files in `/usr/lib/kanisub` that the user can replace. An AppImage has to be unpacked with `--appimage-extract` first. The files of a Flatpak cannot be changed in place, so `flatpak override --user --env=KANISUB_FFMPEG=<folder> io.github.steper158x.KaniSub` makes it use another FFmpeg, and `KANISUB_LIBASS` another libass.
+- **GTK, FriBidi, HarfBuzz, FreeType, Fontconfig and ALSA** belong to the system. We do not distribute them. The Flatpak uses those of the GNOME runtime, which Flathub distributes and which is not in our file.
+- **The Flatpak** has the licenses in `/app/lib/kanisub/licences`, with a link to them in `/app/share/licenses`, where Flatpak looks.
+- **The portable `tar.gz`** has the same files as the AppImage without its runtime.
 - **The AppImage runtime** is MIT, but has libfuse (LGPL-2.1), squashfuse, zstd, zlib and musl linked in statically. Their licenses and the addresses of their sources are in `licences/appimage-runtime.txt`. The source of libfuse and of the runtime is in the `KaniSub-<version>-lgpl-sources.tar` beside the packages, like everything else under the LGPL.
 
 ## MPL-2.0 conditions
