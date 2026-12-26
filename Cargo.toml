@@ -36,6 +36,9 @@ gpui = { package = "gpui-fast", version = "=0.1.23", default-features = false }
 gpui_platform = { package = "gpui-fast-platform", version = "=0.1.23", default-features = false }
 
 cpal = "0.18"
+# Puts the icon and the version details into the program, with rc.exe of the
+# Windows SDK; no part of it is in the program.
+embed-resource = "3.0"
 env_logger = "0.11"
 # The version GPUI takes pictures in.
 image = { version = "0.25", default-features = false }
@@ -44,6 +47,8 @@ jiff = { version = "1", default-features = false, features = ["std", "tz-system"
 libloading = "0.9"
 log = "0.4"
 realfft = "3.5"
+# The one nsh draws SVG with; here only for KaniSub's own icon.
+resvg = { version = "0.48.1", default-features = false }
 # Only what it decodes to the sample; FFmpeg does the rest.
 symphonia = { version = "0.6.1", default-features = false, features = ["flac", "mp3", "ogg", "pcm", "vorbis", "wav", "opt-simd"] }
 serde_json = "1"

@@ -21,6 +21,7 @@ use crate::{
     attachments::attachments,
     collector::collector,
     editor::{Editor, Modal},
+    icons::logo,
     linked::{Linked, Source},
     platform::files::Place,
     preferences::preferences,
@@ -485,12 +486,14 @@ fn paste_over(editor: Editor, settings: Settings) -> impl IntoElement {
 }
 
 fn about(editor: Editor) -> impl IntoElement {
-    let contents = view()
+    let words = view()
+        .flex_shrink(1.0)
         .gap(px(8.0))
         .child(label(format!("{} {}", crate::NAME, env!("CARGO_PKG_VERSION"))).font_weight(FontWeight::BOLD))
         .child(label(|| t!("about.what")))
         .child(label(|| t!("about.licence")).text_color(FAINT))
         .child(label(|| t!("about.icons")).text_color(FAINT));
+    let contents = view().flex_row().items_center().gap(px(16.0)).child(logo(72.0)).child(words);
     let ok = move || editor.modal.set(None);
     frame(editor, || t!("command.about"), 380.0, contents, (|| t!("dialog.close"), ok), Vec::new())
 }

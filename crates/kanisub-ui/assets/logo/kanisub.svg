@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title">
+  <title id="title">KaniSub</title>
+  <defs>
+    <linearGradient id="indigo" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#142449"/>
+      <stop offset="1" stop-color="#493B83"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="114" fill="url(#indigo)"/>
+  <rect x="52" y="84" width="408" height="344" rx="50" fill="none" stroke="#BDB9FF" stroke-width="20"/>
+  <path fill="#C7BFFF" d="M232 215 258 190 337 292H292Z"/>
+  <path fill="#FAFAFF" d="M180 124H216V203L290 124H336L216 251V292H180Z"/>
+  <path stroke="white" stroke-width="24" stroke-linecap="round" d="M127 334H227 M271 334H385 M168 380H256 M300 380H344"/>
+</svg>

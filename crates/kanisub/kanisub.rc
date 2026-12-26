@@ -1,0 +1,31 @@
+// What Windows shows of KaniSub.exe. build.rs gives VERSION and its NUMBERS.
+#include <winver.h>
+
+// nsh and Explorer take the icon from here: it has to be 1.
+1 ICON "../kanisub-ui/assets/logo/kanisub.ico"
+
+1 VERSIONINFO
+FILEVERSION NUMBERS
+PRODUCTVERSION NUMBERS
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "ProductName", "KaniSub"
+            VALUE "FileDescription", "KaniSub subtitle editor"
+            VALUE "FileVersion", VERSION
+            VALUE "ProductVersion", VERSION
+            VALUE "LegalCopyright", "Licensed under the Apache License, Version 2.0 (Apache-2.0)"
+            VALUE "InternalName", "kanisub"
+            VALUE "OriginalFilename", "KaniSub.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

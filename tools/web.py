@@ -5,9 +5,15 @@
 `nsh package` refuses an app that patches one of nsh's crates, so it is given
 a copy of the sources that does not, in .nsh/web, and Cargo takes the patch
 from a configuration file beside that copy.
+
+The icons are put in here too: nsh would scale one picture to all sizes, and
+knows neither an SVG for the tab nor a maskable one.
 """
 
 import argparse
+import gzip
+import hashlib
+import json
 import os
 import pathlib
 import re
@@ -16,6 +22,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+LOGO = ROOT / "crates/kanisub-ui/assets/logo"
 COPY = ROOT / ".nsh" / "web"
 PATCH = '[patch.crates-io]\nnsh-base = { path = "vendor/nsh-base" }\n'
 # nsh-base 0.11.0 as published: what Cargo.lock says without the patch.
@@ -69,6 +76,39 @@ def copy():
                     path.unlink()
 
 
+def again(path, text):
+    """Writes a file of the page anew, and the packed copies a server may send instead of it."""
+    path.write_bytes(text.encode())
+    # Python has no Brotli; a server without that copy sends the other.
+    path.with_name(path.name + ".br").unlink(missing_ok=True)
+    packed = path.with_name(path.name + ".gz")
+    if packed.exists():
+        packed.write_bytes(gzip.compress(text.encode(), mtime=0))
+
+
+def icons(page):
+    """All by relative paths: the page may be in any folder of a site."""
+    (page / "icons").mkdir()
+
+    def add(name):
+        data = (LOGO / name).read_bytes()
+        stem, kind = name.rsplit(".", 1)
+        # As nsh names its files, so a changed one is never taken from a cache.
+        to = f"icons/{stem}.{hashlib.sha256(data).hexdigest()[:10]}.{kind}"
+        (page / to).write_bytes(data)
+        return to
+
+    html, manifest = page / "index.html", page / "manifest.webmanifest"
+    before = '<link rel="manifest" '
+    links = (f'<link rel="icon" type="image/png" sizes="32x32" href="{add("32.png")}">\n'
+             f'<link rel="icon" type="image/svg+xml" sizes="any" href="{add("kanisub.svg")}">\n')
+    again(html, without(html.read_text("utf-8"), before, links + before, html.name))
+    whole = json.loads(manifest.read_text("utf-8"))
+    whole["icons"] = [{"src": add(name), "sizes": size, "type": "image/png", "purpose": purpose} for name, size, purpose in (
+        ("192.png", "192x192", "any"), ("512.png", "512x512", "any"), ("maskable-512.png", "512x512", "maskable"))]
+    again(manifest, json.dumps(whole, indent=2, ensure_ascii=False))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--nsh", default=shutil.which("nsh"), help="the nsh program, 0.11.0")
@@ -88,6 +128,7 @@ def main():
         entry = re.search(r'name = "nsh-base"\nversion = "[^"]+"\n(source)?', lock.read_text())
         if entry and entry[1]:
             sys.exit(f"{lock} took nsh-base from crates.io, without KaniSub's changes")
+    icons(args.out / "KaniSub")
     return 0
 
 
