@@ -1,6 +1,6 @@
 # Dictionaries
 
-| File | What | From | Licence |
+| File | What | From | License |
 |---|---|---|---|
 | `thai.fst` | 60,963 Thai words and how common each is | `words_th.txt` and `tnc_freq.txt` of [PyThaiNLP](https://github.com/PyThaiNLP/pythainlp) 5.4.1 | CC0-1.0 |
 | `en_US.aff`, `en_US.dic` | American English | [LibreOffice dictionaries](https://github.com/LibreOffice/dictionaries), `en/` | like BSD, see `README_en_US.txt` |

@@ -44,9 +44,9 @@ The hotkeys start out as Aegisub's. You can change them, or copy your own from A
 ## What it does not do yet
 
 - Lua scripts, and karaoke templates and effects made with them
-- Changing the resolution of a whole script, colour matrices and HDR
+- Changing the resolution of a whole script, color matrices and HDR
 - MicroDVD, TTXT and EBU STL files, and changing the frame rate of subtitles
-- Picking a colour or a font for part of a line from a dialog. Tags typed by hand work.
+- Picking a color or a font for part of a line from a dialog. Tags typed by hand work.
 - Saving a frame as a picture, the sound of a line, keyframes or timecodes to a file
 - A styling assistant and a thesaurus
 - Video and sound in a browser. The web version can only be built from the source so far, and edits subtitles alone.
@@ -84,8 +84,8 @@ The first build takes a few minutes. Linux, the web version, tests and packages 
 - [SECURITY.md](SECURITY.md): how to report a security problem in private
 - [docs](docs): studies, measurements and decisions
 
-## Licence
+## License
 
 KaniSub is under the [Apache License 2.0](LICENSE). FFmpeg and FriBidi, which come with it, are under the LGPL; their exact source is beside each release. Icons are from [Lucide](https://lucide.dev) (ISC).
 
-KaniSub is a project of its own, not made or endorsed by the Aegisub project. Parts of its code are ported from [Aegisub](https://github.com/TypesettingTools/Aegisub) under the ISC and BSD licences; the notices come with the program in `THIRD-PARTY-NOTICES.txt`. We thank the developers of Aegisub for their work.
+KaniSub is a project of its own, not made or endorsed by the Aegisub project. Parts of its code are ported from [Aegisub](https://github.com/TypesettingTools/Aegisub) under the ISC and BSD licenses; the notices come with the program in `THIRD-PARTY-NOTICES.txt`. We thank the developers of Aegisub for their work.

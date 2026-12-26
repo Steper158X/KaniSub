@@ -10,7 +10,7 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 
 - Opens and saves ASS, SSA, SRT and plain text, and says before saving what a format cannot keep
 - Takes subtitles and fonts out of MKV files
-- Recognises older Thai files (Windows-874) and other charsets
+- Recognizes older Thai files (Windows-874) and other charsets
 - Styles manager, script properties, attachments and a fonts collector
 - Find and replace, select lines by text, shift times, timing post-processor
 - Spell checker for Thai and English that learns your words
