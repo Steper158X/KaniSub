@@ -1,7 +1,7 @@
-# โหลด FFmpeg ตอนโปรแกรมทำงาน
+# Loading FFmpeg while the program runs
 
-- **เลือก**: เปิด DLL ของ FFmpeg เองตอนใช้ครั้งแรก (`libloading`) ด้วยที่อยู่เต็ม จากโฟลเดอร์ `ffmpeg` ข้างโปรแกรม หรือโฟลเดอร์ใน `KANISUB_FFMPEG`; ประกาศฟังก์ชันและตำแหน่งช่องข้อมูลที่ใช้เองใน `ffmpeg/abi.rs` ราว 30 ฟังก์ชัน; รับเฉพาะรุ่นหลักที่กำหนด และเฉพาะตัวที่ `avcodec_license()` บอกว่า LGPL
-- **เหตุผล**: KaniSub เปิดได้และบอกได้ว่าขาดอะไรเมื่อไม่มี DLL; build ได้โดยไม่ต้องมี FFmpeg, clang หรือไฟล์ `.lib`; ผู้ใช้เปลี่ยน DLL เองได้ตาม LGPL; ไม่หยิบ FFmpeg แบบ GPL ที่บังเอิญอยู่ใน `PATH` ของเครื่อง
-- **ไม่เลือก**: `rsmpeg` เพราะ link ตอน build ถ้าไม่มี DLL Windows จะไม่ให้โปรแกรมเปิดเลย; ค้นตาม `PATH` เพราะได้ตัวที่ไม่รู้ที่มา
-- **ตัวที่ใช้พัฒนา**: BtbN `n9.1-7-gb19b76de55` แบบ `lgpl-shared` ดึงด้วย `tools/ffmpeg/fetch.ps1` ซึ่งตรวจ SHA-256; ที่มาและคำสั่ง configure อยู่ใน `tools/ffmpeg/configure.txt` ตัวนี้เปิด `--enable-version3` จึงเป็น **LGPL รุ่น 3 ขึ้นไป** ไม่ใช่ 2.1
-- **เปลี่ยนทีหลัง**: เปลี่ยนรุ่นหลักต้องแก้ `abi.rs` แล้วตรวจกับ header ด้วย `examples/places.rs`; ตัวที่แจกกับโปรแกรมควร build เองให้เหลือเฉพาะ decoder เพราะตัวนี้ใหญ่ (`avcodec` ตัวเดียวเกิน 90 MB)
+- **Chosen**: open the DLLs of FFmpeg ourselves at first use (`libloading`), by full path, from the `ffmpeg` folder beside the program or the folder in `KANISUB_FFMPEG`. The functions and field positions we use, about 30 functions, are declared by hand in `ffmpeg/abi.rs`. Only the given major version is accepted, and only one whose `avcodec_license()` says LGPL.
+- **Reason**: KaniSub opens, and can say what is missing, when there are no DLLs; it builds without FFmpeg, clang or `.lib` files; users can replace the DLLs, as the LGPL asks; and it does not pick up a GPL FFmpeg that happens to be in the computer's `PATH`.
+- **Not chosen**: `rsmpeg`, because it links at build time, and without the DLLs Windows would not let the program open at all; searching `PATH`, because then nobody knows where the FFmpeg is from.
+- **The one used in development**: BtbN `n9.1-7-gb19b76de55`, `lgpl-shared`, fetched with `tools/ffmpeg/fetch.ps1`, which checks the SHA-256. Its origin and the configure command are in `tools/ffmpeg/configure.txt`. It has `--enable-version3` on, so it is **LGPL version 3 or later**, not 2.1.
+- **To change it later**: for another major version, change `abi.rs` and check it against the headers with `examples/places.rs`. The one distributed with the program should be built by ourselves with only the decoders, because this one is large (`avcodec` alone is over 90 MB).

@@ -1,10 +1,10 @@
-# ไอคอนของ KaniSub
+# KaniSub's icon
 
-- **ต้นฉบับ**: `kanisub.svg` กับ `kanisub-small.svg` ใน `crates/kanisub-ui/assets/logo` เก็บตามเดิมทุกไบต์ ไฟล์ขนาดอื่นข้าง ๆ ทำจากสองไฟล์นี้ด้วย `cargo run -p kanisub-ui --example icons` ห้ามแก้ด้วยมือ
-- **ทุกขนาดวาดจากเวกเตอร์** ด้วย `resvg` ตัวที่ nsh ใช้วาด SVG อยู่แล้ว ไม่ย่อจากภาพใหญ่ `.ico` มี 16, 20, 24, 32, 40, 48, 64, 128 และ 256 พิกเซล
-- **ขนาดเล็ก**: 16, 20 และ 24 พิกเซลใช้ `kanisub-small.svg` ซึ่งมีแต่ตัว K เพราะที่ขนาดนี้กรอบกับแถบคำบรรยายของภาพเต็มเบลอติดกัน ตั้งแต่ 32 พิกเซลขึ้นไปใช้ภาพเต็ม เลือกเมื่อ 2026-12-26 favicon แบบ SVG ใช้ตัว K ด้วย เพราะแท็บวาดที่ 16 พิกเซล ลองภาพอื่นได้ด้วย `--small ไฟล์.svg`
-- **ใน exe**: `crates/kanisub/build.rs` ใส่ไอคอนและรายละเอียดรุ่นด้วย `embed-resource` (MIT ใช้ตอน build เท่านั้น อยู่ใน `Cargo.lock` อยู่แล้ว) และ `rc.exe` ของ Windows SDK ไอคอนต้องเป็น resource เลข 1 เพราะ nsh ใช้เลขนี้กับทุกหน้าต่าง เลขรุ่นมาจาก `Cargo.toml` ไม่มีชื่อคน อีเมล หรือที่อยู่ในเครื่อง
-- **หน้าเว็บ**: `tools/web.py` ใส่ favicon และไอคอนของ manifest หลัง `nsh package` ไม่ใช้ `"icon"` ใน `nsh.json` เพราะ nsh ย่อทุกขนาดจากภาพเดียว และไม่รู้จัก favicon แบบ SVG กับไอคอน maskable ที่อยู่ทั้งหมดเป็นแบบ relative จึงวางหน้าเว็บในโฟลเดอร์ย่อยได้
-- **maskable**: เบราว์เซอร์ตัดเหลือวงกลม 80 % ได้ แต่มุมกรอบของภาพนี้ไปเกือบถึงขอบ จึงย่อกรอบ ตัว K และแถบเป็น 79 % บนพื้นสีเดิมที่เต็มสี่เหลี่ยม เฉพาะไฟล์นี้ สคริปต์หยุดถ้ามีส่วนใดของภาพออกนอกวงกลมนั้น
-- **ตรวจ**: `python tools/win/icon.py` อ่านไอคอนและรายละเอียดกลับออกจาก exe และทำภาพทุกขนาดไว้ใน `target/look/icon`
-- **ไม่เลือก**: ทำไฟล์ทุกขนาดตอน build เพราะทุกคนต้อง build ตัววาดก่อน และเห็นการเปลี่ยนใน git ไม่ได้; ใส่ไอคอนใน `kanisub-gpui` เพราะมีไว้เทียบเท่านั้น
+- **Originals**: `kanisub.svg` and `kanisub-small.svg` in `crates/kanisub-ui/assets/logo`, kept as they are in every byte. The other sizes beside them are made from these two with `cargo run -p kanisub-ui --example icons`. Do not edit them by hand.
+- **Every size is drawn from the vectors** with `resvg`, which nsh already uses for SVG. None is shrunk from a large picture. The `.ico` has 16, 20, 24, 32, 40, 48, 64, 128 and 256 pixels.
+- **Small sizes**: 16, 20 and 24 pixels use `kanisub-small.svg`, which has only the K, because at this size the frame and the subtitle bar of the full picture blur together. From 32 pixels up it is the full picture. Chosen on 2026-12-26. The SVG favicon uses the K too, because tabs draw it at 16 pixels. Another picture can be tried with `--small file.svg`.
+- **In the exe**: `crates/kanisub/build.rs` puts in the icon and the version details with `embed-resource` (MIT, used only while building, already in `Cargo.lock`) and the `rc.exe` of the Windows SDK. The icon has to be resource number 1, because nsh uses that number for every window. The version comes from `Cargo.toml`. There is no personal name, email or path of a computer in it.
+- **Web page**: `tools/web.py` puts in the favicon and the icons of the manifest after `nsh package`. `"icon"` in `nsh.json` is not used, because nsh shrinks every size from one picture and does not know SVG favicons or maskable icons. All addresses are relative, so the page can be put in a subfolder.
+- **maskable**: browsers may cut it down to a circle of 80 %, but the corners of the frame in this picture reach almost to the edge. So the frame, the K and the bar are shrunk to 79 % on the same ground color, which fills the square. Only in this file. The script stops if any part of the picture is outside that circle.
+- **To check**: `python tools/win/icon.py` reads the icon and the details back out of the exe and makes pictures of every size in `target/look/icon`.
+- **Not chosen**: making the files of every size at build time, because everybody would have to build the drawing part first, and changes could not be seen in git; putting the icon in `kanisub-gpui`, because that is only for comparison.

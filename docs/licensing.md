@@ -1,205 +1,205 @@
-# สัญญาอนุญาต
+# Licenses
 
-KaniSub เผยแพร่ภายใต้ Apache-2.0 เอกสารนี้บอกว่าใช้โค้ดของ Aegisub ได้แค่ไหน และไลบรารีใดใช้ได้
+KaniSub is published under Apache-2.0. This document says how much of Aegisub's code may be used, and which libraries are allowed.
 
-ผู้เขียนอ่านสัญญาจากไฟล์ในแพ็กเกจจริง แต่ไม่ใช่นักกฎหมาย ควรให้ผู้เชี่ยวชาญดูหัวข้อ LGPL และสิทธิบัตร codec ก่อนเผยแพร่รุ่นแรก
+The author read the licenses in the files of the packages themselves, but is not a lawyer. An expert should look at the sections on the LGPL and on codec patents before the first version is published.
 
-## สรุป
+## Summary
 
-- **พอร์ตโค้ดหลักของ Aegisub ได้** ส่วนใหญ่เป็น ISC และ BSD-3-Clause แต่ต้องคงประกาศลิขสิทธิ์
-- **ห้ามใช้** `src/avisynth.h`, FFTW, ไฟล์ binary ของ FFMS2 และ FFmpeg ที่ build ด้วย `--enable-gpl` เพราะเป็น GPL
-- **FFmpeg และ FriBidi เป็น LGPL** ใช้ได้เมื่อแยกเป็น DLL ที่ผู้ใช้เปลี่ยนเองได้
-- **ห้ามใช้ชื่อ โลโก้ และไอคอนของ Aegisub**
-- พจนานุกรมไทยของ LibreOffice เป็น LGPL แนะนำให้ใช้รายการคำ CC0 ของ PyThaiNLP แทน
+- **Aegisub's main code may be ported.** Most of it is ISC and BSD-3-Clause, but the copyright notices must be kept.
+- **Not allowed**: `src/avisynth.h`, FFTW, the binaries of FFMS2, and FFmpeg built with `--enable-gpl`, because they are GPL.
+- **FFmpeg and FriBidi are LGPL.** They may be used when they are separate DLLs that the user can replace.
+- **Aegisub's name, logo and icons must not be used.**
+- The Thai dictionary of LibreOffice is LGPL. We recommend the CC0 word list of PyThaiNLP instead.
 
-## โค้ดของ Aegisub
+## Aegisub's code
 
-นับจากหัวไฟล์ใน source ที่ commit `b8896988`:
+Counted from the file headers in the source at commit `b8896988`:
 
-| สัญญา | จำนวนไฟล์ | ใช้กับ Apache-2.0 |
+| License | Files | With Apache-2.0 |
 |---|---:|---|
-| ISC | 326 | ได้ ต้องคงประกาศ |
-| BSD-3-Clause | 182 | ได้ ต้องคงประกาศ และห้ามใช้ชื่อเพื่อโฆษณา |
-| ไม่มีหัวไฟล์ | 71 | ได้ ไฟล์ `LICENCE` ระบุว่าอยู่ใต้ BSD-3-Clause |
-| cajun "License: BSD" | 5 | ได้ ต้องคงประกาศ |
-| MIT | 3 | ได้ ต้องคงประกาศ |
-| BSD-2-Clause | 2 | ได้ ต้องคงประกาศ (`src/MatroskaParser.c` และ `.h`) |
-| GPL | 2 | **ไม่ได้** |
+| ISC | 326 | Yes, the notice must be kept |
+| BSD-3-Clause | 182 | Yes, the notice must be kept, and the name must not be used for advertising |
+| No header | 71 | Yes, the `LICENCE` file puts them under BSD-3-Clause |
+| cajun "License: BSD" | 5 | Yes, the notice must be kept |
+| MIT | 3 | Yes, the notice must be kept |
+| BSD-2-Clause | 2 | Yes, the notice must be kept (`src/MatroskaParser.c` and `.h`) |
+| GPL | 2 | **No** |
 
-ไฟล์ GPL สองไฟล์คือ `src/avisynth.h` และ `tools/osx-dmg.sh` ห้ามคัดลอกหรือพอร์ต
+The two GPL files are `src/avisynth.h` and `tools/osx-dmg.sh`. Do not copy or port them.
 
-โค้ดที่มาพร้อม source แต่ไม่ใช่ของ Aegisub: LPeg (แบบ MIT), luabins (MIT), CSRI (แบบ BSD-3)
+Code that comes with the source but is not Aegisub's: LPeg (MIT style), luabins (MIT), CSRI (BSD-3 style)
 
-`LICENCE` ยังระบุ universalchardet ใต้ MPL 1.1 แต่ source ปัจจุบันใช้ uchardet จากภายนอกแทนแล้ว และข้อความในตัวติดตั้งบางภาษาบอกว่า binary อยู่ใต้ GPLv2 จึงไม่ควรนำ **binary** ใดจากตัวติดตั้งของ Aegisub มาใช้
+`LICENCE` also names universalchardet under MPL 1.1, but the present source uses an outside uchardet instead. The text of the installer in some languages says the binaries are under GPLv2, so no **binary** from Aegisub's installer should be used.
 
-### ประกาศที่ต้องแนบถ้าพอร์ตโค้ด
+### Notices to include with ported code
 
-แยกตามชนิดไฟล์ต้นทาง:
+By the kind of source file:
 
-1. **ไฟล์ ISC**: คัดลอกบรรทัดลิขสิทธิ์และข้อความ ISC จากหัวไฟล์นั้นมาไว้ในไฟล์ Rust ที่พอร์ต
-2. **ไฟล์ BSD-3 หรือไม่มีหัวไฟล์**: คัดลอกข้อความจาก `LICENCE` และบรรทัดลิขสิทธิ์ในหัวไฟล์ถ้ามี
+1. **ISC files**: copy the copyright lines and the ISC text from the header of that file into the ported Rust file
+2. **BSD-3 files, or files without a header**: copy the text of `LICENCE`, and the copyright lines in the header if there are any
 
-หัวของไฟล์ที่พอร์ต:
+The header of a ported file:
 
 ```rust
-// Copyright <ปี> KaniSub contributors
+// Copyright <year> KaniSub contributors
 // SPDX-License-Identifier: Apache-2.0 AND ISC
 //
 // Ported from Aegisub src/<file>.cpp (commit b8896988).
-// Copyright (c) <ปีและชื่อตามหัวไฟล์เดิม>
-// <ข้อความ ISC เต็มจากหัวไฟล์เดิม>
+// Copyright (c) <year and name as in the original header>
+// <full ISC text from the original header>
 ```
 
-รวมทุกประกาศไว้ใน `THIRD-PARTY-NOTICES` ที่มากับโปรแกรมและแสดงในหน้า About สำหรับ BSD-3 ต้องมีข้อความนี้พร้อมเงื่อนไขและข้อความปฏิเสธความรับผิดเต็มจาก `LICENCE`:
+Gather all notices in the `THIRD-PARTY-NOTICES` that comes with the program, and show them on the About page. For BSD-3 there must be this text, with the full conditions and disclaimer from `LICENCE`:
 
 > Copyright (c) 2004-2012, Aegisub Project. All rights reserved.
 
-การอ่าน source เพื่อเข้าใจพฤติกรรมแล้วเขียนใหม่เองไม่ถือเป็นการพอร์ต แต่ถ้าแปลโค้ดทีละส่วนให้ถือว่าพอร์ตและแนบประกาศ
+Reading the source to understand what it does and then writing your own does not count as porting. Translating the code piece by piece does, and needs the notice.
 
-### สิ่งที่ห้ามนำมาใช้
+### What must not be used
 
-- ชื่อ Aegisub ในชื่อโปรแกรมหรือคำอธิบายสั้นของโปรแกรม ที่อื่นใช้ได้เมื่อบอกข้อเท็จจริง เช่น "เปิดไฟล์จาก Aegisub ได้" หรือผลวัดพร้อมวิธีวัด โดยต้องบอกว่า KaniSub ไม่เกี่ยวข้องกับโครงการนั้น
-- โลโก้ ไอคอน และภาพใน `src/bitmaps/`
+- The name Aegisub in the name of the program or in its short description. Elsewhere it may be used to state facts, such as "opens files from Aegisub" or measurements with how they were made, as long as it is said that KaniSub is not connected with that project.
+- Logos, icons and pictures in `src/bitmaps/`
 
-## Dependency ของ Aegisub และสิ่งที่ KaniSub ใช้แทน
+## Aegisub's dependencies, and what KaniSub uses instead
 
-รุ่นมาจาก `subprojects/*.wrap` และ `meson.build` สัญญาอ่านจากไฟล์สัญญาในโครงการต้นทาง ยกเว้นแถวที่มีเครื่องหมาย † ซึ่งยังไม่ได้เปิดไฟล์สัญญาอ่าน
+Versions are from `subprojects/*.wrap` and `meson.build`. Licenses were read in the license files of the original projects, except in rows marked †, whose license files have not been opened and read yet.
 
-| Dependency | รุ่น | สัญญา | KaniSub ใช้แทน | สัญญาของตัวแทน | ใช้ได้ |
+| Dependency | Version | License | KaniSub uses | License of that | Allowed |
 |---|---|---|---|---|---|
-| wxWidgets | 3.2 | wxWindows Licence † | `nsh` 0.11.0 | Apache-2.0 | ได้ |
-| FFMS2 | git HEAD | source MIT, **binary GPL** | ทำ index เองบน FFmpeg | - | ได้ |
-| FFmpeg | meson-8.1 | LGPL-2.1+; GPL ถ้าเปิด `--enable-gpl` | FFmpeg shared build แบบ LGPL เปิดผ่าน `libloading` 0.9.1 | LGPL-3.0+ (ดูด้านล่าง) / ISC | ได้ มีเงื่อนไข |
-| dav1d | 1.5.5 | BSD-2-Clause | ผ่าน FFmpeg | BSD-2-Clause | ได้ |
-| libass | 0.17.5 | ISC | ตัวเดิม | ISC | ได้ |
-| FriBidi | 1.0.17 | **LGPL-2.1** | ตัวเดิม (libass บังคับใช้) | LGPL-2.1 | ได้ มีเงื่อนไข |
-| HarfBuzz | 14.5.1 | Old MIT | ตัวเดิมใน libass | Old MIT | ได้ |
-| FreeType | 2.14.3 | FTL หรือ GPLv2 | ตัวเดิมใน libass โดยเลือก FTL | FTL | ได้ ต้องให้เครดิต |
-| FFTW | ไม่บังคับ | **GPL-2.0+** | `realfft` 3.5.1 | MIT | ได้; **FFTW ห้ามใช้** |
-| Hunspell | 1.7.2 | MPL 1.1 / GPL 2 / LGPL 2.1 | `spellbook` 0.4.2 | MPL-2.0 | ได้ |
-| uchardet | 0.0.8 | MPL 1.1 | `chardetng` 1.0.0 และ `encoding_rs` 0.8.44 | Apache-2.0/MIT; `encoding_rs` มี BSD-3 ด้วย | ได้ |
-| iconv | มากับ source | LGPL † | `encoding_rs` | เหมือนแถวบน | ได้ |
-| ICU | 67.1 | ICU † | `icu_segmenter` 2.4.0 | Unicode-3.0 | ได้ |
-| LuaJIT | 2.1 | MIT | `mlua` 0.12.3 กับ LuaJIT (ภายหลัง) | MIT | ได้ |
-| Boost | 1.83.0 | BSL-1.0 † | ไลบรารีมาตรฐาน และ `fancy-regex` 0.22.0 | MIT | ได้ |
-| zlib, libpng | 1.3.1, 1.6.55 | zlib, libpng † | ไม่ใช้โดยตรง | - | - |
-| expat, fontconfig | 2.7.4, ไม่บังคับ | MIT † | DirectWrite ผ่าน `windows` 0.101.0; บน Linux คือ fontconfig ของระบบ | MIT/Apache-2.0; MIT | ได้ |
-| curl | 8.12.1 | curl † | ไม่ใช้ในรุ่นแรก | - | - |
-| AviSynth | ไม่บังคับ | **GPL-2.0+** | ตัดออก | - | **ไม่ได้** |
-| CSRI / VSFilter | มากับตัวติดตั้ง | VSFilter เป็น GPL † | ตัดออก | - | **ไม่ได้** |
-| DirectSound, ALSA, PulseAudio, OpenAL, PortAudio | - | แล้วแต่ตัว | `cpal` 0.18.2; บน Linux ใช้ `pulseaudio` 0.3.2 ผ่านตัวนี้ | Apache-2.0; MIT | ได้ |
-| GoogleTest | 1.17.0 | BSD-3 † | `cargo test` | - | ได้ |
+| wxWidgets | 3.2 | wxWindows Licence † | `nsh` 0.11.0 | Apache-2.0 | Yes |
+| FFMS2 | git HEAD | source MIT, **binary GPL** | Our own index on FFmpeg | - | Yes |
+| FFmpeg | meson-8.1 | LGPL-2.1+; GPL with `--enable-gpl` | An LGPL shared build of FFmpeg, opened through `libloading` 0.9.1 | LGPL-3.0+ (see below) / ISC | Yes, with conditions |
+| dav1d | 1.5.5 | BSD-2-Clause | Through FFmpeg | BSD-2-Clause | Yes |
+| libass | 0.17.5 | ISC | The same | ISC | Yes |
+| FriBidi | 1.0.17 | **LGPL-2.1** | The same (libass requires it) | LGPL-2.1 | Yes, with conditions |
+| HarfBuzz | 14.5.1 | Old MIT | The same, inside libass | Old MIT | Yes |
+| FreeType | 2.14.3 | FTL or GPLv2 | The same, inside libass, choosing FTL | FTL | Yes, credit must be given |
+| FFTW | optional | **GPL-2.0+** | `realfft` 3.5.1 | MIT | Yes; **FFTW is not allowed** |
+| Hunspell | 1.7.2 | MPL 1.1 / GPL 2 / LGPL 2.1 | `spellbook` 0.4.2 | MPL-2.0 | Yes |
+| uchardet | 0.0.8 | MPL 1.1 | `chardetng` 1.0.0 and `encoding_rs` 0.8.44 | Apache-2.0/MIT; `encoding_rs` has BSD-3 too | Yes |
+| iconv | comes with the source | LGPL † | `encoding_rs` | As in the row above | Yes |
+| ICU | 67.1 | ICU † | `icu_segmenter` 2.4.0 | Unicode-3.0 | Yes |
+| LuaJIT | 2.1 | MIT | `mlua` 0.12.3 with LuaJIT (later) | MIT | Yes |
+| Boost | 1.83.0 | BSL-1.0 † | The standard library, and `fancy-regex` 0.22.0 | MIT | Yes |
+| zlib, libpng | 1.3.1, 1.6.55 | zlib, libpng † | Not used directly | - | - |
+| expat, fontconfig | 2.7.4, optional | MIT † | DirectWrite through `windows` 0.101.0; on Linux the system's fontconfig | MIT/Apache-2.0; MIT | Yes |
+| curl | 8.12.1 | curl † | Not used in the first version | - | - |
+| AviSynth | optional | **GPL-2.0+** | Left out | - | **No** |
+| CSRI / VSFilter | comes with the installer | VSFilter is GPL † | Left out | - | **No** |
+| DirectSound, ALSA, PulseAudio, OpenAL, PortAudio | - | depends on which | `cpal` 0.18.2; on Linux `pulseaudio` 0.3.2 through it | Apache-2.0; MIT | Yes |
+| GoogleTest | 1.17.0 | BSD-3 † | `cargo test` | - | Yes |
 
-## ไลบรารีที่แนะนำ และการใช้บนเว็บ
+## Recommended libraries, and their use on the web
 
-"build ผ่าน" หมายถึงผู้ศึกษา build เป็น `wasm32-unknown-unknown` สำเร็จบนเครื่องนี้ ยังไม่ได้ลองทำงานในเบราว์เซอร์
+"Builds" means that they were built for `wasm32-unknown-unknown` on this computer for this study. They have not been tried running in a browser yet.
 
-| งาน | ไลบรารี | สัญญา (จากแพ็กเกจ) | บนเว็บ | ตัวเดียวทั้งสองแบบ |
+| Work | Library | License (from the package) | On the web | The same one for both |
 |---|---|---|---|---|
-| หน้าจอ | `nsh` 0.11.0 | Apache-2.0 | ได้ มี target `web` (`website/docs/web.md` ใน repo ของ nsh) | ใช่ |
-| ถอดวิดีโอ เดสก์ท็อป | FFmpeg ผ่าน `libloading` | LGPL-3.0+ / ISC | ไม่ใช้ | ไม่ |
-| ถอดวิดีโอ เว็บ | WebCodecs ผ่าน `web-sys` | API ของเบราว์เซอร์ | ได้ตาม codec ที่เบราว์เซอร์มี | ไม่ |
-| คลาย zlib ในซับของ MKV และบีบ zip ของฟอนต์ | `miniz_oxide` 0.8.9 | MIT/Zlib/Apache-2.0 | build ผ่าน | ใช่ |
-| แยก container บนเว็บ | `matroska-demuxer` 0.8.3, `re_mp4` 0.6.0 | Zlib/MIT/Apache-2.0, MIT | build ผ่าน | วิดีโอบนเว็บเท่านั้น ซับจาก MKV ใช้[ตัวอ่านของเราเอง](decisions/mkv-subtitles.md) |
-| ถอดเสียง | `symphonia` 0.6.1 | MPL-2.0 | build ผ่าน | ใช่; codec ที่ไม่มี (AC-3, DTS, Opus) ใช้ FFmpeg บนเดสก์ท็อป |
-| เล่นเสียง | `cpal` 0.18.2 | Apache-2.0 | build ผ่าน | ใช่ |
-| แปลงอัตราเสียง | `rubato` 5.1.1 | MIT/Apache-2.0 | build ผ่าน | ใช่ |
-| FFT | `realfft` 3.5.1 | MIT | build ผ่าน | ใช่ |
-| วาดซับ | libass 0.17.5 | ISC | มี JASSUB ซึ่งเป็น libass ที่ build เป็น WASM | ใช่ ผ่านคนละ build |
-| ตรวจสะกด | `spellbook` 0.4.2 | MPL-2.0 | build ผ่าน | ใช่ |
-| ตัดคำ | `icu_segmenter` 2.4.0; ไทยใช้ `fst` 0.4.7 กับรายการคำของเรา | Unicode-3.0; MIT | build ผ่าน | ใช่ |
-| ตรวจ charset | `chardetng` 1.0.0, `encoding_rs` 0.8.44 | Apache-2.0/MIT; มี BSD-3 | build ผ่าน | ใช่; มี test ภาษาไทยกับ Windows-874 ในแพ็กเกจ |
-| อ่านฟอนต์ที่แนบมา | `skrifa` 0.44.0 (รุ่นที่ nsh ใช้) | MIT/Apache-2.0 | build ผ่าน | ใช่; รายชื่อฟอนต์ในเครื่องต้องผ่าน Local Font Access API (Chromium) |
-| regex | `fancy-regex` 0.22.0 | MIT | build ผ่าน | ใช่ |
-| รวมตัวอักษรกับเครื่องหมาย (NFC) ตอนค้นหา | `icu_normalizer` 2.4.0 | Unicode-3.0 | build ผ่าน | ใช่ |
-| Lua เดสก์ท็อป | `mlua` 0.12.3 | MIT | ไม่ใช้ | ไม่ |
-| Lua เว็บ | `omnilua` 0.7.6 | MIT (ไม่มีไฟล์สัญญาในแพ็กเกจ) | build ผ่าน | ต้องทดสอบกับสคริปต์จริงก่อนเลือก |
-| แปลข้อความ | `rust-i18n` ผ่าน `nsh` | MIT | ได้ผ่าน `nsh` | ใช่ |
-| ไอคอน | Lucide 1.96.0 | ISC; บางส่วนจาก Feather เป็น MIT | ได้ | ใช่ |
+| Interface | `nsh` 0.11.0 | Apache-2.0 | Yes, it has a `web` target (`website/docs/web.md` in the nsh repo) | Yes |
+| Decoding video, desktop | FFmpeg through `libloading` | LGPL-3.0+ / ISC | Not used | No |
+| Decoding video, web | WebCodecs through `web-sys` | An API of the browser | Yes, for the codecs the browser has | No |
+| Unpacking zlib in the subtitles of MKV, and packing zips of fonts | `miniz_oxide` 0.8.9 | MIT/Zlib/Apache-2.0 | Builds | Yes |
+| Splitting containers on the web | `matroska-demuxer` 0.8.3, `re_mp4` 0.6.0 | Zlib/MIT/Apache-2.0, MIT | Builds | Video on the web only. Subtitles from MKV use [our own reader](decisions/mkv-subtitles.md) |
+| Decoding audio | `symphonia` 0.6.1 | MPL-2.0 | Builds | Yes; codecs it does not have (AC-3, DTS, Opus) use FFmpeg on the desktop |
+| Playing audio | `cpal` 0.18.2 | Apache-2.0 | Builds | Yes |
+| Changing the sample rate | `rubato` 5.1.1 | MIT/Apache-2.0 | Builds | Yes |
+| FFT | `realfft` 3.5.1 | MIT | Builds | Yes |
+| Drawing subtitles | libass 0.17.5 | ISC | There is JASSUB, which is libass built as WASM | Yes, through a different build |
+| Spell checking | `spellbook` 0.4.2 | MPL-2.0 | Builds | Yes |
+| Splitting words | `icu_segmenter` 2.4.0; Thai uses `fst` 0.4.7 with our word list | Unicode-3.0; MIT | Builds | Yes |
+| Detecting the charset | `chardetng` 1.0.0, `encoding_rs` 0.8.44 | Apache-2.0/MIT; has BSD-3 | Builds | Yes; the package has a test of Thai with Windows-874 |
+| Reading attached fonts | `skrifa` 0.44.0 (the version nsh uses) | MIT/Apache-2.0 | Builds | Yes; a list of the computer's fonts has to go through the Local Font Access API (Chromium) |
+| regex | `fancy-regex` 0.22.0 | MIT | Builds | Yes |
+| Joining letters and marks (NFC) when searching | `icu_normalizer` 2.4.0 | Unicode-3.0 | Builds | Yes |
+| Lua, desktop | `mlua` 0.12.3 | MIT | Not used | No |
+| Lua, web | `omnilua` 0.7.6 | MIT (no license file in the package) | Builds | Has to be tested with real scripts before it is chosen |
+| Translating the interface | `rust-i18n` through `nsh` | MIT | Yes, through `nsh` | Yes |
+| Icons | Lucide 1.96.0 | ISC; some are from Feather under MIT | Yes | Yes |
 
-ทางเลือกที่ไม่แนะนำในตอนนี้:
+Choices we do not recommend for now:
 
-- `rassa` 0.7.1 เขียน libass ใหม่ด้วย Rust ล้วน (MIT) และส่วนวาด build เป็น WASM ผ่าน ถ้าใช้ได้จะตัด FriBidi และใช้ตัวเดียวทั้งสองแบบ แต่ยังใหม่และมีผู้ใช้น้อย ให้เทียบภาพกับ libass ก่อน
-- `ffmpeg-next`, `ffmpeg-the-third` เป็น WTFPL ใช้ได้ทางกฎหมาย แต่บางองค์กรไม่รับสัญญานี้
-- Media Foundation ไม่ต้องแจก codec เอง แต่รองรับ MKV และ codec ได้ต่างกันตามเครื่อง
+- `rassa` 0.7.1 rewrites libass in pure Rust (MIT), and its drawing part builds as WASM. If it can be used, FriBidi goes away and one library serves both. But it is new and has few users, so compare its pictures with libass first.
+- `ffmpeg-next` and `ffmpeg-the-third` are WTFPL. That is fine in law, but some organizations do not accept this license.
+- Media Foundation means no codecs to distribute, but its support for MKV and codecs differs from computer to computer.
 
-## เงื่อนไข LGPL
+## LGPL conditions
 
-ใช้กับ FFmpeg และ FriBidi:
+For FFmpeg and FriBidi:
 
-1. แจกเป็น DLL แยก ห้าม link แบบ static เข้า `kanisub.exe`
-2. build FFmpeg โดย **ไม่มี** `--enable-gpl` และ `--enable-nonfree` เก็บคำสั่ง configure ไว้ใน repo
-3. แนบข้อความ LGPL และบอกในหน้า About ว่าใช้ FFmpeg และ FriBidi
-4. แจกหรือชี้ไปยัง source ของรุ่นที่ใช้จริง พร้อม patch ถ้ามี
-5. ห้ามมีข้อกำหนดที่ห้ามผู้ใช้เปลี่ยน DLL หรือ reverse engineer เพื่อแก้การเปลี่ยนนั้น
+1. Distribute them as separate DLLs. Do not link them statically into `kanisub.exe`.
+2. Build FFmpeg **without** `--enable-gpl` and `--enable-nonfree`, and keep the configure command in the repo.
+3. Include the text of the LGPL, and say on the About page that FFmpeg and FriBidi are used.
+4. Distribute, or point to, the source of the version really used, with the patches if there are any.
+5. There must be no terms that forbid the user to replace the DLLs, or to reverse engineer in order to debug such a change.
 
-FFmpeg ที่ใช้อยู่เปิด `--enable-version3` จึงเป็น LGPL รุ่น 3 ขึ้นไป เงื่อนไขข้างบนยังเหมือนเดิม แต่ต้องแนบข้อความ LGPL-3.0 และ GPL-3.0 ที่มันอ้างถึง คำสั่ง configure และที่อยู่ของ source อยู่ใน `tools/ffmpeg/configure.txt` KaniSub ไม่ยอมใช้ FFmpeg ที่บอกว่าตัวเองเป็นสัญญาอื่น
+The FFmpeg in use has `--enable-version3` on, so it is under LGPL version 3 or later. The conditions above stay the same, but the text of LGPL-3.0 and of GPL-3.0, which it refers to, must be included. The configure command and the address of the source are in `tools/ffmpeg/configure.txt`. KaniSub refuses an FFmpeg that says it is under any other license.
 
-FriBidi build จาก source ที่ไม่แก้ด้วย `tools/libass/fetch.ps1` เป็น `fribidi-0.dll` แยก ข้อความสัญญาและบรรทัดลิขสิทธิ์ของ libass, FriBidi, HarfBuzz และ FreeType อยู่ใน `tools/libass/licences` Meson และ NASM ใช้ตอน build เท่านั้น ไม่ได้แจก
+FriBidi is built from unchanged source with `tools/libass/fetch.ps1` as a separate `fribidi-0.dll`. The license texts and copyright lines of libass, FriBidi, HarfBuzz and FreeType are in `tools/libass/licences`. Meson and NASM are only used while building and are not distributed.
 
-บนเว็บ FriBidi อยู่ใน WASM ของ libass ให้ทำเป็นไฟล์ `.wasm` แยก และแจก source กับวิธี build เพื่อให้เปลี่ยนไฟล์นั้นได้
+On the web, FriBidi is inside the WASM of libass. Make that a separate `.wasm` file, and distribute the source and how to build it, so that the file can be replaced.
 
-ทั้งโฟลเดอร์จาก `portable.ps1`, ไฟล์ zip และตัวติดตั้งแนบทั้งหมดนี้ไว้ใน `licences` เริ่มอ่านที่ `THIRD-PARTY-NOTICES.txt` ซึ่ง `tools/win/notices.py` สร้างจาก crate ที่อยู่ในโปรแกรมจริง
+The folder from `portable.ps1`, the zip and the installer all have all of this in `licences`. Start reading at `THIRD-PARTY-NOTICES.txt`, which `tools/win/notices.py` makes from the crates that are really in the program.
 
-**source ที่ LGPL ให้หาได้**: วาง `KaniSub-<รุ่น>-lgpl-sources.tar` กับ SHA-256 ของมันไว้ข้างแพ็กเกจทุกครั้งที่เผยแพร่ เพราะที่อยู่เดิมอาจหายไป ซึ่งผู้แจกยังรับผิดชอบ `tools/lgpl_sources.py` ทำไฟล์นี้จาก commit ที่ build จริง ข้างในมี
+**The source that the LGPL wants to be available**: put `KaniSub-<version>-lgpl-sources.tar` and its SHA-256 beside the packages every time they are published, because the original addresses may disappear and whoever distributes is still responsible. `tools/lgpl_sources.py` makes this file from the commits that were really built. It holds
 
-- **FFmpeg และไลบรารี LGPL ใน DLL ของมัน**: FriBidi, GLib, gvdb, proxy-libintl, Cairo, Pango, librsvg กับ crate ที่มันใช้, GMP, libiconv กับ gnulib, libssh, libbluray, libudfread, Game Music Emu, aribb24, Chromaprint, LAME, TwoLAME, SoX Resampler และหัวไฟล์ของ VapourSynth
-- **FriBidi ข้าง libass** บน Windows
-- **libfuse** ในส่วนเปิดของ AppImage กับ source ของส่วนนั้น
-- **สคริปต์ build**: ของ BtbN พร้อม patch และของเราใน `tools`
-- `README.txt` บอกสัญญา รุ่น และที่มาของแต่ละตัว และ `SHA256SUMS.txt`
+- **FFmpeg and the LGPL libraries in its DLLs**: FriBidi, GLib, gvdb, proxy-libintl, Cairo, Pango, librsvg with the crates it uses, GMP, libiconv with gnulib, libssh, libbluray, libudfread, Game Music Emu, aribb24, Chromaprint, LAME, TwoLAME, SoX Resampler and the headers of VapourSynth
+- **The FriBidi beside libass** on Windows
+- **libfuse** in the part that opens the AppImage, with the source of that part
+- **Build scripts**: BtbN's with the patches, and ours in `tools`
+- `README.txt`, which gives the license, version and origin of each, and `SHA256SUMS.txt`
 
-ไฟล์จาก git เทียบกับ commit ทุกไฟล์ LAME มาจาก Subversion เทียบกับ SHA-1 ที่เซิร์ฟเวอร์นั้นบอก ที่เหลือเทียบ SHA-256 `licences/ffmpeg/source.txt` และคู่มือในแพ็กเกจบอกว่าไฟล์นี้อยู่ที่ไหน
+Files from git are checked against the commit, every one of them. LAME comes from Subversion and is checked against the SHA-1 that server gives. The rest are checked by SHA-256. `licences/ffmpeg/source.txt` and the guide in the packages say where this file is.
 
-## ไลบรารีใน DLL ของ FFmpeg
+## Libraries inside the FFmpeg DLLs
 
-ตรวจเมื่อ 2026-12-26 กับ build ใน `tools/ffmpeg/fetch.ps1` จากคำสั่ง configure, สคริปต์ของ BtbN ที่ tag เดียวกัน, `configure` ของ FFmpeg และข้อความใน DLL ทั้งสี่ รายชื่อครบอยู่ใน [`tools/ffmpeg/licences/LIST.txt`](../tools/ffmpeg/licences/LIST.txt) แต่ละตัวมีไฟล์ของตัวเองที่มีสัญญาเต็ม บรรทัดลิขสิทธิ์ และที่อยู่ของ source จาก commit ที่ build จริง ทำใหม่ด้วย `tools/ffmpeg/licences.py` ซึ่งหยุดถ้าพบไฟล์ที่เป็น GPL อย่างเดียว
+Checked on 2026-12-26 against the build in `tools/ffmpeg/fetch.ps1`, from the configure command, BtbN's scripts at the same tag, FFmpeg's `configure`, and the texts in the four DLLs. The full list is in [`tools/ffmpeg/licences/LIST.txt`](../tools/ffmpeg/licences/LIST.txt). Each library has a file of its own with the full license, the copyright lines and the address of the source, from the commit that was really built. `tools/ffmpeg/licences.py` makes them again, and stops if it finds a file that is GPL only.
 
-- **ไม่มีไลบรารีที่ใช้ได้เฉพาะ GPL หรือแจกไม่ได้** x264, x265, Xvid, Rubber Band, FFTW, vid.stab, frei0r, davs2, xavs2, AviSynth, libdvd* และ FDK-AAC ถูกปิดไว้
-- **สัญญาสองแบบให้เลือก**: ใช้ LGPL-3.0 ของ GMP, Apache-2.0 ของ Mbed TLS, BSD ของ Zstandard และ FTL ของ FreeType
-- **Little CMS**: BtbN build ปลั๊กอิน `fast_float` และ `threaded` ซึ่งเป็น **GPL-3.0** ไว้ด้วย แต่ไม่มีโค้ดใดใน FFmpeg, libjxl หรือ librsvg เรียก ตัวเชื่อมจึงไม่ดึงเข้ามา และโครงสร้างที่ปลั๊กอินต้องมี (`acpp`) ไม่อยู่ใน DLL ต้องตรวจซ้ำทุกครั้งที่เปลี่ยน build
-- **Game Music Emu**: ใช้ตัวจำลอง YM2612 ของ Nuked (LGPL) ซึ่งเป็นค่าเริ่มต้น ไม่ใช่ของ MAME (GPL)
-- **ส่วนของ GCC** (libgcc, libstdc++, libgomp) เป็น GPL-3.0 พร้อมข้อยกเว้นที่ให้ใส่ในโปรแกรมใดก็ได้
-- **ยังเคลียร์ไม่ได้เต็มที่**: `fft.c` ใน LAME และ TwoLAME มีบันทึกของผู้เขียนปี 1993 ว่าดัดแปลงจากโค้ดที่เขาเคยแจกแบบ GPL และมหาวิทยาลัยกับบริษัทของเขาอาจอ้างสิทธิ์บางส่วน ทั้งสองโครงการแจกไฟล์นี้แบบ LGPL มานาน และเราไม่พบการคัดค้าน แต่ไม่มีเอกสารที่ยืนยัน KaniSub ไม่ใช้ตัวเข้ารหัสสองตัวนี้ ถ้าต้องการตัดความเสี่ยงต้อง build FFmpeg เองโดยไม่มีมัน
+- **No library is GPL only or not allowed to be distributed.** x264, x265, Xvid, Rubber Band, FFTW, vid.stab, frei0r, davs2, xavs2, AviSynth, libdvd* and FDK-AAC are turned off.
+- **Where there is a choice of two licenses**: we use LGPL-3.0 for GMP, Apache-2.0 for Mbed TLS, BSD for Zstandard and FTL for FreeType.
+- **Little CMS**: BtbN also builds the plugins `fast_float` and `threaded`, which are **GPL-3.0**. No code in FFmpeg, libjxl or librsvg calls them, so the linker does not pull them in, and the structure the plugins need (`acpp`) is not in the DLLs. This has to be checked again every time the build changes.
+- **Game Music Emu**: uses the Nuked emulator of the YM2612 (LGPL), which is the default, not MAME's (GPL).
+- **Parts of GCC** (libgcc, libstdc++, libgomp) are GPL-3.0 with an exception that allows them in any program.
+- **Not fully cleared yet**: `fft.c` in LAME and TwoLAME has a note by its author from 1993, saying that it is adapted from code he once distributed under the GPL, and that his university and company may claim parts of it. Both projects have distributed this file under the LGPL for a long time, and we found no objection, but there is no document that confirms it. KaniSub does not use these two encoders. To remove the risk, FFmpeg would have to be built by ourselves without them.
 
-**FFmpeg สำหรับ Linux** มาจาก release เดียวกัน (`tools/ffmpeg/fetch.sh`) มีไลบรารีชุดเดียวกัน เพิ่ม Implib.so, libdrm และหัวไฟล์ของ libX11 ซึ่งเป็น MIT ทั้งหมด ตรวจแล้วว่าไม่มี `acpp` ในไฟล์ `.so` ทั้งสี่
+**FFmpeg for Linux** is from the same release (`tools/ffmpeg/fetch.sh`). It has the same libraries, plus Implib.so, libdrm and the headers of libX11, which are all MIT. We checked that `acpp` is not in any of the four `.so` files.
 
-ที่ตัดสินใจใช้ build นี้ต่ออยู่ใน [release-packages.md](decisions/release-packages.md)
+The decision to stay with this build is in [release-packages.md](decisions/release-packages.md).
 
-## แพ็กเกจสำหรับ Linux
+## The packages for Linux
 
-- **FFmpeg และ libass** เป็นไฟล์ `.so` แยกใน `/usr/lib/kanisub` ผู้ใช้เปลี่ยนเองได้ ใน AppImage ต้องแตกด้วย `--appimage-extract` ก่อน
-- **GTK, FriBidi, HarfBuzz, FreeType, Fontconfig และ ALSA** เป็นของระบบ เราไม่ได้แจก
-- **runtime ของ AppImage** เป็น MIT แต่มี libfuse (LGPL-2.1), squashfuse, zstd, zlib และ musl อยู่ข้างในแบบ static สัญญาและที่อยู่ของ source อยู่ใน `licences/appimage-runtime.txt` source ของ libfuse และ runtime อยู่ใน `KaniSub-<รุ่น>-lgpl-sources.tar` ที่วางข้างแพ็กเกจ เหมือนตัวอื่นที่เป็น LGPL
+- **FFmpeg and libass** are separate `.so` files in `/usr/lib/kanisub` that the user can replace. An AppImage has to be unpacked with `--appimage-extract` first.
+- **GTK, FriBidi, HarfBuzz, FreeType, Fontconfig and ALSA** belong to the system. We do not distribute them.
+- **The AppImage runtime** is MIT, but has libfuse (LGPL-2.1), squashfuse, zstd, zlib and musl linked in statically. Their licenses and the addresses of their sources are in `licences/appimage-runtime.txt`. The source of libfuse and of the runtime is in the `KaniSub-<version>-lgpl-sources.tar` beside the packages, like everything else under the LGPL.
 
-## เงื่อนไข MPL-2.0
+## MPL-2.0 conditions
 
-ใช้กับ `symphonia` และ `spellbook` (และ `imbl` ถ้าเลือก):
+For `symphonia` and `spellbook` (and `imbl` if it is chosen):
 
-- link แบบ static กับโค้ด Apache-2.0 ได้
-- ถ้าแก้ไฟล์ของไลบรารี ต้องเผยแพร่ **ไฟล์ที่แก้** ภายใต้ MPL-2.0
-- บอกผู้ใช้ว่าหา source ของไลบรารีได้ที่ไหน
+- They may be linked statically with Apache-2.0 code
+- If files of the library are changed, **the changed files** must be published under MPL-2.0
+- Tell users where to find the source of the libraries
 
-## พจนานุกรม
+## Dictionaries
 
-| ข้อมูล | สัญญา | คำแนะนำ |
+| Data | License | Recommendation |
 |---|---|---|
-| en_US ของ LibreOffice (SCOWL) | แบบ BSD และ public domain | แจกพร้อมโปรแกรม |
-| th_TH ของ LibreOffice | **LGPL** | ไม่แจก ให้ผู้ใช้ติดตั้งเองได้ |
-| `words_th.txt` และ `tnc_freq.txt` ของ PyThaiNLP | CC0-1.0 | แจกพร้อมโปรแกรมเป็นรายการคำไทย |
-| คำพ้องไทยของ LibreOffice | CC0-1.0 | ใช้เมื่อทำคำพ้อง |
-| คำพ้องอังกฤษจาก WordNet | อนุญาตกว้าง ต้องคงประกาศ | ใช้เมื่อทำคำพ้อง |
+| en_US of LibreOffice (SCOWL) | BSD style and public domain | Distribute with the program |
+| th_TH of LibreOffice | **LGPL** | Do not distribute; users can install it themselves |
+| `words_th.txt` and `tnc_freq.txt` of PyThaiNLP | CC0-1.0 | Distribute with the program as the Thai word list |
+| Thai thesaurus of LibreOffice | CC0-1.0 | Use when the thesaurus is made |
+| English thesaurus from WordNet | Permissive, the notice must be kept | Use when the thesaurus is made |
 
-คุณภาพของรายการคำไทยอยู่ใน [thai-spelling-and-words.md](decisions/thai-spelling-and-words.md)
+How good the Thai word list is can be read in [thai-spelling-and-words.md](decisions/thai-spelling-and-words.md).
 
-## สิทธิบัตร codec
+## Codec patents
 
-สัญญาลิขสิทธิ์ข้างบนไม่ครอบคลุมสิทธิบัตรของ H.264, HEVC และ AAC การแจก FFmpeg ที่ถอด codec เหล่านี้มีความเสี่ยงต่างกันตามประเทศ ทางลดความเสี่ยงคือใช้ตัวถอดของ Windows ก่อน แล้วใช้ FFmpeg เมื่อไม่มี
+The copyright licenses above do not cover the patents on H.264, HEVC and AAC. Distributing an FFmpeg that decodes these codecs carries a risk that differs by country. A way to lower the risk is to use the decoders of Windows first, and FFmpeg when there is none.
 
-## รายการตรวจก่อนเผยแพร่
+## Checklist before publishing
 
-- [x] `cargo deny check licenses` ผ่าน โดยไม่อนุญาต GPL และ AGPL
-- [x] ตรวจ `avcodec_license()` ตอนรัน ต้องขึ้นว่า LGPL
-- [x] `THIRD-PARTY-NOTICES` ครบทุก crate, DLL, พจนานุกรม และไอคอน
-- [ ] crate ที่ไม่มีไฟล์สัญญาในแพ็กเกจ ถูกตรวจกับ repo ต้นทาง
-- [x] ไม่มีไฟล์ใดจากตัวติดตั้งหรือ `src/bitmaps/` ของ Aegisub
+- [x] `cargo deny check licenses` passes, with GPL and AGPL not allowed
+- [x] `avcodec_license()` is checked at run time, and has to say LGPL
+- [x] `THIRD-PARTY-NOTICES` covers every crate, DLL, dictionary and icon
+- [ ] Crates without a license file in their package are checked against their original repo
+- [x] No file from Aegisub's installer or its `src/bitmaps/`

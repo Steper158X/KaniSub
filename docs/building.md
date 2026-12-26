@@ -37,12 +37,12 @@ powershell -ExecutionPolicy Bypass -File tools\libass\fetch.ps1
 powershell -ExecutionPolicy Bypass -File tools\win\portable.ps1
 ```
 
-Builds what is checked out and fills `dist\KaniSub` with the program, FFmpeg, libass and the licences. The folder works anywhere, on a Windows without
+Builds what is checked out and fills `dist\KaniSub` with the program, FFmpeg, libass and the licenses. The folder works anywhere, on a Windows without
 Rust or the Visual C++ runtime. Run it again after changes, with KaniSub closed.
 
 ## The packages
 
-All steps of a release are in [releasing.md](releasing.md), in Thai.
+All steps of a release are in [releasing.md](releasing.md).
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\win\release.ps1
@@ -77,7 +77,7 @@ python tools/lgpl_sources.py
 
 Puts the exact source of every part of the packages that is under the LGPL, with the scripts that built it, into
 `KaniSub-<version>-lgpl-sources.tar` in `dist/release`, checked against the commits and sums it was built from. It goes beside the packages of
-each release ([why](licensing.md#เงื่อนไข-lgpl)). It publishes nothing.
+each release ([why](licensing.md#lgpl-conditions)). It publishes nothing.
 
 ## The web page
 
@@ -93,7 +93,7 @@ Builds it in `.nsh/page/KaniSub`, with nsh 0.11.0 on the path or given with `--n
 powershell -ExecutionPolicy Bypass -File tools\check.ps1
 ```
 
-Gets FFmpeg and libass if they are not there, then runs formatting, lints, tests, the licence rules (needs `cargo install cargo-deny --locked`), the notices of others and builds the core and
+Gets FFmpeg and libass if they are not there, then runs formatting, lints, tests, the license rules (needs `cargo install cargo-deny --locked`), the notices of others and builds the core and
 the sound for the web. GitHub runs the same for every pull request ([check.yml](../.github/workflows/check.yml)).
 
 ## Measure

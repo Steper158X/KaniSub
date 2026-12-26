@@ -1,6 +1,6 @@
-# เดา charset
+# Guessing the charset
 
-- **เลือก**: ดู BOM แล้วลอง UTF-8 แบบเข้ม ถ้าไม่ผ่านเดาด้วย `chardetng` และบอกว่าแน่ใจหรือไม่ เมื่อไม่แน่ใจคืนตัวเลือกพร้อมข้อความตัวอย่าง ผู้เรียกเก็บ bytes เดิมไว้จึงเลือกใหม่ได้เสมอ
-- **ต่างจาก Aegisub**: อ่าน UTF-16 ที่ไม่มี BOM ได้; UTF-8 ที่เสียบางไบต์ยังนับเป็น UTF-8 และบอกจำนวนจุดกับบรรทัดแรกที่เสีย แทนการเดาเป็น charset อื่นทั้งไฟล์; ไม่ปฏิเสธไฟล์เพราะเกิน 100 MB
-- **เหตุผล**: เดาผิดเงียบ ๆ แล้วบันทึกทับทำให้ซับเสียทั้งไฟล์ ข้อความไทยหนึ่งหรือสองคำสั้นเกินกว่าจะเดาถูก จึงใส่ Windows-874 ในตัวเลือกทุกครั้งที่ไม่แน่ใจ
-- **เปลี่ยนทีหลัง**: เกณฑ์ "แน่ใจ" อยู่ในฟังก์ชัน `guesses` ที่เดียว
+- **Chosen**: look at the BOM, then try strict UTF-8. If that fails, guess with `chardetng` and say whether the guess is sure. When it is not, return the choices with sample text. The caller keeps the original bytes, so another one can always be chosen.
+- **Different from Aegisub**: UTF-16 without a BOM can be read. UTF-8 with some damaged bytes still counts as UTF-8, and the number of places and the first damaged line are given, instead of guessing another charset for the whole file. A file is not refused for being over 100 MB.
+- **Reason**: a wrong guess that nobody notices, saved over the file, ruins all the subtitles. One or two Thai words are too short to guess right, so Windows-874 is among the choices every time the guess is not sure.
+- **To change it later**: the rule for "sure" is in one place, the function `guesses`.

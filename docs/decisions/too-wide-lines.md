@@ -1,100 +1,100 @@
-# บรรทัดที่กว้างเกินภาพ
+# Lines wider than the picture
 
-libass ไม่รู้จักคำไทย ข้อความไทยยาวที่ไม่มีเว้นวรรคจึงไม่ถูกตัดและ[ล้นออกนอกภาพ](subtitle-drawing.md) KaniSub บอกผู้แปลว่าบรรทัดไหนเป็นแบบนั้น
+libass does not know Thai words, so long Thai text without spaces is not broken and [runs out of the picture](subtitle-drawing.md). KaniSub tells the translator which lines do that.
 
-## กฎ: บรรทัดไหนกว้างเกินภาพ
+## The rule: which line is wider than the picture
 
-**ตัวอักษรที่มองเห็นเลยขอบซ้ายหรือขวาของภาพเกิน 0.1 %** (2 พิกเซลที่กว้าง 1920) เมื่อวาดบรรทัดนั้นบรรทัดเดียวด้วย libass
+**A visible letter goes past the left or right edge of the picture by more than 0.1 %** (2 pixels at a width of 1920) when that line is drawn alone with libass.
 
-- นับเฉพาะตัวอักษร ไม่นับขอบ เงา และความเบลอ ถ้าตัวอักษรโปร่งใสจนเหลือแต่ขอบ ให้นับขอบ
-- เลยระยะขอบ (margin) แต่ยังอยู่ในภาพ ไม่เตือน เพราะผู้ชมยังอ่านได้ครบ
-- **ให้ libass ตอบ ไม่คำนวณเอง**: ได้สไตล์ แท็ก ระยะขอบ การตัดบรรทัด ความละเอียดของสคริปต์ และฟอนต์ที่ใช้จริงรวมถึงฟอนต์ที่แนบ มาพร้อมกันทั้งหมด
+- Only letters count, not borders, shadows and blur. If the letters are transparent and only the border is left, the border counts.
+- Past the margin but still inside the picture gives no warning, because viewers can still read it all.
+- **libass is asked; we do not compute it ourselves**: that brings the style, tags, margins, line breaks, script resolution and the font really used, attached ones too, all at once.
 
-เตือนผิดแย่กว่าไม่เตือน จึง**ไม่ตัดสิน**บรรทัดเหล่านี้:
+A wrong warning is worse than none, so these lines are **not judged**:
 
-| ไม่ตัดสิน | เพราะ |
+| Not judged | Because |
 |---|---|
-| คอมเมนต์ และบรรทัดว่าง | ไม่ขึ้นภาพ |
-| `\pos` `\move` `\org` `\clip` `\iclip` | ป้ายที่วางไว้โดยตั้งใจ |
-| `\frx` `\fry` `\frz` `\fax` `\fay` หรือสไตล์ที่เอียง | เป็นป้าย |
-| รูปวาด (`\p1`) | ไม่ใช่ข้อความ |
-| `\t` ที่เปลี่ยนขนาด หมุน หรือ clip, effect `Banner` และ `Scroll` | ความกว้างหรือที่เปลี่ยนตามเวลา |
-| ระยะขอบซ้ายหรือขวาติดลบ | ตั้งใจให้ออกนอกภาพ |
-| ฟอนต์แนวตั้ง (`@`) | ไม่ได้เรียงตามแนวนอน |
-| ฟอนต์ที่ไม่มีในเครื่องนี้ | ผู้ชมที่มีฟอนต์จะเห็นความกว้างอื่น |
+| Comments and empty lines | They are not on the picture |
+| `\pos` `\move` `\org` `\clip` `\iclip` | Signs placed on purpose |
+| `\frx` `\fry` `\frz` `\fax` `\fay`, or a tilted style | They are signs |
+| Drawings (`\p1`) | Not text |
+| `\t` that changes size, rotation or clip; the effects `Banner` and `Scroll` | The width or the place changes with time |
+| A negative left or right margin | Meant to go out of the picture |
+| Vertical fonts (`@`) | Not laid out sideways |
+| A font that is not on this computer | Viewers who have the font will see another width |
 
-## วิธีวัด
+## How it is measured
 
-libass ไม่วาดอะไรนอกภาพ จึงดูจากภาพปกติไม่ได้ว่าเลยไปเท่าไร และตัวเลือก `use_margins` เปลี่ยนการตัดบรรทัด จึงใช้ไม่ได้
+libass draws nothing outside the picture, so an ordinary picture does not show how far past it a line goes. The option `use_margins` changes how lines break, so it cannot be used.
 
-`Ruler` เพิ่มความกว้างของภาพและ `PlayResX` เป็น 17 เท่า และเพิ่มระยะขอบซ้ายและขวาของบรรทัดข้างละ 8 ภาพ ที่สำหรับข้อความ (`PlayResX` ลบระยะขอบ) จึงเท่าเดิม ขนาดตัวอักษรขึ้นกับความสูงซึ่งไม่เปลี่ยน ข้อความจึงถูกจัดเหมือนเดิมทุกอย่าง แต่ไม่มีอะไรถูกตัดออก
+`Ruler` makes the picture and `PlayResX` 17 times as wide, and adds 8 pictures to the left and right margins of the line on each side. The room for the text (`PlayResX` minus the margins) is therefore the same. The size of the letters depends on the height, which does not change. So the text is laid out exactly as before, but nothing is cut off.
 
-## เทียบกับภาพจริง
+## Compared with real pictures
 
-`cargo run --release -p kanisub-media --example width` สร้าง 21,756 บรรทัดจากข้อความไทยไม่เว้นวรรค ไทยเว้นวรรค อังกฤษ และคำเยอรมันยาว กับ 7 สไตล์และ 7 รูปแบบแท็ก บนภาพ 4 แบบ (รวม `PlayRes` ไม่ตรงกับวิดีโอ, `LayoutRes` และภาพ 4:3) แล้ววาดด้วยทางเดียวกับที่โปรแกรมแสดงซับ โดยเลื่อนบรรทัดด้วย `\pos` จนเห็นปลายแต่ละข้างบนภาพปกติ วิธีนี้ไม่ใช้ภาพที่ขยายเลย
+`cargo run --release -p kanisub-media --example width` makes 21,756 lines from Thai without spaces, Thai with spaces, English and long German words, with 7 styles and 7 patterns of tags, on 4 kinds of pictures (including a `PlayRes` that does not match the video, `LayoutRes` and a 4:3 picture). It then draws them the way the program shows subtitles, moving the line with `\pos` until each end is seen on an ordinary picture. This way does not use the widened picture at all.
 
-| | ผล |
+| | Result |
 |---|---|
-| กว้างเกินภาพจริง | 5,247 บรรทัด |
-| เตือนผิด | **0** |
-| ไม่ได้เตือน | **0** |
-| ปลายบรรทัดต่างกันมากที่สุด | 1 พิกเซล |
+| Really wider than the picture | 5,247 lines |
+| Wrong warnings | **0** |
+| Not warned | **0** |
+| Largest difference at the end of a line | 1 pixel |
 
-ใช้เวลาประมาณ 0.15 มิลลิวินาทีต่อบรรทัด ภาพเล็กลงเร็วขึ้นไม่มาก จึงวัดที่ขนาดจริงเสมอ
+It takes about 0.15 milliseconds per line. A smaller picture is not much faster, so it is always measured at the real size.
 
-## แสดงให้เห็น
+## Showing it
 
-- **ตาราง**: ไอคอนสามเหลี่ยมเตือนกับคำว่า “ล้นภาพ” ชิดขวาของแถว จึงเห็นได้โดยไม่ต้องแยกสี โปรแกรมอ่านจอบอกว่า “กว้างเกินภาพ” ในมุมมองแปลอยู่ในคอลัมน์คำแปล
-- **กล่องแก้ไขและมุมมองแปล**: ปุ่มแบบเดียวกันข้างจำนวนตัวอักษร กดเพื่อตัดบรรทัดนั้น ขณะพิมพ์เครื่องหมายค้างไว้จนรู้คำตอบใหม่ จึงไม่กะพริบ
-- **เมนู**: ซับ > บรรทัดที่ล้นภาพ และเมนูคลิกขวาของตาราง รวมเป็นเมนูย่อยเพราะเมนูซับยาวจนไม่พอหน้าต่างเตี้ย
-- **ปุ่ม**: `F4` ไปบรรทัดที่ล้นถัดไป `Ctrl+Shift+Enter` ตัดบรรทัดที่เลือก ค่าเริ่มต้นของ Aegisub ไม่ใช้ทั้งสองปุ่ม และใช้ได้ขณะพิมพ์
-- **ปิดได้**: ตั้งค่า > “เตือนบรรทัดที่ล้นภาพ” เปิดไว้ตั้งแต่แรก
-- **ไม่เปิดวิดีโอ**: ใช้ความละเอียดของสคริปต์
-- **เว็บ**: ยังไม่มี libass จึงไม่เตือนและคำสั่งกดไม่ได้
+- **Grid**: a warning triangle and the words "Too wide" at the right of the row, so it can be seen without telling colors apart. Screen readers say "wider than the picture". In the translation view it is in the column of the translation.
+- **Edit box and translation view**: a button of the same kind beside the number of characters. Press it to break that line. While you type, the mark stays until the new answer is known, so it does not flicker.
+- **Menus**: Subtitle > Too-Wide Lines, and the right-click menu of the grid. They are in a submenu because the Subtitle menu had become too long for a low window.
+- **Keys**: `F4` goes to the next line that is too wide, `Ctrl+Shift+Enter` breaks the selected lines. Aegisub's defaults use neither, and both work while typing.
+- **Can be turned off**: Preferences > "Mark lines that are wider than the picture". It is on at first.
+- **Without a video**: the script resolution is used.
+- **Web**: there is no libass yet, so there is no warning and the commands cannot be pressed.
 
-## ตัดบรรทัด
+## Breaking lines
 
-1. ใช้จำนวนแถวน้อยที่สุดที่พอดี แล้วเลือกจุดที่แต่ละแถวยาวใกล้กันที่สุด
-2. ตัดเฉพาะระหว่างคำที่[ตัวตัดคำไทย](thai-line-breaking.md)เห็นว่าขึ้นแถวได้ คำในพจนานุกรมของผู้ใช้ไม่ถูกแยก ไม่ตัดในแท็ก และไม่ขึ้นแถวด้วย `ๆ` หรือ `ฯ`
-3. ชอบจุดที่มีเว้นวรรคและหน้าคำขึ้นประโยคย่อย (เช่น “แต่” “เพราะ”) มากกว่า และเลี่ยงคำที่ไม่รู้จัก เว้นวรรคตรงจุดที่ตัดถูกแทนด้วย `\N`
-4. ชื่ออักษรละตินหลายคำ เช่น John Smith อยู่ด้วยกัน แยกเฉพาะเมื่อไม่มีทางอื่น คำละตินคำเดียวไม่ถูกแยกเลย
-5. `\N` และแท็กเดิมอยู่ครบ
-6. ข้อความอยู่ในระยะขอบของสไตล์ถ้าทำได้ แล้ว libass ตรวจผลอีกครั้งก่อนใช้
+1. Use the fewest rows that fit, then choose the places where the rows are most equal in length.
+2. Break only between words where the [Thai word splitter](thai-line-breaking.md) allows a new row. Words in the user's dictionary are not split. Never break inside a tag, and never start a row with `ๆ` or `ฯ`.
+3. Prefer places with a space and before words that begin a clause (such as "แต่" (but), "เพราะ" (because)), and avoid unknown words. The space at the break is replaced by `\N`.
+4. A name of several Latin words, such as John Smith, stays together and is separated only when there is no other way. A single Latin word is never split.
+5. The `\N` and the tags that were there all stay.
+6. The text stays inside the margins of the style if possible, and libass checks the result once more before it is used.
 
-แต่ละคำสั่งเป็น undo ขั้นเดียว บรรทัดที่ถูกแก้ระหว่างที่กำลังคำนวณจะไม่ถูกเขียนทับ
+Each command is a single undo step. A line that was edited while it was being worked out is not written over.
 
-**เมื่อต้องใช้ 3 แถวขึ้นไป**: คนดูส่วนใหญ่อ่านไม่ทัน ควรย่อหรือแบ่งบรรทัด แต่ข้อความที่ล้นจนอ่านไม่ได้แย่กว่า
+**When 3 rows or more are needed**: most viewers cannot read that in time, and the line should be shortened or split. But text that runs out of the picture and cannot be read is worse.
 
-- ตัดบรรทัดที่เลือก: ตัดให้ แล้วบอกว่ามีกี่บรรทัดที่เกินสองแถว เพราะผู้ใช้เห็นบรรทัดนั้นอยู่
-- ตัดทั้งไฟล์: ไม่ตัดบรรทัดพวกนี้และคงเครื่องหมายไว้ เว้นแต่ติ๊ก “ตัดบรรทัดเหล่านี้ด้วย” หน้าต่างบอกจำนวนก่อนกด
-- คำเดียวที่กว้างเกินภาพไม่ถูกตัด และบอกจำนวนไว้
+- Breaking the selected lines: breaks them, then says how many have more than two rows, because the user is looking at those lines.
+- Breaking the whole file: does not break these lines and leaves them marked, unless "Break these too" is ticked. The window gives their number before you press.
+- A single word that is wider than the picture is not broken, and the number of such lines is given.
 
-### ตัดผิดที่บ่อยแค่ไหน
+### How often it breaks in the wrong place
 
-วัดกับ [UD Thai-PUD](https://github.com/UniversalDependencies/UD_Thai-PUD) 1,000 ประโยค (CC BY-SA 3.0, เก็บนอก repo) ซึ่งมีคนแบ่งคำไว้ ด้วย `cargo run --release -p kanisub-media --example breaks <ไฟล์ .conllu> [dense]`
+Measured on 1,000 sentences of [UD Thai-PUD](https://github.com/UniversalDependencies/UD_Thai-PUD) (CC BY-SA 3.0, kept outside the repo), whose words were divided by people, with `cargo run --release -p kanisub-media --example breaks <.conllu file> [dense]`
 
-| ข้อความ | จุดที่ตัด | อยู่กลางคำ | หน้า `ๆ` `ฯ` |
+| Text | Breaks | Inside a word | Before `ๆ` `ฯ` |
 |---|---:|---:|---:|
-| ตามต้นฉบับ | 355 | 3 (0.85 %) | 0 |
-| เอาเว้นวรรคออกทั้งหมด | 840 | 15 (1.79 %) | 0 |
+| As in the original | 355 | 3 (0.85 %) | 0 |
+| With all spaces taken out | 840 | 15 (1.79 %) | 0 |
 
-เกือบทั้งหมดที่ผิดเป็นชื่อต่างประเทศที่เขียนด้วยอักษรไทย **เกณฑ์ของคำหายากเลือกจากข้อความชุดเดียวกันนี้** ค่าจริงกับข้อความอื่นจึงอาจสูงกว่า ก่อนมีเกณฑ์นี้ได้ 1.13 % และ 3.57 %
+Nearly all that are wrong are foreign names written in Thai letters. **The limit for rare words was chosen on this same text**, so the real values for other texts may be higher. Before there was this limit, it was 1.13 % and 3.57 %.
 
-## ไฟล์ที่ไม่มีสไตล์ (SRT และข้อความล้วน)
+## Files without styles (SRT and plain text)
 
-- **เลือก**: เตือนเฉพาะบรรทัดที่กว้างเกินภาพแม้ใช้ตัวอักษรเล็กที่สุดที่โปรแกรมเล่นใช้ตอนเริ่มต้น คือ Arial สูง 38 จาก 720 (ค่าเริ่มต้นปัจจุบันของ mpv; FFmpeg ใช้ 40 และ mpv ก่อนปี 2024 ใช้ 55) ไม่มีระยะขอบ ถ้าไม่เปิดวิดีโอถือว่าภาพเป็น 16:9
-- **เหตุผล**: โปรแกรมเล่นเป็นผู้เลือกฟอนต์ เตือนตามสไตล์ที่ KaniSub แสดงจะเตือนผิดกับคนที่ใช้ตัวเล็กกว่า บรรทัดที่เตือนด้วยกฎนี้ล้นแทบทุกโปรแกรม
-- **ผลเสีย**: บรรทัดที่ล้นเฉพาะตัวอักษรใหญ่ไม่ถูกเตือน
-- **คำสั่งตัด**: ตัดให้พอดีกับสไตล์ที่ KaniSub แสดง ซึ่งใหญ่กว่า จึงเหลือที่ว่างในโปรแกรมอื่นด้วย ผู้ใช้เลือกบรรทัดที่ไม่มีเครื่องหมายแล้วสั่งตัดเองได้
+- **Chosen**: warn only about lines that are wider than the picture even with the smallest letters any player starts with: Arial at a height of 38 of 720 (mpv's present default; FFmpeg uses 40, and mpv before 2024 used 55), with no margins. Without a video the picture is taken to be 16:9.
+- **Reason**: the player chooses the font. Warning by the style KaniSub shows would be wrong for people who use smaller letters. A line warned about by this rule is too wide in nearly every player.
+- **Drawback**: lines that are too wide only with large letters get no warning.
+- **The command to break**: breaks to fit the style KaniSub shows, which is larger, so there is room left in other players too. Users can select lines without a mark and have them broken.
 
-## ทำงานเบื้องหลัง
+## Work in the background
 
-- thread เดียวที่ให้ทางงานอื่นก่อน วัดแถวที่เห็นบนจอก่อน แล้วไล่ทั้งไฟล์ทีละ 5 ms หยุดขณะเปิดไฟล์ พิมพ์ หรือเลื่อน
-- จำคำตอบตามข้อความ สไตล์ ระยะขอบ และ effect บรรทัดที่เหมือนกันจึงวัดครั้งเดียว และการแก้หนึ่งบรรทัดวัดใหม่แค่บรรทัดนั้น เริ่มใหม่ทั้งไฟล์เมื่อสไตล์ ฟอนต์ หรือความละเอียดเปลี่ยน
-- ผลวัดอยู่ใน [performance.md](../performance.md)
+- One thread that lets other work go first. It measures the rows on the screen first, then goes through the whole file 5 ms at a time, and stops while a file opens or while you type or scroll.
+- Answers are remembered by text, style, margins and effect. Equal lines are measured only once, and editing a line measures only that line again. It starts over for the whole file when styles, fonts or the resolution change.
+- The measurements are in [performance.md](../performance.md).
 
-## ดูใน Aegisub 3.5.1
+## Seen in Aegisub 3.5.1
 
-`python tools/bench/compare_widths.py <สำเนาส่วนตัว>/aegisub.exe <โฟลเดอร์ว่าง>` ให้ KaniSub ตัดและบันทึกด้วยแป้นพิมพ์ แล้วให้ Aegisub วาดทุกบรรทัด: จาก 8 บรรทัด ล้นภาพ 7 ก่อนตัด และ **0 หลังตัด** บรรทัดที่พอดีอยู่แล้วไม่เปลี่ยน
+`python tools/bench/compare_widths.py <private copy>/aegisub.exe <empty folder>` lets KaniSub break and save with the keyboard, then lets Aegisub draw every line: of 8 lines, 7 were too wide before and **0 after**. The line that fitted already did not change.
 
-`python tools/win/wide.py` ทำทุกขั้นในหน้าต่างจริงด้วยแป้นพิมพ์อย่างเดียว: undo ครั้งเดียวแล้วบันทึกได้ไฟล์เดิมทุกไบต์ ทั้งไฟล์ที่ขึ้นบรรทัดแบบ CRLF และ LF
+`python tools/win/wide.py` does every step in the real window with the keyboard alone: one undo and a save give the old file in every byte, for files with both CRLF and LF line endings.

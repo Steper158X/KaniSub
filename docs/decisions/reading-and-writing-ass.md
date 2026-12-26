@@ -1,11 +1,11 @@
-# อ่านและเขียน ASS
+# Reading and writing ASS
 
-- **เลือก**: เก็บทุกส่วนนอก `[Events]` เป็นข้อความเดิม การแก้ค่าหรือ style เขียนใหม่เฉพาะแถวนั้น และในแถว style เขียนใหม่เฉพาะช่องที่เปลี่ยน
-- **เหตุผล**: ไฟล์ที่ไม่ได้แก้เขียนกลับได้เหมือนเดิมทั้งไฟล์ ยกเว้นตัวเลขในบรรทัดที่เขียนได้หลายแบบ เช่น `0000` เป็น `0`
-- **ต่างจาก Aegisub**:
-  - เก็บคอมเมนต์ ลำดับส่วน ส่วนที่ไม่รู้จัก แถว `Picture:`, `Sound:` และ Extradata ที่ไม่มีบรรทัดใช้ Aegisub ทิ้งหรือเรียงใหม่
-  - ใช้แถว `Format:` แบบ libass คอลัมน์ที่ไม่รู้จักถูกเก็บและเขียนไว้หน้า `Text` ถ้าลำดับไม่ใช่แบบมาตรฐาน จะเขียนเป็นลำดับมาตรฐานเพราะโปรแกรมส่วนใหญ่ไม่อ่านแถวนี้
-  - บรรทัดเสียไม่ทำให้เปิดไฟล์ไม่ได้ บรรทัดที่อ่านไม่ออกถูกเก็บไว้ที่เดิมและมีคำเตือนพร้อมเลขแถว
-  - เวลาเกิน 10 ชั่วโมงไม่ถูกตัด
-- **เหมือน Aegisub**: เขียน UTF-8 พร้อม BOM และ CRLF (ไฟล์ที่ใช้ LF คงเป็น LF); จุลภาคในชื่อ style ผู้พูด และ effect กลายเป็น `;`; เวลาปัดเป็น 1/100 วินาที
-- **แถวแปลกใน `[Events]`** ติดอยู่กับบรรทัดถัดไป เมื่อลบบรรทัดนั้นจะย้ายไปบรรทัดต่อไป การคัดลอกบรรทัดไม่คัดลอกแถวเหล่านี้
+- **Chosen**: everything outside `[Events]` is kept as its original text. Changing a value or a style rewrites only that row, and in a style row only the field that changed.
+- **Reason**: a file that is not edited is written back the same as a whole, except numbers in the lines that can be written in several ways, such as `0000`, which becomes `0`.
+- **Different from Aegisub**:
+  - Keeps comments, the order of the sections, unknown sections, `Picture:` and `Sound:` rows, and Extradata that no line uses. Aegisub drops or reorders them.
+  - Uses the `Format:` row like libass. Unknown columns are kept and written before `Text`. If the order is not the standard one, it is written in the standard order, because most programs do not read this row.
+  - A broken line does not keep the file from opening. A line that cannot be read is kept where it is, with a warning that gives the row number.
+  - Times over 10 hours are not cut.
+- **Same as Aegisub**: writes UTF-8 with a BOM and CRLF (files with LF stay LF); commas in the names of styles, actors and effects become `;`; times are rounded to 1/100 second.
+- **Strange rows in `[Events]`** stay with the line after them. When that line is deleted they move on to the next one. Copying a line does not copy these rows.

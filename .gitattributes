@@ -1,6 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
-# As the owner drew it, byte for byte.
+# As it was drawn, byte for byte.
 crates/kanisub-ui/assets/logo/kanisub.svg -text
 crates/kanisub-ui/assets/logo/kanisub-small.svg -text
 # Read byte for byte.

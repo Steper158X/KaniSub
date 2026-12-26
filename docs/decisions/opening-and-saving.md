@@ -1,10 +1,10 @@
-# เปิดและบันทึกไฟล์
+# Opening and saving files
 
-- **บันทึกไม่มีวันเหลือไฟล์ครึ่งเดียว**: เขียนไฟล์ `<ชื่อ>.<เลข process>.kanisub-part` ข้างไฟล์จริงให้ครบถึงดิสก์ แล้วจึงเปลี่ยนชื่อทับ ถ้า KaniSub ถูกฆ่ากลางทาง ไฟล์เดิมยังครบ และการเปิดครั้งถัดไปลบส่วนที่ค้างของไฟล์ที่เปิดอยู่ ถ้าไฟล์เป็น link จะเขียนที่ปลายทาง ไฟล์ที่ตั้งเป็นอ่านอย่างเดียวจะไม่ถูกทับ
-- **ถามก่อนทิ้งงานทุกทาง**: ไฟล์ใหม่ เปิด ไฟล์ล่าสุด ลากวาง เปิดใหม่ด้วย charset อื่น กู้สำเนา ปิดหน้าต่าง ออกจากโปรแกรม และปิดเครื่อง ถ้า undo กลับมาเท่ากับที่บันทึกไว้จะไม่ถาม
-- **สิ่งที่รูปแบบเก็บไม่ได้**: แสดงรายการก่อนเขียน แล้วให้เลือกเก็บเป็น ASS บันทึกทั้งอย่างนั้น หรือยกเลิก ถามครั้งเดียวต่อไฟล์และชนิดของสิ่งที่หาย ชนิดใหม่ที่เพิ่มทีหลังจะถามอีก
-- **Charset**: ถามเมื่อการเดาไม่แน่ โดยแสดงตัวอย่างข้อความของแต่ละแบบ เลือกแบบอื่นภายหลังได้จากเมนูไฟล์ บันทึกเป็น UTF-8 เสมอ ต่างจาก Aegisub ที่ตั้งค่าได้ เพราะ charset เก่าเก็บอักษรได้ไม่ครบ
-- **ข้อความล้วน**: ถามตัวคั่นชื่อผู้พูด ตัวนำหน้าหมายเหตุ และการข้ามบรรทัดว่างทุกครั้งที่เปิด เหมือน Aegisub ค่าเดิมจำไว้
-- **นามสกุลที่ไม่รู้จัก**: ดูจากเนื้อหา ไฟล์ที่ไม่ใช่ข้อความหรือไม่มีซับจะบอกเหตุผลและไม่แตะงานที่เปิดอยู่ ช่องเลือกไฟล์ของระบบไม่มีตัวกรอง "ทุกไฟล์" เพราะ nsh 0.11 ทำไม่ได้ ใช้ลากวางแทน
-- **ไฟล์ล่าสุด**: 16 ไฟล์ ไฟล์ที่เปิดไม่ได้แล้วถูกเอาออก
-- **ใน browser ทำไม่ได้**: ไฟล์ไม่มีที่อยู่ จึงไม่มีไฟล์ล่าสุด การบันทึกทับที่เดิม และสำเนากู้งาน การบันทึกคือการดาวน์โหลด และ KaniSub ไม่รู้ว่าผู้ใช้เก็บไว้จริงหรือไม่ ส่วนเปิด ลากวาง charset ข้อความล้วน และคำถามก่อนทิ้งงานใช้ได้
+- **Saving never leaves half a file**: the file `<name>.<process number>.kanisub-part` is written beside the real one, all of it to the disk, and only then renamed over it. If KaniSub is killed on the way, the old file is still whole, and the next start removes what was left over for the file that is opened. If the file is a link, its target is written. A read-only file is not written over.
+- **Always asks before throwing work away**: a new file, open, recent files, drag and drop, reopening with another charset, restoring a copy, closing the window, leaving the program, and shutting down. It does not ask if undo has come back to what was saved.
+- **What the format cannot keep**: a list is shown before writing, with the choice to save as ASS, save anyway, or cancel. It asks once for each file and kind of loss. A new kind added later is asked about again.
+- **Charset**: asks when the guess is not sure, showing sample text for each choice. Another can be chosen later from the File menu. Always saved as UTF-8, unlike Aegisub, where it can be set, because old charsets cannot hold every character.
+- **Plain text**: asks for the sign after an actor's name, the sign before a comment, and whether to skip empty rows, every time one is opened, like Aegisub. The last values are remembered.
+- **Unknown extensions**: decided by the content. A file that is not text, or has no subtitles, gives the reason and does not touch the open work. The system's file dialog has no "all files" filter, because nsh 0.11 cannot do it. Drag and drop is the way instead.
+- **Recent files**: 16. Files that can no longer be opened are taken out.
+- **Not possible in a browser**: files have no place, so there are no recent files, no saving over the same file and no recovery copies. Saving is a download, and KaniSub does not know whether the user really kept it. Opening, drag and drop, charsets, plain text and the question before throwing work away do work.

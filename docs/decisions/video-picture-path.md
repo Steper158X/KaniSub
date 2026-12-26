@@ -1,7 +1,7 @@
-# ทางส่งภาพวิดีโอขึ้นจอ
+# How video pictures get to the screen
 
-- **เลือก**: บน Windows ใช้ native component ของเราที่เขียนลง Direct2D bitmap เดิมซ้ำ ที่อื่นส่งเป็นภาพของ nsh
-- **เหตุผล**: ไม่ต้องสร้างภาพใหม่ทุกเฟรม และเธรดหน้าจอของ nsh ไม่ต้องแตะพิกเซล
-- **ไม่เลือก**: `Video` ของ nsh เพราะไม่รับประกันความตรงเฟรม; `gpu_view` เพราะภาพ 1080p ทุกเฟรมส่งทันอยู่แล้ว และ[สีคำนวณที่ CPU](video-decoding.md)
-- **สองชั้น**: ภาพทึบกับซับโปร่งเป็นคนละ bitmap แก้ข้อความจึงส่งใหม่เฉพาะซับ; ย่อเล็กกว่าครึ่งใช้การเฉลี่ยหลายจุด เส้นบางจึงไม่กะพริบ
-- **เปลี่ยนทีหลัง**: ทางส่งภาพอยู่หลัง `media::Screen` เปลี่ยนเป็น texture ได้โดยไม่แก้แผงวิดีโอ
+- **Chosen**: on Windows a native component of our own that writes into the same Direct2D bitmap again and again. Elsewhere they are sent as nsh images.
+- **Reason**: no new picture has to be made for every frame, and nsh's interface thread need not touch the pixels.
+- **Not chosen**: nsh's `Video`, because it does not guarantee exact frames; `gpu_view`, because every frame at 1080p is already sent in time, and [colors are computed on the CPU](video-decoding.md).
+- **Two layers**: the opaque picture and the transparent subtitles are separate bitmaps, so editing a text sends only the subtitles again. Shrinking to less than half averages several points, so thin lines do not flicker.
+- **To change it later**: the way pictures are sent is behind `media::Screen`. It can become a texture without changing the video panel.

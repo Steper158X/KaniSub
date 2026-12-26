@@ -1,6 +1,6 @@
-# เป้าหมายบน Windows
+# The target on Windows
 
-- **เลือก**: backend Win32/Direct2D ของ nsh (`crates/kanisub`) เป็นตัวที่แจกจ่าย
-- **เหตุผล**: วาดภาษาไทยถูกต้อง, เร็วกว่าเกือบทุกงานที่วัด, ไฟล์โปรแกรมเล็กกว่า และมีปุ่มลัดทั้งระบบ ตัวเลขอยู่ใน [nsh-findings.md](../nsh-findings.md)
-- **ไม่เลือก**: GPUI เพราะ glyph ภาษาไทยซ้อนและเลื่อนตำแหน่ง ซึ่งใช้ทำซับไทยไม่ได้
-- **เปลี่ยนทีหลัง**: ทั้งสองตัวใช้ `kanisub-ui` เดียวกัน เปลี่ยนได้โดยแจก `crates/kanisub-gpui` แทน เก็บ crate นี้ไว้เทียบเมื่อ nsh ออกรุ่นใหม่
+- **Chosen**: nsh's Win32/Direct2D backend (`crates/kanisub`) is the one that is distributed.
+- **Reason**: it draws Thai correctly, is faster in nearly everything that was measured, has a smaller program file, and has system-wide hotkeys. The numbers are in [nsh-findings.md](../nsh-findings.md).
+- **Not chosen**: GPUI, because Thai glyphs overlap and are out of place, which will not do for Thai subtitles.
+- **To change it later**: both use the same `kanisub-ui`, so it can be changed by distributing `crates/kanisub-gpui` instead. That crate is kept for comparison when nsh has a new version.

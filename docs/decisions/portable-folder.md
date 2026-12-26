@@ -1,12 +1,12 @@
-# โฟลเดอร์ที่เปิดใช้ได้เลย
+# The folder that can be used at once
 
-- **เลือก**: `tools/win/portable.ps1` build สิ่งที่ checkout อยู่ แล้วทำ `dist/KaniSub` ที่มี `KaniSub.exe`, `ffmpeg`, `libass`, `licences` `อ่านก่อนใช้.txt` และ `Read me.txt` เปิดด้วยดับเบิลคลิกจากที่ใดก็ได้ พจนานุกรม ภาษา และไอคอนในหน้าจออยู่ใน exe แล้ว
-- **ไม่ใช่ตัวติดตั้ง**: ไม่แตะ registry, Start menu หรือชนิดไฟล์ ตัวติดตั้งและ zip ทำจากโฟลเดอร์นี้อีกที ([release-packages.md](release-packages.md))
-- **ส่วนของ Visual C++ อยู่ใน exe** (`+crt-static` แต่ใช้ `ucrt` ของ Windows 10 ซึ่งมีทุกเครื่อง เพราะมี crate ที่เรียกตัวนั้นอยู่แล้ว ถ้าใส่ทั้งสองตัว link ไม่ผ่าน): ปกติ exe ต้องมี `VCRUNTIME140.dll` ซึ่ง Windows ไม่ได้มีทุกเครื่อง ตั้งเฉพาะในสคริปต์นี้และ build ใน `target/portable` เพื่อไม่ให้ทุกคนต้อง build ใหม่ทั้งหมด โค้ดของ KaniSub เหมือน `cargo build --release` สคริปต์หยุดถ้า exe ยังเรียก DLL นี้
-- **ไม่มีที่อยู่ของเครื่องที่ build** ใน exe (`--remap-path-prefix`)
-- **การตั้งค่าไม่อยู่ในโฟลเดอร์**: อยู่ที่ `%APPDATA%\io.github.steper158x.KaniSub` ([ที่เก็บข้อมูล](data-folder.md)) เปลี่ยนโฟลเดอร์เป็นรุ่นใหม่แล้วการตั้งค่ากับสำเนากู้คืนจึงยังอยู่
-- **ไม่มีวันเหลือโฟลเดอร์ครึ่งเดียว**: ทำให้ครบใน `target/portable/folder` ก่อน แล้วเปลี่ยนชื่อสลับกัน ถ้า KaniSub เปิดอยู่จากโฟลเดอร์นั้นจะไม่ปิดให้ ไม่แตะโฟลเดอร์ และบอกให้ปิดแล้วรันใหม่ ถ้าถูกหยุดระหว่างสลับ รอบถัดไปทำต่อ
-- **ลบเฉพาะไฟล์ที่สคริปต์ทำ**: `licences/files.txt` มีชื่อและ SHA-256 ของทุกไฟล์ ไฟล์อื่นหรือไฟล์ที่ถูกแก้ย้ายไปอยู่ในโฟลเดอร์ใหม่ (ชื่อซ้ำเติม `.2`) โฟลเดอร์ชื่อเดียวกันที่สคริปต์ไม่ได้ทำจะไม่ถูกแตะ และไม่ลบผ่าน link
-- **ไม่เลือก**: `nsh package` เพราะไม่รับแอปที่แก้ `nsh-base` ([vendor/README.md](../../vendor/README.md)); วาง DLL ของ Visual C++ ไว้ข้าง exe เพราะเป็นไฟล์ที่ต้องดูแลเพิ่ม
-- **รุ่น**: ไอคอนและเลขรุ่นอยู่ในคุณสมบัติของ exe ([ไอคอน](icon.md)); เลขรุ่นกับ commit อยู่บรรทัดแรกของ `อ่านก่อนใช้.txt`
-- **เปลี่ยนทีหลัง**: FFmpeg เป็นเกือบทั้งหมดของขนาด การ build เองให้เหลือเฉพาะ decoder จะลดได้มาก
+- **Chosen**: `tools/win/portable.ps1` builds what is checked out and makes `dist/KaniSub` with `KaniSub.exe`, `ffmpeg`, `libass`, `licences`, `อ่านก่อนใช้.txt` (the Thai "read me") and `Read me.txt`. It opens with a double click from anywhere. The dictionaries, the languages and the icons of the interface are in the exe already.
+- **Not an installer**: it does not touch the registry, the Start menu or file types. The installer and the zip are made from this folder ([release-packages.md](release-packages.md)).
+- **The Visual C++ part is in the exe** (`+crt-static`, but with the `ucrt` of Windows 10, which every computer has, because a crate already calls that one and linking fails with both). Normally the exe needs `VCRUNTIME140.dll`, which not every Windows has. This is set only in this script and built in `target/portable`, so that nobody has to build everything again. KaniSub's code is as in `cargo build --release`. The script stops if the exe still calls this DLL.
+- **No path of the computer that builds** is in the exe (`--remap-path-prefix`).
+- **The settings are not in the folder**: they are in `%APPDATA%\io.github.steper158x.KaniSub` ([where data is kept](data-folder.md)), so the settings and the recovery copies are still there after the folder is replaced by a new version.
+- **Never leaves half a folder**: it is made complete in `target/portable/folder` first, then swapped in by renaming. If KaniSub is open from that folder, the script does not close it, does not touch the folder, and tells you to close it and run the script again. If it is stopped during the swap, the next run goes on.
+- **Deletes only files the script made**: `licences/files.txt` has the name and SHA-256 of every file. Other files, or changed ones, are moved into the new folder (with `.2` added if the name is taken). A folder of the same name that the script did not make is not touched, and nothing is deleted through a link.
+- **Not chosen**: `nsh package`, because it does not take apps that change `nsh-base` ([vendor/README.md](../../vendor/README.md)); putting the DLLs of Visual C++ beside the exe, because they are more files to look after.
+- **Version**: the icon and the version are in the properties of the exe ([icon](icon.md)). The version and the commit are in the first line of `อ่านก่อนใช้.txt`.
+- **To change it later**: FFmpeg is nearly all of the size. Building our own with only the decoders would make it much smaller.

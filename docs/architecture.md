@@ -26,7 +26,7 @@ Paths are from `crates/kanisub-ui`.
 | Hotkeys | `src/hotkeys.rs`: which keys work where, and what the user changed. Their page in the settings is `src/hotkey_list.rs`. |
 | Settings | Values in `src/settings.rs` and in the `Options` of a panel, each a `Kept` that saves itself. The table of the settings dialog is in `src/preferences.rs`. |
 | Dialogs | An entry in `Modal` (`src/editor.rs`), shown by `dialogs` in `src/dialogs.rs`. Large ones have a file of their own, such as `src/properties.rs`. Panels that stay open are in `src/tool.rs`. |
-| Colours and sizes | `src/theme.rs`, light and dark. No colour is written elsewhere. |
+| Colors and sizes | `src/theme.rs`, light and dark. No color is written elsewhere. |
 | Main window | `src/app.rs`, and `src/layout.rs` for which panels show |
 | Grid | `src/grid.rs`. Only the rows in view exist. |
 | Edit box | `src/edit_box.rs`, `src/fields.rs` |

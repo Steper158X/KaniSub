@@ -1,6 +1,6 @@
-# เมนูและกล่องโต้ตอบ
+# Menus and dialogs
 
-- **เลือก**: วาดแถบเมนูและกล่องโต้ตอบเองในหน้าต่างหลัก ส่วนกล่องเลือกไฟล์ใช้ของระบบ
-- **เหตุผล**: เมนูของระบบไม่ตามธีมมืดและไม่มีบนเว็บ แบบนี้ทำงานเหมือนกันทุกที่ และเปลี่ยนภาษาได้ทันที
-- **ไม่เลือก**: เมนู Win32 และหน้าต่างโต้ตอบแยก
-- **เปลี่ยนทีหลัง**: รายการเมนูเป็นข้อมูลใน `menu.rs` นำไปสร้างเมนูของระบบได้
+- **Chosen**: draw the menu bar and the dialogs ourselves in the main window, and use the system's file dialogs.
+- **Reason**: the system's menus do not follow the dark theme and do not exist on the web. This way it works the same everywhere, and the language changes at once.
+- **Not chosen**: Win32 menus and separate dialog windows.
+- **To change it later**: the menu entries are data in `menu.rs` and can be used to build the system's menus.

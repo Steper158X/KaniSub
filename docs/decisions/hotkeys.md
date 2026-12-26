@@ -1,72 +1,72 @@
-# ปุ่มลัด
+# Hotkeys
 
-- **เลือก**: ปุ่มเดียวทำงานต่างกันตามแผงที่มีแป้นพิมพ์อยู่ ตามค่าเริ่มต้นของ Aegisub ทุกคำสั่ง ชื่อ ไอคอน และปุ่ม อยู่ในตารางเดียวใน `command.rs`
-- **เหตุผล**: ลูกศรในตารางและที่วิดีโอเลื่อนภาพ แต่ในช่องข้อความเลื่อน cursor ผู้ใช้เดิมใช้มือเดิมได้
-- **ไม่เลือก**: ปุ่มชุดเดียวใช้ทุกที่ เพราะ `Ctrl` กับลูกศรมีความหมายต่างกันในตาราง
-- **เปลี่ยนทีหลัง**: เพิ่มคำสั่งได้ด้วยหนึ่งบรรทัดใน `Command::ALL` และหนึ่งบรรทัดใน `shortcuts` เมนู คำใบ้ และหน้าแก้ปุ่มแสดงตามเอง
+- **Chosen**: one key does different things depending on the panel that has the keyboard, as in Aegisub's defaults. Every command with its name, icon and keys is in one table in `command.rs`.
+- **Reason**: the arrow keys in the grid and at the video move the picture, but in a text box they move the cursor. People coming from Aegisub can keep their habits.
+- **Not chosen**: one set of keys used everywhere, because `Ctrl` with an arrow key means something else in the grid.
+- **To change it later**: a command is added with one line in `Command::ALL` and one in `shortcuts`. The menus, the tooltips and the page for changing keys follow by themselves.
 
-## แป้นตัวเลข
+## Numeric keypad
 
-- `Ctrl` กับแป้นตัวเลขทำงานต่างจาก `Ctrl` กับแถวเลข เช่น `Ctrl+Num 2` ไปบรรทัดถัดไป แต่ `Ctrl+2` พาภาพไปท้ายบรรทัด
-- nsh มองสองปุ่มนี้เป็นปุ่มเดียวกัน โปรแกรมบน Windows จึงอ่านข้อความปุ่มของ thread หน้าต่างตัวเองก่อนถึง nsh (`crates/kanisub/src/windows/keys.rs`) ไม่ดักโปรแกรมอื่น `Ctrl+Q` ที่ nsh เก็บไว้ใช้ปิดโปรแกรมก็อ่านทางเดียวกัน จึงเปลี่ยนได้
-- `Ctrl` กับแป้นตัวเลขที่ไม่มีคำสั่งไม่ทำอะไร จะไม่กลายเป็น `Ctrl` กับแถวเลข
-- คำสั่งที่มีหลายปุ่ม เมนูและคำใบ้แสดงปุ่มที่มีบนทุกแป้นพิมพ์ก่อน เช่น `Ctrl+Down` แทน `Ctrl+Num 2` แป้นเล็กหลายรุ่นไม่มีแป้นตัวเลข ปุ่มอื่นยังทำงานและอยู่ในรายการ
-- บนเว็บยังแยกไม่ได้ หน้าแก้ปุ่มและเมนูที่นั่นจึงไม่แสดงปุ่มแป้นตัวเลข และ `Ctrl+Q` เป็นของเบราว์เซอร์
-- แป้นตัวเลขที่ไม่กด `Ctrl` ใช้จับเวลา ดู[จับเวลาบนคลื่นเสียง](audio-timing.md)
+- `Ctrl` with the keypad does something else than `Ctrl` with the number row. `Ctrl+Num 2` goes to the next line, but `Ctrl+2` takes the picture to the end of the line.
+- nsh sees these two as the same key, so the program on Windows reads the key messages of its own window thread before nsh does (`crates/kanisub/src/windows/keys.rs`). It does not listen to other programs. `Ctrl+Q`, which nsh keeps for closing the program, is read the same way, so it can be changed.
+- `Ctrl` with a keypad key that has no command does nothing. It does not turn into `Ctrl` with the number row.
+- For a command with several keys, menus and tooltips show the one every keyboard has first, such as `Ctrl+Down` rather than `Ctrl+Num 2`, because many small keyboards have no keypad. The others still work and are in the list.
+- On the web the two cannot be told apart yet, so the page for changing keys and the menus there do not show keypad keys, and `Ctrl+Q` belongs to the browser.
+- The keypad without `Ctrl` is for timing. See [timing on the audio display](audio-timing.md).
 
-## ตารางกับแผงเสียง
+## The grid and the audio panel
 
-- ปุ่มตัวอักษรและ `Space` ที่ตารางไม่ใช้ ทำงานเหมือนในแผงเสียง อย่างใน Aegisub จึงเล่นและ commit ได้โดยไม่ต้องย้ายแป้นพิมพ์ออกจากตาราง
-- `Enter` ในตารางยังไปช่องข้อความ และลูกศรซ้ายขวายังเลื่อนภาพ
-- `Num +` และ `Num -` ที่ไม่กด `Ctrl` ทำงานในแผงเสียงและในตาราง
+- Letter keys and `Space`, which the grid does not use, work there as in the audio panel, as in Aegisub. So you can play and commit without taking the keyboard away from the grid.
+- `Enter` in the grid still goes to the text box, and the left and right arrows still move the picture.
+- `Num +` and `Num -` without `Ctrl` work in the audio panel and in the grid.
 
-## แก้ปุ่มเอง
+## Changing the keys
 
-- **เลือก**: รายการเดียวในหน้าตั้งค่า แบ่งตามแผงแบบ context ของ Aegisub ทุกคำสั่งอยู่ในรายการแม้ยังไม่มีปุ่ม ค้นด้วยชื่อ (ไทยหรืออังกฤษ) หรือด้วยการกดปุ่ม แล้วเปลี่ยน เพิ่ม หรือเอาออกที่แถวเดียวกันใต้รายการ
-- **เหตุผล**: เห็นคำสั่งกับปุ่มพร้อมกัน ใช้ได้ด้วยแป้นพิมพ์ล้วน: ลูกศรเลือก, `Enter` แล้วกดปุ่มใหม่, `Tab` ไปที่ปุ่ม “เปลี่ยน”, `Delete` เอาออก
-- **ไม่เลือก**: ตารางที่พิมพ์ชื่อคำสั่งและชื่อปุ่มเองแบบ Aegisub เพราะพิมพ์ผิดได้และไม่บอกเมื่อซ้ำ
-- **เปลี่ยนทีหลัง**: เก็บเฉพาะที่ผู้ใช้เปลี่ยน แยกตามแผงและชื่อคำสั่ง ค่าเริ่มต้นใหม่ในรุ่นหน้าจึงมาถึงผู้ใช้เดิม และชื่อที่รุ่นนี้ไม่รู้จักยังอยู่ในไฟล์
+- **Chosen**: a single list in the preferences, divided by panel like Aegisub's contexts. Every command is in it even if it has no key. Search by name (Thai or English) or by pressing a key, then change, add or remove in one row under the list.
+- **Reason**: commands and keys are seen together, and it works with the keyboard alone: arrow keys to choose, `Enter` and then the new key, `Tab` to the "Change" button, `Delete` to remove.
+- **Not chosen**: a table where you type the names of commands and keys, like Aegisub's, because it can be typed wrong and does not tell when a key is taken twice.
+- **To change it later**: only what the user changed is stored, by panel and command name. New defaults in a later version therefore reach people who already use it, and names this version does not know stay in the file.
 
-ลำดับที่หาคำสั่ง เหมือน Aegisub: “ทุกที่ ก่อนปุ่มของแผง” แล้วแผงที่มีแป้นพิมพ์ แล้ว “ทุกที่” ตารางส่งต่อให้แผงเสียงก่อนถึง “ทุกที่” มุมมองแปลใช้ปุ่มของช่องแก้ไขด้วย
+The order in which a command is looked for is Aegisub's: "Always, before the panels", then the panel that has the keyboard, then "Everywhere". The grid passes on to the audio panel before "Everywhere". The translation view uses the keys of the edit box too.
 
-- ปุ่มเดียวในที่เดียวมีได้คำสั่งเดียว ถ้าซ้ำ หน้านี้บอกชื่อคำสั่งเดิมก่อน เมื่อกดยืนยัน คำสั่งเดิมเสียปุ่มนั้น ต่างจาก Aegisub ที่เก็บทั้งคู่แล้วทำงานคำสั่งเดียวโดยไม่บอก
-- ปุ่มซ้ำกันคนละที่ได้ หน้านี้บอกว่าในแผงใดปุ่มเป็นของคำสั่งอื่น
-- เปลี่ยนไม่ได้: `Esc`, `Tab`, `F11`, `Alt+F4`, ปุ่มเลื่อนและแก้ข้อความในช่องพิมพ์ และปุ่มเลื่อนบรรทัดในตาราง ปุ่มเหล่านี้เป็นของช่องหรือของ Windows ใน Aegisub ก็ตั้งไม่ได้เช่นกัน
-- ปุ่มที่พิมพ์ตัวอักษรตั้งให้ช่องแก้ไขไม่ได้ ต้องกดคู่กับ `Ctrl` หรือ `Alt`
-- `Shift+Enter`, `Ctrl+Shift+Space`, `Enter` และ `Ctrl+Enter` ในช่องแก้ไขเป็นคำสั่งแล้ว ใน Aegisub เปลี่ยนสองปุ่มแรกไม่ได้
-- ปุ่มจากทุกโปรแกรมเป็นอีกที่หนึ่งในรายการ เริ่มต้นคือ `Ctrl+Alt+P` และทำงานเมื่อติ๊กเปิดเท่านั้น
+- One key in one place can have only one command. If it is taken, the page first names the command that has it. When you confirm, that command loses the key. Aegisub keeps both and runs only one of them without telling.
+- The same key can be used in different places. The page says in which panel the key belongs to another command.
+- These cannot be changed: `Esc`, `Tab`, `F11`, `Alt+F4`, the keys for moving and editing in text boxes, and the keys for moving between lines in the grid. They belong to the box or to Windows. They cannot be set in Aegisub either.
+- A key that types a letter cannot be given to the edit box. It has to be held with `Ctrl` or `Alt`.
+- `Shift+Enter`, `Ctrl+Shift+Space`, `Enter` and `Ctrl+Enter` in the edit box are commands now. In Aegisub the first two cannot be changed.
+- Keys from any program are another place in the list. The default is `Ctrl+Alt+P`, and it only works when it is ticked on.
 
-### คัดลอกจาก Aegisub
+### Copying from Aegisub
 
-- อ่าน `hotkey.json` ของผู้ใช้จาก `%APPDATA%\Aegisub` หรือให้เลือกไฟล์ถ้าไม่มี ไม่เขียนกลับ
-- ปุ่มของคำสั่งที่ KaniSub มีแทนที่ของเดิม ปุ่มที่ KaniSub เพิ่มเองยังอยู่ถ้าไม่ชนกัน คำสั่งที่ KaniSub ยังไม่มีข้ามไป
-- คำสั่งที่ผู้ใช้ลบออกจากไฟล์ทั้งรายการยังมีปุ่มเดิม เพราะไฟล์ไม่บอกว่าลบ
+- Reads the user's `hotkey.json` from `%APPDATA%\Aegisub`, or lets you choose a file if there is none. Nothing is written back.
+- Keys of commands that KaniSub has replace the old ones. Keys that KaniSub added stay if they do not clash. Commands KaniSub does not have yet are skipped.
+- Commands whose whole entry the user deleted from the file keep their old keys, because the file does not say that they were deleted.
 
-## ต่างจาก Aegisub
+## Different from Aegisub
 
-- `Ctrl` กับลูกศรขึ้นลงนอกตาราง และ `Ctrl+R` เล่นบรรทัด เป็นปุ่มที่ KaniSub เพิ่ม
-- `F4` ไปบรรทัดที่ล้นภาพถัดไป และ `Ctrl+Shift+Enter` ตัดบรรทัดที่เลือกให้พอดี เป็นปุ่มที่ KaniSub เพิ่ม ([too-wide-lines.md](too-wide-lines.md))
-- ไปท้ายบรรทัดแสดงเฟรมสุดท้ายที่เห็นบรรทัดนั้น เหมือน Aegisub; เดิม KaniSub แสดงเฟรมถัดจากนั้น
+- `Ctrl` with the up and down arrows outside the grid, and `Ctrl+R` to play the line, are keys KaniSub added.
+- `F4` to go to the next line that is wider than the picture, and `Ctrl+Shift+Enter` to break the selected lines to fit, are keys KaniSub added ([too-wide-lines.md](too-wide-lines.md)).
+- Going to the end of a line shows the last frame on which the line is seen, like Aegisub. KaniSub used to show the frame after that.
 
-## ปุ่มรุ่นแรกที่ยังรอส่วนอื่น
+## Keys of the first version that wait for other parts
 
-| ปุ่ม | คำสั่ง | มากับ |
+| Key | Command | Comes with |
 |---|---|---|
-| `F1` | คู่มือ | คู่มือ ซึ่งยังไม่มี |
+| `F1` | Manual | The manual, which does not exist yet |
 
-## ไอคอน
+## Icons
 
-ทุกไอคอนมาจาก Lucide 1.96.0 ตรงตามต้นฉบับ ยกเว้นสิบตัวที่วาดเอง คือ ตั้งเวลาเริ่มและจบตามภาพ พาภาพไปต้นและท้ายบรรทัด เผื่อหัวและท้าย และเล่นช่วงก่อน หลัง ต้น และท้ายบรรทัด เทสต์ตรวจว่าไฟล์ตรงกับชื่อ
+All icons are from Lucide 1.96.0, unchanged, except ten we drew: set start and end from the picture, take the picture to the start and to the end of the line, lead-in and lead-out, and play the stretch before, after, at the start of and at the end of the line. A test checks that the files match the names.
 
-## ผลวัด (100,000 บรรทัด, 2026-12-25)
+## Measured (100,000 lines, 2026-12-25)
 
-ค่ากลาง และช่วงในวงเล็บ หน่วย ms รอบละ 5 ครั้ง วัดสลับกันหลังรวมแผงเสียงแล้ว
+Medians, with the range in brackets, in ms, 5 times per round, measured in turn after the audio panel was merged.
 
-| | มีปุ่มชุดนี้ | main ก่อนรวม | เพดาน |
+| | With these keys | main before the merge | Ceiling |
 |---|---|---|---|
-| เลื่อนหนึ่งหน้า | 5.50 (5.09–6.16), 5.13 (4.87–5.42), 4.74 (4.66–5.15), 5.06 (4.68–5.22) | 5.22 (4.94–5.82), 4.93 (4.70–5.75) | 4.86 |
-| พิมพ์หนึ่งตัว | 4.19 (3.99–4.98), 4.41 (4.28–4.73), 4.33 (4.06–4.45), 4.21 (4.04–4.67) | 4.43 (3.99–5.03), 4.35 (4.17–4.56) | 4 |
-| ไปบรรทัดถัดไป | 7.51 (6.65–7.94), 6.25 (6.14–6.95) | ไม่ได้วัด | 8 |
+| Scroll one page | 5.50 (5.09–6.16), 5.13 (4.87–5.42), 4.74 (4.66–5.15), 5.06 (4.68–5.22) | 5.22 (4.94–5.82), 4.93 (4.70–5.75) | 4.86 |
+| Type one letter | 4.19 (3.99–4.98), 4.41 (4.28–4.73), 4.33 (4.06–4.45), 4.21 (4.04–4.67) | 4.43 (3.99–5.03), 4.35 (4.17–4.56) | 4 |
+| Go to the next line | 7.51 (6.65–7.94), 6.25 (6.14–6.95) | not measured | 8 |
 
-- ปุ่มชุดนี้ไม่ทำให้ช้าลงเกินที่วัดได้
-- **การเลื่อนและการพิมพ์ยังเกินเพดานเล็กน้อย** วัดผ่าน Remote Desktop ขณะมีงานอื่นบนเครื่อง โปรแกรมตัวเดิมที่เคยพิมพ์ได้ 4.00 วัดในช่วงเดียวกันได้ 4.53 จึงต้องวัดซ้ำที่หน้าเครื่องเมื่อว่าง ก่อนสรุปว่าผ่านหรือไม่
+- These keys do not slow anything down by more than can be measured.
+- **Scrolling and typing are still a little over the ceiling.** Measured over Remote Desktop with other work on the computer. The old program, which once typed at 4.00, gave 4.53 in the same period, so it has to be measured again at the computer itself when it is idle, before saying whether it passes.

@@ -1,7 +1,7 @@
-# ตัววาดซับ
+# The subtitle renderer
 
-- **เลือก**: libass (ISC) เป็น DLL บนเดสก์ท็อป และ build เป็น WASM บนเว็บ อยู่หลัง trait `SubtitleRenderer`
-- **เหตุผล**: เป็นตัวที่ Aegisub ใช้เป็นค่าเริ่มต้น ภาพจึงตรงกับที่ผู้ใช้คุ้น ความถูกต้องของซับมาก่อนเรื่องอื่น
-- **ข้อแลก**: libass ต้องใช้ FriBidi ซึ่งเป็น LGPL จึงต้องแจกเป็น DLL แยก
-- **ไม่เลือก**: `rassa` (Rust ล้วน, MIT) ยังใหม่และยังไม่ได้เทียบภาพ; VSFilter เป็น GPL
-- **เปลี่ยนทีหลัง**: เขียน trait ให้ตัวใหม่ แล้วเทียบภาพด้วย `tools/bench/compare_subtitles.py`; วิธีที่ใช้จริงอยู่ใน [วาดซับบนภาพ](subtitle-drawing.md)
+- **Chosen**: libass (ISC) as a DLL on the desktop and built as WASM on the web, behind the trait `SubtitleRenderer`.
+- **Reason**: Aegisub uses it by default, so the picture is what users know. That the subtitles are right comes before anything else.
+- **Trade-off**: libass needs FriBidi, which is LGPL, so it has to be distributed as a separate DLL.
+- **Not chosen**: `rassa` (pure Rust, MIT), which is still new and whose pictures have not been compared yet; VSFilter, which is GPL.
+- **To change it later**: write the trait for the new one, then compare the pictures with `tools/bench/compare_subtitles.py`. The way it is really done is in [drawing subtitles on the picture](subtitle-drawing.md).
