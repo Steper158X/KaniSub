@@ -6,10 +6,10 @@ You do not have to do this to use KaniSub. It shows that a file is complete and 
 
 ## Is it complete?
 
-Put `KaniSub-0.1.0-SHA256SUMS.txt` in the same folder as the download.
+Put `KaniSub-0.2.0-SHA256SUMS.txt` in the same folder as the download.
 
-- **Linux**: `sha256sum --ignore-missing -c KaniSub-0.1.0-SHA256SUMS.txt` has to say `OK`
-- **Windows**, in PowerShell: `Get-FileHash .\KaniSub-0.1.0-windows-x64-setup.exe` has to give the value that is in the text file
+- **Linux**: `sha256sum --ignore-missing -c KaniSub-0.2.0-SHA256SUMS.txt` has to say `OK`
+- **Windows**, in PowerShell: `Get-FileHash .\KaniSub-0.2.0-windows-x64-setup.exe` has to give the value that is in the text file
 
 ## Does it come from this project?
 
@@ -20,7 +20,7 @@ Every file has a signature of the same name with `.sig` at the end. Checking it 
 3. Check the file:
 
 ```
-gpg --verify KaniSub-0.1.0-windows-x64-setup.exe.sig KaniSub-0.1.0-windows-x64-setup.exe
+gpg --verify KaniSub-0.2.0-windows-x64-setup.exe.sig KaniSub-0.2.0-windows-x64-setup.exe
 ```
 
 It has to say **Good signature from "KaniSub releases"** and show this fingerprint:
@@ -43,10 +43,10 @@ The warning that the key is not certified is normal: it only says that you have 
 
 ### ไฟล์ครบหรือไม่
 
-วาง `KaniSub-0.1.0-SHA256SUMS.txt` ไว้ในโฟลเดอร์เดียวกับไฟล์ที่โหลดมา
+วาง `KaniSub-0.2.0-SHA256SUMS.txt` ไว้ในโฟลเดอร์เดียวกับไฟล์ที่โหลดมา
 
-- **Linux**: `sha256sum --ignore-missing -c KaniSub-0.1.0-SHA256SUMS.txt` ต้องขึ้นว่า `OK`
-- **Windows** ใน PowerShell: `Get-FileHash .\KaniSub-0.1.0-windows-x64-setup.exe` ต้องได้ค่าเดียวกับในไฟล์ข้อความ
+- **Linux**: `sha256sum --ignore-missing -c KaniSub-0.2.0-SHA256SUMS.txt` ต้องขึ้นว่า `OK`
+- **Windows** ใน PowerShell: `Get-FileHash .\KaniSub-0.2.0-windows-x64-setup.exe` ต้องได้ค่าเดียวกับในไฟล์ข้อความ
 
 ### มาจากโครงการนี้จริงหรือไม่
 
@@ -57,7 +57,7 @@ The warning that the key is not certified is normal: it only says that you have 
 3. ตรวจไฟล์:
 
 ```
-gpg --verify KaniSub-0.1.0-windows-x64-setup.exe.sig KaniSub-0.1.0-windows-x64-setup.exe
+gpg --verify KaniSub-0.2.0-windows-x64-setup.exe.sig KaniSub-0.2.0-windows-x64-setup.exe
 ```
 
 ต้องขึ้นว่า **Good signature from "KaniSub releases"** และแสดงลายนิ้วมือของกุญแจตรงกับนี้:

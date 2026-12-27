@@ -11,7 +11,7 @@ KaniSub is a free subtitle editor: write and translate lines, time them to the s
   <img src="docs/images/kanisub-en-light.webp" alt="KaniSub with a video, its spectrum, the edit box and the subtitle grid">
 </picture>
 
-Version 0.1.0 is a first test version. Work on a copy of your subtitles, not on the only file you have.
+Version 0.2.0 is still a test version. Work on a copy of your subtitles, not on the only file you have.
 
 ## Get it
 
@@ -19,13 +19,13 @@ Everything is on the [releases page](https://github.com/Steper158X/KaniSub/relea
 
 | Your computer | File |
 |---|---|
-| Windows 10 or 11, 64-bit | `KaniSub-0.1.0-windows-x64-setup.exe` |
-| Windows, without installing | `KaniSub-0.1.0-windows-x64-portable.zip`, which keeps its settings in its own folder |
-| Ubuntu 24.04, Debian 13 or later | `kanisub_0.1.0_amd64.deb`. [How to install it](docs/linux-install.md) |
-| Fedora 40 or later | `kanisub-0.1.0-1.x86_64.rpm`. [How to install it](docs/linux-install.md) |
-| Other Linux, 64-bit, with GTK 4.14 or later | `KaniSub-0.1.0-x86_64.AppImage`. [How to open it](docs/linux-install.md) |
-| Any Linux with Flatpak, 64-bit | `KaniSub-0.1.0-x86_64.flatpak`. [How to install it](docs/linux-install.md#flatpak) |
-| Linux, without installing | `KaniSub-0.1.0-linux-x64-portable.tar.gz`, which keeps its settings in its own folder |
+| Windows 10 or 11, 64-bit | `KaniSub-0.2.0-windows-x64-setup.exe` |
+| Windows, without installing | `KaniSub-0.2.0-windows-x64-portable.zip`, which keeps its settings in its own folder |
+| Ubuntu 24.04, Debian 13 or later | `kanisub_0.2.0_amd64.deb`. [How to install it](docs/linux-install.md) |
+| Fedora 40 or later | `kanisub-0.2.0-1.x86_64.rpm`. [How to install it](docs/linux-install.md) |
+| Other Linux, 64-bit, with GTK 4.14 or later | `KaniSub-0.2.0-x86_64.AppImage`. [How to open it](docs/linux-install.md) |
+| Any Linux with Flatpak, 64-bit | `KaniSub-0.2.0-x86_64.flatpak`. [How to install it](docs/linux-install.md#flatpak) |
+| Linux, without installing | `KaniSub-0.2.0-linux-x64-portable.tar.gz`, which keeps its settings in its own folder |
 | macOS | Coming soon |
 
 Windows does not know KaniSub yet and warns when you open it for the first time. [What the warning means and what to do](docs/windows-warning.md). If you want to be sure that a file comes from here, [check it](docs/verify-downloads.md).
@@ -36,6 +36,10 @@ Windows does not know KaniSub yet and warns when you open it for the first time.
 - **Timing**: lines against the waveform or the spectrum, with keyframes, snapping to scenes and a timing post-processor.
 - **Video**: plays with the subtitles on the picture, to the exact frame. Tools on the picture move, rotate, scale and clip a line.
 - **Translation**: the original stands beside your translation, with a count of what is done and a key to the next line that is not.
+- **A glossary for each series**: names, places and terms with their translation, and how each character speaks. It is shown at the line you translate, and marks lines that do not follow it.
+- **Proposals from an AI program** such as Claude, if you turn it on. Each waits beside its line until you take it, change it or throw it away.
+- **Check before handing over**: one list of everything still wrong, from times that overlap to lines not translated.
+- **Several files**: each opens in a tab of the same window.
 - **Thai**: rows break between words, and the spell checker knows Thai and English.
 - **Lines wider than the picture**: they are marked, and one key breaks them.
 - **Karaoke**: splits syllables, also Thai and kana, and times them on the waveform.
@@ -43,6 +47,13 @@ Windows does not know KaniSub yet and warns when you open it for the first time.
 - **Recovery**: a copy of unsaved work is written within a minute, and offered after a crash.
 
 The layout and the hotkeys are familiar if you have made subtitles before. You can change the hotkeys, or copy your own from Aegisub, in Tools > Preferences.
+
+## What leaves your computer
+
+Nothing, until you turn on one of these two. Both are off to begin with.
+
+- **AI programs** (Preferences > AI Programs): the program you connect reads the subtitles you have open and the glossary entries they need, and the text goes to the AI service it belongs to. KaniSub itself talks only to that program on your computer. What the service does with the text is up to its own terms, so leave this off for work you may not pass on.
+- **Check for new versions** (Preferences > General): KaniSub asks GitHub once a day for the list of its versions. It sends nothing about you or your files; as with every connection, GitHub sees your IP address. Help > Check for Updates… asks once, right then. Nothing is downloaded or installed by itself.
 
 ## What it does not do yet
 

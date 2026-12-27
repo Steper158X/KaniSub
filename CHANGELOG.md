@@ -4,17 +4,47 @@
 
 ## 0.2.0 (not released yet)
 
-- **Several files in one window, each in a tab.** Every tab keeps its own lines, undo, video, sound and place, and is as you left it when you come back. Open takes several files at once, and a file you open in Explorer or a file manager goes to the KaniSub that is open (not in the Flatpak). Ctrl+Tab goes to the next tab, Ctrl+W closes one, and tabs can be dragged into another order. A dot marks unsaved work; closing the window names all unsaved files in one question, and File > Save All saves them. With one file the window looks as before. To have a window for each file as until now: Preferences > General > Another file opens.
-- **An AI program such as Claude can propose translations.** It reads the subtitles you have open, and each proposal stands beside its line in the translation view until you take it, change it or throw it away. Nothing changes in the subtitles by itself. It is off at first: Preferences > AI Programs has the switch, and what to enter in Claude Code or Claude Desktop. The text of the subtitles then goes to the AI service you use. Not in the Flatpak yet.
-- **A glossary for the series you translate**: names, places and terms with their translation, and for each character what they call themselves and others, their endings and how that differs by who they speak to. In the translation view the words of the line are underlined, a click or Alt+G puts the translation in, and the way the speaker talks is shown beside it. A “≠” in the list marks a line that does not follow the glossary; turn it off for that line or for the word. The glossary is one file beside the subtitles that the next episodes find by themselves, and nothing of it gets into them. Begin with Tools > Glossary (F6), or select a word and press Ctrl+Shift+G. It goes to and comes from Excel and Google Sheets as CSV.
-- **Check before handing over**: one list of everything still wrong in the subtitles, beside your lines. It finds times that overlap, lines too fast to read or shown too briefly, lines wider than the picture or with too many rows, lines not translated or not as in the glossary, and faulty lines such as a style that does not exist. Click one to go there; once put right it leaves the list. F7 and Shift+F7 go through them while you type. Each kind can be switched off and its limit changed in the list. What is fine as it is can be marked so, and stays marked until that line changes; none of this is written into the subtitles. When nothing is found, the list also names what it could not check. Open it with Tools > Check Before Handing Over (Ctrl+F7). An AI program can ask for the same list.
-- The button at the end of the tabs shows an arrow also while a proposal waits in one of them.
+**Several files in one window**
+
+- Each file opens in a tab with its own undo, video, sound and place. Ctrl+Tab goes to the next tab, Ctrl+W closes one, and tabs can be dragged into another order. A long name is cut so that the number of the episode stays in view.
+- Open takes several files at once. A file you open in Explorer or a file manager goes to the KaniSub that is open (not in the Flatpak).
+- A dot marks unsaved work. Closing the window names all unsaved files in one question, and File > Save All saves them.
+- With one file the window looks as before. If you prefer a window for each file: Preferences > General > Another file opens.
+
+**A glossary for the series you translate**
+
+- It has names, places and terms with their translation, and for each character what they call themselves and others, and their endings, also by who they speak to.
+- In the translation view the words of the line are underlined, a click or Alt+G puts the translation in, and the way the speaker talks is shown beside it.
+- A “≠” in the list marks a line that does not follow the glossary. You can turn it off for that line or for the word.
+- It is one file beside the subtitles, which the next episodes find by themselves. Nothing of it gets into the subtitles.
+- Begin with Tools > Glossary (F6), or select a word and press Ctrl+Shift+G. It goes to and comes from Excel and Google Sheets as CSV.
+- If you do not want one, turn it off in Preferences > Interface > Translating. No file is deleted.
+
+**Check before handing over**
+
+- Tools > Check Before Handing Over (Ctrl+F7) lists everything still wrong beside your lines: times that overlap, lines too fast to read, too short or wider than the picture, too many rows, lines not translated or not as in the glossary, and faults such as a style that does not exist.
+- Click one to go there; once put right it leaves the list. F7 and Shift+F7 go through them while you type.
+- Each kind can be switched off and its limit changed in the list. What you mark as fine stays so until that line changes.
+
+**Translations proposed by an AI program**
+
+- A program such as Claude can read the subtitles you have open and propose translations. Each stands beside its line until you take it, change it or throw it away. Nothing changes in the subtitles by itself.
+- It is off to begin with. Preferences > AI Programs has the switch, and what to enter in Claude Code or Claude Desktop. Not in the Flatpak yet.
+- **When you use it, the text of the subtitles goes to the AI service of that program.** Leave it off for work you may not pass on.
+- The program also gets the glossary entries its lines need, can propose new ones, and can ask for the list of what is still wrong.
+
+**Hearing of new versions**
+
+- KaniSub asks you once whether it may check for a new version every day, and sends nothing until you say yes. It then asks GitHub for the list of versions, and tells it nothing about you or your files. It downloads and installs nothing by itself. Not in the Flatpak.
+- Help > Check for Updates… checks at once. The switch is in Preferences > General.
+
+**Put right**
+
+- When another program changed a file that is open here, saving keeps that version with the recovery copies and says so. Until now it was written over without a word.
+- A recovery copy that cannot be opened is offered again the next time.
 - The grid no longer colors the reading speed of comments, and underlines a line shown together with the active one only when the two are in each other's way.
-- An AI program gets the glossary entries that its lines need, is told which of its translations do not follow them, and can propose new entries for you to take.
-- Whoever does not want a glossary turns it off in Preferences > Interface > Translating. Nothing of it is shown then, no file is read, and an AI program hears nothing of it. No file is deleted, and all is there again when it is turned on.
-- The installer can update and remove KaniSub while an AI program is connected to it.
 - In a dialog, Enter does what the main button does also when the keyboard is on a list that is closed. Space and the arrow keys open the list.
-- **KaniSub can tell you when there is a new version.** It asks you once whether it may check every day, and sends nothing until you say yes. It only asks GitHub for the list of versions, and downloads and installs nothing by itself. Help > Check for Updates… checks at once, and the switch is in Preferences > General. Not in the Flatpak.
+- The installer can update and remove KaniSub while an AI program is connected to it.
 
 ## 0.1.0 (2026-12-26, test version)
 
@@ -59,17 +89,47 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 
 ### 0.2.0 (ยังไม่ออก)
 
-- **เปิดหลายไฟล์ในหน้าต่างเดียว ไฟล์ละแท็บ** แต่ละแท็บมีบรรทัด การเลิกทำ วิดีโอ เสียง และตำแหน่งที่ดูอยู่เป็นของตัวเอง กลับมาเมื่อไรก็เหมือนตอนที่ออกไป เปิดทีละหลายไฟล์ได้ และไฟล์ที่เปิดจาก Explorer หรือตัวจัดการไฟล์จะไปอยู่ใน KaniSub ที่เปิดไว้แล้ว (ยกเว้นใน Flatpak) กด Ctrl+Tab ไปแท็บถัดไป Ctrl+W ปิดแท็บ และลากแท็บเพื่อเรียงใหม่ได้ จุดบนแท็บบอกว่ายังไม่ได้บันทึก ตอนปิดหน้าต่างจะถามครั้งเดียวพร้อมชื่อทุกไฟล์ที่ยังไม่ได้บันทึก และ ไฟล์ > บันทึกทั้งหมด ใช้บันทึกทุกไฟล์ ถ้าเปิดไฟล์เดียวหน้าตาจะเหมือนเดิม ถ้าอยากให้แต่ละไฟล์มีหน้าต่างของตัวเองแบบเดิม ตั้งได้ที่ การตั้งค่า > ทั่วไป > เมื่อเปิดไฟล์อื่น
-- **ให้โปรแกรม AI เช่น Claude เสนอคำแปลได้** โปรแกรมจะอ่านซับที่เปิดอยู่ แล้วคำแปลที่เสนอจะขึ้นข้างบรรทัดนั้นในมุมมองแปล จนกว่าคุณจะรับ แก้ หรือทิ้ง ซับจะไม่เปลี่ยนเอง ตอนแรกปิดไว้ เปิดได้ที่ การตั้งค่า > โปรแกรม AI ซึ่งมีข้อความให้คัดลอกไปใส่ใน Claude Code หรือ Claude Desktop เมื่อเปิดแล้ว ข้อความในซับจะถูกส่งไปยังบริการ AI ที่คุณใช้ ใน Flatpak ยังใช้ไม่ได้
-- **คลังศัพท์สำหรับซีรีส์ที่แปล** เก็บชื่อ สถานที่ และศัพท์พร้อมคำแปล และตัวละครแต่ละคนว่าเรียกตัวเองและคนอื่นว่าอะไร ลงท้ายอย่างไร พูดกับใครต่างไปอย่างไร ในมุมมองแปล คำที่อยู่ในคลังศัพท์จะมีเส้นใต้ คลิกหรือกด Alt+G เพื่อใส่คำแปล และเห็นวิธีพูดของตัวละครอยู่ข้าง ๆ บรรทัดที่แปลไม่ตรงกับคลังศัพท์จะมี “≠” ในตาราง ปิดได้เฉพาะบรรทัดหรือทั้งคำ คลังศัพท์เป็นไฟล์เดียวอยู่ข้างซับ ตอนถัดไปจะเจอเอง และไม่มีอะไรจากคลังศัพท์เข้าไปในไฟล์ซับ เริ่มได้ที่ เครื่องมือ > คลังศัพท์ (F6) หรือเลือกคำแล้วกด Ctrl+Shift+G นำเข้าและส่งออกเป็น CSV กับ Excel และ Google Sheets ได้
-- **ตรวจงานก่อนส่ง** รวมทุกจุดที่ควรแก้ในซับไว้ในรายการเดียวข้าง ๆ ตาราง ทั้งเวลาซ้อนกัน บรรทัดที่อ่านไม่ทันหรือขึ้นสั้นเกินไป ล้นภาพหรือหลายแถวเกินไป ยังไม่ได้แปล ไม่ตรงกับคลังศัพท์ และบรรทัดที่ผิดปกติ เช่น ใช้สไตล์ที่ไม่มีอยู่ คลิกแล้วไปที่บรรทัดนั้นทันที แก้แล้วก็หายไปจากรายการเอง ระหว่างพิมพ์กด F7 กับ Shift+F7 เพื่อไปจุดถัดไปหรือก่อนหน้า ปิดการตรวจแต่ละอย่างหรือปรับเกณฑ์ได้ในรายการเลย จุดไหนตั้งใจให้เป็นแบบนั้น บอกได้ว่าไม่ต้องแก้ แล้วจะไม่เตือนอีกจนกว่าบรรทัดนั้นจะเปลี่ยน ไม่มีอะไรจากการตรวจเข้าไปในไฟล์ซับ และถ้าไม่พบอะไรเลย ก็จะบอกด้วยว่ามีอะไรที่ตรวจไม่ได้ เปิดที่ เครื่องมือ > ตรวจงานก่อนส่ง (Ctrl+F7) โปรแกรม AI ก็ขอดูรายการเดียวกันนี้ได้
-- ปุ่มท้ายแถวแท็บมีลูกศรให้เห็นเสมอ แม้ตอนที่มีคำแปลเสนอรออยู่ในแท็บอื่น
+**เปิดหลายไฟล์ในหน้าต่างเดียว**
+
+- แต่ละไฟล์เปิดเป็นแท็บ มีการเลิกทำ วิดีโอ เสียง และตำแหน่งที่ดูอยู่เป็นของตัวเอง กด Ctrl+Tab ไปแท็บถัดไป Ctrl+W ปิดแท็บ และลากแท็บเพื่อเรียงใหม่ได้ ชื่อที่ยาวจะย่อโดยยังเห็นเลขตอน
+- เปิดทีละหลายไฟล์ได้ ไฟล์ที่เปิดจาก Explorer หรือตัวจัดการไฟล์จะไปอยู่ใน KaniSub ที่เปิดไว้แล้ว (ยกเว้นใน Flatpak)
+- จุดบนแท็บบอกว่ายังไม่ได้บันทึก ตอนปิดหน้าต่างจะถามครั้งเดียวพร้อมชื่อทุกไฟล์ที่ยังไม่ได้บันทึก และ ไฟล์ > บันทึกทั้งหมด ใช้บันทึกทุกไฟล์
+- ถ้าเปิดไฟล์เดียวหน้าตาจะเหมือนเดิม ถ้าอยากให้แต่ละไฟล์มีหน้าต่างของตัวเอง ตั้งได้ที่ การตั้งค่า > ทั่วไป > เมื่อเปิดไฟล์อื่น
+
+**คลังศัพท์สำหรับซีรีส์ที่แปล**
+
+- เก็บชื่อ สถานที่ และศัพท์พร้อมคำแปล และตัวละครแต่ละคนว่าเรียกตัวเองและคนอื่นว่าอะไร ลงท้ายอย่างไร พูดกับใครต่างไปอย่างไร
+- ในมุมมองแปล คำที่อยู่ในคลังศัพท์จะมีเส้นใต้ คลิกหรือกด Alt+G เพื่อใส่คำแปล และเห็นวิธีพูดของตัวละครอยู่ข้าง ๆ
+- บรรทัดที่แปลไม่ตรงกับคลังศัพท์จะมี “≠” ในตาราง ปิดได้เฉพาะบรรทัดหรือทั้งคำ
+- เป็นไฟล์เดียวอยู่ข้างซับ ตอนถัดไปจะเจอเอง และไม่มีอะไรจากคลังศัพท์เข้าไปในไฟล์ซับ
+- เริ่มได้ที่ เครื่องมือ > คลังศัพท์ (F6) หรือเลือกคำแล้วกด Ctrl+Shift+G นำเข้าและส่งออกเป็น CSV กับ Excel และ Google Sheets ได้
+- ถ้าไม่อยากใช้ ปิดได้ที่ การตั้งค่า > หน้าตาโปรแกรม > การแปล ไม่มีไฟล์ไหนถูกลบ
+
+**ตรวจงานก่อนส่ง**
+
+- เครื่องมือ > ตรวจงานก่อนส่ง (Ctrl+F7) รวมทุกจุดที่ควรแก้ไว้ข้าง ๆ ตาราง ทั้งเวลาซ้อนกัน บรรทัดที่อ่านไม่ทัน ขึ้นสั้นเกินไป หรือล้นภาพ หลายแถวเกินไป ยังไม่ได้แปล ไม่ตรงกับคลังศัพท์ และบรรทัดที่ผิดปกติ เช่น ใช้สไตล์ที่ไม่มีอยู่
+- คลิกแล้วไปที่บรรทัดนั้นทันที แก้แล้วก็หายไปจากรายการเอง ระหว่างพิมพ์กด F7 กับ Shift+F7 เพื่อไปจุดถัดไปหรือก่อนหน้า
+- ปิดการตรวจแต่ละอย่างหรือปรับเกณฑ์ได้ในรายการเลย จุดที่บอกว่าไม่ต้องแก้จะไม่เตือนอีกจนกว่าบรรทัดนั้นจะเปลี่ยน
+
+**คำแปลที่โปรแกรม AI เสนอ**
+
+- โปรแกรมเช่น Claude อ่านซับที่คุณเปิดอยู่แล้วเสนอคำแปลได้ แต่ละคำแปลอยู่ข้างบรรทัดนั้นจนกว่าคุณจะรับ แก้ หรือทิ้ง ซับจะไม่เปลี่ยนเอง
+- ตอนแรกปิดไว้ เปิดได้ที่ การตั้งค่า > โปรแกรม AI ซึ่งมีข้อความให้คัดลอกไปใส่ใน Claude Code หรือ Claude Desktop ใน Flatpak ยังใช้ไม่ได้
+- **เมื่อใช้ ข้อความในซับจะถูกส่งไปยังบริการ AI ของโปรแกรมนั้น** ถ้าเป็นงานที่ห้ามส่งต่อ อย่าเปิด
+- โปรแกรมได้รายการในคลังศัพท์ที่บรรทัดนั้นต้องใช้ เสนอรายการใหม่ได้ และขอดูรายการจุดที่ควรแก้ได้ด้วย
+
+**บอกเมื่อมีรุ่นใหม่**
+
+- KaniSub จะถามครั้งเดียวว่าให้ดูวันละครั้งไหมว่ามีรุ่นใหม่หรือยัง ถ้ายังไม่ตอบว่าได้ก็จะไม่ส่งอะไรออกไป สิ่งที่ทำคือถามรายการรุ่นจาก GitHub ไม่บอกอะไรเกี่ยวกับคุณหรือไฟล์ของคุณ และไม่ดาวน์โหลดหรือติดตั้งเอง ใน Flatpak ไม่มี
+- ถ้าอยากดูทันที ไปที่ ช่วยเหลือ > ตรวจหารุ่นใหม่… ส่วนที่เปิดปิดอยู่ใน การตั้งค่า > ทั่วไป
+
+**ที่แก้ไข**
+
+- ถ้าโปรแกรมอื่นแก้ไฟล์ที่เปิดอยู่ ตอนบันทึกจะเก็บฉบับนั้นไว้กับสำเนากู้คืนและบอกให้รู้ เดิมจะเขียนทับไปเลยโดยไม่บอก
+- สำเนากู้คืนที่เปิดไม่ได้จะมีให้เลือกอีกครั้งตอนเปิดโปรแกรมครั้งหน้า
 - ตารางไม่ใส่สีความเร็วในการอ่านให้บรรทัดคอมเมนต์แล้ว และจะขีดเส้นใต้เวลาเฉพาะบรรทัดที่ซ้อนกับบรรทัดที่เลือกอยู่จริง
-- โปรแกรม AI ได้รายการในคลังศัพท์ที่บรรทัดนั้นต้องใช้ รู้ว่าคำแปลไหนไม่ตรง และเสนอรายการใหม่ให้คุณเลือกรับได้
-- ไม่อยากใช้คลังศัพท์ก็ปิดได้ที่ การตั้งค่า > หน้าตาโปรแกรม > การแปล ปิดแล้วจะไม่มีอะไรของคลังศัพท์ให้เห็น ไม่มีการอ่านไฟล์ และโปรแกรม AI ก็ไม่รู้เรื่องคลังศัพท์ ไม่มีไฟล์ไหนถูกลบ เปิดใหม่เมื่อไรก็กลับมาครบ
-- ตัวติดตั้งอัปเดตและถอน KaniSub ได้แม้มีโปรแกรม AI เชื่อมต่ออยู่
 - ในหน้าต่างย่อย กด Enter จะได้ผลเหมือนปุ่มหลัก แม้กำลังอยู่ที่ช่องตัวเลือกที่ยังไม่เปิด เปิดรายการได้ด้วย Space หรือปุ่มลูกศร
-- **KaniSub บอกได้เมื่อมีรุ่นใหม่** โปรแกรมจะถามครั้งเดียวว่าให้ดูวันละครั้งไหม ถ้ายังไม่ตอบว่าได้ก็จะไม่ส่งอะไรออกไป สิ่งที่ทำคือถามรายการรุ่นจาก GitHub เท่านั้น ไม่ดาวน์โหลดหรือติดตั้งเอง ถ้าอยากดูทันที ไปที่ ช่วยเหลือ > ตรวจหารุ่นใหม่… ส่วนที่เปิดปิดอยู่ใน การตั้งค่า > ทั่วไป ใน Flatpak ไม่มี
+- ตัวติดตั้งอัปเดตและถอน KaniSub ได้แม้มีโปรแกรม AI เชื่อมต่ออยู่
 
 ### 0.1.0 (2026-12-26 รุ่นทดลอง)
 

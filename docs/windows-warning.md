@@ -17,10 +17,10 @@ The installer never asks for an administrator. If something does, choose No and 
 **To check the file** (optional), open PowerShell in the download folder:
 
 ```
-Get-FileHash .\KaniSub-0.1.0-windows-x64-setup.exe
+Get-FileHash .\KaniSub-0.2.0-windows-x64-setup.exe
 ```
 
-The value has to be the one in `KaniSub-0.1.0-SHA256SUMS.txt`; upper and lower case do not matter. If it is not, do not open the file.
+The value has to be the one in `KaniSub-0.2.0-SHA256SUMS.txt`; upper and lower case do not matter. If it is not, do not open the file.
 
 Each file also has an OpenPGP signature (`.sig`), which shows that it comes from this project. [How to check it](verify-downloads.md). Windows does not read that kind, so the warning comes either way.
 
@@ -45,9 +45,9 @@ Each file also has an OpenPGP signature (`.sig`), which shows that it comes from
 **ตรวจว่าไฟล์ครบและไม่ถูกแก้** (ไม่บังคับ): เปิด PowerShell ในโฟลเดอร์ที่ดาวน์โหลด แล้วพิมพ์
 
 ```
-Get-FileHash .\KaniSub-0.1.0-windows-x64-setup.exe
+Get-FileHash .\KaniSub-0.2.0-windows-x64-setup.exe
 ```
 
-ค่าที่ได้ต้องตรงกับใน `KaniSub-0.1.0-SHA256SUMS.txt` ไม่สนตัวพิมพ์เล็กใหญ่ ถ้าไม่ตรง อย่าเปิดไฟล์นั้น
+ค่าที่ได้ต้องตรงกับใน `KaniSub-0.2.0-SHA256SUMS.txt` ไม่สนตัวพิมพ์เล็กใหญ่ ถ้าไม่ตรง อย่าเปิดไฟล์นั้น
 
 ทุกไฟล์มีลายเซ็น OpenPGP (`.sig`) ด้วย ไว้ดูว่ามาจากโครงการนี้จริง [วิธีตรวจ](verify-downloads.md#ไทย) แต่ Windows ไม่อ่านลายเซ็นแบบนี้ จึงยังเตือนเหมือนเดิม

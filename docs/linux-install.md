@@ -6,12 +6,12 @@ For Ubuntu 24.04, Debian 13, Fedora 40 and later, on 64-bit PCs (x86-64). It was
 
 | | Install | Remove |
 |---|---|---|
-| Ubuntu, Debian | `sudo apt install ./kanisub_0.1.0_amd64.deb` | `sudo apt remove kanisub` |
-| Fedora | `sudo dnf install ./kanisub-0.1.0-1.x86_64.rpm` | `sudo dnf remove kanisub` |
+| Ubuntu, Debian | `sudo apt install ./kanisub_0.2.0_amd64.deb` | `sudo apt remove kanisub` |
+| Fedora | `sudo dnf install ./kanisub-0.2.0-1.x86_64.rpm` | `sudo dnf remove kanisub` |
 
-**AppImage**, without installing: type `chmod +x KaniSub-0.1.0-x86_64.AppImage`, then open the file. The system needs GTK 4.14 or later. If it is missing, KaniSub says how to install it. To carry its settings along, make a folder beside it with its name and `.home` at the end (`KaniSub-0.1.0-x86_64.AppImage.home`): that folder is then the home folder for KaniSub.
+**AppImage**, without installing: type `chmod +x KaniSub-0.2.0-x86_64.AppImage`, then open the file. The system needs GTK 4.14 or later. If it is missing, KaniSub says how to install it. To carry its settings along, make a folder beside it with its name and `.home` at the end (`KaniSub-0.2.0-x86_64.AppImage.home`): that folder is then the home folder for KaniSub.
 
-**Portable**, without installing and with its settings beside it: `tar xf KaniSub-0.1.0-linux-x64-portable.tar.gz`, then open `KaniSub.sh` in the folder `KaniSub-0.1.0`. It needs GTK 4.14 too. To update, unpack the new version and copy the folder `data` from the old one into it.
+**Portable**, without installing and with its settings beside it: `tar xf KaniSub-0.2.0-linux-x64-portable.tar.gz`, then open `KaniSub.sh` in the folder `KaniSub-0.2.0`. It needs GTK 4.14 too. To update, unpack the new version and copy the folder `data` from the old one into it.
 
 ## Flatpak
 
@@ -19,7 +19,7 @@ For any distribution with [Flatpak](https://flatpak.org/setup/). GTK need not be
 
 ```
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user ./KaniSub-0.1.0-x86_64.flatpak
+flatpak install --user ./KaniSub-0.2.0-x86_64.flatpak
 flatpak run io.github.steper158x.KaniSub
 ```
 
@@ -45,18 +45,18 @@ Removing KaniSub keeps your settings, words and recovery copies. They are in `~/
 
 | | ติดตั้ง | ถอน |
 |---|---|---|
-| Ubuntu, Debian | `sudo apt install ./kanisub_0.1.0_amd64.deb` | `sudo apt remove kanisub` |
-| Fedora | `sudo dnf install ./kanisub-0.1.0-1.x86_64.rpm` | `sudo dnf remove kanisub` |
+| Ubuntu, Debian | `sudo apt install ./kanisub_0.2.0_amd64.deb` | `sudo apt remove kanisub` |
+| Fedora | `sudo dnf install ./kanisub-0.2.0-1.x86_64.rpm` | `sudo dnf remove kanisub` |
 
-**AppImage** ไม่ต้องติดตั้ง: พิมพ์ `chmod +x KaniSub-0.1.0-x86_64.AppImage` แล้วเปิดไฟล์นั้น ในเครื่องต้องมี GTK 4.14 ขึ้นไป ถ้าไม่มี KaniSub จะบอกวิธีติดตั้ง ถ้าอยากพกการตั้งค่าไปด้วย สร้างโฟลเดอร์ไว้ข้างกัน ตั้งชื่อเหมือนไฟล์แล้วเติม `.home` ต่อท้าย (`KaniSub-0.1.0-x86_64.AppImage.home`) KaniSub จะใช้โฟลเดอร์นั้นเป็นโฟลเดอร์บ้าน
+**AppImage** ไม่ต้องติดตั้ง: พิมพ์ `chmod +x KaniSub-0.2.0-x86_64.AppImage` แล้วเปิดไฟล์นั้น ในเครื่องต้องมี GTK 4.14 ขึ้นไป ถ้าไม่มี KaniSub จะบอกวิธีติดตั้ง ถ้าอยากพกการตั้งค่าไปด้วย สร้างโฟลเดอร์ไว้ข้างกัน ตั้งชื่อเหมือนไฟล์แล้วเติม `.home` ต่อท้าย (`KaniSub-0.2.0-x86_64.AppImage.home`) KaniSub จะใช้โฟลเดอร์นั้นเป็นโฟลเดอร์บ้าน
 
-**แบบพกพา** ไม่ต้องติดตั้ง การตั้งค่าอยู่ข้างโปรแกรม: `tar xf KaniSub-0.1.0-linux-x64-portable.tar.gz` แล้วเปิด `KaniSub.sh` ในโฟลเดอร์ `KaniSub-0.1.0` ในเครื่องต้องมี GTK 4.14 เหมือนกัน เวลาอัปเดต แตกไฟล์รุ่นใหม่ แล้วคัดลอกโฟลเดอร์ `data` จากของเก่าไปใส่
+**แบบพกพา** ไม่ต้องติดตั้ง การตั้งค่าอยู่ข้างโปรแกรม: `tar xf KaniSub-0.2.0-linux-x64-portable.tar.gz` แล้วเปิด `KaniSub.sh` ในโฟลเดอร์ `KaniSub-0.2.0` ในเครื่องต้องมี GTK 4.14 เหมือนกัน เวลาอัปเดต แตกไฟล์รุ่นใหม่ แล้วคัดลอกโฟลเดอร์ `data` จากของเก่าไปใส่
 
 **Flatpak** ใช้ได้ทุกระบบที่มี [Flatpak](https://flatpak.org/setup/) ไม่ต้องมี GTK ในเครื่อง เพราะมากับ GNOME runtime ซึ่งโหลดจาก Flathub ในครั้งแรก (ใช้ที่ราว 2.5 GB ใช้ร่วมกับโปรแกรมอื่นได้)
 
 ```
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user ./KaniSub-0.1.0-x86_64.flatpak
+flatpak install --user ./KaniSub-0.2.0-x86_64.flatpak
 flatpak run io.github.steper158x.KaniSub
 ```
 

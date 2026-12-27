@@ -37,6 +37,7 @@ Worth a try
 - Tools on the picture: the buttons beside the video. How to use them is in the Help menu.
 - Translate: Ctrl+Shift+5 shows the original beside the translation, Ctrl+Shift+4 shows
   everything again.
+- Glossary for a series: F6. Names and terms you put in are shown at the lines that have them.
 - Lines wider than the picture: F4 goes to the next one, Ctrl+Shift+Enter breaks it.
 - Several files: each opens in a tab of the same window. Ctrl+Tab goes to the next, Ctrl+W
   closes one.
@@ -45,6 +46,17 @@ Worth a try
 - Find and replace: Ctrl+H. Shift times: Ctrl+I.
 
 Theme and language are in the View menu, all settings and hotkeys under Alt+O.
+
+
+What leaves your computer
+
+Nothing, until you turn on one of these two. Both are off to begin with.
+
+- An AI program such as Claude can propose translations: Alt+O > AI Programs. The text of the
+  subtitles then goes to the AI service of that program. Nothing changes in your subtitles
+  until you take a proposal.
+- KaniSub can ask GitHub once a day whether there is a new version: Alt+O > General. It sends
+  nothing about you or your files, and downloads nothing by itself.
 
 
 Where settings are kept

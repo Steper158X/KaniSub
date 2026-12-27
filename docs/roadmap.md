@@ -1,6 +1,6 @@
 # What is left to do in KaniSub
 
-Version 0.1.0 can already be used for translating, timing, karaoke and the tools on the picture. The reasons behind each part are in [decisions](decisions). This page only has what is not done yet, and the order can still change. If you want to help with something here, open an issue to talk about it first ([CONTRIBUTING.md](../CONTRIBUTING.md)).
+KaniSub can already be used for translating, timing, karaoke and the tools on the picture. The reasons behind each part are in [decisions](decisions). This page only has what is not done yet, and the order can still change. If you want to help with something here, open an issue to talk about it first ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 ## Every piece of work must pass
 
