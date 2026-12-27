@@ -24,7 +24,7 @@
 
 ## Tried
 
-- **Windows Sandbox** (Windows 11 in English, an ordinary user who is not an administrator, no window on the real computer): unpacking the zip with Explorer, installing in both Thai and English, installing over it with KaniSub open, both checkboxes, putting back the old program for `.ass`, and uninstalling. After uninstalling, no file, shortcut or registry value of KaniSub was left except the settings folder.
+- **Windows Sandbox** (Windows 11 in English, an ordinary user who is not an administrator, no window on the real computer): unpacking the zip with Explorer, installing in both Thai and English, installing over it with KaniSub open, both checkboxes, putting back the old program for `.ass`, and uninstalling. After uninstalling, no file, shortcut or registry value of KaniSub was left except the settings folder. For 0.2.0 also: over 0.1.0 with changed settings, words and hotkeys, which stayed byte for byte the same.
 - **KaniSub's own window cannot open in a Sandbox without a window**, because that session has no Desktop Window Manager. So a second installer was used (with its own name, folder and `AppId`, touching no file types) on a computer in real use, on a desktop that is not shown.
 
 ## The present FFmpeg, or a small one of our own

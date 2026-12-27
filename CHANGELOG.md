@@ -47,6 +47,7 @@
 - The grid no longer colors the reading speed of comments, and underlines a line shown together with the active one only when the two are in each other's way.
 - In a dialog, Enter does what the main button does also when the keyboard is on a list that is closed. Space and the arrow keys open the list.
 - The installer can update and remove KaniSub while an AI app is connected to it.
+- On Ubuntu 24.04, subtitles on the video are no longer blurred, a little too wide and cut off at the end.
 
 ## 0.1.0 (2026-12-26, test version)
 
@@ -134,6 +135,7 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 - ตารางไม่ใส่สีความเร็วในการอ่านให้บรรทัดคอมเมนต์แล้ว และจะขีดเส้นใต้เวลาเฉพาะบรรทัดที่ซ้อนกับบรรทัดที่เลือกอยู่จริง
 - ในหน้าต่างย่อย กด Enter จะได้ผลเหมือนปุ่มหลัก แม้กำลังอยู่ที่ช่องตัวเลือกที่ยังไม่เปิด เปิดรายการได้ด้วย Space หรือปุ่มลูกศร
 - ตัวติดตั้งอัปเดตและถอน KaniSub ได้แม้มีแอป AI เชื่อมต่ออยู่
+- บน Ubuntu 24.04 ซับบนวิดีโอไม่เบลอ ไม่กว้างเกินจริง และท้ายบรรทัดไม่ขาดแล้ว
 
 ### 0.1.0 (2026-12-26 รุ่นทดลอง)
 

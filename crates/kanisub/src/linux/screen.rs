@@ -97,13 +97,18 @@ mod widgets {
                 snapshot.append_scaled_texture(picture, filter, &graphene::Rect::new(0.0, 0.0, size.0, size.1));
             }
             if let Some((over, Some(layer))) = &shown.over {
-                let place = graphene::Rect::new(
-                    over.x as f32 * across,
-                    over.y as f32 * down,
-                    over.width as f32 * across,
-                    over.height as f32 * down,
-                );
-                snapshot.append_scaled_texture(layer, filter, &place);
+                let (left, top) = (over.x as f32 * across, over.y as f32 * down);
+                let (right, bottom) = (left + over.width as f32 * across, top + over.height as f32 * down);
+                // A scaled texture that begins or ends inside a pixel is drawn
+                // too wide by GTK 4.14, and its end is cut off. A plain one is
+                // not, and is smooth in the same way.
+                if across < 0.5 {
+                    let (left, top) = (left.round(), top.round());
+                    let place = graphene::Rect::new(left, top, right.round() - left, bottom.round() - top);
+                    snapshot.append_scaled_texture(layer, filter, &place);
+                } else {
+                    snapshot.append_texture(layer, &graphene::Rect::new(left, top, right - left, bottom - top));
+                }
             }
         }
     }

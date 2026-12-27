@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 
@@ -31,6 +32,8 @@ COPY, BROKEN, PORTABLE = HOME / "โฟลเดอร์ ใหม่ 1", HOME 
 MARK = "portable.txt"
 MEDIA = OUT / "folder" / "media"
 LOOK = "folder/{}.png"
+# Both are the installed one of this user, and the second would give its file to the first.
+INSTALLED = threading.Lock()
 
 
 def ffmpeg(*options):
@@ -190,6 +193,11 @@ def moved():
     assert sorted(entry.name for entry in home.iterdir()) == sorted([old.name, new.name])
 
 
+def alone(one):
+    with INSTALLED:
+        one()
+
+
 def portable():
     """One with the mark: all it writes is beside it, also after it moved, and elsewhere once it cannot write there."""
     home = OUT / "folder" / "appdata-portable"
@@ -280,7 +288,7 @@ def missing(language):
         app.shot(LOOK.format(f"missing-{language}"), 1.5)
 
 
-TRIES = {"first": [first], "own": [own], "moved": [moved], "portable": [portable], "work": [lambda: work("dark"), lambda: work("light")], "tools": [tools], "visual": [visual], "hevc": [hevc], "sound": [sound],
+TRIES = {"first": [first], "own": [lambda: alone(own)], "moved": [lambda: alone(moved)], "portable": [portable], "work": [lambda: work("dark"), lambda: work("light")], "tools": [tools], "visual": [visual], "hevc": [hevc], "sound": [sound],
          "bad": [lambda: bad("th"), lambda: bad("en")], "missing": [lambda: missing("th"), lambda: missing("en")]}
 
 

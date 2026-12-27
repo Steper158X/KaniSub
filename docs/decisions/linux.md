@@ -1,7 +1,7 @@
 # KaniSub on Linux
 
 - **The window**: uses `nsh-platform-linux`, which draws with GTK 4, and not GPUI, for the same reasons as [nsh on Windows](stay-on-nsh.md). `crates/kanisub` has one program, and what differs is in `src/windows` and `src/linux`.
-- **The video picture**: a widget of our own (`src/linux/screen.rs`) gives the pixels to GTK as a texture without copying. The picture and the subtitles are separate layers, as on Windows.
+- **The video picture**: a widget of our own (`src/linux/screen.rs`) gives the pixels to GTK as a texture without copying. The picture and the subtitles are separate layers, as on Windows. The layer of the subtitles lies between pixels, and there GTK 4.14 (Ubuntu 24.04) draws a scaled texture about 1 % too wide, soft, and with its end cut off. So it is a plain texture, and in a picture below half its size it is moved to whole pixels.
 - **Video is decoded by the CPU**: on Windows the graphics card is used through Direct3D. VAAPI on Linux is not done yet, because there is no computer to try it on. "Video Details" says what is decoding.
 - **Audio**: `cpal` talks to PulseAudio, which PipeWire answers too, and to ALSA if there is none. The queue is set to 50 ms, because the usual value of the sound server is 2 seconds, and the sound would go on after pressing stop.
 - **Fonts**: asks Fontconfig, as libass does. The way a face is chosen is ported from libass, so a font the program says is there is the one that is really drawn.
