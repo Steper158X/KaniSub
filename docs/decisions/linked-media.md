@@ -17,6 +17,15 @@
 - **Written only on saving**. Opening a video does not count as a change to the script. They are not in SRT and plain text.
 - **Only what was opened for this script is written**. A video left open from the episode before is not written into the next one, and a script whose files the user chose not to open keeps what it remembered.
 
+## No name of a user in the script
+
+- **Why**: people hand their scripts on, and the path of a video is mostly one such as `C:\Users\<name>\Videos\…` or `/home/<name>/…`. Until 0.1.0 it was written like that whenever the video was on another drive, or the way from the script went through the folder of the user.
+- **Chosen**: a path that would name the folder of a user is not written. The script gets the name of the file alone, and KaniSub keeps the whole path with its own data (`linked` in the [data folder](data-folder.md)). Paths that name nobody are written as before, so that other programs go on finding the files.
+- **How it is found again**: the script gets a row `KaniSub Files:` with a number made up at random. The number says nothing about the person or the computer. With it the video is found also when the script was moved or renamed. Where another program left the row out, the place of the script finds it. A script saved under another name gets a number of its own.
+- **A script from somebody else** keeps the paths it came with, also when it is saved, because they are not ours to change, unless other files are opened with it. A path with the name of the person at this computer is put right with the next save, so files of 0.1.0 lose it too.
+- **What it costs**: another program, and KaniSub on another computer, does not find such a video by itself, unless it lies beside the script. Before, the path did not lead anywhere on another computer either; what is lost is only the way from KaniSub to another program on the same computer. Whoever needs that can put the video beside the script, or on a drive outside the folder of the user.
+- **Not hidden**: a name that the person gave a folder or a file themselves, such as `D:\Somchai\ep 1.mkv`. Nothing tells it from any other.
+
 ## The resolution of the script
 
 - **Chosen**: a warning in a bar under the picture, not a question box, and only when the **aspect ratio** differs by more than 1 %. It has two buttons: correct it, or leave it.

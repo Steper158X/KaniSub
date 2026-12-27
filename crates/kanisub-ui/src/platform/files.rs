@@ -146,6 +146,52 @@ mod here {
         pub fn is_same(&self, other: &Place) -> bool {
             is_same(self.0.as_os_str(), other.0.as_os_str())
         }
+
+        /// Whether `text`, a path that means this file, says who uses this
+        /// computer; or unless `only_own`, who uses any. The name of the file
+        /// itself does not count: that is what somebody called it.
+        pub(crate) fn names_a_user(&self, text: &str, only_own: bool) -> bool {
+            let own =
+                |name| std::env::var_os(name).and_then(|value| Some(PathBuf::from(value).file_name()?.to_owned()));
+            let own = ["USERPROFILE", "USERNAME", "HOME", "USER"].map(own);
+            let own = own.iter().flatten().filter_map(|name| name.to_str()).filter(|name| *name != "root");
+            names_one_of(&self.0, text, &own.collect::<Vec<_>>(), only_own)
+        }
+    }
+
+    pub(super) fn names_one_of(path: &Path, text: &str, own: &[&str], only_own: bool) -> bool {
+        let is_same = |a: &str, b: &str| if cfg!(windows) { a.eq_ignore_ascii_case(b) } else { a == b };
+        let mut parts: Vec<&str> = text.split(|c| c == '/' || (cfg!(windows) && c == '\\')).collect();
+        parts.pop();
+        if own.iter().any(|own| parts.iter().any(|part| is_same(part, own))) {
+            return true;
+        }
+        // The folder of a user is in one of these, at the top of a drive. A
+        // way there from another folder begins with `..`.
+        fn user_in<'a>(parts: &[&'a str]) -> Option<&'a str> {
+            let parts = if let ["var", rest @ ..] = parts { rest } else { parts };
+            let [homes, name, ..] = parts else { return None };
+            let is_one = |name: &str, of: &[&str]| of.iter().any(|one| one.eq_ignore_ascii_case(name));
+            let are_homes = is_one(homes, &["Users", "home", "Documents and Settings"]);
+            (are_homes && !is_one(name, &["Public", "Shared", "Default", "All Users"])).then_some(*name)
+        }
+        let whole = path.components().filter_map(|part| match part {
+            Component::Normal(name) => name.to_str(),
+            _ => None,
+        });
+        let whole: Vec<_> = whole.collect();
+        let from_top = user_in(&whole[..whole.len().saturating_sub(1)]);
+        let server = usize::from(text.starts_with("\\\\")) * 3;
+        let below: Vec<_> = parts
+            .iter()
+            .skip(server)
+            .copied()
+            .skip_while(|part| matches!(*part, "" | "..") || part.ends_with(':'))
+            .collect();
+        let is_from_elsewhere = below.len() < parts.len();
+        !only_own
+            && (from_top.is_some_and(|user| parts.iter().any(|part| is_same(part, user)))
+                || is_from_elsewhere && user_in(&below).is_some())
     }
 
     fn is_same(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
@@ -466,6 +512,10 @@ mod here {
         pub fn is_same(&self, _: &Place) -> bool {
             match self.0 {}
         }
+
+        pub(crate) fn names_a_user(&self, _: &str, _: bool) -> bool {
+            match self.0 {}
+        }
     }
 
     pub async fn find(_: Vec<String>, script: Place) -> Vec<Found> {
@@ -628,6 +678,38 @@ mod tests {
         for path in ["D:\\subs\\ep 1\\a.mkv", "D:\\a.mkv", "E:\\x\\a.mkv"] {
             assert_eq!(script.named(&written(path)), Some(place(path)));
         }
+    }
+
+    #[test]
+    fn a_path_that_says_who_uses_a_computer_is_known() {
+        let script = |path: &str| Place::of(path).unwrap();
+        let says = |script: &Place, path: &str, only_own| {
+            let file = Place::of(path).unwrap();
+            here::names_one_of(file.path(), &file.written_in(script), &["Person One"], only_own)
+        };
+        let (here, own) = (script(r"D:\subs\a.ass"), script(r"C:\Users\Person One\subs\a.ass"));
+        for (path, is_own) in [
+            (r"C:\Users\person one\Videos\a.mkv", true),
+            (r"D:\Person One\a.mkv", true),
+            (r"C:\Users\Person Two\a.mkv", false),
+            (r"D:\Users\Person Two\Videos\a.mkv", false),
+            (r"\\nas\home\Ann\a.mkv", false),
+            (r"C:\Documents and Settings\Ann\a.mkv", false),
+        ] {
+            assert_eq!((says(&here, path, false), says(&here, path, true)), (true, is_own), "{path}");
+        }
+        let fine = [
+            r"D:\raw\a.mkv",
+            r"D:\subs\home\films\a.mkv",
+            r"C:\Users\Public\Videos\a.mkv",
+            r"C:\Users\person one.mkv",
+            r"D:\subs\Person One.mkv",
+            r"\\nas\films\show\a.mkv",
+        ];
+        fine.into_iter().for_each(|path| assert!(!says(&here, path, false), "{path}"));
+        // From a script that is in the same folder of a user no path has the name.
+        assert!(!says(&own, r"C:\Users\Person One\Videos\a.mkv", false));
+        assert!(says(&own, r"C:\Users\Person Two\Videos\a.mkv", false));
     }
 
     #[test]

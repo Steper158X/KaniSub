@@ -40,6 +40,7 @@
 
 **Put right**
 
+- The name of your user on this computer no longer gets into the subtitles you hand on. Where the path of the video has it, the file gets only the name of the video, and KaniSub remembers where it is. Aegisub then does not find that video by itself.
 - When another program changed a file that is open here, saving keeps that version with the recovery copies and says so. Until now it was written over without a word.
 - A recovery copy that cannot be opened is offered again the next time.
 - The grid no longer colors the reading speed of comments, and underlines a line shown together with the active one only when the two are in each other's way.
@@ -125,6 +126,7 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 
 **ที่แก้ไข**
 
+- ชื่อผู้ใช้ของเครื่องคุณจะไม่ติดไปกับไฟล์ซับที่ส่งให้คนอื่นอีก ถ้าที่อยู่ของวิดีโอมีชื่อนั้นอยู่ ในไฟล์ซับจะมีแค่ชื่อวิดีโอ แล้ว KaniSub จำไว้เองว่าอยู่ที่ไหน ส่วน Aegisub จะหาวิดีโอนั้นเองไม่เจอ
 - ถ้าโปรแกรมอื่นแก้ไฟล์ที่เปิดอยู่ ตอนบันทึกจะเก็บฉบับนั้นไว้กับสำเนากู้คืนและบอกให้รู้ เดิมจะเขียนทับไปเลยโดยไม่บอก
 - สำเนากู้คืนที่เปิดไม่ได้จะมีให้เลือกอีกครั้งตอนเปิดโปรแกรมครั้งหน้า
 - ตารางไม่ใส่สีความเร็วในการอ่านให้บรรทัดคอมเมนต์แล้ว และจะขีดเส้นใต้เวลาเฉพาะบรรทัดที่ซ้อนกับบรรทัดที่เลือกอยู่จริง

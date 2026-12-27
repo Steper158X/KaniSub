@@ -1,13 +1,21 @@
 //! The files a script belongs with: opened together with it, and written
 //! into it when it is saved.
 
-use kanisub_core::links::Links;
+use std::{
+    collections::BTreeMap,
+    hash::{BuildHasher, RandomState},
+};
+
+use kanisub_core::{Document, links::Links};
 use kanisub_media::{Made, video::Blank};
 use nsh_core::prelude::*;
 
 use crate::{
     editor::{Editor, Modal, Status},
-    platform::files::{self, Found, Place},
+    platform::{
+        files::{self, Found, Place},
+        kept, work,
+    },
     settings::LinkedFiles,
     video::{TableKind, blank},
 };
@@ -55,6 +63,73 @@ fn rewritten(name: &str, old: &Place, new: &Place) -> String {
         Some(meant) if new.named(name).as_ref() != Some(&meant) => meant.written_in(new),
         _ => name.to_owned(),
     }
+}
+
+/// Files that a script only has the names of, because the way there says who
+/// uses this computer. KaniSub has it with its own data:
+/// docs/decisions/linked-media.md.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Hidden {
+    /// What the script knows them by.
+    id: Option<String>,
+    /// Where they are, by what the script has them for and their name.
+    files: BTreeMap<String, String>,
+}
+
+/// What the script has a file for, beside its name.
+fn slots(links: &mut Links) -> [(&'static str, &mut Option<String>); 4] {
+    [
+        ("video", &mut links.video),
+        ("audio", &mut links.audio),
+        ("timecodes", &mut links.timecodes),
+        ("keyframes", &mut links.keyframes),
+    ]
+}
+
+impl Hidden {
+    fn folder() -> Option<kept::Folder> {
+        /// Small, and nobody finds the video again without.
+        const SCRIPTS: usize = 5000;
+        kept::folder("linked", SCRIPTS)
+    }
+
+    /// What is kept for a script that was read from `place`: by what it says,
+    /// or where another program left that out, by where it is.
+    pub(crate) async fn of(document: &Document, place: Option<&Place>) -> Self {
+        let mut links = Links::of(document);
+        let id = links.kept_as.take();
+        let is_name = |name: &Option<String>| name.as_ref().is_some_and(|name| !name.contains(['/', '\\']));
+        let has_names = slots(&mut links).iter().any(|(_, name)| is_name(name));
+        let (Some(folder), true) = (Self::folder(), has_names) else { return Hidden { id, files: BTreeMap::new() } };
+        let (by_id, by_place) = (id.clone(), place.and_then(Place::key));
+        let read = move || [by_id, by_place].into_iter().flatten().find_map(|key| folder.read(&key));
+        let kept = work::run(read).await.flatten();
+        let files = kept.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+        Hidden { id, files }
+    }
+
+    fn at(slot: &str, name: &str) -> String {
+        format!("{slot}/{name}")
+    }
+
+    /// Where a file is that the script calls `name`.
+    fn whole(&self, slot: &str, name: &str) -> Option<Place> {
+        self.files.get(&Self::at(slot, name)).and_then(|path| Place::of(path))
+    }
+
+    /// Writes down where they are, for the script that is to be at `place`.
+    pub(crate) async fn keep(&self, place: &Place) {
+        let (Some(folder), Some(id)) = (Self::folder().filter(|_| !self.files.is_empty()), &self.id) else { return };
+        let Ok(text) = serde_json::to_string(&self.files) else { return };
+        let keys: Vec<_> = [Some(id.clone()), place.key()].into_iter().flatten().collect();
+        let number = nsh_core::time::unix_ms().max(0.0) as u64;
+        work::run(move || keys.iter().for_each(|key| folder.write(key, number, Some(&text)))).await;
+    }
+}
+
+/// A name for the files of one script. It tells nothing of who made it up.
+fn new_id() -> String {
+    format!("{:016x}", RandomState::new().hash_one(0_u8))
 }
 
 impl Linked {
@@ -111,11 +186,24 @@ impl Editor {
         let opened = self.opened.get_untracked();
         let wanted = self.settings.linked_files.get_untracked();
         let Some(script) = self.script_place().filter(|_| wanted != LinkedFiles::Never) else { return };
-        let links = self.with_document_now(Links::of);
-        if links == (Links { frame: links.frame, ..Links::default() }) {
+        let mut links = self.with_document_now(Links::of);
+        if links == (Links { frame: links.frame, kept_as: links.kept_as.clone(), ..Links::default() }) {
             return;
         }
-        let (mut linked, missing) = Linked::find(links, script).await;
+        let hidden = self.file.with_untracked(|file| file.hidden.clone());
+        let mut names = BTreeMap::new();
+        for (slot, name) in slots(&mut links) {
+            let whole = name.as_ref().and_then(|name| hidden.whole(slot, name)?.key());
+            if let (Some(name), Some(whole)) = (name, whole) {
+                names.insert(whole.clone(), std::mem::replace(name, whole));
+            }
+        }
+        let (mut linked, mut missing) = Linked::find(links, script).await;
+        for one in &mut missing {
+            if let Some(name) = names.get(one) {
+                one.clone_from(name);
+            }
+        }
         // What is open already stays as it is.
         let video = self.video.loaded.with_untracked(|loaded| loaded.as_ref()?.place.clone());
         if let (Some(Source::File(new)), Some(old)) = (&linked.video, &video)
@@ -196,16 +284,22 @@ impl Editor {
         self.file.with_untracked(|file| file.place.clone().or_else(|| Place::of(&file.origin)))
     }
 
-    /// What the script will say it belongs with, once it is at `place`.
-    pub(crate) fn links_at(&self, place: &Place) -> Links {
+    /// What the script will say it belongs with, once it is at `place`, and
+    /// what it will not say.
+    pub(crate) fn links_at(&self, place: &Place) -> (Links, Hidden) {
         let mut links = self.with_document_now(Links::of);
+        let old = self.script_place();
+        let mut hidden = self.file.with_untracked(|file| file.hidden.clone());
         // Those the script had, from where it is now.
-        if let Some(old) = self.script_place() {
-            let names = [&mut links.video, &mut links.audio, &mut links.timecodes, &mut links.keyframes];
-            for name in names.into_iter().flatten().filter(|name| is_file(name)) {
-                *name = rewritten(name, &old, place);
+        for (slot, name) in slots(&mut links) {
+            let Some(name) = name.as_mut().filter(|name| is_file(name)) else { continue };
+            if let Some(whole) = hidden.whole(slot, name) {
+                *name = whole.written_in(place);
+            } else if let Some(old) = &old {
+                *name = rewritten(name, old, place);
             }
         }
+        let had = links.clone();
         let (video, audio) = (self.video, self.audio);
         if video.is_linked.get_untracked() {
             links.video = video.loaded.with_untracked(|loaded| {
@@ -229,7 +323,34 @@ impl Editor {
             let file = video.keyframe_file.with_untracked(|file| file.as_ref()?.place.clone());
             links.keyframes = file.map(|file| file.written_in(place));
         }
-        links
+        self.hide(&mut links, had, &mut hidden, place);
+        (links, hidden)
+    }
+
+    /// Leaves only the names of files where the way there would say who uses
+    /// this computer. What somebody else wrote about theirs stays.
+    fn hide(&self, links: &mut Links, mut had: Links, hidden: &mut Hidden, place: &Place) {
+        let is_moved = !self.file.with_untracked(|file| file.place.as_ref().is_some_and(|now| now.is_same(place)));
+        let mut is_any = false;
+        let mut is_unknown = false;
+        for ((slot, name), (_, had)) in slots(links).into_iter().zip(slots(&mut had)) {
+            let Some(text) = name.as_ref().filter(|name| is_file(name)) else { continue };
+            let Some(whole) = place.named(text) else { continue };
+            let was_hidden = hidden.files.values().any(|path| Place::of(path).is_some_and(|path| path.is_same(&whole)));
+            let only_own = had.as_ref() == Some(text) && !was_hidden;
+            is_unknown |= !text.contains(['/', '\\']);
+            if let Some(path) = whole.key().filter(|_| whole.names_a_user(text, only_own)) {
+                let short = whole.name();
+                hidden.files.insert(Hidden::at(slot, &short), path);
+                *name = Some(short);
+                is_any = true;
+            }
+        }
+        if is_any && (is_moved || hidden.id.is_none()) {
+            hidden.id = Some(new_id());
+        }
+        // One made on another computer, which knows what these are.
+        links.kept_as = hidden.id.clone().filter(|_| is_any || is_unknown);
     }
 
     /// What is open belongs to the open script.

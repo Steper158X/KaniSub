@@ -251,3 +251,164 @@ fn what_opens_with_a_script_gets_its_panel() {
     drop(&mut app, &[&folder.0.join("ep 1.mkv"), &script]);
     soon(&mut app, "the panel, with the script", |app| app.shows("one") && has_panel(app));
 }
+
+// --- Paths that say who uses this computer ---
+
+/// A script outside of the folder of its user, whose video is in there, with
+/// the video open. As it is once it was saved.
+fn private(name: &str) -> (Folder, Folder, PathBuf, Headless) {
+    let (folder, script) = project(name, "", "PlayResX: 320\nPlayResY: 180\n");
+    let data = Folder::new(&format!("{name}-data"));
+    let videos = folder.0.join("Users/Somchai Dee/Videos");
+    std::fs::create_dir_all(&videos).unwrap();
+    std::fs::rename(folder.0.join("ep 1.mkv"), videos.join("ep 1.mkv")).unwrap();
+    std::fs::create_dir_all(folder.0.join("subs")).unwrap();
+    let place = folder.0.join("subs/ep 1.ass");
+    std::fs::rename(script, &place).unwrap();
+    let mut app = start_in(&always(), Some(&data.0));
+    app.wait_for("File").unwrap();
+    drop(&mut app, &[&videos.join("ep 1.mkv"), &place]);
+    has_video(&mut app);
+    key(&mut app, "ctrl+s");
+    soon(&mut app, "the file", |app| app.shows("Saved ep 1.ass"));
+    (folder, data, place, app)
+}
+
+fn always() -> std::sync::Arc<nsh_testing::MemoryStorage> {
+    let kept = [("language", "en"), ("linked_files", "always"), ("open_in", "window")];
+    nsh_testing::MemoryStorage::new(kept.map(|(key, value)| (key.to_owned(), value.to_owned())))
+}
+
+fn has_video(app: &mut Headless) {
+    soon(app, "the video", |app| app.shows("one") && app.shows("Fit") && !app.shows("Opening ep 1.mkv"));
+}
+
+/// What the script says of its files. Never who uses this computer.
+fn said(script: &Path) -> Vec<String> {
+    let text = std::fs::read_to_string(script).unwrap();
+    assert!(!text.contains("Somchai") && !text.contains("Users"), "{text}");
+    text.lines().filter(|line| line.contains(" File: ")).map(str::to_owned).collect()
+}
+
+/// Opened by a KaniSub that was just started, it has its video.
+fn opens(data: &Folder, script: &Path) -> Headless {
+    let mut app = start_in(&always(), Some(&data.0));
+    app.wait_for("File").unwrap();
+    drop(&mut app, &[script]);
+    has_video(&mut app);
+    app
+}
+
+#[test]
+fn a_script_does_not_say_who_made_it_and_still_finds_its_video() {
+    let (_folder, data, script, mut app) = private("private");
+    let names = ["Video File: ep 1.mkv"];
+    assert_eq!(said(&script), names);
+    // Saved again it is the same.
+    let before = std::fs::read(&script).unwrap();
+    key(&mut app, "ctrl+s");
+    app.settle();
+    assert_eq!(std::fs::read(&script).unwrap(), before);
+    std::mem::drop(app);
+    let mut app = opens(&data, &script);
+    key(&mut app, "ctrl+s");
+    soon(&mut app, "the file", |app| app.shows("Saved ep 1.ass"));
+    assert_eq!(said(&script), names);
+    // The sound and the video are closed: it keeps the names, and where they are.
+    std::mem::drop(app);
+    let mut app = opens(&data, &script);
+    choose(&mut app, &["Video", "Close Video"]);
+    app.settle();
+    key(&mut app, "ctrl+s");
+    app.settle();
+    std::mem::drop(app);
+    assert!(said(&script).iter().all(|name| names.contains(&name.as_str())));
+}
+
+#[test]
+fn a_script_that_moved_was_renamed_or_lost_the_mark_finds_its_video() {
+    let (folder, data, script, app) = private("private-moves");
+    std::mem::drop(app);
+    let moved = folder.0.join("other/deep");
+    std::fs::create_dir_all(&moved).unwrap();
+    let moved = moved.join("new name.ass");
+    std::fs::copy(&script, &moved).unwrap();
+    std::mem::drop(opens(&data, &moved));
+    // Another program leaves out what it does not know.
+    let text = std::fs::read_to_string(&script).unwrap();
+    let text: String =
+        text.lines().filter(|line| !line.starts_with("KaniSub Files")).map(|line| format!("{line}\n")).collect();
+    std::fs::write(&script, text).unwrap();
+    std::mem::drop(opens(&data, &script));
+    // Nobody else's KaniSub knows where it was.
+    let other = Folder::new("private-other");
+    let mut app = start_in(&always(), Some(&other.0));
+    app.wait_for("File").unwrap();
+    drop(&mut app, &[&moved]);
+    soon(&mut app, "what is missing", |app| app.shows("Files of this script that were not found: ep 1.mkv"));
+}
+
+#[test]
+fn a_script_saved_elsewhere_keeps_its_video() {
+    let (folder, data, script, mut app) = private("private-as");
+    let id = |script: &Path| {
+        let text = std::fs::read_to_string(script).unwrap();
+        text.lines().find_map(|line| line.strip_prefix("KaniSub Files: ")).map(str::to_owned)
+    };
+    let other = folder.0.join("done");
+    std::fs::create_dir_all(&other).unwrap();
+    let other = other.join("ep 1 new.ass");
+    app.on_save_dialog(Some(other.clone())).unwrap();
+    choose(&mut app, &["File", "Save Subtitles as…"]);
+    soon(&mut app, "the file", |app| app.shows("Saved ep 1 new.ass"));
+    said(&other);
+    // Each is a script of its own from now on.
+    assert!(id(&other).is_some() && id(&other) != id(&script));
+    std::mem::drop(app);
+    std::mem::drop(opens(&data, &other));
+    std::mem::drop(opens(&data, &script));
+}
+
+#[test]
+fn a_restored_copy_finds_the_video_too() {
+    let (_folder, data, script, app) = private("private-crash");
+    std::mem::drop(app);
+    let mut app = opens(&data, &script);
+    app.type_text("label:Effect", "changed").unwrap();
+    app.settle();
+    app.fast_forward(std::time::Duration::from_secs(120)).unwrap();
+    let copies = || {
+        let files = std::fs::read_dir(data.0.join("recovery")).into_iter().flatten().flatten().map(|file| file.path());
+        files.filter(|file| file.extension().is_none_or(|kind| kind != "lock")).collect::<Vec<_>>()
+    };
+    let is_there = |ending: &str| copies().iter().any(|file| file.to_str().unwrap().ends_with(ending));
+    soon(&mut app, "the copy", |_| is_there(".AUTOSAVE.ass") && is_there(".session") && !is_there("-part"));
+    // It crashes: these are there, and nobody holds the lock.
+    let left: Vec<_> = copies().into_iter().map(|file| (file.clone(), std::fs::read(file).unwrap())).collect();
+    std::mem::drop(app);
+    for (file, bytes) in left {
+        std::fs::write(file, bytes).unwrap();
+    }
+    let mut app = start_in(&always(), Some(&data.0));
+    soon(&mut app, "the copies", |app| app.shows("Restore"));
+    app.press("Restore").unwrap();
+    soon(&mut app, "the work", |app| field(app, "Effect") == "changed");
+    has_video(&mut app);
+}
+
+/// What a script says of the files of somebody else stays; what an earlier
+/// KaniSub wrote of this user's goes.
+#[test]
+fn a_script_of_somebody_else_keeps_what_it_says() {
+    let theirs = r"Video File: C:\Users\Person Two\Videos\ep 1.mkv";
+    let own = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap();
+    let (_folder, script) = project("private-theirs", &format!("{theirs}\nAudio File: {own}/deep/gone.wav\n"), "");
+    let mut app = start_in(&always(), None);
+    app.wait_for("File").unwrap();
+    drop(&mut app, &[&script]);
+    soon(&mut app, "the script", |app| app.shows("one"));
+    key(&mut app, "ctrl+s");
+    soon(&mut app, "the file", |app| app.shows("Saved ep 1.ass"));
+    let text = std::fs::read_to_string(&script).unwrap();
+    assert!(text.contains(theirs) && text.contains("Audio File: gone.wav"), "{text}");
+}

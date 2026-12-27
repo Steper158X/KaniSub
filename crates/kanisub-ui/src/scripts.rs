@@ -10,6 +10,7 @@ use kanisub_core::{
     charset::{self, Charset, Detection},
     edit,
     format::{Loss, LossKind},
+    links::Links,
     original::{self, Stored},
     plain::{self, Import},
     recovery::Kind,
@@ -20,6 +21,7 @@ use crate::{
     ask::question,
     editor::{Editor, Modal, Status, Why},
     layout::Layout,
+    linked::Hidden,
     platform::{
         clipboard,
         files::{self, Opened, Picked, Place},
@@ -65,6 +67,8 @@ pub struct File {
     pub is_translation: bool,
     /// That is in a file beside it.
     pub has_original: bool,
+    /// Where files are that it only has the names of.
+    pub(crate) hidden: Hidden,
 }
 
 impl File {
@@ -379,6 +383,8 @@ impl Editor {
             self.understand(&name, bytes.clone(), ask_charset, stored).await?;
         let read = bytes.clone();
         let known = work::run(move || files::sum(&read)).await;
+        let from = place.clone().or_else(|| Place::of(&copy.as_ref()?.origin));
+        let hidden = Hidden::of(&loaded.document, from.as_ref()).await;
         // The user may have gone on while it was read.
         if self.state() != before && !self.may_lose().await || !self.is_there() {
             return None;
@@ -395,6 +401,7 @@ impl Editor {
             known,
             is_translation: has_original,
             has_original: has_original && !is_copy,
+            hidden,
             ..File::default()
         };
         self.show(document, file, copy);
@@ -604,7 +611,7 @@ impl Editor {
             kept = Some(until_done);
         }
         let mut format = Format::of(&name).unwrap_or(Format::Ass);
-        let (state, text, original, known) = loop {
+        let (state, text, original, known, hidden) = loop {
             if !chosen {
                 let near = place.clone().or_else(|| Place::of(&file.origin));
                 match files::ask_where(name.clone(), near.as_ref(), self.kinds(format)).await? {
@@ -624,8 +631,9 @@ impl Editor {
                 return Ok(false);
             }
             let (state, mut script, agreed) = (self.state(), self.document(), accepted.clone());
-            // Only this format has a place for them.
-            let links = place.as_ref().filter(|_| format == Format::Ass).map(|place| self.links_at(place));
+            // Only these have a place for them, and the old one only what it had.
+            let has_place = format == Format::Ass || format == Format::Ssa && Links::of(&script) != Links::default();
+            let (links, hidden) = place.as_ref().filter(|_| has_place).map(|place| self.links_at(place)).unzip();
             let is_translation = self.file.with_untracked(|file| file.is_translation);
             let text = work::run(move || {
                 let losses: Vec<Loss> =
@@ -642,7 +650,7 @@ impl Editor {
                 Ok((text, original, known))
             });
             match text.await.ok_or("the script could not be written")? {
-                Ok((text, original, known)) => break (state, text, original, known),
+                Ok((text, original, known)) => break (state, text, original, known, hidden.unwrap_or_default()),
                 Err(losses) => {
                     accepted.extend(losses.iter().map(|loss| loss.kind));
                     match self.ask(|answer| Modal::Losses { name: name.clone(), losses, answer }).await {
@@ -674,6 +682,9 @@ impl Editor {
             self.status.set(Status::ChangedOutside(name));
             return Ok(false);
         }
+        if let Some(place) = &place {
+            hidden.keep(place).await;
+        }
         files::write(&name, place.clone(), text).await?;
         // The subtitles are safe by now, whatever becomes of the other file.
         let mut has_original = is_same && file.has_original;
@@ -695,6 +706,7 @@ impl Editor {
                 known: Some(known),
                 is_translation,
                 has_original,
+                hidden,
                 ..File::default()
             });
             self.saved.set(Some(state.1));

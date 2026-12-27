@@ -16,6 +16,7 @@ use crate::{
     ass,
     document::{Document, Line, Span},
     format::Format,
+    links::Links,
     tags::{Block, blocks},
     time,
 };
@@ -463,7 +464,11 @@ fn hash(text: &str) -> u32 {
 /// subtitles' file. `None` when the script has no original.
 pub fn write(document: &Document, format: Format) -> Option<String> {
     let source = document.source.as_deref()?;
-    let mut out = ass::write(&source.lines);
+    // The paths of its video and the like may say who uses this computer, and
+    // nobody opens them from here.
+    let mut lines = source.lines.clone();
+    Links::default().write(&mut lines);
+    let mut out = ass::write(&lines);
     if !out.ends_with('\n') {
         out.push('\n');
     }

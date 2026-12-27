@@ -327,7 +327,7 @@ impl Checking {
         self.is_due.set(false);
         self.was_written.set(false);
         let (script, opened) = (key(editor), editor.opened.get_untracked());
-        let Some(folder) = platform::kept::folder("checked") else { return };
+        let Some(folder) = platform::kept::folder("checked", platform::kept::SCRIPTS) else { return };
         work::start(async move {
             let document = editor.document();
             let found = work::run(move || Some(Marks::restore(from_text(&folder.read(&script)?)?, &document)));
@@ -364,7 +364,7 @@ impl Checking {
         let (document, script) = (editor.document(), key(editor));
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let number = NEXT.fetch_add(1, Relaxed);
-        let folder = platform::kept::folder("checked").filter(|_| is_any);
+        let folder = platform::kept::folder("checked", platform::kept::SCRIPTS).filter(|_| is_any);
         async move {
             if let Some(folder) = folder {
                 work::run(move || {

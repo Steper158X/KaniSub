@@ -1,5 +1,6 @@
 //! What is remembered about scripts and is not for their files: the proposals
-//! that wait and the findings marked as fine. Each has a folder with the app's
+//! that wait, the findings marked as fine, and paths that say who uses this
+//! computer. Each has a folder with the app's
 //! data, with a file for each script. A browser keeps none.
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -14,14 +15,12 @@ mod here {
 
     use super::super::files::write_whole;
 
-    /// Scripts that something is kept of. The oldest go first.
-    const MOST: usize = 200;
+    /// The files with what is kept, for `most` scripts. The oldest go first.
+    pub struct Folder(PathBuf, usize);
 
-    pub struct Folder(PathBuf);
-
-    /// The files of the open app: only its own thread knows where they are.
-    pub fn folder(name: &str) -> Option<Folder> {
-        Some(Folder(nsh_core::prelude::data_dir()?.join(name)))
+    /// Those of the open app: only its own thread knows where they are.
+    pub fn folder(name: &str, most: usize) -> Option<Folder> {
+        Some(Folder(nsh_core::prelude::data_dir()?.join(name), most))
     }
 
     impl Folder {
@@ -57,16 +56,16 @@ mod here {
             if let Err(error) = done {
                 log::warn!("something about a script could not be kept: {error}");
             }
-            prune(&self.0);
+            prune(&self.0, self.1);
         }
     }
 
-    fn prune(folder: &Path) {
+    fn prune(folder: &Path, most: usize) {
         let entries = fs::read_dir(folder).into_iter().flatten().flatten();
         let mut files: Vec<(SystemTime, PathBuf)> =
             entries.filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path()))).collect();
         files.sort();
-        for (_, file) in files.iter().take(files.len().saturating_sub(MOST)) {
+        for (_, file) in files.iter().take(files.len().saturating_sub(most)) {
             let _ = fs::remove_file(file);
         }
     }
@@ -76,7 +75,7 @@ mod here {
 mod here {
     pub enum Folder {}
 
-    pub fn folder(_: &str) -> Option<Folder> {
+    pub fn folder(_: &str, _: usize) -> Option<Folder> {
         None
     }
 
@@ -91,4 +90,7 @@ mod here {
     }
 }
 
-pub use here::folder;
+pub use here::{Folder, folder};
+
+/// Scripts whose proposals and marks are kept.
+pub const SCRIPTS: usize = 200;

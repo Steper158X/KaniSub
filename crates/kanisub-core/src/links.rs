@@ -14,6 +14,9 @@ pub struct Links {
     pub keyframes: Option<String>,
     /// The frame that was shown.
     pub frame: Option<i32>,
+    /// What KaniSub knows the rest of a path by where only the name of the file
+    /// is written here. Says nothing by itself.
+    pub kept_as: Option<String>,
 }
 
 const SECTION: &str = "Aegisub Project Garbage";
@@ -25,6 +28,7 @@ const VIDEO: &[&str] = &["Video File"];
 const TIMECODES: &[&str] = &["Timecodes File"];
 const KEYFRAMES: &[&str] = &["Keyframes File"];
 const FRAME: &[&str] = &["Video Position", "Aegisub Video Position"];
+const KEPT_AS: &[&str] = &["KaniSub Files"];
 
 fn read(document: &Document, names: &[&str]) -> Option<String> {
     // Aegisub 2 and 3.0 wrote them among the script's own values.
@@ -53,6 +57,7 @@ impl Links {
             timecodes: read(document, TIMECODES),
             keyframes: read(document, KEYFRAMES),
             frame: read(document, FRAME).and_then(|frame| frame.parse().ok()),
+            kept_as: read(document, KEPT_AS),
         }
     }
 
@@ -62,6 +67,7 @@ impl Links {
         write(document, TIMECODES, self.timecodes.as_deref());
         write(document, KEYFRAMES, self.keyframes.as_deref());
         write(document, FRAME, self.frame.map(|frame| frame.to_string()).as_deref());
+        write(document, KEPT_AS, self.kept_as.as_deref());
     }
 }
 

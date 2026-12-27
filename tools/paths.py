@@ -16,8 +16,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 NAME = rb"([^\W_][\w.-]*)"
 # With \ or /, also twice as in JSON or code, and as WSL and Git Bash write it.
 FOLDER = re.compile(rb"(?i:\b[a-z]:?[\\/]{1,2}users[\\/]{1,2})" + NAME + rb"|/home/" + NAME)
-# The user the test of the Linux packages makes up.
-NOBODY = {b"person"}
+# The user the tests make up, and the folder of all of them on Windows.
+NOBODY = {b"person", b"public"}
 
 
 def places(data):
