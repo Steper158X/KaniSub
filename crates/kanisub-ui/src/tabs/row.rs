@@ -23,7 +23,7 @@ use crate::{
 const LEAST: f32 = 116.0;
 const MOST: f32 = 210.0;
 /// The button of the list.
-const LIST: f32 = 44.0;
+const LIST: f32 = 62.0;
 /// The cross at the end of a tab.
 const CROSS: f32 = 22.0;
 
@@ -247,8 +247,9 @@ fn all(window: Window, count: Memo<usize>, waits: Memo<bool>) -> impl IntoElemen
         .focus_visible(|s| s.bg(HOVER))
         .tooltip(hint(|| t!("tabs.all")))
         .child(text(move || count.get().to_string()).text_size(SMALL))
-        .child(when(move || !waits.get(), || icon(Icon::Down)))
-        .child(when(move || waits.get(), || view().test_id("waits").text_color(ACCENT).child(icon(Icon::Program))));
+        .child(when(move || waits.get(), || view().test_id("waits").text_color(ACCENT).child(icon(Icon::Program))))
+        // Whatever else it says, it opens.
+        .child(view().test_id("opens").child(icon(Icon::Down)));
     // The keyboard goes to the tab that is in view when it closes.
     let follow = follow_menu(window.editor_now());
     menu()
