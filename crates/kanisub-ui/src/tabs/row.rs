@@ -110,6 +110,11 @@ pub fn row(window: Window) -> impl IntoElement {
         window.editors().into_iter().skip(first).take(fit).collect::<Vec<_>>()
     };
     let wide = computed(move || fits.get().1);
+    // In one there is no room for.
+    let waits_unseen = computed(move || {
+        let ((fit, _), first) = (fits.get(), first.get());
+        window.editors().iter().enumerate().any(|(at, editor)| !(first..first + fit).contains(&at) && editor.waits())
+    });
     let place =
         move |editor: ReadSignal<Editor>, _: ReadSignal<usize>| tab(window, editor.get_untracked(), wide, first);
     view()
@@ -130,7 +135,7 @@ pub fn row(window: Window) -> impl IntoElement {
         })
         .child(each(shown, |editor: &Editor| editor.tab, place))
         .child(view().flex_1())
-        .child(when(move || fits.get().0 < count.get(), move || all(window, count)))
+        .child(when(move || fits.get().0 < count.get(), move || all(window, count, waits_unseen)))
 }
 
 fn tab(window: Window, editor: Editor, wide: Memo<f32>, first: Signal<usize>) -> impl IntoElement {
@@ -226,7 +231,7 @@ fn tab(window: Window, editor: Editor, wide: Memo<f32>, first: Signal<usize>) ->
 }
 
 /// The list of all tabs.
-fn all(window: Window, count: Memo<usize>) -> impl IntoElement {
+fn all(window: Window, count: Memo<usize>, waits: Memo<bool>) -> impl IntoElement {
     let button = view()
         .h(px(22.0))
         .w(px(LIST - 4.0))
@@ -242,7 +247,8 @@ fn all(window: Window, count: Memo<usize>) -> impl IntoElement {
         .focus_visible(|s| s.bg(HOVER))
         .tooltip(hint(|| t!("tabs.all")))
         .child(text(move || count.get().to_string()).text_size(SMALL))
-        .child(icon(Icon::Down));
+        .child(when(move || !waits.get(), || icon(Icon::Down)))
+        .child(when(move || waits.get(), || view().test_id("waits").text_color(ACCENT).child(icon(Icon::Program))));
     // The keyboard goes to the tab that is in view when it closes.
     let follow = follow_menu(window.editor_now());
     menu()
