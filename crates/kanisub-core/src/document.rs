@@ -451,8 +451,9 @@ impl Document {
         }
     }
 
-    /// The lines in `rows`.
+    /// The lines in `rows`. There are none in one that ends before it begins.
     pub fn rows(&self, rows: Range<usize>) -> impl Iterator<Item = (Span, &Line)> {
+        let rows = rows.start..rows.end.max(rows.start);
         let from = self.chunks.partition_point(|c| c.first + c.spans.len() <= rows.start);
         self.chunks[from..].iter().take_while(move |c| c.first < rows.end).flat_map(move |c| {
             let part = rows.start.saturating_sub(c.first)..(rows.end - c.first).min(c.spans.len());

@@ -69,6 +69,16 @@ fn name(raw: Option<&str>) -> String {
     if name.trim().is_empty() { "AI".to_owned() } else { name.trim().to_owned() }
 }
 
+/// Says that a program left, however that came: a fault in an answer must not
+/// leave its sign in the window.
+struct Visit(u64, Sender<Letter>);
+
+impl Drop for Visit {
+    fn drop(&mut self) {
+        self.1.send(Letter::Left(self.0));
+    }
+}
+
 /// Lets programs in, if the host has a way.
 pub fn listen(window: Window) -> Option<io::Result<Closer>> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -76,8 +86,8 @@ pub fn listen(window: Window) -> Option<io::Result<Closer>> {
     let (tell, mut told) = work::mail();
     let meet = move |talk: Box<dyn Talk>| {
         let id = NEXT.fetch_add(1, Relaxed);
-        talk_with(talk, id, &tell);
-        tell.send(Letter::Left(id));
+        let visit = Visit(id, tell.clone());
+        talk_with(talk, id, &visit.1);
     };
     let closer = (host.listen)(Arc::new(meet));
     if closer.is_ok() {

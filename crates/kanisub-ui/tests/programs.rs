@@ -504,3 +504,19 @@ fn a_translation_is_checked_against_its_original() {
         [(json!(1), json!("จะไปไหน")), (json!(2), none.clone()), (json!(4), none.clone()), (json!(6), none),]
     );
 }
+
+#[test]
+fn a_part_that_ends_before_it_begins_has_no_lines() {
+    let _turn = turn();
+    let folder = Folder::new("programs-backwards");
+    let file = folder.file("show.ass", SCRIPT);
+    let mut app = ready(None, &file);
+    let claude = Client::new("claude-code");
+    let script = claude.script(&mut app);
+    let part = |from: u64, to: u64| json!({ "script": script, "which": "all", "from": from, "to": to });
+    let read = claude.call(&mut app, "read_lines", part(4, 2)).unwrap();
+    assert_eq!((&read["lines"], &read["next"]), (&json!([]), &Value::Null));
+    let read = claude.call(&mut app, "read_lines", part(4, 4)).unwrap();
+    assert_eq!(read["lines"].as_array().unwrap().len(), 1);
+    assert!(app.shows("AI connected"));
+}
