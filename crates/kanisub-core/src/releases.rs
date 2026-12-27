@@ -313,6 +313,24 @@ mod tests {
         assert_eq!(news_of(&[("v2.0.0", true), ("v1.5.0", false)], "1.0.0-rc.1").unwrap(), "2.0.0");
     }
 
+    /// What GitHub answers once 0.2.0, the first finished version, is published.
+    #[test]
+    fn who_runs_0_2_0_has_the_newest_until_there_is_another_finished_one() {
+        let news_with = |more: &str, mine: &str| {
+            let list = format!(
+                r#"[{more}{{"tag_name":"v0.2.0","draft":false,"prerelease":false,"body":""}},
+                {{"tag_name":"v0.1.0","draft":false,"prerelease":true,"body":""}}]"#
+            );
+            news(&read(list.as_bytes()).unwrap(), mine).map(|one| one.name.clone())
+        };
+        assert_eq!(news_with("", "0.2.0"), None);
+        assert_eq!(news_with("", "0.1.0").unwrap(), "0.2.0");
+        let test = r#"{"tag_name":"v0.3.0-beta.1","draft":false,"prerelease":true,"body":""},"#;
+        assert_eq!(news_with(test, "0.2.0"), None);
+        let finished = r#"{"tag_name":"v0.2.1","draft":false,"prerelease":false,"body":""},"#;
+        assert_eq!(news_with(&format!("{finished}{test}"), "0.2.0").unwrap(), "0.2.1");
+    }
+
     #[test]
     fn answers_that_are_none_do_no_harm() {
         let deep = "[".repeat(100_000);
