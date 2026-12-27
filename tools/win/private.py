@@ -14,7 +14,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PUBLIC = ("io.github.steper158x", "github.com/steper158x/kanisub")
+PUBLIC = ("io.github.steper158x", "github.com/steper158x/kanisub", "/repos/steper158x/kanisub/releases")
 
 
 def is_in(data, word):
