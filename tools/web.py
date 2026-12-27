@@ -110,18 +110,40 @@ def icons(page):
     again(manifest, json.dumps(whole, indent=2, ensure_ascii=False))
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--nsh", default=shutil.which("nsh"), help="the nsh program, 0.11.0")
-    parser.add_argument("--out", type=pathlib.Path, default=ROOT / ".nsh" / "page")
-    args = parser.parse_args()
-    if not args.nsh:
+def surroundings():
+    """What the build is given: no path of this computer goes into the page, and
+    clang is found where Windows has it but does not say so."""
+    env = dict(os.environ)
+    crates = env.get("CARGO_HOME") or pathlib.Path.home() / ".cargo"
+    flags = [f"--remap-path-prefix={crates}=cargo", f"--remap-path-prefix={COPY}=KaniSub"]
+    given = env.get("CARGO_ENCODED_RUSTFLAGS")
+    env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(([given] if given else []) + flags)
+    llvm = pathlib.Path(env.get("ProgramFiles", "")) / "LLVM" / "bin"
+    for name, program in (("CC", "clang"), ("AR", "llvm-ar")):
+        name += "_wasm32_unknown_unknown"
+        found = shutil.which(program) or shutil.which(program, path=str(llvm))
+        if name not in env and found:
+            env[name] = found
+    return env
+
+
+def workspace():
+    """Where nsh has Cargo build the page."""
+    locks = sorted((COPY / "crates" / "kanisub-ui" / ".nsh").glob("*/Cargo.lock"), key=lambda lock: lock.stat().st_mtime)
+    if not locks:
+        sys.exit("the page was never built here")
+    return locks[-1].parent
+
+
+def build(nsh, out):
+    """Puts the page into `out`/KaniSub. Gives what nsh ended with."""
+    if not nsh:
         sys.exit("nsh is not on the path: give it with --nsh")
     copy()
-    command = [str(pathlib.Path(args.nsh).resolve()), "package", "--target", "web",
-               "--out", str(args.out.resolve())]
+    command = [str(pathlib.Path(nsh).resolve()), "package", "--target", "web",
+               "--out", str(out.resolve())]
     app = COPY / "crates" / "kanisub-ui"
-    code = subprocess.run(command, cwd=app).returncode
+    code = subprocess.run(command, cwd=app, env=surroundings()).returncode
     if code:
         return code
     locks = list((app / ".nsh").glob("*/Cargo.lock"))
@@ -129,8 +151,16 @@ def main():
         entry = re.search(r'name = "nsh-base"\nversion = "[^"]+"\n(source)?', lock.read_text())
         if entry and entry[1]:
             sys.exit(f"{lock} took nsh-base from crates.io, without KaniSub's changes")
-    icons(args.out / "KaniSub")
+    icons(out / "KaniSub")
     return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--nsh", default=shutil.which("nsh"), help="the nsh program, 0.11.0")
+    parser.add_argument("--out", type=pathlib.Path, default=ROOT / ".nsh" / "page")
+    args = parser.parse_args()
+    return build(args.nsh, args.out)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,13 @@
+// What `npx wrangler deploy` tells Cloudflare: only the files in "page", and no
+// script of ours. https://developers.cloudflare.com/workers/static-assets/
+{
+	"name": "kanisub",
+	"compatibility_date": "2026-12-01",
+	"assets": {
+		"directory": "./page"
+	},
+	// The address <name>.<yours>.workers.dev, and no second one for each version.
+	"workers_dev": true,
+	"preview_urls": false,
+	"send_metrics": false
+}

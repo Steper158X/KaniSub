@@ -165,7 +165,7 @@ Pictures are slow because nsh turns every frame into an image file on the interf
 
 All of `kanisub-core` and `kanisub-ui` can be shared. What has to be written twice is access to files, decoding and showing video and audio, and background work, which are in `crates/kanisub-ui/src/platform` and `web/host.js`. Supporting the web does not slow Windows down, because what differs is chosen when compiling.
 
-To try it on your own computer (needs the `nsh` CLI 0.11.0 and LLVM/clang, with `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` set):
+To try it on your own computer (needs the `nsh` CLI 0.11.0 and LLVM/clang):
 
 ```
 python tools/web.py

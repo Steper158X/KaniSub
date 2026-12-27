@@ -1,8 +1,9 @@
 """Writes what the authors of the parts of KaniSub want said with it: its crates,
 nsh, code ported from Aegisub, icons, dictionaries and the DLLs. For the program
-of Windows, or on Linux for the one of Linux.
+of Windows, or on Linux for the one of Linux. For the web page with --web and
+the workspace nsh builds it in: tools/web_folder.py does that.
 
-    python tools/win/notices.py THIRD-PARTY-NOTICES.txt
+    python tools/win/notices.py THIRD-PARTY-NOTICES.txt [--web WORKSPACE]
 
 Stops when a crate has neither a licence file nor a licence known here, or when
 something of the notices of Aegisub is not there.
@@ -61,21 +62,30 @@ Thai words (words_th.txt and tnc_freq.txt of PyThaiNLP 5.4.1, https://github.com
 The AppImage begins with the AppImage runtime, MIT, with libfuse in it, LGPL version 2.1: licences/appimage-runtime.txt
 GTK, Fontconfig, FreeType, FriBidi, HarfBuzz and all other libraries are the system's. KaniSub brings no font."""
 
-def cargo(*words):
-    return subprocess.run(["cargo", *words], cwd=ROOT, check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
+PAGE = """American English dictionary (SCOWL, from LibreOffice), like BSD: en_US.txt
+Thai words (words_th.txt and tnc_freq.txt of PyThaiNLP 5.4.1, https://github.com/PyThaiNLP/pythainlp), CC0-1.0: CC0-1.0.txt
+The scripts of the page are those of nsh, Apache-2.0. These parts of others are in them:"""
+
+
+def cargo(*words, at=ROOT):
+    return subprocess.run(["cargo", *words], cwd=at, check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
 
 
 def read(path):
     return path.read_text("utf-8", "replace").replace("\r\n", "\n").strip()
 
 
-def crates():
-    """Those that are in the program, with their licence files."""
-    tree = cargo("tree", "--locked", "-p", "kanisub", "-e", "normal", "--target", TARGET, "--prefix", "none", "--format", "{p}")
+def crates(page=None):
+    """Those that are in the program, or in the `page`, with their licence files."""
+    at, whole, target = (page, None, "wasm32-unknown-unknown") if page else (ROOT, "kanisub", TARGET)
+    if page:
+        # The crate nsh writes around ours, with what `nsh package` builds it with.
+        whole = re.search(r'(?m)^name = "(.+)"', read(page / "web/Cargo.toml"))[1]
+    tree = cargo("tree", "--locked", "-p", whole, *(["--features", "linkable"] if page else []), "-e", "normal", "--target", target, "--prefix", "none", "--format", "{p}", at=at)
     inside = {tuple(line.split()[:2]) for line in tree.splitlines() if line}
-    known = json.loads(cargo("metadata", "--locked", "--format-version", "1", "--filter-platform", TARGET))["packages"]
+    known = json.loads(cargo("metadata", "--locked", "--format-version", "1", "--filter-platform", target, at=at))["packages"]
     for one in sorted(known, key=lambda one: (one["name"], one["version"])):
-        if (one["name"], "v" + one["version"]) not in inside or one["name"].startswith("kanisub"):
+        if (one["name"], "v" + one["version"]) not in inside or one["name"].startswith("kanisub") or one["name"] == whole:
             continue
         folder = pathlib.Path(one["manifest_path"]).parent
         places = [folder, *(p for p in folder.iterdir() if p.is_dir() and FILES.match(p.name))]
@@ -104,18 +114,27 @@ def ported():
     return heads
 
 
-def main(out):
+def scripts(page):
+    """What nsh says of the scripts of others in its own."""
+    known = json.loads(cargo("metadata", "--locked", "--format-version", "1", at=page))["packages"]
+    folder = next(pathlib.Path(one["manifest_path"]).parent for one in known if one["name"] == "nsh-platform-web")
+    return read(folder / "web/browser/LICENSES.txt")
+
+
+def main(out, page=None):
     by_text, table = {}, []
-    for one, texts in crates():
+    beside = "" if page else "licences/"
+    data = f"{PAGE}\n\n{scripts(page)}" if page else LIBRARIES if ON_LINUX else DLLS
+    for one, texts in crates(page):
         name = f"{one['name']} {one['version']}"
         table.append(f"{name}  {one['license']}  {one['repository'] or 'https://crates.io/crates/' + one['name']}")
         for text in texts:
             # The same words, however they are broken into lines.
             by_text.setdefault(" ".join(text.split()), (text, []))[1].append(name)
     parts = [("KaniSub is under the Apache License 2.0, see KaniSub.txt. It has these parts of others in it.", ""),
-             ("Files beside the program, and data in it", LIBRARIES if ON_LINUX else DLLS),
+             ("Scripts and data in the page" if page else "Files beside the program, and data in it", data),
              ("Icons: Lucide, https://lucide.dev", read(ROOT / "crates/kanisub-ui/assets/icons/LICENSE")),
-             ("The standard library of Rust, https://github.com/rust-lang/rust, MIT or Apache-2.0", "What it says of itself and of its parts: licences/rust-standard-library.html"),
+             ("The standard library of Rust, https://github.com/rust-lang/rust, MIT or Apache-2.0", f"What it says of itself and of its parts: {beside}rust-standard-library.html"),
              ("nsh-base was changed for KaniSub: vendor/nsh-base.patch in its source says how", ""),
              ("Crates", "The source of each is at https://crates.io/crates/<name>/<version>. Those under the MPL-2.0 are not changed.\n\n" + "\n".join(table))]
     parts += [("Aegisub, https://github.com/TypesettingTools/Aegisub: its LICENCE file. Parts of KaniSub are ported from it, none from the folders and\n"
@@ -136,4 +155,4 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], pathlib.Path(sys.argv[3]) if sys.argv[2:3] == ["--web"] else None)

@@ -96,7 +96,18 @@ each release ([why](licensing.md#lgpl-conditions)). It publishes nothing.
 python tools/web.py
 ```
 
-Builds it in `.nsh/page/KaniSub`, with nsh 0.11.0 on the path or given with `--nsh`. It edits subtitles; video and sound do not open there yet.
+Builds it in `.nsh/page/KaniSub`, with nsh 0.11.0 on the path or given with `--nsh`. It needs clang: LLVM in its usual folder is found.
+It edits subtitles; video and sound do not open there yet.
+
+```
+python tools/web_folder.py
+```
+
+Builds it and makes `dist/KaniSub-web`, a folder to put on [Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/) as files
+alone. `page` in it has the page with its licenses and `_headers`, beside it are `wrangler.jsonc`, a read-me in Thai and a file to double-click
+that shows the page on this computer. What of it is written by hand is in `tools/web`. The `.wasm`
+is cut into parts of less than 5 MiB, which is all that dragging a folder to Cloudflare takes, and `join.js` puts them together while they come.
+It publishes nothing, and stops when something is larger than Cloudflare takes or tells of the computer it was built on.
 
 ## Check
 
