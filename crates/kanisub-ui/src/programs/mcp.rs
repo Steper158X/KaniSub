@@ -190,25 +190,39 @@ impl<F: FnMut(&mut Windows)> Bridge<F> {
     /// Asks the windows of KaniSub. What goes wrong is a sentence for the
     /// person.
     fn call(&mut self, tool: &str, arguments: &Value) -> Result<Value, String> {
-        (self.find)(&mut self.windows);
         let question = json!({ "by": self.by, "tool": tool, "arguments": arguments }).to_string();
         let mut open = Vec::new();
         let mut is_anyone_there = false;
         let mut found = None;
-        self.windows.retain(|_, window| {
-            if found.is_some() {
-                return true;
+        // A window that was here may have ended this and let others in again
+        // since: then it is asked once more, at its new door.
+        let mut asked: Vec<String> = Vec::new();
+        for is_again in [false, true] {
+            let known: Vec<String> = self.windows.keys().cloned().collect();
+            (self.find)(&mut self.windows);
+            let mut has_lost = false;
+            self.windows.retain(|name, window| {
+                if found.is_some() || is_again && asked.contains(name) {
+                    return true;
+                }
+                let Some(answer) = ask(window, &question) else {
+                    has_lost |= known.contains(name);
+                    return false;
+                };
+                asked.push(name.clone());
+                is_anyone_there = true;
+                if tool == tools::OPEN {
+                    // One for each tab.
+                    open.extend(answer["ok"].as_array().into_iter().flatten().cloned());
+                } else if answer.get("other_script").is_none() {
+                    found = Some(answer);
+                }
+                true
+            });
+            if !has_lost {
+                break;
             }
-            let Some(answer) = ask(window, &question) else { return false };
-            is_anyone_there = true;
-            if tool == tools::OPEN {
-                // One for each tab.
-                open.extend(answer["ok"].as_array().into_iter().flatten().cloned());
-            } else if answer.get("other_script").is_none() {
-                found = Some(answer);
-            }
-            true
-        });
+        }
         if !is_anyone_there {
             return Err(NOT_OPEN.to_owned());
         }
@@ -229,4 +243,54 @@ fn ask(window: &mut BufReader<Box<dyn Talk>>, question: &str) -> Option<Value> {
     let line = format!("{question}\n");
     window.get_mut().write_all(line.as_bytes()).and_then(|()| window.get_mut().flush()).ok()?;
     serde_json::from_str(&read_line(window)?).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{self, Cursor, Read};
+
+    use super::*;
+
+    /// A window that has these answers, and is gone then.
+    struct Has(Cursor<Vec<u8>>);
+
+    impl Read for Has {
+        fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+            self.0.read(into)
+        }
+    }
+
+    impl Write for Has {
+        fn write(&mut self, from: &[u8]) -> io::Result<usize> {
+            Ok(from.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// The user turned the switch off and on: the window is there again under
+    /// the name it had.
+    #[test]
+    fn a_window_that_let_others_in_again_is_found_at_once() {
+        let mut times = 0;
+        let mut bridge = Bridge::new(|windows: &mut Windows| {
+            windows.entry("one".to_owned()).or_insert_with(|| {
+                times += 1;
+                let one = json!({ "ok": [{ "script": format!("s{times}") }] });
+                BufReader::new(Box::new(Has(Cursor::new(format!("{one}\n").into_bytes()))))
+            });
+            windows.entry("two".to_owned()).or_insert_with(|| {
+                let two = json!({ "ok": [{ "script": "other" }] });
+                BufReader::new(Box::new(Has(Cursor::new(format!("{two}\n").repeat(9).into_bytes()))))
+            });
+        });
+        for wanted in ["s1", "s2", "s3"] {
+            let open = bridge.call(tools::OPEN, &json!({})).unwrap()["open"].clone();
+            let mut open: Vec<_> = open.as_array().unwrap().iter().map(|one| one["script"].as_str().unwrap()).collect();
+            open.sort_unstable();
+            assert_eq!(open, ["other", wanted]);
+        }
+    }
 }
