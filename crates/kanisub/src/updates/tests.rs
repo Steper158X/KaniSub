@@ -430,7 +430,7 @@ fn the_dialog_says_what_is_new_and_a_skipped_version_is_silent() {
             "{:?}",
             app.screen().texts()
         );
-        assert!(app.shows("To update, unpack the new version and copy the folder “data” from this one into it."));
+        assert!(app.shows("To update, extract the new version and copy the folder “data” from this one into it."));
     };
     open(&mut app);
     app.press("Later").unwrap();
