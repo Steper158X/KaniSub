@@ -10,6 +10,7 @@ use nsh_core::prelude::*;
 
 use crate::{
     audio::AudioCommand as Sound,
+    check::Checks,
     editor::{Editor, Modal},
     glossary::Term,
     hotkeys::{Stroke, Where},
@@ -149,6 +150,8 @@ pub enum Command {
     Translate(Translate),
     Review(Review),
     Term(Term),
+    /// What is still wrong.
+    Check(Checks),
 }
 
 /// How many frames a long step goes.
@@ -375,6 +378,10 @@ impl Command {
         (Term(Term::Add), "tool/glossary/add"),
         (Term(Term::Insert), "tool/glossary/insert"),
         (Term(Term::Leave), "tool/glossary/leave"),
+        (Check(Checks::Open), "tool/check"),
+        (Check(Checks::Next), "tool/check/next"),
+        (Check(Checks::Previous), "tool/check/prev"),
+        (Check(Checks::Fine), "tool/check/fine"),
         (Preferences, "app/options"),
         (GoToMenus, "app/menus"),
         (Video(Picture::Visual(Visual::Help)), "help/video"),
@@ -498,6 +505,7 @@ impl Command {
             Translate(what) => what.label(),
             Review(what) => what.label(),
             Term(what) => what.label(),
+            Check(what) => what.label(),
         }
     }
 
@@ -620,6 +628,7 @@ impl Command {
             Translate(what) => what.icon(),
             Review(what) => what.icon(),
             Term(what) => what.icon(),
+            Check(what) => what.icon(),
         }
     }
 
@@ -695,6 +704,7 @@ impl Command {
             },
             Review(what) => what.shortcuts(),
             Term(what) => what.shortcuts(),
+            Check(what) => what.shortcuts(),
             Audio(command) => command.shortcuts(),
             Video(command) => command.shortcuts(),
             _ => &[],
@@ -749,6 +759,7 @@ impl Command {
                         | Sound::Previous
                 )
                 | Translate(Translate::Next | Translate::Previous)
+                | Check(Checks::Next | Checks::Previous)
         )
     }
 
@@ -799,6 +810,7 @@ impl Command {
             Translate(what) => what.enabled(editor),
             Review(what) => what.enabled(editor),
             Term(what) => what.enabled(editor),
+            Check(what) => what.enabled(editor),
             _ => true,
         }
     }
@@ -967,6 +979,7 @@ impl Command {
             Translate(what) => what.run(editor),
             Review(what) => what.run(editor),
             Term(what) => what.run(editor),
+            Check(what) => what.run(editor),
         }
     }
 }

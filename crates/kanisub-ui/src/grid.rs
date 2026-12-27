@@ -7,9 +7,11 @@ use std::{
 };
 
 use kanisub_core::{
-    Line, Proposals, Selection, Span,
+    Document, Line, Proposals, Selection, Span, Style,
+    check::Spot,
     edit::TimePart,
     original::{Progress, Source, progress},
+    proposals::Pace,
     tags, time,
     timecodes::Framerate,
     widest::{Measure, Widest},
@@ -219,9 +221,12 @@ pub fn without_tags(text: &str, sign: &str) -> String {
 
 /// How far a reading speed is from the one to warn from to the one that is
 /// wrong.
-fn too_fast(cps: Option<u32>, warning: u32, error: u32) -> f32 {
+fn too_fast(cps: Option<u32>, pace: Pace) -> f32 {
+    let Pace { warning, error, .. } = pace;
     match cps {
-        Some(cps) if cps > warning => ((cps - warning + 1) as f32 / (error.max(warning) - warning + 1) as f32).min(1.0),
+        Some(cps) if pace.is_fast(cps) => {
+            ((cps - warning + 1) as f32 / (error.max(warning) - warning + 1) as f32).min(1.0)
+        }
         _ => 0.0,
     }
 }
@@ -238,7 +243,8 @@ fn row(
     columns: Memo<Columns>,
     height: Memo<Points>,
     shown: Memo<u32>,
-    active_span: Memo<Span>,
+    styles: Memo<Vec<Style>>,
+    active_spot: Memo<Spot>,
     frame: Memo<Option<(Arc<Framerate>, i32)>>,
     source: Option<Memo<Origins>>,
     at: Position,
@@ -283,7 +289,7 @@ fn row(
     let state = computed(move || {
         let index = at.index();
         let (selected, active) = editor.selection.with(|s| (s.contains(index), s.active()));
-        let (now, other, marks) = (frame.get(), active_span.get(), settings.mark_in_frame.get());
+        let (now, other, marks) = (frame.get(), active_spot.get(), settings.mark_in_frame.get());
         own.with(|own| {
             let Some((span, line)) = own else { return State::default() };
             State {
@@ -295,7 +301,10 @@ fn row(
                     && now.as_ref().is_some_and(|(rate, now)| {
                         frames(rate, *span, TimePart::Start) <= *now && *now <= frames(rate, *span, TimePart::End)
                     }),
-                overlaps: index != active && !line.comment && span.start < other.end && other.start < span.end,
+                overlaps: index != active
+                    && styles
+                        .with(|styles| other.overlap(styles, (*span, line)))
+                        .is_some_and(|by| by > editor.check.may_overlap()),
             }
         })
     });
@@ -318,8 +327,9 @@ fn row(
                 .style_when(move || state.with(|s| s.overlaps), |s| s.underline()),
             Column::Cps => {
                 let fast = computed(move || {
-                    let (warning, error) = (settings.cps_warning.get(), settings.cps_error.get());
-                    too_fast(data.with(|row| row.cps), warning, error)
+                    // Nobody reads a comment.
+                    let cps = data.with(|row| row.cps).filter(|_| !state.with(|s| s.comment));
+                    too_fast(cps, editor.pace())
                 });
                 cell.bg(move || CPS_FAST.opacity(fast.get()))
                     .style_when(move || fast.get() >= 1.0, |s| s.font_weight(FontWeight::BOLD))
@@ -598,9 +608,14 @@ pub fn grid(editor: Editor, settings: Settings, is_translating: bool) -> impl In
         video.is_open().then(|| (video.rate(), video.frame_at(editor.time.get())))
     });
     let height = computed(move || px((settings.grid_text.get() as f32 * 1.7).round()));
-    let active_span = computed(move || {
+    let styles = computed(move || editor.with_document(Document::styles));
+    let active_spot = computed(move || {
         let row = editor.active();
-        editor.with_document(|d| d.span(row)).unwrap_or_default()
+        let of = |document: &Document| {
+            let line = (document.span(row)?, document.line(row)?);
+            Some(styles.with(|styles| Spot::of(styles, line)))
+        };
+        editor.with_document(of).unwrap_or_default()
     });
     let source = is_translating.then(|| computed(move || Origins(editor.with_document(|d| d.source().cloned()))));
     let list_ref = editor.rows_view;
@@ -678,7 +693,7 @@ pub fn grid(editor: Editor, settings: Settings, is_translating: bool) -> impl In
                 selected: settings.detailed_grid.get() && editor.selection.with(|s| s.contains(at.index())),
                 ..AccessibilityState::default()
             })
-            .child(row(editor, columns, height, shown, active_span, frame, source, at))
+            .child(row(editor, columns, height, shown, styles, active_spot, frame, source, at))
     })
     .element_ref(&list_ref)
     .estimated_item_size(height.get_untracked())
@@ -757,10 +772,12 @@ mod tests {
 
     #[test]
     fn a_speed_grows_from_the_warning_to_the_error() {
-        assert_eq!([None, Some(15), Some(30), Some(99)].map(|cps| too_fast(cps, 15, 30)), [0.0, 0.0, 1.0, 1.0]);
-        assert_eq!(too_fast(Some(23), 15, 30), 9.0 / 16.0);
+        let pace = |warning, error| Pace { warning, error, ignored: tags::Ignore::NOTHING };
+        let shown = [None, Some(15), Some(30), Some(99)].map(|cps| too_fast(cps, pace(15, 30)));
+        assert_eq!(shown, [0.0, 0.0, 1.0, 1.0]);
+        assert_eq!(too_fast(Some(23), pace(15, 30)), 9.0 / 16.0);
         // The user may have set them the wrong way round.
-        assert_eq!(too_fast(Some(16), 15, 3), 1.0);
+        assert_eq!(too_fast(Some(16), pace(15, 3)), 1.0);
     }
 
     #[test]

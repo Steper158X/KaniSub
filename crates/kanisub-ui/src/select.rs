@@ -143,6 +143,7 @@ pub fn panel(editor: Editor) -> AnyElement {
         width: 270.0,
         more: None,
         contents: contents.into_element(),
+        fills: false,
         first: Some(first),
         enter: Some(Box::new(ok)),
         actions: vec![

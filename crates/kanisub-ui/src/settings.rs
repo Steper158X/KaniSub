@@ -70,7 +70,7 @@ impl Tags {
 const VERSION: u32 = 1;
 
 /// The least and the most of the numbers.
-const LIMITS: [(&str, i64, i64); 16] = [
+const LIMITS: [(&str, i64, i64); 19] = [
     ("recent_files", 0, 50),
     ("recent_texts", 0, 50),
     ("row_limit", 1, 999),
@@ -79,6 +79,9 @@ const LIMITS: [(&str, i64, i64); 16] = [
     ("grid_text", 9, 24),
     ("edit_text", 9, 32),
     ("line_length", 100, 60_000),
+    ("check_overlap", 0, 10_000),
+    ("check_rows", 1, 20),
+    ("check_short", 0, 10_000),
     ("video_step", 2, 1000),
     ("visual_shade", 0, 100),
     ("audio_others", 0, 3),

@@ -182,7 +182,7 @@ impl Programs {
         self.is_due.set(false);
         self.was_written.set(false);
         let (script, opened) = (key(editor), editor.opened.get_untracked());
-        let Some(folder) = platform::proposals::folder() else { return };
+        let Some(folder) = platform::kept::folder("proposals") else { return };
         work::start(async move {
             let document = editor.document();
             let found = work::run(move || {
@@ -230,7 +230,7 @@ impl Programs {
         let is_saved = editor.saved.get_untracked() == Some(editor.revision());
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let number = NEXT.fetch_add(1, Relaxed);
-        let folder = platform::proposals::folder().filter(|_| is_any);
+        let folder = platform::kept::folder("proposals").filter(|_| is_any);
         async move {
             if let Some(folder) = folder {
                 work::run(move || {

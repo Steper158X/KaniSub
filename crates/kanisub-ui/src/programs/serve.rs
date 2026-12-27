@@ -133,6 +133,7 @@ fn answer(question: &Value, by: &str, tell: &Sender<Letter>) -> Option<Value> {
     let done = match wish {
         Wish::Open => return None,
         Wish::Read { which, from, to, count } => tools::read(&look, which, from, to, count),
+        Wish::Check { kinds, from, count } => tools::check(&look, &kinds, from, count),
         Wish::Propose(all) => {
             let (good, report) = tools::sort_out(&look, all);
             // Held here too they would be copied to be changed.
@@ -267,6 +268,8 @@ impl Editor {
             document: self.document(),
             proposals: self.programs.proposals.get(),
             pace: self.pace(),
+            rules: self.check.rules(*self),
+            marks: self.check.marks.get(),
             picture,
             widths,
             has_glossary: self.glossary.is_on.get(),

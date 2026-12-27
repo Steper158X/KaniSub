@@ -457,6 +457,7 @@ impl Editor {
         self.carried.follow_script(self, None);
         self.remember_view();
         work::start(self.programs.keep(self));
+        work::start(self.check.keep(self));
         let row = self.recall_view(&file);
         file.is_translation |= self.panels.layout.get_untracked() == Layout::Translation;
         batch(|| {
@@ -482,6 +483,7 @@ impl Editor {
             self.file.set(file);
         });
         self.programs.opened(self);
+        self.check.opened(self);
         self.glossary.opened(self);
     }
 
@@ -658,6 +660,7 @@ impl Editor {
             self.dirty.set(self.revision() != state.1);
             self.keeper.saved(&self.file.with_untracked(Clone::clone), state.1);
             self.programs.keep(self).await;
+            self.check.keep(self).await;
             self.glossary.saved(self);
             self.remember();
         }

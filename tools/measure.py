@@ -30,6 +30,10 @@ the picture was behind the sound.
 tabs goes from a tab to the next, each with the script. --env KANISUB_BENCH_TABS=10 opens it in ten
 tabs for any other bench.
 
+check is from opening the list of what is still wrong until it shows, and as "with_widths" until
+the lines wider than the picture are in it too. --env KANISUB_BENCH_LIST=1 has it open in any
+other bench.
+
 With --against, another program is measured in turns with the first, so that both have
 the same machine. --layout starts it with that layout of the window.
 

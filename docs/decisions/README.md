@@ -44,6 +44,7 @@ Why KaniSub is as it is: what was chosen, what was not, and what would change it
 | [The translation view, and where the original is kept](translation-view.md) | Translating beside the original, and where the original is kept |
 | [The glossary of a series](glossary.md) | How names and terms are translated and how characters speak: where that is kept, how a file finds it, and which lines are marked |
 | [AI programs that propose translations](ai-programs.md) | How an AI program reads the open script and hands in proposals, and what it can never do |
+| [Checking before handing over](check-before-handing-over.md) | The list of what is still wrong: what counts, when lines overlap, and where "fine as it is" is kept |
 
 **Thai and languages**
 

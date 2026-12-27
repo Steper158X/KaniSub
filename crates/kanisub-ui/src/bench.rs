@@ -29,6 +29,7 @@ use serde_json::{Value, json};
 use crate::{
     editor::{Editor, Status},
     platform::{files, media::Screen, media_extensions},
+    tool::Tool,
 };
 
 /// The component hosts register to say what they drew.
@@ -239,6 +240,36 @@ async fn tool(editor: Editor, times: u32, run: impl Fn(u32)) -> Value {
         }
     }
     spread(taken)
+}
+
+/// The list of what is still wrong: from opening it until it is on the screen,
+/// and until the widths are in it too. Each time as if never looked at.
+async fn check(editor: Editor, times: u32) -> Value {
+    let (mut first, mut whole) = (Vec::new(), Vec::new());
+    for n in 0..times {
+        editor.close_tool();
+        editor.check.check_anew();
+        editor.wide.check_anew((1920, 1080 + n as usize));
+        nsh_core::element::timer(Duration::from_millis(100)).await;
+        let start = nsh_core::time::now();
+        editor.open_quietly(Tool::Check);
+        while !editor.check.is_up_to_date(editor) {
+            nsh_core::element::timer(Duration::from_millis(1)).await;
+        }
+        if let Some(at) = until_shown(mark()).await {
+            first.push(ms(at - start));
+        }
+        while !editor.wide.is_over() {
+            nsh_core::element::timer(Duration::from_millis(5)).await;
+        }
+        nsh_core::element::timer(Duration::from_millis(300)).await;
+        whole.push(ms(nsh_core::time::now() - start) - 300.0);
+    }
+    let count = editor.check.report.with_untracked(|r| r.as_ref().map_or(0, |r| r.count()));
+    let mut result = spread(first);
+    result["with_widths"] = spread(whole);
+    result["findings"] = json!(count);
+    result
 }
 
 /// The script of the command line, read anew.
@@ -603,6 +634,11 @@ pub(crate) async fn start(editor: Editor) {
     if what != "start" && !at_once {
         nsh_core::element::timer(Duration::from_millis(1500)).await;
     }
+    // With the list of what is still wrong beside the work.
+    if setting("KANISUB_BENCH_LIST").is_some() {
+        editor.open_quietly(Tool::Check);
+        nsh_core::element::timer(Duration::from_millis(1500)).await;
+    }
     let time = Duration::from_secs(4);
     let nothing = |_| {};
     let type_one = |_| editor.insert_text("ที่");
@@ -706,6 +742,7 @@ pub(crate) async fn start(editor: Editor) {
             }
             spread(taken)
         }
+        "check" => check(editor, 10).await,
         // How wide all lines are, each time for another picture.
         "wide" => {
             let mut taken = Vec::new();

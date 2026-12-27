@@ -7,6 +7,7 @@ mod attachments;
 mod audio;
 pub mod bench;
 mod carried;
+mod check;
 mod collector;
 mod colours;
 mod command;

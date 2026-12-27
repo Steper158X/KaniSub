@@ -876,6 +876,7 @@ pub fn panel(editor: Editor) -> AnyElement {
         width: 316.0,
         more: None,
         contents: contents.into_element(),
+        fills: false,
         first: None,
         enter: None,
         actions: vec![Action::new(|| t!("dialog.close"), move || editor.close_tool())],

@@ -122,6 +122,24 @@ The ranges overlap in every row, so there is no slowdown that can be measured ap
 - **Memory**: 33–38 MB more (163 MB while typing, against 125 MB; the ceiling is 174 MB). It is for the second libass that does the measuring, and for the answers.
 - **What keeps it from slowing things down**: at first, opening a file slowed to 85 ms because the old file was still being checked, and typing slowed by 0.28 ms. So the check stops while a file opens, waits until the frame that shows the letter is painted, and goes through the whole file only when there has been no typing or scrolling for 0.2 seconds.
 
+### Effect of the check before handing over
+
+A file of 20,000 lines on a desktop that is not shown, measured in turns with the build before this work (`c4f9486`), 27 December 2026. The list has 16,749 findings in it, far more than a real file. Median and range over the runs, in ms; 4 runs per build, and 8 for typing with the list closed.
+
+| Item | Before this work | List closed | List open |
+|---|---:|---:|---:|
+| Type | 3.42 (3.31–3.51) | 3.46 (3.38–3.54) | 3.57 (3.50–3.63) |
+| Turn of the wheel | 2.39 (2.34–2.43) | 2.42 (2.37–2.42) | 2.46 (2.41–2.56) |
+| Scroll one page | 4.27 (4.21–4.31) | 4.29 (4.26–4.31) | 4.50 (4.43–4.64) |
+| Move to the next line | 4.72 (4.68–4.85) | 4.75 (4.56–4.78) | 4.75 (4.61–4.87) |
+| Start the program | 337 (332–344) | 343 (334–366) | |
+
+- **Closed it costs nothing that can be measured apart.** Open it costs about 0.2 ms for a key and for a page.
+- **The first list is on the screen 45 ms after opening it** (62 at most, 20 times); the goal is 100 ms. The lines wider than the picture are in it after 0.6 seconds, and until then it says that they are still being measured.
+- **Memory**: about 12 MB more while the list is open.
+
+To repeat it: `python tools/measure.py --rows 20000 --bench check,type,scroll,page,next --env KANISUB_BENCH_LIST=1`.
+
 ### Effect of an AI program that is connected
 
 A file of 20,000 lines in the translation view, on a desktop that is not shown, 27 December 2026: `python tools/win/programs.py --repeat 3`. The program that is connected is a script: it reads 200 lines ten times a second and hands in 2,000 proposals at once, over and over. 450 characters or turns of the wheel in each, in ms.

@@ -105,6 +105,17 @@ impl Wide {
         self.picture.get().filter(|_| is_on).map(|(size, _)| size).zip(self.widths.get())
     }
 
+    /// Who knows how wide lines are, if that can be told, whether the user wants
+    /// it or not. Tells again when there are new answers.
+    pub fn judge(self) -> Option<Arc<Widths>> {
+        self.news.with(|_| ());
+        self.widths.get().filter(|_| self.can_tell())
+    }
+
+    pub fn is_missing(self) -> bool {
+        self.is_missing.get()
+    }
+
     /// Whether a line is wider than the picture; `was` until that is known.
     fn is_wide(self, line: &Line, was: bool) -> bool {
         if line.comment || !self.warns.get() || !self.can_tell() {

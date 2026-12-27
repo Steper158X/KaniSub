@@ -1,5 +1,6 @@
-//! Where proposals wait while their script is closed: a file for each script,
-//! in the folder with the app's data. A browser keeps none.
+//! What is remembered about scripts and is not for their files: the proposals
+//! that wait and the findings marked as fine. Each has a folder with the app's
+//! data, with a file for each script. A browser keeps none.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod here {
@@ -13,14 +14,14 @@ mod here {
 
     use super::super::files::write_whole;
 
-    /// Scripts whose proposals are kept. The oldest go first.
+    /// Scripts that something is kept of. The oldest go first.
     const MOST: usize = 200;
 
     pub struct Folder(PathBuf);
 
     /// The files of the open app: only its own thread knows where they are.
-    pub fn folder() -> Option<Folder> {
-        Some(Folder(nsh_core::prelude::data_dir()?.join("proposals")))
+    pub fn folder(name: &str) -> Option<Folder> {
+        Some(Folder(nsh_core::prelude::data_dir()?.join(name)))
     }
 
     impl Folder {
@@ -54,7 +55,7 @@ mod here {
                 None => return,
             };
             if let Err(error) = done {
-                log::warn!("the proposals could not be kept: {error}");
+                log::warn!("something about a script could not be kept: {error}");
             }
             prune(&self.0);
         }
@@ -75,7 +76,7 @@ mod here {
 mod here {
     pub enum Folder {}
 
-    pub fn folder() -> Option<Folder> {
+    pub fn folder(_: &str) -> Option<Folder> {
         None
     }
 

@@ -3,6 +3,7 @@
 pub mod ass;
 pub mod attachment;
 pub mod charset;
+pub mod check;
 pub mod document;
 pub mod edit;
 pub mod faces;

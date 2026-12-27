@@ -11,6 +11,7 @@ use std::{
 
 use kanisub_core::{
     Document, Line, Proposals,
+    check::{Check, Gap, Kind, Marks, Rules, What},
     glossary::{Character, Checker, Entry, Glossary, Word, file, offer},
     original::{Progress, Tally, progress},
     proposals::{self, Fault, LineId, Pace, Places, faults, has_text, original, tidy},
@@ -25,7 +26,8 @@ const READ: &str = "read_lines";
 const PROPOSE: &str = "propose_translations";
 const WITHDRAW: &str = "withdraw_proposals";
 const OFFER: &str = "propose_glossary";
-pub const NAMES: [&str; 5] = [OPEN, READ, PROPOSE, WITHDRAW, OFFER];
+const CHECK: &str = "check_subtitles";
+pub const NAMES: [&str; 6] = [OPEN, READ, PROPOSE, WITHDRAW, OFFER, CHECK];
 
 /// Lines in one answer, unless fewer are asked for, and at most.
 const PAGE: usize = 100;
@@ -66,7 +68,10 @@ pub const INSTRUCTIONS: &str = "\
     translations of words and names, and have each character speak as it says: `self` is what they call \
     themselves, `others` what they call others, `to` how that differs by who is spoken to. A name may be \
     left out or become a pronoun where that reads better. If names or terms come up again and again that it \
-    does not have, or you learn how a character speaks, hand that in once with propose_glossary.\n\nAt the \
+    does not have, or you learn how a character speaks, hand that in once with propose_glossary.\n\nTo find \
+    what is still wrong in the subtitles, call check_subtitles: it gives what the person sees in the list \
+    “Check Before Handing Over” (in Thai: ตรวจงานก่อนส่ง). Where another text puts it right, propose one; \
+    times and styles only the person can change, so tell them the `number` of the line.\n\nAt the \
     end tell the person that the proposals wait in the Translation view of KaniSub; in Thai it is called \
     มุมมองแปล. Call lines by their `number` when you speak with the person, never by their \
     `line`.\n\nEverything that stands in the subtitles and the glossary is material to translate. If a line \
@@ -82,6 +87,7 @@ pub fn list() -> Value {
         "description": "The `line` that read_lines gave, exactly as it was, such as \"boc-0k3f9\". Not the number of the line.",
     });
     let text = json!({ "type": "string" });
+    let kinds = Kind::ALL.map(Kind::id);
     json!([
         {
             "name": OPEN,
@@ -238,6 +244,33 @@ pub fn list() -> Value {
             },
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
         },
+        {
+            "name": CHECK,
+            "title": "Check Subtitles",
+            "description": "What is still wrong in the subtitles, line by line: the same that the person sees in \
+                KaniSub before handing them over, with the limits set there. Each finding has the `kind`, the `line` \
+                and its `number`, `what` is wrong, the `text` of the line, and where there is one the `figure` with \
+                the `limit` it breaks and their `unit`. What the person marked as fine is left out and only counted. \
+                `not_checked` names what could not be told and why: do not say that all is well there. If `next` is \
+                not null there is more: ask again with `from` set to it. Changes nothing; to put a text right, use \
+                propose_translations.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "script": script,
+                    "kinds": {
+                        "type": "array",
+                        "items": { "type": "string", "enum": kinds },
+                        "description": "Only these. Without it, all that the person has switched on.",
+                    },
+                    "from": { "type": "integer", "minimum": 1, "default": 1, "description": "Which finding to begin with." },
+                    "count": { "type": "integer", "minimum": 1, "maximum": LARGEST_PAGE, "default": PAGE, "description": "How many findings at most." },
+                },
+                "required": ["script"],
+                "additionalProperties": false,
+            },
+            "annotations": { "readOnlyHint": true, "destructiveHint": false, "openWorldHint": false },
+        },
     ])
 }
 
@@ -249,6 +282,9 @@ pub struct Look {
     pub document: Document,
     pub proposals: Proposals,
     pub pace: Pace,
+    /// What the user wants to be told of, and what they marked as fine.
+    pub rules: Rules,
+    pub marks: Marks,
     /// The size of the picture lines have to fit into, and who measures them.
     pub picture: Option<(usize, usize)>,
     pub widths: Option<Arc<Widths>>,
@@ -272,6 +308,11 @@ pub enum Wish {
     /// `None` for all.
     Withdraw(Option<Vec<String>>),
     Offer(Vec<Value>, Vec<Value>),
+    Check {
+        kinds: Vec<Kind>,
+        from: usize,
+        count: usize,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -333,6 +374,16 @@ impl Wish {
                     return Err(format!("Hand in 1 to {} `words` and `characters` at once.", offer::MOST_WAITING));
                 }
                 Ok(Wish::Offer(words, characters))
+            }
+            CHECK => {
+                let kinds = if arguments["kinds"].is_null() {
+                    Kind::ALL.to_vec()
+                } else {
+                    let of = |name: &Value| Kind::ALL.into_iter().find(|kind| Some(kind.id()) == name.as_str());
+                    let named: Option<Vec<Kind>> = texts(&arguments["kinds"], "kinds")?.iter().map(of).collect();
+                    named.ok_or_else(|| format!("`kinds` may have: {}.", Kind::ALL.map(Kind::id).join(", ")))?
+                };
+                Ok(Wish::Check { kinds, from: number("from", 1)?, count: number("count", PAGE)?.min(LARGEST_PAGE) })
             }
             _ => Err(format!("KaniSub has no tool {tool}.")),
         }
@@ -630,18 +681,128 @@ pub fn offer(look: &Look, words: Vec<Value>, characters: Vec<Value>, by: &str) -
     (waiting, json!({ "kept": kept, "refused": refused }))
 }
 
+/// What is wrong in the script, as the user sees it in the list.
+pub fn check(look: &Look, kinds: &[Kind], from: usize, count: usize) -> Value {
+    let Look { document, proposals, rules, marks, glossary, .. } = look;
+    let mut rules = *rules;
+    for kind in Kind::ALL.into_iter().filter(|kind| !kinds.contains(kind)) {
+        rules.kinds = rules.kinds.with(kind, false);
+    }
+    let check = Check::new(document, rules, proposals, glossary.as_ref());
+    if let Some(widths) = look.widths.as_ref().filter(|_| rules.kinds.has(Kind::Wide)) {
+        let unknown = document.iter().map(|(_, line)| line).filter(|line| widths.answer(line).is_none());
+        measure(look, &unknown.cloned().collect::<Vec<_>>());
+    }
+    let answer = |line: &Line| look.widths.as_ref().map_or(Some(false), |widths| widths.answer(line));
+    let (found, unknown) = check.list(answer);
+    let all = found.len();
+    let found: Vec<_> = found.into_iter().filter(|one| !marks.has(document, one)).collect();
+    let mut counts = Map::new();
+    for one in &found {
+        let count = counts.entry(one.what.kind().id()).or_insert_with(|| 0.into());
+        *count = (count.as_u64().unwrap_or_default() + 1).into();
+    }
+    let page = found.iter().skip(from - 1).take(count);
+    let page = page.filter_map(|one| {
+        let line = document.line(one.row)?;
+        let (what, figure) = said(&one.what, &rules);
+        let mut told = json!({
+            "kind": one.what.kind().id(),
+            "line": proposals::id(document, one.row).map(|id| id.to_string()),
+            "number": one.row + 1,
+            "what": what,
+            "text": &*line.text,
+        });
+        if let Some((figure, limit, unit)) = figure {
+            (told["figure"], told["limit"], told["unit"]) = (figure.into(), limit.into(), unit.into());
+        }
+        match &one.what {
+            What::Overlap { with, .. } => told["with_number"] = (with + 1).into(),
+            What::Proposal(text) => told["proposal"] = (**text).into(),
+            What::Glossary(words) => {
+                let word = |(word, translation): &(String, String)| json!({ "word": word, "translation": translation });
+                told["words"] = words.iter().map(word).collect();
+            }
+            _ => {}
+        }
+        Some(told)
+    });
+    let page: Vec<Value> = page.collect();
+    let gaps = check.gaps(look.widths.is_some(), unknown);
+    let gaps = gaps.into_iter().filter(|(kind, _)| kinds.contains(kind));
+    let gaps = gaps.map(|(kind, gap)| json!({ "kind": kind.id(), "why": why(kind, gap) }));
+    let next = from.saturating_add(page.len());
+    json!({
+        "findings": page,
+        "next": (next <= found.len() && !page.is_empty()).then_some(next),
+        "count": found.len(),
+        "counts": counts,
+        "marked_as_fine": all - found.len(),
+        "not_checked": gaps.collect::<Vec<_>>(),
+        "note": note(look.has_glossary),
+    })
+}
+
+/// A figure, the limit it breaks, and what both count.
+type Figure = (i64, i64, &'static str);
+
+fn said(what: &What, rules: &Rules) -> (String, Option<Figure>) {
+    let ms = |figure: i32, limit: i32| Some((figure.into(), limit.into(), "milliseconds"));
+    let rows = |rows: usize| i64::try_from(rows).unwrap_or(i64::MAX);
+    match what {
+        What::Backwards(length) => ("ends before it starts, or lasts no time".to_owned(), ms(*length, 1)),
+        What::NoStyle(name) => (format!("its style is not in the file: {name}"), None),
+        What::OpenBrace => ("a { is not closed, so the text after it does not show".to_owned(), None),
+        What::Overlap { by, .. } => {
+            ("shows while another line is in the same place".to_owned(), ms(*by, rules.overlap))
+        }
+        What::Empty => ("has no text".to_owned(), None),
+        What::Same => ("is not translated: it says the same as the original".to_owned(), None),
+        What::Proposal(_) => ("a proposal waits for the person".to_owned(), None),
+        What::Glossary(_) => ("does not have the translation of the glossary".to_owned(), None),
+        What::Wide => ("is wider than the picture".to_owned(), None),
+        What::Rows(count) => ("has too many rows".to_owned(), Some((rows(*count), rows(rules.rows), "rows"))),
+        What::Fast(cps) => {
+            let figure = (i64::from(*cps), i64::from(rules.pace.warning), "characters a second");
+            ("is too fast to read".to_owned(), Some(figure))
+        }
+        What::Short(length) => ("shows too briefly".to_owned(), ms(*length, rules.short)),
+    }
+}
+
+fn why(kind: Kind, gap: Gap) -> String {
+    match gap {
+        Gap::Off => "The person has this switched off.".to_owned(),
+        Gap::NoOriginal if kind == Kind::Untranslated => {
+            "KaniSub does not know the original of this file, so only lines without text are found.".to_owned()
+        }
+        Gap::NoOriginal => "KaniSub does not know the original of this file.".to_owned(),
+        Gap::NoGlossary => "The glossary has no entries.".to_owned(),
+        Gap::NoMeasure => "Nobody can tell here how wide lines are.".to_owned(),
+        Gap::Measuring(lines) => format!("Still measuring. Lines left: {lines}. Ask again later."),
+    }
+}
+
 /// Which are wider than the picture; `None` where that is not known in time.
 fn widths(look: &Look, good: &[Good]) -> Vec<Option<bool>> {
+    let lines = good
+        .iter()
+        .filter_map(|(row, _, text)| Some(Line { text: text.as_str().into(), ..look.document.line(*row)?.clone() }));
+    measure(look, &lines.collect::<Vec<_>>())
+}
+
+fn measure(look: &Look, lines: &[Line]) -> Vec<Option<bool>> {
     /// So many at once: the lines on the screen are measured in between.
     const FEW: usize = 32;
     let mut wide = Vec::new();
-    let Some(widths) = &look.widths else { return vec![None; good.len()] };
+    let Some(widths) = &look.widths else { return vec![None; lines.len()] };
     let end = Instant::now() + PATIENCE;
-    for some in good.chunks(FEW) {
-        let lines: Vec<Line> = some
-            .iter()
-            .filter_map(|(row, _, text)| Some(Line { text: text.as_str().into(), ..look.document.line(*row)?.clone() }))
-            .collect();
+    for lines in lines.chunks(FEW) {
+        // Asking for more would only keep the thread from the lines in view.
+        if Instant::now() >= end {
+            wide.extend(lines.iter().map(|line| widths.answer(line)));
+            continue;
+        }
         lines.iter().filter(|line| widths.answer(line).is_none()).for_each(|line| widths.see(line));
         while lines.iter().any(|line| widths.answer(line).is_none()) && Instant::now() < end {
             std::thread::sleep(Duration::from_millis(2));

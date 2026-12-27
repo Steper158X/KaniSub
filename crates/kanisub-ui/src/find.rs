@@ -400,6 +400,7 @@ pub fn panel(editor: Editor, dock: Dock) -> AnyElement {
         width: 270.0,
         more: Some(move_to.into_element()),
         contents: contents.into_element(),
+        fills: false,
         first: Some(first),
         enter: Some(Box::new(move || editor.find_next())),
         actions,

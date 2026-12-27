@@ -17,6 +17,7 @@ use nsh_core::{keymap::When, overlay::Align, prelude::*};
 
 use crate::{
     audio::AudioCommand as Sound,
+    check::Checks,
     command::{
         Command::{self, *},
         LONG,
@@ -289,6 +290,11 @@ const TOOLS: &[Entry] = &[
     More(|| t!("menu.proposals"), PROPOSALS),
     OfGlossary(&[Line, Do(Command::Term(Term::Open)), Do(Command::Term(Term::Add)), Do(Command::Term(Term::Insert))]),
     Line,
+    Do(Command::Check(Checks::Open)),
+    Do(Command::Check(Checks::Next)),
+    Do(Command::Check(Checks::Previous)),
+    Do(Command::Check(Checks::Fine)),
+    Line,
     Do(Preferences),
 ];
 const ORIGINAL: &[Entry] = &[Do(Command::Translate(Translate::FromFile)), Do(Command::Translate(Translate::FromText))];
@@ -400,6 +406,7 @@ const TOOLBAR: &[Option<Command>] = &[
     Some(Shift),
     Some(PostProcess),
     Some(Spelling),
+    Some(Command::Check(Checks::Open)),
     Some(FindReplace),
     Some(SelectLines),
     None,

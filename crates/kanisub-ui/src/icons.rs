@@ -28,7 +28,7 @@ icons! {
     Close = "x", Right = "panel-right", Bottom = "panel-bottom",
     Down = "chevron-down", Duplicate = "copy-plus", Delete = "trash-2",
     MoveUp = "move-up", MoveDown = "move-down", Split = "split", SplitTime = "square-split-horizontal",
-    Join = "merge", Karaoke = "music", Sing = "mic-vocal", Syllables = "whole-word", Languages = "languages", Recombine = "combine", PasteOver = "clipboard-list",
+    Join = "merge", Karaoke = "music", Sing = "mic-vocal", Syllables = "whole-word", Languages = "languages", Recombine = "combine", PasteOver = "clipboard-list", ToCheck = "clipboard-check",
     Paste = "clipboard-paste", Copy = "copy", Cut = "scissors", Swap = "arrow-down-up",
     SortStart = "arrow-down-narrow-wide", SortEnd = "arrow-down-wide-narrow", SortName = "arrow-down-a-z",
     Layers = "layers", InsertAfter = "between-horizontal-end", InsertBefore = "between-horizontal-start",

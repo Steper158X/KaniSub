@@ -144,6 +144,7 @@ impl Window {
         editor.video.close(editor);
         editor.audio.close();
         editor.programs.keep(editor).await;
+        editor.check.keep(editor).await;
         editor.glossary.keep().await;
         editor.glossary.close();
         editor.keeper.end().await;
@@ -174,6 +175,7 @@ impl Window {
                 }
                 editor.dirty.set(false);
                 editor.programs.keep(editor).await;
+                editor.check.keep(editor).await;
                 editor.glossary.keep().await;
                 editor.keeper.end().await;
             }

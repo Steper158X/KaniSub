@@ -40,6 +40,8 @@ Worth a try
 - Lines wider than the picture: F4 goes to the next one, Ctrl+Shift+Enter breaks it.
 - Several files: each opens in a tab of the same window. Ctrl+Tab goes to the next, Ctrl+W
   closes one.
+- Before you hand the subtitles over: Ctrl+F7 lists what is still wrong. F7 goes to the next
+  one, also while you type.
 - Find and replace: Ctrl+H. Shift times: Ctrl+I.
 
 Theme and language are in the View menu, all settings and hotkeys under Alt+O.

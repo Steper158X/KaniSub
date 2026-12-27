@@ -22,11 +22,13 @@ pub enum Tool {
     Post,
     Spelling,
     Styles,
+    Check,
 }
 
 impl Tool {
     #[cfg(test)]
-    pub const ALL: [Tool; 6] = [Tool::Find, Tool::Select, Tool::Shift, Tool::Post, Tool::Spelling, Tool::Styles];
+    pub const ALL: [Tool; 7] =
+        [Tool::Find, Tool::Select, Tool::Shift, Tool::Post, Tool::Spelling, Tool::Styles, Tool::Check];
 }
 
 /// Where a tool sits.
@@ -42,6 +44,9 @@ pub struct Tools {
     pub open: Signal<Option<Tool>>,
     /// Grows whenever one is asked for: it takes the keyboard then.
     pub asked: Signal<u32>,
+    /// The last time that it did. Made anew for another tab it does not take it
+    /// from the lines again.
+    taken: Signal<u32>,
     pub has_keyboard: Signal<bool>,
     /// What gets the keyboard back in it after a dialog that it opened.
     pub back: Signal<Option<ElementRef>>,
@@ -49,7 +54,13 @@ pub struct Tools {
 
 impl Tools {
     pub fn new() -> Self {
-        Tools { open: signal(None), asked: signal(0), has_keyboard: signal(false), back: signal(None) }
+        Tools {
+            open: signal(None),
+            asked: signal(0),
+            taken: signal(0),
+            has_keyboard: signal(false),
+            back: signal(None),
+        }
     }
 }
 
@@ -59,6 +70,14 @@ impl Editor {
             self.tools.open.set(Some(tool));
             self.tools.back.set(None);
             self.tools.asked.update(|n| *n += 1);
+        });
+    }
+
+    /// Shows it and leaves the keyboard where it is.
+    pub fn open_quietly(&self, tool: Tool) {
+        batch(|| {
+            self.tools.open.set(Some(tool));
+            self.tools.back.set(None);
         });
     }
 
@@ -102,6 +121,8 @@ pub struct Panel {
     /// Beside the button that closes it.
     pub more: Option<AnyElement>,
     pub contents: AnyElement,
+    /// The contents scroll by themselves and take all the height there is.
+    pub fills: bool,
     /// What the keyboard goes to, unless it is the first thing in the panel.
     pub first: Option<ElementRef>,
     /// What Enter does anywhere but on the buttons below.
@@ -111,7 +132,7 @@ pub struct Panel {
 
 impl Panel {
     pub fn show(self, editor: Editor) -> AnyElement {
-        let Tools { has_keyboard, .. } = editor.tools;
+        let Tools { has_keyboard, asked, taken, .. } = editor.tools;
         let this = element_ref();
         this.on_focus_in(move || has_keyboard.set(true));
         this.on_focus_out(move || has_keyboard.set(false));
@@ -148,6 +169,11 @@ impl Panel {
         spawn(async move {
             // The menu it was asked for in gives the keyboard back first.
             timer(Duration::from_millis(30)).await;
+            let asked = asked.get_untracked();
+            if taken.get_untracked() == asked {
+                return;
+            }
+            taken.set(asked);
             if !has_keyboard.get_untracked() && editor.modal.with_untracked(Option::is_none) {
                 // On a busy machine it may be there already, only not known
                 // yet: so to the same place again, and not to another.
@@ -157,6 +183,7 @@ impl Panel {
                 }
             }
         });
+        let has_buttons = !self.actions.is_empty();
         let mut buttons = view().flex_none().flex_row().flex_wrap().gap(px(6.0)).p(px(8.0));
         for (at, Action { label, enabled, run }) in self.actions.into_iter().enumerate() {
             let place = element_ref();
@@ -173,14 +200,21 @@ impl Panel {
             .font_family(fonts::interface())
             .child(head);
         let contents = view().p(px(8.0)).pt(px(2.0)).gap(px(10.0)).child(self.contents);
+        let buttons = has_buttons.then_some(buttons);
         match self.dock {
+            Dock::Right if self.fills => panel
+                .w(px(self.width))
+                .border_l_1()
+                .child(contents.flex_1().min_h(px(0.0)))
+                .children(buttons)
+                .into_element(),
             Dock::Right => panel
                 .w(px(self.width))
                 .border_l_1()
                 .child(scroll().flex_shrink(1.0).flex_grow(0.0).child(contents))
-                .child(buttons)
+                .children(buttons)
                 .into_element(),
-            Dock::Bottom => panel.border_t_1().child(contents).child(buttons).into_element(),
+            Dock::Bottom => panel.border_t_1().child(contents).children(buttons).into_element(),
         }
     }
 }
@@ -201,6 +235,7 @@ pub fn tools(editor: Editor, settings: Settings, dock: Dock) -> impl IntoElement
             Tool::Post => crate::post::panel(editor),
             Tool::Spelling => crate::spelling::panel(editor),
             Tool::Styles => crate::styles::panel(editor),
+            Tool::Check => crate::check::panel(editor),
         })
     })
 }

@@ -11,6 +11,7 @@ use std::{
 use kanisub_core::{
     Document, Edit, History, Line, Selection, Span, Style, ass,
     charset::{Charset, Detection},
+    check::What,
     edit::{self, Field, Side, TimePart},
     format::Loss,
     glossary::Entry,
@@ -32,6 +33,7 @@ use crate::{
     attachments::Attaching,
     audio::{Audio, Stage},
     carried::Carried,
+    check::Checking,
     collector::Collecting,
     find::Finding,
     glossary::{Draft, Glossaries},
@@ -138,6 +140,11 @@ pub enum Status {
     ProposalsTaken(usize, usize),
     ProposalsThrownAway(usize),
     NoProposals,
+    /// At this one of so many findings.
+    Finding(usize, usize, What),
+    NoFindings,
+    /// It is marked as fine now, or no longer.
+    Fine(What, bool),
     /// Of a glossary so many entries could not be read, or nothing of it.
     GlossaryDamaged(String, usize),
     NoGlossary(String),
@@ -374,6 +381,7 @@ pub struct Editor {
     pub translation: Translation,
     pub programs: Programs,
     pub glossary: Glossaries,
+    pub check: Checking,
     caret_to: Signal<Option<Caret>>,
     retiming: Signal<Option<Retiming>>,
     /// Times show as frames of the video.
@@ -483,6 +491,7 @@ impl Editor {
             translation: Translation::new(),
             programs: Programs::new(),
             glossary: Glossaries::new(),
+            check: Checking::load(),
             caret_to: signal(None),
             retiming: signal_with(None, never()),
             by_frame: signal(false),

@@ -13,10 +13,10 @@
 //! | [`settings`] | nsh's `storage.json` | the browser's local storage, through nsh |
 //! | [`clipboard`] | nsh | nsh |
 //! | [`fonts`] | installed fonts by name | the same names where the browser finds them |
+//! | [`kept`] | folders in the app's data, a file for each script | none |
 //! | [`keys`] | the number pad told from the digits | no number pad |
 //! | [`media`] | pixels for the host's own component | pixels for an image |
 //! | [`programs`] | a named pipe or a socket, from the host | none: AI programs cannot come here |
-//! | [`proposals`] | a folder in the app's data | none |
 //! | [`sound`] | `kanisub-media` | nothing yet: sounds cannot be opened |
 //! | [`updates`] | a question to GitHub, from the host | none: a page is always the newest |
 //! | [`video`] | `kanisub-media` | nothing yet: videos cannot be opened |
@@ -47,12 +47,12 @@ pub mod fonts;
 pub mod given;
 pub mod glossary;
 pub mod home;
+pub mod kept;
 pub mod keys;
 pub mod media;
 pub mod others;
 pub mod preview;
 pub mod programs;
-pub mod proposals;
 pub mod recovery;
 pub mod settings;
 pub mod sound;

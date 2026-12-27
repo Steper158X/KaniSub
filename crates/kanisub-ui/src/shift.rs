@@ -316,6 +316,7 @@ pub fn panel(editor: Editor, _settings: Settings) -> AnyElement {
         width: 270.0,
         more: None,
         contents: contents.into_element(),
+        fills: false,
         first: Some(if untracked(is_by_time) { time_place } else { frames_place }),
         enter: Some(Box::new(ok)),
         actions: vec![

@@ -139,11 +139,18 @@ pub enum Fault {
 }
 
 /// From when on a line is read too fast.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Pace {
     pub warning: u32,
     pub error: u32,
     pub ignored: Ignore,
+}
+
+impl Pace {
+    /// Whether so many characters a second are too many.
+    pub fn is_fast(self, cps: u32) -> bool {
+        cps > self.warning
+    }
 }
 
 /// Every tag in the order it has, and comments, which hold no text either.
@@ -185,7 +192,7 @@ pub fn faults(original: &str, text: &str, span: Span, pace: Pace) -> Vec<Fault> 
     let speed = |text| cps(text, span.duration(), pace.ignored).unwrap_or(0);
     let now = speed(text);
     // A line that was fast before cannot always be translated into a slow one.
-    if now > pace.error.max(pace.warning) || now > pace.warning.max(speed(original)) {
+    if pace.is_fast(now) && (now > pace.error || now > speed(original)) {
         faults.push(Fault::TooFast { cps: now, most: pace.warning });
     }
     faults
@@ -234,6 +241,11 @@ impl Proposals {
     /// Whether there are none at all, dealt with or not.
     pub fn is_none(&self) -> bool {
         self.is_empty()
+    }
+
+    /// Whether they are the very same, which costs nothing to ask.
+    pub(crate) fn are(&self, others: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &others.0) || self.is_empty() && others.is_empty()
     }
 
     /// Puts one beside its line, in place of the one that was there.

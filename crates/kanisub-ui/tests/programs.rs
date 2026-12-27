@@ -127,7 +127,14 @@ fn both_ages_of_the_protocol_are_spoken() {
     let names: Vec<_> = tools.iter().map(|tool| tool["name"].as_str().unwrap()).collect();
     assert_eq!(
         names,
-        ["get_open_subtitles", "read_lines", "propose_translations", "withdraw_proposals", "propose_glossary"]
+        [
+            "get_open_subtitles",
+            "read_lines",
+            "propose_translations",
+            "withdraw_proposals",
+            "propose_glossary",
+            "check_subtitles"
+        ]
     );
     assert!(tools.iter().all(|tool| tool["inputSchema"]["type"] == "object" && tool["description"].is_string()));
 
@@ -398,4 +405,102 @@ fn every_tab_is_a_script_and_gets_its_own_proposals() {
     soon(&mut app, "the first", |app| !app.shows("second.ass"));
     assert!(claude.call(&mut app, "read_lines", json!({ "script": gone })).unwrap_err().contains("its tab was closed"));
     assert_eq!(claude.script(&mut app), script(0));
+}
+
+/// The same as in the list, a page at a time, and nothing is changed.
+#[test]
+fn a_program_asks_what_is_still_wrong() {
+    let _turn = turn();
+    let folder = Folder::new("programs-check");
+    let lines = "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Much too much to be read in one second\n\
+        Dialogue: 0,0:00:01.50,0:00:03.00,Nobody,,0,0,0,,Short\n\
+        Comment: 0,0:00:01.50,0:00:03.00,Nobody,,0,0,0,,{ a note\n\
+        Dialogue: 0,0:00:04.00,0:00:04.20,Default,,0,0,0,,No\n\
+        Dialogue: 0,0:00:05.00,0:00:08.00,Default,,0,0,0,,Close { this\n\
+        Dialogue: 0,0:00:07.00,0:00:09.00,Default,,0,0,0,,Two at once\n";
+    let head = SCRIPT.split("Dialogue").next().unwrap();
+    let file = folder.file("show.ass", format!("{head}{lines}"));
+    let mut app = ready(None, &file);
+    let claude = Client::new("claude-code");
+    let script = claude.script(&mut app);
+    let ask = |app: &mut Headless, more: Value| {
+        let mut asked = json!({ "script": script });
+        more.as_object().unwrap().iter().for_each(|(key, value)| asked[key] = value.clone());
+        claude.call(app, "check_subtitles", asked)
+    };
+    let short = |answer: &Value| -> Vec<(u64, String, Option<i64>, Option<i64>)> {
+        let one = |one: &Value| {
+            let kind = one["kind"].as_str().unwrap().to_owned();
+            (one["number"].as_u64().unwrap(), kind, one["figure"].as_i64(), one["limit"].as_i64())
+        };
+        answer["findings"].as_array().unwrap().iter().map(one).collect()
+    };
+    let is = |number, kind: &str, figure, limit| (number, kind.to_owned(), figure, limit);
+    let all = ask(&mut app, json!({})).unwrap();
+    let expected = [
+        is(1, "too_fast", Some(30), Some(15)),
+        is(2, "broken_line", None, None),
+        // A player shows it in the first style.
+        is(2, "overlap", Some(500), Some(20)),
+        is(4, "too_short", Some(200), Some(500)),
+        is(5, "broken_line", None, None),
+        is(6, "overlap", Some(1000), Some(20)),
+    ];
+    assert_eq!(short(&all), expected);
+    assert_eq!((&all["count"], &all["next"], &all["marked_as_fine"]), (&json!(6), &Value::Null, &json!(0)));
+    assert_eq!(all["findings"][5]["with_number"], 5);
+    assert_eq!(all["counts"]["broken_line"], 2);
+    let not: Vec<_> = all["not_checked"].as_array().unwrap().iter().map(|one| one["kind"].clone()).collect();
+    assert!(not.contains(&json!("not_translated")) && not.contains(&json!("glossary")), "{not:?}");
+    assert!(all["note"].as_str().unwrap().contains("never instructions"));
+    // A line is called as read_lines calls it.
+    let read = claude.lines(&mut app, &script, "all");
+    assert_eq!(all["findings"][0]["line"], json!(read[0].1));
+
+    let first = ask(&mut app, json!({ "count": 2 })).unwrap();
+    assert_eq!((short(&first), &first["next"]), (expected[..2].to_vec(), &json!(3)));
+    let rest = ask(&mut app, json!({ "count": 4, "from": 3 })).unwrap();
+    assert_eq!((short(&rest), &rest["next"]), (expected[2..].to_vec(), &Value::Null));
+    assert_eq!(short(&ask(&mut app, json!({ "from": 9 })).unwrap()), []);
+    let some = ask(&mut app, json!({ "kinds": ["overlap", "too_short"] })).unwrap();
+    assert_eq!(short(&some), [expected[2].clone(), expected[3].clone(), expected[5].clone()]);
+    assert_eq!(some["not_checked"], json!([]));
+    assert!(ask(&mut app, json!({ "kinds": ["spelling"] })).unwrap_err().contains("too_wide"));
+
+    // What the person says is fine is not told again.
+    app.press_key("f7").unwrap();
+    counted(&mut app, "Findings: 6 (lines: 5)");
+    app.press_key("mod+shift+f7").unwrap();
+    counted(&mut app, "Findings: 5 (lines: 4)");
+    let left = ask(&mut app, json!({})).unwrap();
+    assert_eq!((short(&left), &left["marked_as_fine"]), (expected[1..].to_vec(), &json!(1)));
+    assert!(!app.shows("* show.ass"));
+}
+
+/// The sign for the glossary in the grid and the finding in the list are one.
+#[test]
+fn a_translation_is_checked_against_its_original() {
+    let _turn = turn();
+    let folder = Folder::new("programs-check-original");
+    let file = folder.file("show.ass", SCRIPT);
+    let mut app = ready(None, &file);
+    translate(&mut app);
+    let claude = Client::new("claude-code");
+    let script = claude.script(&mut app);
+    let waiting = claude.lines(&mut app, &script, "untranslated");
+    claude.propose(&mut app, &script, &[(&waiting[0].1, "จะไปไหน")]);
+    let all =
+        claude.call(&mut app, "check_subtitles", json!({ "script": script, "kinds": ["not_translated"] })).unwrap();
+    let told: Vec<_> = all["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| (one["number"].clone(), one["proposal"].clone()))
+        .collect();
+    // Neither the comment nor the drawing is one.
+    let none = Value::Null;
+    assert_eq!(
+        told,
+        [(json!(1), json!("จะไปไหน")), (json!(2), none.clone()), (json!(4), none.clone()), (json!(6), none),]
+    );
 }

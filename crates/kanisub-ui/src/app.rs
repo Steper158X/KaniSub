@@ -96,6 +96,10 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::SettingsUnread => t!("status.settings_unread"),
         Status::NoStyles => t!("status.no_styles"),
         Status::StylesRead(count) => t!("status.styles_read", count = count),
+        Status::Finding(at, of, what) => t!("check.at", at = at, of = of, what = crate::check::full(&what)),
+        Status::NoFindings => t!("check.nothing"),
+        Status::Fine(what, true) => t!("check.marked", what = crate::check::full(&what)),
+        Status::Fine(what, false) => t!("check.unmarked", what = crate::check::full(&what)),
         Status::Finished => t!("status.finished"),
     };
     let selected = move || {

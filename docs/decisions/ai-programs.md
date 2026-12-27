@@ -15,6 +15,7 @@ An AI program such as Claude reads the subtitles that are open in KaniSub and ha
 | `propose_translations` | `script`, up to 2,000 of `line` and `text` | How many are kept, and only the lines with something wrong, with what it is |
 | `withdraw_proposals` | `script`, `lines` or none for all | How many of its own were taken back |
 | `propose_glossary` | `script`, `words` and `characters`, up to 500 | How many are kept for the person to take, and what the glossary has already |
+| `check_subtitles` | `script`, `kinds`, `from`, `count` | What is [still wrong](check-before-handing-over.md), the same as the list the person sees: for each finding the kind, the line, the figure and the limit; how many of each kind; what could not be looked at and why; how many the person marked as fine; `next`, where to go on |
 
 What the answer to handing in says of a line: tags are missing or added, wider than the picture ([measured by libass](too-wide-lines.md)), too fast to read, no such line any more, the original changed since it was read, a word is not translated as in the glossary, empty. All but the ones without a line or a text are kept all the same: the person sees the same warnings and decides.
 
@@ -112,7 +113,7 @@ While a program is there, the status line says "AI connected". A program counts 
 | Works with | an async runtime | a loop over lines |
 | Changes | new versions every few days, the third major one | when the specification does |
 
-KaniSub needs five tools over stdin and stdout: two methods for the tools, one for discovering, and `initialize` and `ping` for older clients. This is one file (`programs/mcp.rs`), tested with a scripted client. The SDK would be right for a server with HTTP, sign-in, streaming, or a KaniSub that is itself a client.
+KaniSub needs six tools over stdin and stdout: two methods for the tools, one for discovering, and `initialize` and `ping` for older clients. This is one file (`programs/mcp.rs`), tested with a scripted client. The SDK would be right for a server with HTTP, sign-in, streaming, or a KaniSub that is itself a client.
 
 - **It follows revision 2026-07-28** of the specification, where each request stands alone, and answers clients of 2024-11-05 to 2025-11-25, which begin with `initialize`.
 - **To change it later**: when a new revision comes, add it in `mcp.rs` and compare with "Versioning" in the specification. If more than tools is needed, look at the SDK again.
@@ -125,4 +126,3 @@ The interface gives a copy of the script, which costs nothing ([document-snapsho
 
 - **Flatpak**: the feature is absent. Nothing outside can start a program inside with its path: the command would be `flatpak run io.github.steper158x.KaniSub mcp`, and the socket would have to be in `$XDG_RUNTIME_DIR/app/<ID>`, which all instances of a Flatpak share. The settings to copy would need to say so.
 - **In a browser** it is absent too: a page cannot be reached this way.
-- **A page that checks everything before the work is handed over** comes as a step of its own.

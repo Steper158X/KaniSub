@@ -46,6 +46,7 @@ A command is looked for in this order: "Always, before the panels", then the pan
 
 - `Ctrl` with the up and down arrows outside the grid, and `Ctrl+R` to play the line.
 - `F4` to go to the next line that is wider than the picture, and `Ctrl+Shift+Enter` to break the selected lines to fit ([too-wide-lines.md](too-wide-lines.md)).
+- `Ctrl+F7` for the list of what is still wrong, `F7` and `Shift+F7` to the next and the previous finding, `Ctrl+Shift+F7` to mark it as fine ([check-before-handing-over.md](check-before-handing-over.md)).
 
 Going to the end of a line shows the last frame on which the line is seen, not the one after it.
 
