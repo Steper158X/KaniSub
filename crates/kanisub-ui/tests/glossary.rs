@@ -681,3 +681,80 @@ fn two_tabs_have_the_same_glossary_at_once() {
     assert!(app.shows("Dragon Gate → ประตูใหญ่"));
     soon_kept(&mut app, &folder, "the change", |now| now.words[0].translations == ["ประตูใหญ่"]);
 }
+
+fn start_with(data: &Folder) -> Headless {
+    let storage = nsh_testing::MemoryStorage::new([("language".to_owned(), "en".to_owned())]);
+    let mut app = start_in(&storage, Some(&data.0));
+    app.wait_for("File").unwrap();
+    app
+}
+
+fn open_in(app: &mut Headless, script: &Path) {
+    app.on_open_dialog(vec![script.to_owned()]).unwrap();
+    key(app, "mod+o");
+    see(app, "Then we go home.");
+    translate(app);
+}
+
+fn read_only(file: &Path, on: bool) {
+    let mut rights = fs::metadata(file).unwrap().permissions();
+    rights.set_readonly(on);
+    fs::set_permissions(file, rights).unwrap();
+}
+
+/// What was put into a glossary whose file cannot be written is there the next
+/// time, and goes into the file once it can be written.
+#[test]
+fn what_could_not_be_written_is_there_the_next_time() {
+    let _turn = turn();
+    let (folder, script) = series("glossary-read-only", Some(GLOSSARY));
+    let data = Folder::new("glossary-read-only-data");
+    let file = folder.0.join("Show.glossary.kanisub");
+    let mut app = start_with(&data);
+    open_in(&mut app, &script);
+    see(&mut app, "Dragon Gate → ประตูมังกร");
+    read_only(&file, true);
+    key(&mut app, "mod+shift+g");
+    fill(&mut app, "Word in the original", "Moon");
+    counted(&mut app, "In the glossary: Moon");
+    let is_said = |app: &Headless| app.screen().texts().iter().any(|text| text.contains("glossary could not be saved"));
+    for _ in 0..200 {
+        let _ = app.fast_forward(std::time::Duration::from_millis(50));
+        app.settle();
+        if is_said(&app) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(is_said(&app), "{:?}", app.screen().texts());
+    drop(app);
+
+    // Somebody else changes the file before the next time.
+    read_only(&file, false);
+    fs::write(&file, GLOSSARY.replace("หน้าหนาว", "ฤดูหนาว")).unwrap();
+    let mut app = start_with(&data);
+    open_in(&mut app, &script);
+    for _ in 0..400 {
+        let _ = app.fast_forward(std::time::Duration::from_millis(50));
+        app.settle();
+        if kept(&folder.0).word("Moon").is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let now = kept(&folder.0);
+    assert!(now.word("Moon").is_some(), "{now:?}");
+    assert_eq!(now.words[1].translations, ["ฤดูหนาว"]);
+    drop(app);
+
+    // It came back once: what is deleted now stays so.
+    fs::write(&file, GLOSSARY).unwrap();
+    let mut app = start_with(&data);
+    open_in(&mut app, &script);
+    see(&mut app, "Dragon Gate → ประตูมังกร");
+    for _ in 0..60 {
+        let _ = app.fast_forward(std::time::Duration::from_millis(50));
+        app.settle();
+    }
+    assert!(kept(&folder.0).word("Moon").is_none());
+}

@@ -582,7 +582,7 @@ mod here {
 
 pub use here::{
     HAVE_PLACES, aegisubs_hotkeys, aegisubs_styles, ask_where, at_start, choose, delete, dropped, find, open_or_find,
-    pick, pick_folder, pick_many, read, read_if_there, sum_of, show, with_file, write,
+    pick, pick_folder, pick_many, read, read_if_there, show, sum_of, with_file, write,
 };
 
 impl Picked {

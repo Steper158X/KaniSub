@@ -74,7 +74,12 @@ impl Shelf {
     }
 
     fn of(shelved: Shelved) -> Rc<Self> {
-        Shelf::new(shelved.home, shelved.glossary, shelved.stamp)
+        let shelf = Shelf::new(shelved.home, shelved.glossary, shelved.stamp);
+        if let Some(mine) = shelved.mine {
+            *shelf.now.borrow_mut() = mine;
+            shelf.is_due.set(true);
+        }
+        shelf
     }
 
     fn now(&self) -> Arc<Glossary> {
@@ -448,7 +453,7 @@ impl Glossaries {
                 if found.lost > 0 {
                     editor.status.set(Status::GlossaryDamaged(found.home.name(), found.lost));
                 }
-                self.put(Shelf::of(found));
+                self.put_and_keep(editor, Shelf::of(found));
             } else if let Some(name) = search.damaged {
                 editor.status.set(Status::NoGlossary(name));
             }
@@ -476,6 +481,15 @@ impl Glossaries {
         self.show();
         self.watch(shelf.clone());
         shelf
+    }
+
+    /// The same for one from a file. What could not be written into it the last
+    /// time is tried again.
+    fn put_and_keep(self, editor: Editor, shelf: Rc<Shelf>) {
+        let shelf = self.put(shelf);
+        if shelf.is_due.get() {
+            self.keep_soon(editor, shelf);
+        }
     }
 
     /// Looks for what other windows write, as long as a tab has it.
@@ -610,7 +624,7 @@ impl Glossaries {
                 }
                 self.about.with_untracked(|about| choose(about, key));
                 let old = self.keep();
-                self.put(Shelf::of(found));
+                self.put_and_keep(editor, Shelf::of(found));
                 old.await;
             }
             Some(Err(name)) => editor.status.set(Status::NoGlossary(name)),

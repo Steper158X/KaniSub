@@ -284,7 +284,10 @@ fn where_no_copy_can_be_kept_the_other_version_is_not_lost_unasked() {
     fs::write(&file, &theirs).unwrap();
     app.press_key("mod+delete").unwrap();
     app.press_key("mod+s").unwrap();
-    see(&mut app, "Not saved: another program changed mine.srt. Save again to write over it, or save under another name.");
+    see(
+        &mut app,
+        "Not saved: another program changed mine.srt. Save again to write over it, or save under another name.",
+    );
     assert_eq!(fs::read_to_string(&file).unwrap(), theirs);
     app.press_key("mod+s").unwrap();
     see(&mut app, "Saved mine.srt");

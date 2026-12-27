@@ -15,6 +15,8 @@ pub struct Shelved {
     pub stamp: Stamp,
     /// So many entries could not be read. A copy of the file is kept.
     pub lost: usize,
+    /// The same with what could not be written into the file the last time.
+    pub mine: Option<Arc<Glossary>>,
 }
 
 /// What came of looking for the glossary of a script.
@@ -45,7 +47,7 @@ mod here {
         ffi::OsStr,
         fs, io,
         path::{Path, PathBuf},
-        sync::Arc,
+        sync::{Arc, Mutex, PoisonError},
         time::SystemTime,
     };
 
@@ -143,14 +145,66 @@ mod here {
         Ok((read.glossary, read.lost + broken, stamp))
     }
 
+    /// Where what could not be written into a glossary is kept: as the file was
+    /// before, and as it would be.
+    type Aside = [PathBuf; 2];
+
+    /// Those that this KaniSub knows of: what is in them is in its glossary.
+    static TAKEN: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+    fn taken<T>(of: impl FnOnce(&mut Vec<PathBuf>) -> T) -> T {
+        of(&mut TAKEN.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// What is in there, on top of `theirs`.
+    fn with_aside([base, mine]: &Aside, theirs: &Glossary) -> Option<Glossary> {
+        let (mine, ..) = read(mine).ok()?;
+        let base = read(base).map(|(base, ..)| base).unwrap_or_default();
+        Some(merge(&base, &mine, theirs))
+    }
+
     impl Inside {
+        fn aside(&self, path: &Path) -> Option<Aside> {
+            let folder = self.0.as_ref().filter(|folder| !path.starts_with(folder))?.join("unwritten");
+            let sum = kanisub_core::glossary::sum(&path.to_string_lossy().to_lowercase());
+            Some(["before", "after"].map(|part| folder.join(format!("{sum}.{part}{ENDING}"))))
+        }
+
+        /// The file cannot be written: what was changed waits here until it can,
+        /// even if that is another day.
+        fn set_aside(&self, path: &Path, base: &Glossary, mine: &Glossary) -> io::Result<()> {
+            let Some(aside) = self.aside(path) else { return Ok(()) };
+            // Another window may have put something there.
+            let is_known = taken(|taken| taken.contains(&aside[1]));
+            let both = if is_known { None } else { with_aside(&aside, mine) };
+            if let Some(folder) = aside[0].parent() {
+                fs::create_dir_all(folder)?;
+            }
+            write_whole(&aside[0], file::write(base).as_bytes())?;
+            write_whole(&aside[1], file::write(both.as_ref().unwrap_or(mine)).as_bytes())?;
+            // What another put there is in no glossary of this one.
+            if !is_known && both.is_none() {
+                taken(|taken| taken.push(aside[1].clone()));
+            }
+            Ok(())
+        }
+
         fn shelved(&self, path: PathBuf) -> Result<Shelved, Unread> {
             let (glossary, lost, stamp) = read(&path)?;
             if lost > 0 {
                 self.keep_copy(&path);
             }
             let is_inside = self.0.as_ref().is_some_and(|folder| path.starts_with(folder));
-            Ok(Shelved { home: Home { path, is_inside }, glossary: Arc::new(glossary), stamp, lost })
+            let mine = self.aside(&path).and_then(|aside| {
+                let mine = with_aside(&aside, &glossary)?;
+                taken(|taken| {
+                    if !taken.contains(&aside[1]) {
+                        taken.push(aside[1].clone());
+                    }
+                });
+                Some(Arc::new(mine))
+            });
+            Ok(Shelved { home: Home { path, is_inside }, glossary: Arc::new(glossary), stamp, lost, mine })
         }
 
         /// A damaged file is written again without what was not understood:
@@ -249,8 +303,19 @@ mod here {
         }
 
         /// Writes what became of `base` here, together with what others wrote
-        /// meanwhile, and gives back both.
+        /// meanwhile, and gives back both. What cannot be written is kept until
+        /// it can.
         pub fn write(&self, home: &Home, base: &Glossary, mine: &Glossary) -> io::Result<(Arc<Glossary>, Stamp)> {
+            let done = self.write_now(home, base, mine);
+            if done.is_err()
+                && let Err(error) = self.set_aside(&home.path, base, mine)
+            {
+                log::warn!("nor can a glossary be kept until it can be written: {error}");
+            }
+            done
+        }
+
+        fn write_now(&self, home: &Home, base: &Glossary, mine: &Glossary) -> io::Result<(Arc<Glossary>, Stamp)> {
             if home.path.as_os_str().is_empty() {
                 return Ok((Arc::new(merge(base, mine, base)), None));
             }
@@ -269,8 +334,11 @@ mod here {
                     return Err(io::Error::new(io::ErrorKind::InvalidData, "the file is no glossary any more"));
                 }
             };
+            let aside = self.aside(&home.path).filter(|aside| aside[1].exists());
+            let unknown = aside.as_ref().filter(|aside| taken(|taken| !taken.contains(&aside[1])));
             // One that is gone is written again whole.
             let merged = theirs.as_ref().map_or_else(|| mine.clone(), |theirs| merge(base, mine, theirs));
+            let merged = unknown.and_then(|aside| with_aside(aside, &merged)).unwrap_or(merged);
             if theirs.as_ref() != Some(&merged) {
                 if let Some(folder) = home.path.parent().filter(|_| home.is_inside) {
                     fs::create_dir_all(folder)?;
@@ -279,6 +347,9 @@ mod here {
                 if let Some(folder) = home.path.parent().filter(|_| home.is_inside) {
                     prune(folder);
                 }
+            }
+            for file in aside.iter().flatten().rev() {
+                let _ = fs::remove_file(file);
             }
             Ok((Arc::new(merged), stamp_of(&home.path)))
         }
@@ -498,6 +569,43 @@ mod here {
                 thread.join().unwrap();
             }
             assert_eq!(inside.read(&home).unwrap().glossary.words.len(), 9);
+        }
+
+        #[test]
+        fn what_two_windows_could_not_write_is_there_the_next_time() {
+            let folder = Folder::new("unwritten");
+            folder.with(&["Frieren.glossary.kanisub"]);
+            let path = folder.0.join("Frieren.glossary.kanisub");
+            let (inside, about) = (folder.inside(), folder.about("Frieren - 03.ass"));
+            let found = inside.find(&about).found.unwrap();
+            let base = found.glossary.clone();
+            let and = |word: &str| {
+                let mut more = Glossary::clone(&base);
+                more.words.extend(one(word).words);
+                more
+            };
+            let read_only = |on: bool| {
+                let mut rights = fs::metadata(&path).unwrap().permissions();
+                rights.set_readonly(on);
+                fs::set_permissions(&path, rights).unwrap();
+            };
+            read_only(true);
+            for (word, is_other) in [("Moon", true), ("Sun", true), ("Sun", false)] {
+                // Another window knows nothing of what the first put there.
+                if is_other {
+                    taken(Vec::clear);
+                }
+                assert!(inside.write(&found.home, &base, &and(word)).is_err());
+            }
+            read_only(false);
+            let again = inside.find(&about).found.unwrap();
+            let mine = again.mine.unwrap();
+            assert!(["Moon", "Sun"].iter().all(|word| mine.word(word).is_some()), "{mine:?}");
+            // One that did not read it does not write over it either.
+            taken(Vec::clear);
+            let (written, _) = inside.write(&found.home, &base, &and("Star")).unwrap();
+            assert!(["Moon", "Sun", "Star"].iter().all(|word| written.word(word).is_some()), "{written:?}");
+            assert!(inside.find(&about).found.unwrap().mine.is_none());
         }
 
         #[test]
