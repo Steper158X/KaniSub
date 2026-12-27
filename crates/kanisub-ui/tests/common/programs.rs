@@ -9,7 +9,7 @@ use std::{
         atomic::{AtomicBool, Ordering::Relaxed},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use kanisub_ui::{
@@ -117,7 +117,7 @@ impl Client {
         let params = json!({ "name": tool, "arguments": arguments });
         let question = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params });
         self.ask.send(question.to_string()).unwrap();
-        let start = std::time::Instant::now();
+        let start = Instant::now();
         let answer = loop {
             app.settle();
             if let Ok(answer) = self.answers.recv_timeout(Duration::from_millis(2)) {
@@ -206,7 +206,8 @@ pub fn key(app: &mut Headless, keys: &str) {
 
 /// The count comes a moment later, by a clock that the test may have to move.
 pub fn counted(app: &mut Headless, text: &str) {
-    for _ in 0..200 {
+    let begun = Instant::now();
+    while begun.elapsed() < Duration::from_secs(10) {
         let _ = app.fast_forward(Duration::from_millis(50));
         app.settle();
         if app.shows(text) {

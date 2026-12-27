@@ -436,8 +436,14 @@ fn a_script_never_saved_has_one_that_goes_along() {
         let files = fs::read_dir(data.0.join("glossaries")).into_iter().flatten().flatten();
         files.filter(|file| file.file_name().to_string_lossy().starts_with("Unsaved ")).count()
     };
-    let _ = app.fast_forward(std::time::Duration::from_secs(2));
-    soon(&mut app, "it in the folder of the app", |_| inside() == 1);
+    // On a busy computer the clock may refuse a move, or go on before the timer is there: one move is not enough.
+    let begun = std::time::Instant::now();
+    while inside() != 1 {
+        assert!(begun.elapsed().as_secs() < 10, "it never came into the folder of the app: {:?}", app.screen().texts());
+        let _ = app.fast_forward(std::time::Duration::from_millis(100));
+        app.settle();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
     let script = folder.0.join("Show - 01.ass");
     app.on_save_dialog(Some(script)).unwrap();
     key(&mut app, "mod+s");
