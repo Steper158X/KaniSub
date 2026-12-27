@@ -32,6 +32,10 @@ pub const NAMES: [&str; 6] = [OPEN, READ, PROPOSE, WITHDRAW, OFFER, CHECK];
 /// Lines in one answer, unless fewer are asked for, and at most.
 const PAGE: usize = 100;
 const LARGEST_PAGE: usize = 200;
+/// Where an answer ends and the rest waits for the next, in bytes. AI programs
+/// cut off long answers, or put them into a file: Gemini CLI from 40,000
+/// characters on, Claude Code from 50,000, Codex from about 10,000 tokens.
+const LONG: usize = 32_000;
 /// Translations in one call.
 const MOST: usize = 2000;
 /// Lines whose problems are told in one answer.
@@ -104,7 +108,7 @@ pub fn list() -> Value {
         {
             "name": READ,
             "title": "Read Lines",
-            "description": "Reads subtitle lines in their order, at most 200 at once. Each has `line` (what to call it \
+            "description": "Reads subtitle lines in their order, at most 200 at once and fewer where they are long. Each has `line` (what to call it \
                 when you propose a translation), `number` (its place now, the only one that the person sees), `start` and \
                 `end`, `style`, `actor`, `original` (the text to translate) and `most_characters` (how many can be \
                 read in its time without hurry). `translation` is there when the line has one already, `proposal` \
@@ -325,9 +329,15 @@ pub enum Which {
 impl Wish {
     /// What does not make sense is a sentence that says so.
     pub fn of(tool: &str, arguments: &Value) -> Result<Self, String> {
+        // Some models write 5.0 or "5" where the description says a whole number.
+        let whole = |value: &Value| {
+            let float = || value.as_f64().filter(|number| number.fract() == 0.0 && *number > 0.0);
+            let written = || value.as_str().and_then(|text| text.trim().parse().ok());
+            value.as_u64().or_else(|| float().map(|number| number as u64)).or_else(written)
+        };
         let number = |key: &str, first: usize| match &arguments[key] {
             Value::Null => Ok(first),
-            value => match value.as_u64().filter(|number| *number > 0) {
+            value => match whole(value).filter(|number| *number > 0) {
                 Some(number) => Ok(usize::try_from(number).unwrap_or(usize::MAX)),
                 None => Err(format!("`{key}` has to be a whole number from 1 on.")),
             },
@@ -376,7 +386,9 @@ impl Wish {
                 Ok(Wish::Offer(words, characters))
             }
             CHECK => {
-                let kinds = if arguments["kinds"].is_null() {
+                // Some models fill in what they do not need: to look for nothing would say that all is well.
+                let is_none = |value: &Value| value.is_null() || value.as_array().is_some_and(Vec::is_empty);
+                let kinds = if is_none(&arguments["kinds"]) {
                     Kind::ALL.to_vec()
                 } else {
                     let of = |name: &Value| Kind::ALL.into_iter().find(|kind| Some(kind.id()) == name.as_str());
@@ -465,6 +477,7 @@ pub fn read(look: &Look, which: Which, from: usize, to: usize, count: usize) -> 
     let mut lines = Vec::new();
     let mut texts: Vec<(Arc<str>, Arc<str>)> = Vec::new();
     let mut next = None;
+    let mut length = 0;
     let mut are_translated = 0;
     for (row, (span, line)) in document.rows(from - 1..to.min(document.len())).enumerate() {
         let row = from - 1 + row;
@@ -483,7 +496,7 @@ pub fn read(look: &Look, which: Which, from: usize, to: usize, count: usize) -> 
             are_translated += usize::from(!waits);
             continue;
         }
-        if lines.len() == count {
+        if lines.len() == count || length > LONG {
             next = Some(row + 1);
             break;
         }
@@ -508,7 +521,9 @@ pub fn read(look: &Look, which: Which, from: usize, to: usize, count: usize) -> 
                 one.insert("proposal_is_old".to_owned(), true.into());
             }
         }
-        lines.push(Value::Object(one));
+        let one = Value::Object(one);
+        length += one.to_string().len();
+        lines.push(one);
         texts.push((original, line.actor.clone()));
     }
     let mut answer = json!({ "lines": lines, "next": next, "note": note(look.has_glossary) });
@@ -727,6 +742,12 @@ pub fn check(look: &Look, kinds: &[Kind], from: usize, count: usize) -> Value {
         }
         Some(told)
     });
+    let mut length = 0;
+    let page = page.take_while(|one| {
+        let is_room = length <= LONG;
+        length += one.to_string().len();
+        is_room
+    });
     let page: Vec<Value> = page.collect();
     let gaps = check.gaps(look.widths.is_some(), unknown);
     let gaps = gaps.into_iter().filter(|(kind, _)| kinds.contains(kind));
@@ -814,7 +835,7 @@ fn measure(look: &Look, lines: &[Line]) -> Vec<Option<bool>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{super::mcp::NOT_OPEN, INSTRUCTIONS};
+    use super::{super::mcp::NOT_OPEN, *};
 
     /// What the AI passes on names things as they are on the screen.
     #[test]
@@ -826,5 +847,61 @@ mod tests {
             }
         }
         assert!(INSTRUCTIONS.contains("มุมมองแปล"));
+    }
+
+    /// AI programs cut off what is longer, and the services behind them refuse
+    /// words of JSON Schema that they do not know.
+    #[test]
+    fn what_ai_programs_are_told_keeps_within_their_limits() {
+        fn look(schema: &Value) {
+            const KNOWN: [&str; 12] = [
+                "type",
+                "description",
+                "properties",
+                "required",
+                "additionalProperties",
+                "items",
+                "enum",
+                "default",
+                "minimum",
+                "maximum",
+                "minItems",
+                "maxItems",
+            ];
+            let words = schema.as_object().unwrap();
+            assert!(words.keys().all(|word| KNOWN.contains(&word.as_str())), "{schema}");
+            let kind = schema["type"].as_str().unwrap_or_else(|| panic!("one type: {schema}"));
+            assert_eq!(kind == "object", words.contains_key("properties"), "{schema}");
+            assert_eq!(kind == "array", words.contains_key("items"), "{schema}");
+            schema["properties"].as_object().into_iter().flat_map(|all| all.values()).for_each(look);
+            schema.get("items").into_iter().for_each(look);
+        }
+        assert!(INSTRUCTIONS.len() <= 2048, "{}", INSTRUCTIONS.len());
+        // The first part has to be enough by itself.
+        assert!(INSTRUCTIONS[..512].contains("You cannot change the subtitles") && INSTRUCTIONS[..512].contains(OPEN));
+        for tool in list().as_array().unwrap() {
+            let name = tool["name"].as_str().unwrap();
+            // With `mcp__kanisub__` before it, where 60 is the least anybody allows.
+            assert!(name.len() <= 40 && NAMES.contains(&name), "{name}");
+            assert!(tool["description"].as_str().unwrap().len() <= 1024, "{name}");
+            look(&tool["inputSchema"]);
+        }
+        // Whichever app it is.
+        assert!(!format!("{INSTRUCTIONS}{}", list()).contains("Claude"));
+    }
+
+    #[test]
+    fn what_models_write_a_little_differently_is_understood() {
+        let read = |arguments| match Wish::of(READ, &arguments) {
+            Ok(Wish::Read { from, count, .. }) => Some((from, count)),
+            _ => None,
+        };
+        assert_eq!(read(json!({ "from": 5.0, "count": "20" })), Some((5, 20)));
+        assert_eq!(read(json!({ "from": null })), Some((1, PAGE)));
+        for wrong in [json!(0), json!(-1), json!(1.5), json!("all"), json!([1])] {
+            assert_eq!(read(json!({ "from": wrong })), None);
+        }
+        let all = Wish::of(CHECK, &json!({ "kinds": [] }));
+        assert!(matches!(all, Ok(Wish::Check { kinds, .. }) if kinds == Kind::ALL));
     }
 }

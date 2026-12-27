@@ -152,11 +152,55 @@ fn both_ages_of_the_protocol_are_spoken() {
     let said = nobody["result"]["content"][0]["text"].as_str().unwrap();
     assert!(said.contains("KaniSub is not open") && said.contains("Let AI programs connect"), "{said}");
 
+    // Several at once, as one revision has them. Who is only told of something gets no answer.
+    let told = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
+    let both = say(&mut bridge, &json!([told, ask("ping", Value::Null), 5]));
+    assert_eq!(
+        (both.as_array().unwrap().len(), &both[0]["id"], &both[1]["error"]["code"]),
+        (2, &json!("a"), &json!(-32600))
+    );
+    assert_eq!(bridge.answer(&json!([told]).to_string()), None);
+
     // All of it through the pipes of a small program.
     let asked = format!("{}\n\n{}\n", ask("ping", Value::Null), ask("tools/list", Value::Null));
     let mut said = Vec::new();
     bridge.run(asked.as_bytes(), &mut said);
     assert_eq!(String::from_utf8(said).unwrap().lines().count(), 2);
+}
+
+/// Whoever asks may cut off the end, and nobody would know of the lines there.
+#[test]
+fn a_long_answer_ends_early_and_says_where_to_go_on() {
+    let _turn = turn();
+    let folder = Folder::new("programs-long");
+    let lines: String = (0..120)
+        .map(|n| {
+            let (from, to) = (n % 60, (n + 1) % 60);
+            let hour = |n: i32| n / 60;
+            let text = "ประตูมังกร ".repeat(25);
+            format!(
+                "Dialogue: 0,0:{:02}:{from:02}.00,0:{:02}:{to:02}.00,Default,,0,0,0,,{n} {text}\n",
+                hour(n),
+                hour(n + 1)
+            )
+        })
+        .collect();
+    let file = folder.file("show.ass", &format!("{}{lines}", &SCRIPT[..SCRIPT.find("Dialogue").unwrap()]));
+    let mut app = ready(None, &file);
+    let ai = Client::new("ai");
+    let script = ai.script(&mut app);
+    for (tool, all) in [("read_lines", "lines"), ("check_subtitles", "findings")] {
+        let (mut from, mut found, mut answers) = (json!(1), Vec::new(), 0);
+        while !from.is_null() {
+            let asked = json!({ "script": script, "from": from, "count": 200, "kinds": ["too_fast"] });
+            let answer = ai.call(&mut app, tool, asked).unwrap();
+            assert!(answer.to_string().len() < 40_000, "{tool}: {}", answer.to_string().len());
+            found.extend(answer[all].as_array().unwrap().iter().map(|one| one["number"].as_u64().unwrap()));
+            (from, answers) = (answer["next"].clone(), answers + 1);
+        }
+        assert_eq!(found, (1..=120).collect::<Vec<_>>(), "{tool}");
+        assert!(answers > 1, "{tool}");
+    }
 }
 
 /// A window that is only a thread, with another script.

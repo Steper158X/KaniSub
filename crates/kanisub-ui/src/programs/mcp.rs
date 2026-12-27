@@ -1,4 +1,4 @@
-//! The Model Context Protocol, as much of it as a program with four tools
+//! The Model Context Protocol, as much of it as a program with six tools
 //! needs, and the small program that speaks it: an AI program starts KaniSub
 //! with the word `mcp`, which shows no window, reads requests from its input
 //! and passes them to the KaniSub that is open.
@@ -47,6 +47,19 @@ fn failed(code: i32, message: impl Into<String>) -> Failed {
     Failed(code, message.into(), Value::Null)
 }
 
+fn answered(id: &Value, result: Result<Value, Failed>) -> Value {
+    match result {
+        Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
+        Err(Failed(code, message, data)) => {
+            let mut error = json!({ "code": code, "message": message });
+            if !data.is_null() {
+                error["data"] = data;
+            }
+            json!({ "jsonrpc": "2.0", "id": id, "error": error })
+        }
+    }
+}
+
 /// Reads a line, which may be no longer than [`LONGEST`]. `None` at the end.
 pub fn read_line(from: &mut impl BufRead) -> Option<String> {
     let mut line = Vec::new();
@@ -85,32 +98,29 @@ impl<F: FnMut(&mut Windows)> Bridge<F> {
         if line.trim().is_empty() {
             return None;
         }
-        let (id, result) = match serde_json::from_str::<Value>(line) {
-            Err(error) => (Value::Null, Err(failed(PARSE_ERROR, format!("Parse error: {error}")))),
-            Ok(message) => {
-                let method = message["method"].as_str();
-                match (message.get("id").filter(|id| id.is_string() || id.is_number()), method) {
-                    (Some(id), Some(method)) => (id.clone(), self.request(method, &message["params"])),
-                    // Told of something, or answered: neither is asked here.
-                    (None, Some(_)) => return None,
-                    _ if message.get("result").is_some() || message.get("error").is_some() => return None,
-                    (id, None) => {
-                        (id.cloned().unwrap_or_default(), Err(failed(INVALID_REQUEST, "This is not a request.")))
-                    }
-                }
+        let answer = match serde_json::from_str::<Value>(line) {
+            Err(error) => Some(answered(&Value::Null, Err(failed(PARSE_ERROR, format!("Parse error: {error}"))))),
+            // Several at once, as revision 2025-03-26 has it.
+            Ok(Value::Array(all)) if !all.is_empty() => {
+                let answers: Vec<_> = all.iter().filter_map(|message| self.answer_one(message)).collect();
+                (!answers.is_empty()).then(|| answers.into())
             }
+            Ok(message) => self.answer_one(&message),
         };
-        let answer = match result {
-            Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
-            Err(Failed(code, message, data)) => {
-                let mut error = json!({ "code": code, "message": message });
-                if !data.is_null() {
-                    error["data"] = data;
-                }
-                json!({ "jsonrpc": "2.0", "id": id, "error": error })
-            }
+        answer.map(|answer| answer.to_string())
+    }
+
+    fn answer_one(&mut self, message: &Value) -> Option<Value> {
+        let method = message["method"].as_str();
+        let id = message.get("id").filter(|id| id.is_string() || id.is_number());
+        let result = match (id, method) {
+            (Some(_), Some(method)) => self.request(method, &message["params"]),
+            // Told of something, or answered: neither is asked here.
+            (None, Some(_)) => return None,
+            _ if message.get("result").is_some() || message.get("error").is_some() => return None,
+            (_, None) => Err(failed(INVALID_REQUEST, "This is not a request.")),
         };
-        Some(answer.to_string())
+        Some(answered(id.unwrap_or(&Value::Null), result))
     }
 
     fn request(&mut self, method: &str, params: &Value) -> Result<Value, Failed> {
