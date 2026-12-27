@@ -9,7 +9,7 @@ use nsh_core::{element::desktop, prelude::*};
 use super::{Tab, Window};
 use crate::{
     editor::{Editor, Modal, Status},
-    platform::work,
+    platform::{glossary, work},
     scripts::File,
 };
 
@@ -186,8 +186,13 @@ impl Window {
             let is_kept = !untracked(|| editor.keeper.is_on()) && !editor.glossary.is_due();
             !editor.dirty.get_untracked() && !editor.saving.get_untracked() && is_kept
         };
-        if all.iter().all(is_free) {
+        if all.iter().all(is_free) && !glossary::is_only_here() {
             return desktop::quit();
+        }
+        // It asks the user itself, and the page stays or is gone. A question of
+        // ours would only come after that.
+        if cfg!(target_arch = "wasm32") {
+            return;
         }
         work::start(async move {
             let mut given_up = GivenUp::new();
