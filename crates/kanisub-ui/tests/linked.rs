@@ -9,6 +9,7 @@ use nsh_testing::Headless;
 
 const FRAME: &str = "Number of the frame";
 const TITLE: &str = "Files of This Script";
+const NO_VIDEO: &str = "No video is open. Open one, or time against a blank video.";
 const EVENTS: &str = "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
 
 fn sample(name: &str) -> PathBuf {
@@ -106,7 +107,7 @@ fn what_opens_unasked_leaves_the_window_as_the_file_was_left() {
     // It is open all the same.
     key(&mut app, "mod+shift+2");
     soon(&mut app, "the video", |app| app.shows("Leave It"));
-    assert!(has_panel(&app) && !app.shows("No video is open. Open one, or time against a blank video."));
+    assert!(has_panel(&app) && !app.shows(NO_VIDEO));
 }
 
 #[test]
@@ -135,8 +136,7 @@ fn a_video_beside_the_script_asks_nothing_and_belongs_to_it() {
     let (folder, script) = project("beside", "Video File: other.mkv\n", "");
     let mut app = english();
     drop(&mut app, &[&folder.0.join("ep 1.mkv"), &script]);
-    soon(&mut app, "the script", |app| app.shows("one"));
-    soon(&mut app, "the video", |app| !app.shows("Opening ep 1.mkv") && app.shows("Fit"));
+    has_video(&mut app);
     std::thread::sleep(std::time::Duration::from_millis(300));
     app.settle();
     assert!(!app.shows(TITLE));
@@ -160,7 +160,7 @@ fn lines_snap_to_frames_and_scenes_of_a_video_without_a_steady_rate() {
     let times_file = folder.file("times.txt", "# timecode format v2\n0\n40\n100\n200\n300\n450\n500\n700\n900\n1000\n");
     let keys_file = folder.file("keys.txt", "# keyframe format v1\nfps 0\n0\n3\n6\n");
     drop(&mut app, &[&folder.0.join("ep 1.mkv")]);
-    soon(&mut app, "the video", |app| app.shows("Fit"));
+    soon(&mut app, "the video", is_video_open);
     std::thread::sleep(std::time::Duration::from_millis(300));
     drop(&mut app, &[&times_file]);
     soon(&mut app, "the times", |app| app.screen().texts().iter().any(|t| t.contains("those of times.txt")));
@@ -279,8 +279,15 @@ fn always() -> std::sync::Arc<nsh_testing::MemoryStorage> {
     nsh_testing::MemoryStorage::new(kept.map(|(key, value)| (key.to_owned(), value.to_owned())))
 }
 
+/// The panel says so for as long as it is not: before, and while it opens.
+fn is_video_open(app: &Headless) -> bool {
+    !app.shows(NO_VIDEO) && !app.shows("Opening ep 1.mkv")
+}
+
+/// The script is open and its video too. Only then is what is saved certain.
 fn has_video(app: &mut Headless) {
-    soon(app, "the video", |app| app.shows("one") && app.shows("Fit") && !app.shows("Opening ep 1.mkv"));
+    soon(app, "the script", |app| app.shows("one"));
+    soon(app, "the video", is_video_open);
 }
 
 /// What the script says of its files. Never who uses this computer.
@@ -381,8 +388,14 @@ fn a_restored_copy_finds_the_video_too() {
         let files = std::fs::read_dir(data.0.join("recovery")).into_iter().flatten().flatten().map(|file| file.path());
         files.filter(|file| file.extension().is_none_or(|kind| kind != "lock")).collect::<Vec<_>>()
     };
-    let is_there = |ending: &str| copies().iter().any(|file| file.to_str().unwrap().ends_with(ending));
-    soon(&mut app, "the copy", |_| is_there(".AUTOSAVE.ass") && is_there(".session") && !is_there("-part"));
+    // The session is there from the start, and names the copy once that is written.
+    let is_named = |file: &Path| {
+        let is_session = file.extension().is_some_and(|kind| kind == "session");
+        is_session && std::fs::read_to_string(file).is_ok_and(|text| text.contains(".AUTOSAVE.ass"))
+    };
+    let is_partly = |file: &Path| file.to_str().unwrap().ends_with("-part");
+    let is_whole = |files: &[PathBuf]| files.iter().any(|file| is_named(file)) && !files.iter().any(|f| is_partly(f));
+    soon(&mut app, "the copy", |_| is_whole(&copies()));
     // It crashes: these are there, and nobody holds the lock.
     let left: Vec<_> = copies().into_iter().map(|file| (file.clone(), std::fs::read(file).unwrap())).collect();
     std::mem::drop(app);
@@ -396,19 +409,38 @@ fn a_restored_copy_finds_the_video_too() {
     has_video(&mut app);
 }
 
-/// What a script says of the files of somebody else stays; what an earlier
-/// KaniSub wrote of this user's goes.
+/// What a script says of the files of somebody else stays until others are
+/// opened with it; what an earlier KaniSub wrote of this user's goes at once.
 #[test]
-fn a_script_of_somebody_else_keeps_what_it_says() {
-    let theirs = r"Video File: C:\Users\Person Two\Videos\ep 1.mkv";
+fn a_script_of_somebody_else_keeps_what_it_says_until_its_video_is_open() {
+    // On Linux a path of Windows is the name of one file, which is not there.
+    let (windows, linux) = (r"C:\Users\Person Two\Videos\ep 1.mkv", "/home/person two/Videos/ep 1.mkv");
+    let readable = if cfg!(windows) { windows } else { linux };
     let own = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap();
-    let (_folder, script) = project("private-theirs", &format!("{theirs}\nAudio File: {own}/deep/gone.wav\n"), "");
-    let mut app = start_in(&always(), None);
-    app.wait_for("File").unwrap();
-    drop(&mut app, &[&script]);
-    soon(&mut app, "the script", |app| app.shows("one"));
-    key(&mut app, "ctrl+s");
-    soon(&mut app, "the file", |app| app.shows("Saved ep 1.ass"));
-    let text = std::fs::read_to_string(&script).unwrap();
-    assert!(text.contains(theirs) && text.contains("Audio File: gone.wav"), "{text}");
+    let saved = |theirs: &str, has_video: bool| {
+        let rows = format!("Video File: {theirs}\nAudio File: {own}/deep/gone.wav\n");
+        let (folder, script) = project("private-theirs", &rows, "");
+        if !has_video {
+            std::fs::remove_file(folder.0.join("ep 1.mkv")).unwrap();
+        }
+        let mut app = start_in(&always(), None);
+        app.wait_for("File").unwrap();
+        drop(&mut app, &[&script]);
+        soon(&mut app, "the script", |app| app.shows("one"));
+        if has_video {
+            soon(&mut app, "the video", is_video_open);
+        }
+        // It comes last, when all that is there was opened.
+        let is_said = |text: &str| text.starts_with("Files of this script that were not found");
+        soon(&mut app, "what is missing", |app| app.screen().texts().iter().any(|text| is_said(text)));
+        key(&mut app, "ctrl+s");
+        soon(&mut app, "the file", |app| app.shows("Saved ep 1.ass"));
+        let text = std::fs::read_to_string(&script).unwrap();
+        text.lines().filter(|line| line.contains(" File: ")).map(str::to_owned).collect::<Vec<_>>()
+    };
+    for theirs in [windows, linux] {
+        assert_eq!(saved(theirs, false), [&*format!("Video File: {theirs}"), "Audio File: gone.wav"]);
+    }
+    // One beside the script is opened in its place, and then it is that one.
+    assert_eq!(saved(readable, true), ["Video File: ep 1.mkv", "Audio File: gone.wav"]);
 }
