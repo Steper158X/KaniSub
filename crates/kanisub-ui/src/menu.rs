@@ -883,7 +883,7 @@ fn text_menu(editor: Editor, spot: Option<Signal<Option<Point<Points>>>>, about:
 fn nested(before: Option<Icon>, label: impl IntoReactive<SharedString>) -> View {
     let next = view().text_color(FAINT).child(text("›").text_size(px(14.0))).into_element();
     let before = before.map_or_else(|| view().into_element(), |i| icon(i).into_element());
-    row(before, label, next, computed(|| true)).hover(|s| s.bg(HOVER))
+    row(before, label, next, computed(|| true)).hover(|s| s.bg(HOVER)).focus(|s| s.bg(HOVER))
 }
 
 /// For a menu to tell whether it opened or closed. The keyboard goes back to
