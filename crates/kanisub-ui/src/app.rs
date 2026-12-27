@@ -129,6 +129,8 @@ fn title(editor: Editor) -> String {
 /// comes into view. What must not end with that, as the row of tabs that is
 /// dragged in, stands between them.
 fn main_view(window: Window) -> impl IntoElement {
+    #[cfg(not(target_arch = "wasm32"))]
+    tabs::take_files(window);
     let settings = window.settings;
     // Made anew only when it is another tab.
     let now = computed(move || window.editor());

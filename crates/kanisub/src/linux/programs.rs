@@ -46,7 +46,7 @@ fn beginning() -> String {
 }
 
 /// The folder for the sockets, if it is this user's alone.
-fn folder() -> io::Result<PathBuf> {
+pub(super) fn folder() -> io::Result<PathBuf> {
     let user = fs::metadata("/proc/self")?.uid();
     let own = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|path| path.is_dir());
     let folder = own.map_or_else(|| PathBuf::from(format!("/tmp/kanisub-{user}")), |own| own.join("kanisub"));
@@ -68,7 +68,7 @@ fn listen(meet: Meet) -> io::Result<Closer> {
     listen_at(folder()?.join(format!("{}{}", beginning(), process::id())), meet)
 }
 
-fn listen_at(path: PathBuf, meet: Meet) -> io::Result<Closer> {
+pub(super) fn listen_at(path: PathBuf, meet: Meet) -> io::Result<Closer> {
     // Left by one with the same number that crashed.
     let _ = fs::remove_file(&path);
     let door = UnixListener::bind(&path)?;
@@ -116,7 +116,7 @@ pub fn find(windows: &mut Windows) {
     }
 }
 
-fn find_those(folder: &Path, beginning: &str, windows: &mut Windows) {
+pub(super) fn find_those(folder: &Path, beginning: &str, windows: &mut Windows) {
     let sockets = fs::read_dir(folder).into_iter().flatten().flatten();
     for name in sockets.filter_map(|socket| socket.file_name().into_string().ok()) {
         if !name.starts_with(beginning) || windows.contains_key(&name) {

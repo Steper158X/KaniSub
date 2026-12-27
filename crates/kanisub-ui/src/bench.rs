@@ -241,6 +241,23 @@ async fn tool(editor: Editor, times: u32, run: impl Fn(u32)) -> Value {
     spread(taken)
 }
 
+/// The script of the command line, read anew.
+async fn script() -> Option<Result<files::Opened, String>> {
+    let mut all = files::at_start().await.into_iter().flatten().filter_map(|file| file.place().cloned());
+    let place = all.find(|place| !place.has_one_of(&media_extensions()))?;
+    Some(files::read(place).await)
+}
+
+/// The same script in so many tabs in all, as files of their own. The first
+/// stays in view.
+async fn fill(editor: Editor, count: usize) {
+    for n in 1..count {
+        let Some(Ok(read)) = script().await else { return };
+        let read = files::Opened { name: format!("{n} {}", read.name), place: None, ..read };
+        editor.window.add(editor).load(Ok(read), false).await;
+    }
+}
+
 /// Opens the script of the command line again and again, from the disk to the
 /// window.
 async fn open(editor: Editor, times: u32) -> Value {
@@ -248,9 +265,8 @@ async fn open(editor: Editor, times: u32) -> Value {
     for _ in 0..times {
         nsh_core::element::timer(Duration::from_millis(100)).await;
         let start = nsh_core::time::now();
-        let mut all = files::at_start().await.into_iter().flatten().filter_map(|file| file.place().cloned());
-        let Some(place) = all.find(|place| !place.has_one_of(&media_extensions())) else { break };
-        editor.load(files::read(place).await, false).await;
+        let Some(read) = script().await else { break };
+        editor.load(read, false).await;
         if let Some(at) = until_shown(mark()).await {
             taken.push(ms(at - start));
         }
@@ -582,6 +598,8 @@ pub(crate) async fn start(editor: Editor) {
     let rows = editor.document().len();
     // While the sound is still read.
     let at_once = what.starts_with("sound_") || what == "video_start" || what == "type_loading";
+    let tabs = setting("KANISUB_BENCH_TABS").and_then(|v| v.parse().ok());
+    fill(editor, tabs.unwrap_or(if what == "tabs" { 2 } else { 1 })).await;
     if what != "start" && !at_once {
         nsh_core::element::timer(Duration::from_millis(1500)).await;
     }
@@ -627,6 +645,7 @@ pub(crate) async fn start(editor: Editor) {
             every_frame(time, |_| {}).await
         }
         "open" => open(editor, 7).await,
+        "tabs" => until_drawn(40, nothing, |_| editor.window.step(1)).await,
         "save" => save(editor, 15).await,
         "split_karaoke" => command(editor, false, || editor.run(edit::split_karaoke)).await,
         "duplicate_every_other" => command(editor, true, || editor.run(edit::duplicate)).await,
@@ -743,8 +762,10 @@ pub(crate) async fn start(editor: Editor) {
     if let Some(path) = setting("KANISUB_BENCH_OUT") {
         let _ = std::fs::write(path, line);
         if setting("KANISUB_BENCH_STAY").is_none() {
-            editor.dirty.set(false);
-            editor.keeper.end().await;
+            for editor in editor.window.editors_now() {
+                editor.dirty.set(false);
+                editor.keeper.end().await;
+            }
             desktop::quit();
         }
     }

@@ -1,6 +1,7 @@
 //! KaniSub on Linux, drawn by nsh's GTK 4 backend.
 
 mod fonts;
+pub mod given;
 mod keys;
 pub mod others;
 pub mod programs;

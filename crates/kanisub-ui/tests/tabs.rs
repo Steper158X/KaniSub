@@ -243,6 +243,8 @@ fn a_video_and_its_place_stay_with_their_tab() {
     // The keyboard is where it was too, and the video can be moved again.
     std::thread::sleep(std::time::Duration::from_millis(300));
     app.settle();
+    let failed = |app: &Headless| app.screen().texts().iter().any(|text| text.starts_with("Could not open"));
+    assert!(!failed(&app), "{:?}", app.screen().texts());
     key(&mut app, "right");
     assert_eq!(field(&app, FRAME), "12");
     // Left while it opens, it is there when the user comes back.
@@ -255,6 +257,9 @@ fn a_video_and_its_place_stay_with_their_tab() {
     assert_eq!(field(&app, FRAME), "12");
     key(&mut app, "mod+tab");
     soon(&mut app, "the other video", |app| !app.shows(NO_VIDEO));
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    app.settle();
+    assert!(!failed(&app), "{:?}", app.screen().texts());
     assert_eq!(field(&app, FRAME), "0");
 }
 
@@ -410,4 +415,92 @@ fn closing_the_others_leaves_one() {
     assert_eq!(grid(&app, &["blue"]), ["blue"]);
     key(&mut app, "mod+tab");
     assert_eq!(grid(&app, &["blue"]), ["blue"]);
+}
+
+// --- The row ---
+
+/// The names in the row, from the left.
+fn row(app: &Headless) -> Vec<String> {
+    app.screen().match_texts("id:tab").unwrap()
+}
+
+#[test]
+fn tabs_are_dragged_into_another_order() {
+    let (folder, _, _, mut app) = two("tabs-drag");
+    let third = folder.file("third.srt", script(&["blue"]));
+    open(&mut app, &[&third]);
+    see(&mut app, "Opened third.srt, lines: 1");
+    assert_eq!(row(&app), ["first.srt", "second.srt", "third.srt"]);
+    let at = |x: f32| nsh_core::Point { x: nsh_core::geometry::px(x), y: nsh_core::geometry::px(10.0) };
+    let hold = |to: f32| {
+        vec![nsh_testing::TouchPointer::new(
+            1,
+            vec![
+                nsh_testing::TouchAction::Down { target: "label:third.srt".to_owned(), position: Some(at(40.0)) },
+                nsh_testing::TouchAction::Move { position: at(to / 2.0) },
+                nsh_testing::TouchAction::Move { position: at(to) },
+                nsh_testing::TouchAction::Up,
+            ],
+        )]
+    };
+    app.touch(&hold(-390.0)).unwrap();
+    app.settle();
+    assert_eq!(row(&app), ["third.srt", "first.srt", "second.srt"]);
+    // It is the one in view, and the next is the next in the row.
+    assert_eq!(grid(&app, &["blue"]), ["blue"]);
+    key(&mut app, "mod+tab");
+    assert_eq!(grid(&app, &ALL), ["one", "two", "three"]);
+}
+
+#[test]
+fn a_file_closed_while_it_opens_is_gone() {
+    let (folder, _, _, mut app) = two("tabs-loading");
+    let long = folder.file("long.srt", script(&["blue"; 50]).repeat(400));
+    for _ in 0..3 {
+        app.on_open_dialog(vec![long.clone()]).unwrap();
+        app.press_key("mod+o").unwrap();
+        app.settle();
+        // Whether it is there already or on its way.
+        app.press_key("mod+w").unwrap();
+        for _ in 0..30 {
+            app.settle();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        if app.shows("long.srt") {
+            key(&mut app, "mod+w");
+        }
+        soon(&mut app, "the others alone", |app| row(app) == ["first.srt", "second.srt"]);
+    }
+    assert!(!grid(&app, &ALL).is_empty());
+    // Left while it opens, it is there when the user comes back.
+    app.on_open_dialog(vec![long]).unwrap();
+    app.press_key("mod+o").unwrap();
+    app.settle();
+    key(&mut app, "mod+tab");
+    assert_eq!(grid(&app, &ALL).first().map(String::as_str), Some("one"));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    app.settle();
+    assert_eq!(grid(&app, &ALL).first().map(String::as_str), Some("one"));
+    key(&mut app, "mod+shift+tab");
+    soon(&mut app, "all its lines", |app| app.shows("Line 1 of 20000, selected: 1"));
+}
+
+#[test]
+fn many_tabs_have_a_list() {
+    let folder = Folder::new("tabs-many");
+    let files: Vec<_> = (1..=20).map(|n| folder.file(&format!("ep {n:02}.srt"), script(&["one"]))).collect();
+    let mut app = english();
+    open(&mut app, &files.iter().collect::<Vec<_>>());
+    soon(&mut app, "the list", |app| app.shows("20"));
+    let shown = row(&app);
+    assert!(shown.len() < 20 && shown[0] == "ep 01.srt", "{shown:?}");
+    // The one in view is always in the row.
+    key(&mut app, "mod+shift+tab");
+    soon(&mut app, "the last", |app| row(app).last().is_some_and(|name| name == "ep 20.srt"));
+    app.press("20").unwrap();
+    app.settle();
+    app.press("ep 02.srt").unwrap();
+    app.settle();
+    assert_eq!(row(&app)[0], "ep 02.srt");
+    see(&mut app, "Opened ep 02.srt, lines: 1");
 }

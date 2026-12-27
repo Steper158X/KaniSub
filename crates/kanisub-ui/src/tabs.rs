@@ -3,6 +3,8 @@
 //! divided so is in docs/decisions/tabs.md.
 
 mod close;
+#[cfg(not(target_arch = "wasm32"))]
+mod given;
 mod open;
 mod row;
 
@@ -13,6 +15,8 @@ use nsh_core::{
     prelude::*,
 };
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use self::given::follow as take_files;
 pub use self::{close::Leave, open::Coming, row::row};
 use crate::{
     editor::{Caret, Copied, Editor, Status},
@@ -158,7 +162,7 @@ impl Window {
     }
 
     /// A new tab with an empty script, after that of `from`.
-    fn add(self, from: Editor) -> Editor {
+    pub(crate) fn add(self, from: Editor) -> Editor {
         let tab = self.make();
         self.tabs.update(|tabs| {
             let at = tabs.iter().position(|tab| tab.editor.tab == from.tab).map_or(tabs.len(), |at| at + 1);

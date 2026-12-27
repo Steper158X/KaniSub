@@ -27,6 +27,9 @@ is drawn, and as "handle" until the handle is; video_play counts
 the frames never drawn while it plays (KANISUB_BENCH_SECONDS, 20 unless set) and how far
 the picture was behind the sound.
 
+tabs goes from a tab to the next, each with the script. --env KANISUB_BENCH_TABS=10 opens it in ten
+tabs for any other bench.
+
 With --against, another program is measured in turns with the first, so that both have
 the same machine. --layout starts it with that layout of the window.
 

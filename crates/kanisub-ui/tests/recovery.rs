@@ -200,3 +200,46 @@ fn of_two_crashes_the_other_is_offered_later() {
     soon(&mut app, "two sessions", |_| files(&data.0, ".session").len() == 2);
     assert!(app.screen().texts().iter().any(|text| text.contains("It is not saved yet.")));
 }
+
+/// Each tab has copies of its own, and after a crash all are offered together.
+#[test]
+fn the_work_of_every_tab_is_offered_together() {
+    let (scripts, data, next) = (Folder::new("tabs-files"), Folder::new("tabs-data"), Folder::new("tabs-next"));
+    let names = ["first.srt", "second.srt", "third.srt"];
+    let mut app = start_at(&data.0);
+    for name in names {
+        open(&mut app, &scripts.file(name, TWO));
+        app.press_key("mod+delete").unwrap();
+        app.settle();
+    }
+    let copies = |folder: &Path| files(folder, ".AUTOSAVE.ass").len();
+    app.fast_forward(Duration::from_secs(51)).unwrap();
+    soon(&mut app, "all copies", |_| copies(&data.0) == 3 && files(&data.0, "-part").is_empty());
+    std::thread::sleep(Duration::from_millis(100));
+    app.settle();
+    killed(&data.0, &next.0);
+    drop(app);
+
+    let mut app = start_at(&next.0);
+    see(&mut app, "Restore Unsaved Work?");
+    for name in names {
+        assert!(app.shows(name), "{name}: {:?}", app.screen().texts());
+    }
+    // Without the second.
+    app.press("second.srt").unwrap();
+    app.settle();
+    app.press("Restore").unwrap();
+    soon(&mut app, "two tabs", |app| !app.shows("Restore Unsaved Work?") && app.shows("third.srt"));
+    app.settle();
+    assert!(app.shows("first.srt") && !app.shows("second.srt"), "{:?}", app.screen().texts());
+    for _ in 0..2 {
+        assert_eq!(grid(&app, &["one", "two"]), ["two"]);
+        app.press_key("mod+tab").unwrap();
+        app.settle();
+    }
+    // The one that was left out can still be had.
+    app.press_key("mod+n").unwrap();
+    app.settle();
+    choose(&mut app, &["File", "Open a Recovery Copy…"]);
+    see(&mut app, "Autosaved");
+}

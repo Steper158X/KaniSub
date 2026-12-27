@@ -50,7 +50,7 @@ pub fn host() -> Option<Host> {
     Some(Host { listen, program })
 }
 
-const FOLDER: &str = r"\\.\pipe\";
+pub(super) const FOLDER: &str = r"\\.\pipe\";
 /// Programs that can be here at once. Nobody has more.
 const MOST: usize = 16;
 
@@ -76,7 +76,7 @@ fn text_of(sid: PSID) -> io::Result<String> {
 }
 
 /// The user this runs as.
-fn user() -> io::Result<String> {
+pub(super) fn user() -> io::Result<String> {
     let mut token = HANDLE::default();
     // As `u64` it lies as TOKEN_USER has to. Name of the user and its SID fit.
     let mut room = [0_u64; 32];
@@ -117,7 +117,7 @@ fn is_ours(pipe: &File, user: &str) -> bool {
 }
 
 /// One more end of the pipe for a program to come to.
-fn end(name: &HSTRING, user: &str, is_first: bool) -> io::Result<OwnedHandle> {
+pub(super) fn end(name: &HSTRING, user: &str, is_first: bool) -> io::Result<OwnedHandle> {
     // Owned by the user, who may do all, and nobody else anything. The owner
     // is said because that of an administrator would be all of them.
     let rights = HSTRING::from(format!("O:{user}D:P(A;;GA;;;{user})"));
@@ -154,7 +154,7 @@ fn listen(meet: Meet) -> io::Result<Closer> {
     listen_at(&format!("{FOLDER}{}{}", beginning(), process::id()), meet)
 }
 
-fn listen_at(name: &str, meet: Meet) -> io::Result<Closer> {
+pub(super) fn listen_at(name: &str, meet: Meet) -> io::Result<Closer> {
     let (name, user) = (HSTRING::from(name), user()?);
     let mut next = end(&name, &user, true)?;
     let ends = Arc::new(AtomicBool::new(false));
@@ -183,7 +183,7 @@ fn listen_at(name: &str, meet: Meet) -> io::Result<Closer> {
             }
             next = match end(&name, &user, false) {
                 Ok(next) => next,
-                Err(error) => return log::warn!("no more AI programs can connect: {error}"),
+                Err(error) => return log::warn!("nobody else can come in any more: {error}"),
             };
         }
     })?;
@@ -206,7 +206,7 @@ fn listen_at(name: &str, meet: Meet) -> io::Result<Closer> {
             }
         };
         if let Err(error) = thread::Builder::new().name("programs end".into()).spawn(closing) {
-            log::warn!("AI programs are still connected: {error}");
+            log::warn!("others are still connected: {error}");
         }
     }))
 }
@@ -246,7 +246,7 @@ pub fn find(windows: &mut Windows) {
     find_those(&beginning(), windows);
 }
 
-fn find_those(beginning: &str, windows: &mut Windows) {
+pub(super) fn find_those(beginning: &str, windows: &mut Windows) {
     let Ok(user) = user() else { return };
     let names =
         fs::read_dir(FOLDER).into_iter().flatten().flatten().filter_map(|pipe| pipe.file_name().into_string().ok());

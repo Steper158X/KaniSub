@@ -435,9 +435,11 @@ impl Video {
         let output = Arc::new(Output::starts_with(last));
         let (to, mail) = work::mail();
         work::start(async move {
+            // Only this thread knows where they are kept.
+            let kept = platform::indexes();
             let (place, blank, out) = (loaded.place.clone(), loaded.blank, output.clone());
             let opened = work::run(move || match (place, blank) {
-                (Some(place), _) => platform::Video::open(&place, platform::indexes(), out, to),
+                (Some(place), _) => platform::Video::open(&place, kept, out, to),
                 (None, Some(blank)) => platform::Video::blank(blank, out, to).ok_or(Error::NoPicture),
                 (None, None) => Err(Error::NoPicture),
             })

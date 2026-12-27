@@ -30,6 +30,11 @@ fn main() -> impl std::process::Termination {
         kanisub_ui::mcp::Bridge::new(host::programs::find).run(std::io::stdin().lock(), std::io::stdout().lock());
         std::process::exit(0);
     }
+    // Files for a KaniSub that is open already.
+    let files: Vec<_> = std::env::args_os().skip(1).filter_map(|file| std::path::absolute(file).ok()).collect();
+    if host::given::give(&files) {
+        std::process::exit(0);
+    }
     let data = Data::find();
     // GTK, Fontconfig and the graphics drivers would write to the user's.
     #[cfg(target_os = "linux")]
@@ -43,6 +48,9 @@ fn main() -> impl std::process::Termination {
     kanisub_ui::platform::fonts::find_with(host::FINDER);
     if let Some(programs) = host::programs::host() {
         kanisub_ui::platform::programs::host_with(programs);
+    }
+    if let Some(others) = host::given::host() {
+        kanisub_ui::platform::given::host_with(others);
     }
     kanisub_ui::platform::others::watch_with(host::others::watch);
     if let Some(updates) = updates::host() {

@@ -43,6 +43,8 @@ pub mod clipboard;
 pub mod export;
 pub mod files;
 pub mod fonts;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod given;
 pub mod glossary;
 pub mod home;
 pub mod keys;
