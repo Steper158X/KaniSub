@@ -40,7 +40,7 @@ Where a task names a **source to port from**, the paths are in the [source of Ae
 
 ### T-8 The other commands
 
-- **Scope**: picking a color and a font for the selected text, saving and copying a picture from the video, saving the audio of a line, saving keyframes and timecodes, the aspect ratio and an overscan mask, a styling assistant, hints for the values of tags, exporting with filters, recent video, audio, keyframe and timecode files, a manual on `F1`, a log, checking for a new version
+- **Scope**: picking a color and a font for the selected text, saving and copying a picture from the video, saving the audio of a line, saving keyframes and timecodes, the aspect ratio and an overscan mask, a styling assistant, hints for the values of tags, exporting with filters, recent video, audio, keyframe and timecode files, a manual on `F1`, a log
 - **Source to port from**: `src/command/edit.cpp`, `src/command/video.cpp`, `src/command/audio.cpp`, `src/dialog_styling_assistant.cpp`
 - **Done when**: each of these is there, or a [note](decisions/README.md) says why not
 

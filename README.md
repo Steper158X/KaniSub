@@ -11,8 +11,6 @@ KaniSub is a free subtitle editor: write and translate lines, time them to the s
   <img src="docs/images/kanisub-en-light.webp" alt="KaniSub with a video, its spectrum, the edit box and the subtitle grid">
 </picture>
 
-Version 0.2.0 is still a test version. Work on a copy of your subtitles, not on the only file you have.
-
 ## Get it
 
 Everything is on the [releases page](https://github.com/Steper158X/KaniSub/releases).

@@ -21,8 +21,6 @@ Open subtitles and a video
    Or drop both files on the window together.
 3. Subtitles inside an MKV file: File > Subtitles from an MKV Video…
 
-Try it with a copy of your subtitles first, not with the only file you have.
-
 
 Worth a try
 

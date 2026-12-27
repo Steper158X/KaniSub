@@ -2,7 +2,7 @@
 
 **English** · [ไทย](#ไทย)
 
-## 0.2.0 (not released yet)
+## 0.2.0 (2026-12-27)
 
 **Several files in one window**
 
@@ -89,7 +89,7 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 
 ## ไทย
 
-### 0.2.0 (ยังไม่ออก)
+### 0.2.0 (2026-12-27)
 
 **เปิดหลายไฟล์ในหน้าต่างเดียว**
 
