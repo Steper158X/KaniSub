@@ -545,3 +545,36 @@ fn what_is_written_while_a_file_is_read_is_asked_about() {
     app.settle();
     assert_eq!(grid(&app, &["mine", "one"]), ["mine"]);
 }
+
+/// Saving several files takes a while on a slow drive, and nothing stops the
+/// user from going on in one that is saved already.
+#[cfg(unix)]
+#[test]
+fn what_is_written_while_the_window_closes_is_asked_about() {
+    let (folder, data) = (Folder::new("tabs-late"), Folder::new("tabs-late-data"));
+    let first = folder.file("first.srt", script(&["one", "two", "three"]));
+    let second = folder.file("second.srt", script(&["red", "green"]));
+    let mut app = start_in(&storage("en"), Some(&data.0));
+    app.wait_for("File").unwrap();
+    open(&mut app, &[&first]);
+    see(&mut app, "Opened first.srt, lines: 3");
+    unsaved(&mut app);
+    open(&mut app, &[&second]);
+    see(&mut app, "Opened second.srt, lines: 2");
+    unsaved(&mut app);
+    key(&mut app, "mod+tab");
+    // What is there is looked at before it is written over.
+    slow(&second);
+    app.press_window_close("main").unwrap();
+    see(&mut app, "Save All");
+    app.press("Save All").unwrap();
+    soon(&mut app, "the first file", |_| !std::fs::read_to_string(&first).unwrap().contains("one"));
+    app.settle();
+    unsaved(&mut app);
+    assert_eq!(grid(&app, &ALL), ["three"]);
+    std::fs::write(&second, script(&["red", "green"])).unwrap();
+    see(&mut app, "Unsaved Changes");
+    app.press("Cancel").unwrap();
+    app.settle();
+    assert_eq!(grid(&app, &ALL), ["three"]);
+}

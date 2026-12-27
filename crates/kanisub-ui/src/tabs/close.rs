@@ -17,31 +17,49 @@ use crate::{
 /// others are given up.
 pub type Leave = Vec<u32>;
 
+/// Tabs whose changes the user gave up, and what was in them then.
+type GivenUp = Vec<(Editor, (u32, u64))>;
+
 impl Window {
     /// Whether these may go: none has unsaved changes, or the user saved them
-    /// or let go of them.
-    async fn may_leave(self, these: &[Editor]) -> bool {
-        for editor in these {
-            // Not in the middle of writing a file.
-            while editor.saving.get_untracked() {
-                timer(Duration::from_millis(10)).await;
+    /// or let go of them, which is added to `given_up`. What the user writes
+    /// while the others are saved is asked about too.
+    async fn may_leave(self, these: &[Editor], given_up: &mut GivenUp) -> bool {
+        loop {
+            for editor in these {
+                // Not in the middle of writing a file.
+                while editor.saving.get_untracked() {
+                    timer(Duration::from_millis(10)).await;
+                }
+            }
+            let is_unsaved = |editor: &Editor| {
+                editor.is_there() && editor.dirty.get_untracked() && !given_up.contains(&(*editor, editor.state()))
+            };
+            let unsaved: Vec<Editor> = these.iter().copied().filter(is_unsaved).collect();
+            match unsaved[..] {
+                [] => return true,
+                [one] => {
+                    if !self.show(one) || !one.may_lose().await {
+                        return false;
+                    }
+                    given_up.push((one, one.state()));
+                }
+                _ => {
+                    let (now, given) = (self.editor_now(), unsaved.clone());
+                    let Some(chosen) = now.ask(|answer| Modal::Leave { unsaved: given, answer }).await else {
+                        return false;
+                    };
+                    let (saved, others): (Vec<_>, Vec<_>) =
+                        unsaved.into_iter().partition(|editor| chosen.contains(&editor.tab));
+                    given_up.extend(others.into_iter().map(|editor| (editor, editor.state())));
+                    for editor in saved {
+                        if editor.is_there() && !self.save_one(editor).await {
+                            return false;
+                        }
+                    }
+                }
             }
         }
-        let unsaved: Vec<Editor> = these.iter().copied().filter(|editor| editor.dirty.get_untracked()).collect();
-        let now = self.editor_now();
-        match unsaved[..] {
-            [] => return true,
-            [one] => return self.show(one) && one.may_lose().await,
-            _ => {}
-        }
-        let given = unsaved.clone();
-        let Some(chosen) = now.ask(|answer| Modal::Leave { unsaved: given, answer }).await else { return false };
-        for editor in unsaved.into_iter().filter(|editor| chosen.contains(&editor.tab)) {
-            if editor.is_there() && !self.save_one(editor).await {
-                return false;
-            }
-        }
-        true
     }
 
     /// Saves a tab wherever it is. One that has something to ask comes into
@@ -98,10 +116,16 @@ impl Window {
             return;
         }
         work::start(async move {
-            if self.may_leave(&these).await {
-                for editor in these {
-                    self.remove(editor).await;
+            let mut given_up = GivenUp::new();
+            if !self.may_leave(&these, &mut given_up).await {
+                return;
+            }
+            for editor in these {
+                // The one before took a moment to go.
+                if !self.may_leave(&[editor], &mut given_up).await {
+                    return;
                 }
+                self.remove(editor).await;
             }
         });
     }
@@ -166,17 +190,21 @@ impl Window {
             return desktop::quit();
         }
         work::start(async move {
-            if !self.may_leave(&all).await {
+            let mut given_up = GivenUp::new();
+            if !self.may_leave(&all, &mut given_up).await {
+                return desktop::cancel_quit_request();
+            }
+            for editor in &all {
+                editor.programs.keep(*editor).await;
+                editor.check.keep(*editor).await;
+                editor.glossary.keep().await;
+            }
+            // That took a moment too.
+            if !self.may_leave(&all, &mut given_up).await {
                 return desktop::cancel_quit_request();
             }
             for editor in all {
-                while editor.saving.get_untracked() {
-                    timer(Duration::from_millis(10)).await;
-                }
                 editor.dirty.set(false);
-                editor.programs.keep(editor).await;
-                editor.check.keep(editor).await;
-                editor.glossary.keep().await;
                 editor.keeper.end().await;
             }
             desktop::quit();
