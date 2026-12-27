@@ -40,6 +40,10 @@ try {
     Write-Host '== folders of users'
     & python tools/paths.py
     if ($LASTEXITCODE -ne 0) { $failed += 'folders of users' }
+    # Building the web page takes minutes; a word that stops it is found at once.
+    Write-Host '== words for the web page'
+    & python tools/web_words.py
+    if ($LASTEXITCODE -ne 0) { $failed += 'words for the web page' }
     # These have to run in a browser too. rust-toolchain.toml installs the target.
     Invoke-Check 'core for the web' @('build', '-p', 'kanisub-core', '-p', 'kanisub-media', '--target', 'wasm32-unknown-unknown')
     if ($Gpui) { Invoke-Check 'GPUI host' @('clippy', '-p', 'kanisub-gpui', '--', '-D', 'warnings') }

@@ -20,5 +20,6 @@ check lints cargo clippy --all-targets -- -D warnings
 check tests cargo test --no-fail-fast
 check notices python3 tools/win/notices.py target/THIRD-PARTY-NOTICES.txt
 check 'folders of users' python3 tools/paths.py
+check 'words for the web page' python3 tools/web_words.py
 if [ -n "$failed" ]; then echo "Failed: ${failed#, }"; exit 1; fi
 echo 'All checks passed.'
