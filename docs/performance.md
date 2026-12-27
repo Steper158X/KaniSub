@@ -68,6 +68,24 @@ Values are medians. The range is the lowest to the highest value, and n is the n
 
 The goals for sound and video are beside their results below.
 
+### 0.2.0 against 0.1.0
+
+One run on 27 December 2026 with the published 0.1.0 and what is to be 0.2.0 in turns, 100,000 lines, one file, no media, on a desktop that is not shown. Medians in ms with the range.
+
+| | 0.1.0 | 0.2.0 |
+|---|---:|---:|
+| Start until usable | 332 (319–351) | 329 (323–617) |
+| Open the file | 54.2 (53.4–54.2) | 57.8 (57.1–58.3) |
+| Next page | 3.81 (3.80–3.85) | 3.85 (3.83–3.88) |
+| Type a letter | 2.93 (2.85–2.95) | 3.05 (3.00–3.14) |
+| Next line | 4.14 (4.12–4.18) | 4.20 (4.19–4.20) |
+| Select all lines | 17.1 (16.9–17.1) | 13.5 (13.2–13.6) |
+| Shift all times | 8.10 (7.86–8.11) | 8.05 (8.04–8.17) |
+| Undo that | 8.51 (8.47–8.56) | 8.58 (8.49–8.79) |
+| Memory while paging | 180 MB | 187 MB |
+
+Over the whole version nothing got slower that one could notice: opening takes 3.6 ms more, typing 0.1 ms, and all stays far within the goals. The program file grew from 59 to 65 MB. Smooth scrolling was not measured this time: it needs a display.
+
 ### Several files in tabs
 
 Typing, scrolling and starting are as fast as before with one file, and with ten of 20,000 lines each. Going to another tab takes 40.5 ms until its first picture; the goal is 50 ms. The numbers are in [the note on tabs](decisions/tabs.md#what-it-costs). To repeat them: `python tools/measure.py --rows 20000 --bench tabs,type,page,scroll --env KANISUB_BENCH_TABS=10`.
