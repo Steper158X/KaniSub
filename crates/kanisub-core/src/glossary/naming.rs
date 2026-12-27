@@ -41,6 +41,36 @@ fn without_ending(name: &str) -> &str {
     }
 }
 
+/// Where in the name of a file the part begins that tells it from its
+/// neighbours: at the number of the episode, or else at the last word. 0 when
+/// the name is all one.
+pub fn telling(name: &str) -> usize {
+    let stem = without_ending(name);
+    let is_spaced = stem.contains(' ');
+    let is_bracket = |c: char| matches!(c, '[' | ']' | '(' | ')' | '【' | '】' | '（' | '）' | '「' | '」');
+    let is_between = |c: char| is_bracket(c) || c == '_' || if is_spaced { c == ' ' } else { c == '.' };
+    let word_at = |word: &&str| word.as_ptr() as usize - stem.as_ptr() as usize;
+    let words: Vec<&str> = stem.split(is_between).filter(|word| !word.is_empty()).collect();
+    let is_opening = |c: char| matches!(c, '[' | '(' | '【' | '（' | '「');
+    let is_inside = |at: usize| {
+        let before = &stem[..at];
+        before.rfind(is_bracket).is_some_and(|last| before[last..].starts_with(is_opening))
+    };
+    let (inside, free): (Vec<&str>, Vec<&str>) = words.iter().copied().partition(|word| is_inside(word_at(word)));
+    if let Some(at) = (0..free.len()).find(|at| is_episode(&free, *at)) {
+        return word_at(&free[at]);
+    }
+    // `Name-03`, `[Name][03]`: one that is not the size of the picture or a year.
+    let number_in = |word: &&str| {
+        let part = word
+            .rsplit(|c: char| !c.is_alphanumeric())
+            .find(|part| part.len() <= 3 && !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))?;
+        Some(word_at(&part))
+    };
+    let number = free.iter().rev().chain(inside.iter().rev()).find_map(number_in).filter(|at| *at > 0);
+    number.or_else(|| free.last().or(words.last()).map(word_at)).unwrap_or(0)
+}
+
 fn without_brackets(name: &str) -> String {
     let mut kept = String::new();
     let mut depth = 0_usize;

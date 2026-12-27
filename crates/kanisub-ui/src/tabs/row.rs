@@ -4,6 +4,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
+use kanisub_core::glossary::naming;
 use nsh_base::{MenuEvent, menu, menu_item};
 use nsh_core::{
     AccessibilityRole, AccessibilityState, Bounds, TouchEvent, TouchPhase, element::ReadSignal, overlay::Align,
@@ -74,6 +75,44 @@ impl Editor {
     fn waits(self) -> bool {
         self.programs.waiting.get() > 0 || (!self.is_in_view() && self.modal.with(Option::is_some))
     }
+}
+
+/// A name as long as this is not cut in two.
+const SHORT: usize = 16;
+/// What stays of the beginning of a name, however long the rest is.
+const BEGINNING: f32 = 26.0;
+
+/// The name in two parts: the first gives way, so that the number of the
+/// episode, which the second begins with, is seen in the narrowest tab. It
+/// depends on nothing but the name: no tab changes when another one comes.
+fn parts(name: &str) -> (&str, &str) {
+    let is_short = name.chars().count() <= SHORT;
+    name.split_at(if is_short { 0 } else { naming::telling(name) })
+}
+
+fn name_of(editor: Editor) -> impl IntoElement {
+    let first = move || parts(&editor.tab_name()).0.trim_end().to_owned();
+    let second = move || parts(&editor.tab_name()).1.to_owned();
+    let color = move || if editor.coming.with(Option::is_some) { FAINT } else { TEXT };
+    let is_cut = computed(move || !first().is_empty());
+    view()
+        .flex_1()
+        .min_w(px(0.0))
+        .flex_row()
+        .items_center()
+        .child(when(
+            move || is_cut.get(),
+            move || {
+                text(first)
+                    .text_size(SMALL)
+                    .flex_shrink(1000.0)
+                    .min_w(px(BEGINNING))
+                    .mr(px(3.0))
+                    .truncate()
+                    .text_color(color)
+            },
+        ))
+        .child(text(second).text_size(SMALL).flex_shrink(1.0).min_w(px(0.0)).truncate().text_color(color))
 }
 
 /// The signs before a name: unsaved changes, and that something waits.
@@ -209,14 +248,7 @@ fn tab(window: Window, editor: Editor, wide: Memo<f32>, first: Signal<usize>) ->
             }
         })
         .child(marks(editor))
-        .child(
-            text(move || editor.tab_name())
-                .text_size(SMALL)
-                .flex_1()
-                .min_w(px(0.0))
-                .truncate()
-                .text_color(move || if editor.coming.with(Option::is_some) { FAINT } else { TEXT }),
-        )
+        .child(name_of(editor))
         .child(cross);
     // Which one it is, seen from far.
     let line = view()
@@ -291,6 +323,13 @@ mod tests {
         // Before it is laid out, and in a window hardly there.
         assert_eq!(room(0.0, 3), (3, MOST));
         assert_eq!(room(50.0, 3).0, 1);
+    }
+
+    #[test]
+    fn only_a_long_name_is_cut_and_nothing_of_it_is_lost() {
+        assert_eq!(parts("Frieren - 03.ass"), ("", "Frieren - 03.ass"));
+        let name = "[Group] A Long Series Name - 03 (1080p).ass";
+        assert_eq!(parts(name), ("[Group] A Long Series Name - ", "03 (1080p).ass"));
     }
 
     #[test]

@@ -436,3 +436,30 @@ fn characters_come_back_from_a_table() {
         assert_eq!(back, glossary, "{text}");
     }
 }
+
+#[test]
+fn the_part_that_tells_one_file_from_the_next() {
+    for (name, wanted) in [
+        ("[Group] A Long Series Name - 03 (1080p).ass", "03 (1080p).ass"),
+        ("[Group] A Long Series Name - 03v2 [1080p][ABCD1234].th.ass", "03v2 [1080p][ABCD1234].th.ass"),
+        ("A Long Series Name S01E03 The Gate.srt", "S01E03 The Gate.srt"),
+        ("A.Long.Series.Name.S01E03.1080p.WEB.x264.ass", "S01E03.1080p.WEB.x264.ass"),
+        ("A_Long_Series_Name_-_03_[720p].ass", "03_[720p].ass"),
+        ("[Group][A Long Series Name][03][1080p].ass", "03][1080p].ass"),
+        ("A-Long-Series-Name-03.ass", "03.ass"),
+        ("ชื่อเรื่องที่ยาวมาก ตอนที่ 3.ass", "ตอนที่ 3.ass"),
+        ("Mob Psycho 100 - 03.ass", "03.ass"),
+        // No number: the last word.
+        ("A Long Film Name Final Version.ass", "Version.ass"),
+        ("A Long Film Name (2024) Signs [1080p].ass", "Signs [1080p].ass"),
+        ("[Group] Film.ass", "Film.ass"),
+        // Nothing before it.
+        ("03.ass", "03.ass"),
+        ("subtitles.ass", "subtitles.ass"),
+        ("[1080p].ass", "1080p].ass"),
+        (".ass", ".ass"),
+        ("", ""),
+    ] {
+        assert_eq!(&name[naming::telling(name)..], wanted, "{name}");
+    }
+}
