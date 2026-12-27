@@ -27,7 +27,6 @@ use crate::{
     grid::Column,
     icons::{Icon, icon},
     layout::Layout,
-    platform::updates,
     programs::Review,
     settings::{Kept, Settings, Tags, languages as languages_there},
     spelling::word_items,
@@ -510,7 +509,7 @@ fn title(label: impl IntoReactive<SharedString>) -> View {
 
 fn entry(editor: Editor, what: &'static Entry) -> AnyElement {
     match what {
-        Do(CheckForUpdates) if !updates::are_possible() => nothing(),
+        Do(command) if !command.is_here() => nothing(),
         Do(command) => item(editor, *command),
         Line => separator().into_element(),
         // A browser has no files to come back to.

@@ -19,7 +19,7 @@ use nsh_core::{
 use crate::{
     command::Command,
     editor::{Editor, Place, Status},
-    platform::{keys, updates},
+    platform::keys,
     settings::{Kept, Settings, by_name},
     tabs::Window,
 };
@@ -334,9 +334,8 @@ impl Table {
             Some(strokes.iter().filter_map(|text| text.parse().ok()).collect::<Vec<Stroke>>())
         };
         let places = || Where::ALL.into_iter().map(|(place, _)| place);
-        let has_updates = cfg!(test) || updates::are_possible();
-        let is_here = |command: &Command| *command != Command::CheckForUpdates || has_updates;
-        let commands = || Command::ALL.iter().map(|(command, _)| *command).filter(is_here);
+        let commands =
+            || Command::ALL.iter().map(|(command, _)| *command).filter(|command| cfg!(test) || command.is_here());
         let each = || places().flat_map(|place| commands().map(move |command| (place, command)));
         // What the user chose comes before a key that is new in this version.
         let mut taken = HashSet::new();

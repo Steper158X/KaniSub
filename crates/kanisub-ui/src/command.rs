@@ -16,6 +16,7 @@ use crate::{
     hotkeys::{Stroke, Where},
     icons::Icon,
     layout::Layout,
+    platform::updates,
     programs::Review,
     settings::Tags,
     tool::Tool,
@@ -761,6 +762,16 @@ impl Command {
                 | Translate(Translate::Next | Translate::Previous)
                 | Check(Checks::Next | Checks::Previous)
         )
+    }
+
+    /// Whether this KaniSub has it at all.
+    pub fn is_here(self) -> bool {
+        match self {
+            CheckForUpdates => updates::are_possible(),
+            // No page may close its own tab.
+            Quit => !cfg!(target_arch = "wasm32"),
+            _ => true,
+        }
     }
 
     /// Whether there is anything for it to do now.
