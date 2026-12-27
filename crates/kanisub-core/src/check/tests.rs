@@ -290,6 +290,30 @@ fn marks_find_their_lines_when_a_file_is_opened_again() {
 
 // --- One version after another ---
 
+/// Which of several lines that are the same is gone cannot be seen from what
+/// they say, but it moves the one with the proposal.
+#[test]
+fn a_proposal_stays_with_its_line_among_others_that_are_the_same() {
+    let mut document = script(vec![(span(0, 2000), said("Hello")); 6]);
+    let mut proposals = Proposals::default();
+    proposals.put(proposals::id(&document, 3).unwrap(), "สวัสดี", "AI".into());
+    let mut check = Check::new(&document, rules(), &proposals, None);
+    let rows = |check: &Check| {
+        let waits = check.found.iter().filter(|one| matches!(one.what, What::Proposal(_)));
+        waits.map(|one| one.row).collect::<Vec<_>>()
+    };
+    assert_eq!(rows(&check), [3]);
+    document.remove(0..1);
+    check.go_on(&document, rules(), &proposals, None);
+    assert_eq!(rows(&check), [2]);
+    // Another line in its place that says the same is not the one meant.
+    let line = document.line(2).unwrap().clone();
+    document.remove(2..3);
+    document.insert(2, [(span(0, 2000), line)]);
+    check.go_on(&document, rules(), &proposals, None);
+    assert!(rows(&check).is_empty());
+}
+
 const TEXTS: [&str; 9] = [
     "Hello",
     "",

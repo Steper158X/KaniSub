@@ -119,7 +119,7 @@ impl std::str::FromStr for App {
     }
 }
 
-/// A line for a terminal. The word at its end begins with no dash: PowerShell
+/// A line for a command window. The word at its end begins with no dash: PowerShell
 /// would keep some of those for itself.
 fn line(begin: &str, program: &str) -> String {
     // No path on Windows has a quote in it.

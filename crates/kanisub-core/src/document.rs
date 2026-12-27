@@ -486,12 +486,24 @@ impl Document {
     /// What changed since `before`. Its cost grows with the change, not with
     /// the file.
     pub fn changes(&self, before: &Document) -> ChangeSet {
+        self.changed(before, |_, _| true)
+    }
+
+    /// The same, where a line that only looks like the one that was there is
+    /// another one: for what belongs to a line and not to what it says.
+    pub fn changes_of_lines(&self, before: &Document) -> ChangeSet {
+        self.changed(before, |new, old| self.name(new) == before.name(old))
+    }
+
+    fn changed(&self, before: &Document, is_it: impl Fn(usize, usize) -> bool) -> ChangeSet {
         let (front, back) = self.common(before);
         let first = |document: &Document, chunk: usize| document.chunks.get(chunk).map_or(document.len, |c| c.first);
         let mut row = first(self, front);
         let mut end = first(self, self.chunks.len() - back);
         let mut old_end = first(before, before.chunks.len() - back);
-        let same = |new: usize, old: usize| self.span(new) == before.span(old) && self.line(new) == before.line(old);
+        let same = |new: usize, old: usize| {
+            self.span(new) == before.span(old) && self.line(new) == before.line(old) && is_it(new, old)
+        };
         while row < end && row < old_end && same(row, row) {
             row += 1;
         }

@@ -185,7 +185,7 @@ fn a_long_answer_ends_early_and_says_where_to_go_on() {
             )
         })
         .collect();
-    let file = folder.file("show.ass", &format!("{}{lines}", &SCRIPT[..SCRIPT.find("Dialogue").unwrap()]));
+    let file = folder.file("show.ass", format!("{}{lines}", &SCRIPT[..SCRIPT.find("Dialogue").unwrap()]));
     let mut app = ready(None, &file);
     let ai = Client::new("ai");
     let script = ai.script(&mut app);

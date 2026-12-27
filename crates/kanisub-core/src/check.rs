@@ -308,7 +308,7 @@ impl Check {
     /// Goes on with what is there now. Only lines that a change can touch are
     /// looked at: itself, and those it overlapped before or does now.
     pub fn go_on(&mut self, document: &Document, rules: Rules, proposals: &Proposals, checker: Option<&Arc<Checker>>) {
-        let changes = document.changes(&self.document);
+        let changes = document.changes_of_lines(&self.document);
         let source = |document: &Document| document.source().map(Arc::as_ptr);
         let is_same = !changes.script
             && source(document) == source(&self.document)

@@ -225,7 +225,7 @@ pub fn setup(editor: Editor) -> impl IntoElement {
     view().child(when(move || editor.connection.may.get(), chosen))
 }
 
-/// Text in the letters of a terminal, with a button that copies it.
+/// Text in letters of one width, with a button that copies it.
 fn to_copy(piece: Piece) -> impl IntoElement {
     let Piece { name, text: what } = piece;
     let is_copied = signal(false);
