@@ -269,7 +269,7 @@ pub fn table(editor: Editor) -> Vec<Setting> {
         }
     }
     if platform::programs::are_possible() {
-        add! { Programs, "preferences.connection":
+        add! { Programs, "preferences.programs":
             "programs.may", Tick, editor.connection.may, more "programs.may_more";
         }
     }
@@ -352,11 +352,18 @@ fn rows(editor: Editor, found: &[Setting], fonts: Signal<Vec<String>>, with_page
         let Setting { page, section, .. } = *setting;
         if last.replace((page, section)) != Some((page, section)) {
             let title = move || {
-                if with_pages { format!("{} – {}", t!(page.name()), t!(section)) } else { t!(section) }
+                if with_pages && page.name() != section {
+                    format!("{} – {}", t!(page.name()), t!(section))
+                } else {
+                    t!(section)
+                }
             };
             rows = rows.child(
                 label(title).font_weight(FontWeight::BOLD).mt(px(6.0)).pb(px(4.0)).border_b_1().border_color(LINE),
             );
+            if page == Page::Programs {
+                rows = rows.child(label(|| t!("programs.what")));
+            }
         }
         rows = rows.child(row(editor, setting, fonts));
     }
@@ -413,7 +420,7 @@ pub fn preferences(editor: Editor) -> impl IntoElement {
             (false, false) => view().child(label(|| t!("preferences.nothing")).text_color(FAINT)),
             _ => rows(editor, &found, fonts, !is_page),
         };
-        let found = if is_page && page == Page::Programs { found.child(setup()) } else { found };
+        let found = if is_page && page == Page::Programs { found.child(setup(editor)) } else { found };
         let mut both = view().flex_1().min_h(px(0.0));
         if has_settings || !has_keys {
             let place = scroll().child(view().px(px(14.0)).pb(px(14.0)).child(found));

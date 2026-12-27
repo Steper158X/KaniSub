@@ -10,7 +10,10 @@ use kanisub_core::{
 use nsh_base::button;
 use nsh_core::prelude::*;
 
-use super::{Review, mcp_word};
+use super::{
+    Review,
+    apps::{App, Piece},
+};
 use crate::{
     command::{Command, with_keys},
     dialogs::label,
@@ -18,9 +21,10 @@ use crate::{
     editor::Editor,
     icons::{Icon, icon},
     platform::{self, clipboard},
+    settings::kept,
     theme::*,
     wide,
-    widgets::{hint, named_button, small_button},
+    widgets::{choice, hint, named_button, small_button},
 };
 
 /// The word at a proposal in the grid. One for another original says so.
@@ -180,78 +184,69 @@ pub fn sign(editor: Editor) -> impl IntoElement {
     )
 }
 
-/// The line for a command window that tells Claude Code of this KaniSub. Without a
-/// word that begins with a dash: PowerShell would keep some for itself.
-fn for_claude_code(program: &str) -> String {
-    // No path on Windows has a quote in it.
-    let program =
-        if cfg!(windows) { format!("\"{program}\"") } else { format!("'{}'", program.replace('\'', r"'\''")) };
-    format!("claude mcp add --scope user kanisub {program} {}", mcp_word())
-}
-
-/// The same for the file of settings of Claude Desktop.
-fn for_claude_desktop(program: &str) -> String {
-    let server = serde_json::json!({ "command": program, "args": [mcp_word()] });
-    format!(
-        "{{\n  \"mcpServers\": {{\n    \"kanisub\": {{\n      \"command\": {},\n      \"args\": {}\n    }}\n  }}\n}}",
-        server["command"], server["args"]
-    )
-}
-
-/// What has to be entered in an AI program, ready to be copied.
-pub fn setup() -> impl IntoElement {
+/// What has to be entered in the AI app that is chosen, ready to be copied.
+/// Nothing while none may connect.
+pub fn setup(editor: Editor) -> impl IntoElement {
+    let app = kept("ai_app", App::ClaudeCode);
     let Some(program) = platform::programs::program() else { return view() };
-    let one =
-        |name: fn() -> String, how: fn() -> String, what: String| {
-            let is_copied = signal(false);
-            let copied = what.clone();
-            let copy = move || {
-                clipboard::write(copied.clone());
-                is_copied.set(true);
-                spawn(async move {
-                    timer(Duration::from_secs(2)).await;
-                    is_copied.set(false);
-                });
-            };
-            let word = move || if is_copied.get() { t!("programs.copied") } else { t!("programs.copy") };
-            view()
-                .gap(px(5.0))
-                .child(
-                    view()
-                        .flex_row()
-                        .items_center()
-                        .gap(px(8.0))
-                        .child(label(name).font_weight(FontWeight::BOLD).flex_1().min_w(px(0.0)))
-                        .child(small_button(word, || true, copy)),
-                )
-                .child(label(how).text_size(SMALL).text_color(FAINT))
-                .child(view().p(px(7.0)).border_1().border_color(LINE).rounded(px(2.0)).bg(PAPER).child(
-                    text(move || what.clone()).text_size(SMALL).text_color(TEXT).font_family("Consolas, monospace"),
-                ))
-        };
-    view()
-        .gap(px(14.0))
-        .mt(px(12.0))
-        .child(one(|| t!("programs.claude_code"), || t!("programs.claude_code_how"), for_claude_code(&program)))
-        .child(one(
-            || t!("programs.claude_desktop"),
-            || t!("programs.claude_desktop_how"),
-            for_claude_desktop(&program),
-        ))
-        .child(label(|| t!("programs.where_proposals")).text_size(SMALL).text_color(FAINT))
+    let note = |says: fn() -> String| label(says).text_size(SMALL).text_color(FAINT);
+    let apps = || App::ALL.map(|(app, name)| (name.to_owned(), app.name())).into();
+    let choose = move |name: &str| {
+        if let Ok(next) = name.parse() {
+            app.set(next);
+        }
+    };
+    let chosen = move || {
+        view()
+            .gap(px(8.0))
+            .mt(px(8.0))
+            .child(
+                view()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(12.0))
+                    .child(label(|| t!("programs.app")).flex_1().min_w(px(0.0)))
+                    .child(choice(apps, move || app.get().to_string(), || t!("programs.app"), px(190.0), choose))
+                    // Below the switch, which has a way back there.
+                    .child(view().size(FIELD).flex_none().ml(px(-6.0))),
+            )
+            .child({
+                let program = program.clone();
+                dynamic(move || {
+                    let app = app.get();
+                    let mut all = view().gap(px(7.0)).child(label(move || app.how()));
+                    if app.has_file() {
+                        all = all.child(note(|| t!("programs.file_has_more")));
+                    }
+                    app.pieces(&program).into_iter().fold(all, |all, piece| all.child(to_copy(piece)))
+                })
+            })
+            .child(note(|| t!("programs.where_proposals")).mt(px(6.0)))
+            .child(note(|| t!("programs.not_in_browser")))
+    };
+    view().child(when(move || editor.connection.may.get(), chosen))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn what_to_enter_names_this_program() {
-        let path = r"D:\My Files\KaniSub\KaniSub.exe";
-        let line = for_claude_code(path);
-        assert!(line.starts_with("claude mcp add --scope user kanisub ") && line.ends_with(" mcp"), "{line}");
-        assert!(line.contains(path));
-        let settings: serde_json::Value = serde_json::from_str(&for_claude_desktop(path)).unwrap();
-        assert_eq!(settings["mcpServers"]["kanisub"], serde_json::json!({ "command": path, "args": ["mcp"] }));
+/// Text in the letters of a terminal, with a button that copies it.
+fn to_copy(piece: Piece) -> impl IntoElement {
+    let Piece { name, text: what } = piece;
+    let is_copied = signal(false);
+    let copied = what.clone();
+    let copy = move || {
+        clipboard::write(copied.clone());
+        is_copied.set(true);
+        spawn(async move {
+            timer(Duration::from_secs(2)).await;
+            is_copied.set(false);
+        });
+    };
+    let word = move || if is_copied.get() { t!("programs.copied") } else { t!("programs.copy") };
+    let paper = view().flex_1().min_w(px(0.0)).p(px(7.0)).border_1().border_color(LINE).rounded(px(2.0)).bg(PAPER);
+    let shown = text(move || what.clone()).text_size(SMALL).text_color(TEXT).font_family("Consolas, monospace");
+    let row = view().flex_row().gap(px(8.0)).child(paper.child(shown)).child(small_button(word, || true, copy));
+    let all = view().gap(px(3.0));
+    match name {
+        Some(name) => all.child(label(move || t!(name)).text_size(SMALL).text_color(FAINT)).child(row),
+        None => all.child(row),
     }
 }

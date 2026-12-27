@@ -5,6 +5,7 @@
 //! proposals beside its lines and take its own back. Whatever it sends, no
 //! other letter reaches the interface.
 
+mod apps;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod mcp;
 #[cfg(not(target_arch = "wasm32"))]

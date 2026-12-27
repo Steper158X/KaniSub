@@ -50,7 +50,7 @@ fn a_proposal_is_handed_in_seen_and_taken() {
     let one = &open["open"][0];
     assert_eq!((&one["file"], &one["lines"], &one["lines_to_translate"]), (&json!("show.ass"), &json!(6), &json!(4)));
     assert_eq!(one["actors"], json!([{ "name": "Ann", "lines": 2 }, { "name": "Bob", "lines": 2 }]));
-    see(&mut app, "AI connected");
+    see(&mut app, "MCP connected");
 
     let script = one["script"].as_str().unwrap();
     let read = claude.call(&mut app, "read_lines", json!({ "script": script })).unwrap();
@@ -150,7 +150,7 @@ fn both_ages_of_the_protocol_are_spoken() {
     let nobody = say(&mut bridge, &ask("tools/call", json!({ "name": "get_open_subtitles", "arguments": {} })));
     assert_eq!(nobody["result"]["isError"], true);
     let said = nobody["result"]["content"][0]["text"].as_str().unwrap();
-    assert!(said.contains("KaniSub is not open") && said.contains("Let AI programs connect"), "{said}");
+    assert!(said.contains("KaniSub is not open") && said.contains("Let AI apps connect"), "{said}");
 
     // Several at once, as one revision has them. Who is only told of something gets no answer.
     let told = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
@@ -360,21 +360,28 @@ fn the_sign_ends_it_and_the_switch_begins_it() {
     // Off at first, and then there is nothing to find.
     assert!(DOORS.lock().unwrap().is_empty());
     let off = claude.call(&mut app, "get_open_subtitles", json!({})).unwrap_err();
-    assert!(off.contains("Let AI programs connect"), "{off}");
+    assert!(off.contains("Let AI apps connect"), "{off}");
     key(&mut app, "alt+o");
-    app.press("AI Programs").unwrap();
-    see(&mut app, "The text of the open subtitles then goes to the AI service you use.");
+    app.press("MCP").unwrap();
+    let goes = "The app gets the text of the open subtitles and sends it to its AI service, unless the AI runs on this computer.";
+    see(&mut app, goes);
+    // What to enter comes with the switch, for the app that is chosen.
     let quote = if cfg!(windows) { '"' } else { '\'' };
-    see(&mut app, &format!(r"claude mcp add --scope user kanisub {quote}C:\Kani Sub\KaniSub.exe{quote} mcp"));
-    app.press("Let AI programs connect").unwrap();
-    app.settle();
+    let line = |begin: &str| format!(r"{begin} kanisub {quote}C:\Kani Sub\KaniSub.exe{quote} mcp");
+    assert!(!app.shows(&line("claude mcp add --scope user")));
+    app.press("Let AI apps connect").unwrap();
+    see(&mut app, &line("claude mcp add --scope user"));
+    app.press("AI app").unwrap();
+    app.press("Codex").unwrap();
+    see(&mut app, &line("codex mcp add"));
+    assert!(!app.shows(&line("claude mcp add --scope user")));
     app.press("Close").unwrap();
     app.settle();
     let script = claude.script(&mut app);
-    see(&mut app, "AI connected");
+    see(&mut app, "MCP connected");
     app.press("Disconnect Claude Code").unwrap();
-    see(&mut app, "AI programs are disconnected and can no longer connect. The switch is in Preferences.");
-    assert!(!app.shows("AI connected"));
+    see(&mut app, "MCP is off, and AI apps can no longer connect. The switch is in Preferences > MCP.");
+    assert!(!app.shows("MCP connected"));
     assert!(claude.call(&mut app, "read_lines", json!({ "script": script })).is_err());
 }
 
@@ -562,5 +569,5 @@ fn a_part_that_ends_before_it_begins_has_no_lines() {
     assert_eq!((&read["lines"], &read["next"]), (&json!([]), &Value::Null));
     let read = claude.call(&mut app, "read_lines", part(4, 4)).unwrap();
     assert_eq!(read["lines"].as_array().unwrap().len(), 1);
-    assert!(app.shows("AI connected"));
+    assert!(app.shows("MCP connected"));
 }
