@@ -26,7 +26,7 @@ use crate::{
     icons::logo,
     kanji::kanji_timer,
     linked::{Linked, Source},
-    platform::{files::Place, home},
+    platform::files::Place,
     preferences::preferences,
     properties::properties,
     recovery,
@@ -513,10 +513,6 @@ fn about(editor: Editor) -> impl IntoElement {
         .child(label(|| t!("about.what")))
         .child(label(|| t!("about.licence")).text_color(FAINT))
         .child(label(|| t!("about.icons")).text_color(FAINT));
-    let words = match home::folder() {
-        Some(folder) => words.child(label(move || t!("about.data", folder = folder.clone())).text_color(FAINT)),
-        None => words,
-    };
     let contents = view().flex_row().items_center().gap(px(16.0)).child(logo(72.0)).child(words);
     let ok = move || editor.modal.set(None);
     frame(editor, || t!("command.about"), 380.0, contents, (|| t!("dialog.close"), ok), Vec::new())

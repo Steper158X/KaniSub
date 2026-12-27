@@ -38,9 +38,10 @@ fn a_portable_one_says_where_its_data_is_and_follows_its_files() {
     soon(&mut app, "the folder of copies", |_| instead.join("recovery").is_dir());
     let kept: Vec<std::path::PathBuf> = serde_json::from_str(&storage.entries()["recent"]).unwrap();
     assert_eq!(kept, [folder.0.join("now/moved.srt"), stayed]);
+    // A picture of this one, sent to others, does not tell the name of the user.
     choose(&mut app, &["Help", "About KaniSub"]);
     app.settle();
-    assert!(says(&app, &instead));
+    assert!(app.shows("About KaniSub") && !says(&app, &instead));
     drop(app);
 
     // Once is enough.

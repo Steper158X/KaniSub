@@ -43,11 +43,6 @@ fn shown(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// The folder with the data, for the user to find it.
-pub fn folder() -> Option<String> {
-    nsh_core::prelude::data_dir().filter(|_| cfg!(not(target_arch = "wasm32"))).map(|folder| shown(&folder))
-}
-
 /// The folder that cannot be written to, and what has the data instead. To be
 /// said once where the next start finds the data there again, and otherwise
 /// every time.

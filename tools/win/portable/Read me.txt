@@ -65,10 +65,10 @@ With the installer: %APPDATA%\{id}
 Type that in the address bar of File Explorer to open it.
 With the portable zip: in the folder data beside KaniSub.exe. Take the whole folder to another
 computer and they come along. If nothing can be written there, KaniSub says so and keeps them
-on that computer.
+on that computer, in a folder inside %APPDATA%\{id}.portable
 
 There are your settings, recovery copies of work not yet saved, and data that opens a video
-faster the next time. Help > About KaniSub says where they are.
+faster the next time.
 
 
 To update
