@@ -144,7 +144,10 @@ class App:
             scan = user32.MapVirtualKeyW(vk, 0) << 16 | ((1 << 24) if 0x21 <= vk <= 0x2E else 0)
             down, up = (0x104, 0x105) if "alt" in mods else (0x100, 0x101)
             context = 1 << 29 if "alt" in mods else 0
-            win32gui.PostMessage(self.h, down, vk, 1 | scan | context)
+            # Windows makes a character of a key with Alt, and sounds an alert, aloud, when no program takes it, also
+            # for a window never shown. It makes none of a key that says it comes up; a program does not look at that.
+            mute = 1 << 31 if "alt" in mods else 0
+            win32gui.PostMessage(self.h, down, vk, ctypes.c_long(mute | 1 | scan | context).value)
             win32gui.PostMessage(self.h, up, vk, ctypes.c_long(0xC0000001 | scan | context).value)
             time.sleep(wait)
             self.hold(mods, False)
