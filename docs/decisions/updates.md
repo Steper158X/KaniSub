@@ -16,7 +16,7 @@
 
 ## Who hears of what
 
-- **Whoever runs a test version hears of all versions, whoever runs a finished one only of finished ones.** A version is a test when GitHub has the mark of a pre-release on it, or when its number has an ending such as `-beta.1`. The mark of the running one is looked up in the same list, because 0.1.0 was a test without having that in its number. One that is not in the list counts as a test below 1.0.0.
+- **Whoever runs a test version hears of all versions, whoever runs a finished one only of finished ones.** A version is a test when GitHub has the mark of a pre-release on it, or when its number has an ending such as `-beta.1`. The mark of the running one is looked up in the same list, because 0.1.0 was a test without having that in its number. One that is not in the list counts as a test below 1.0.0. 0.2.0 is the first finished one, so whoever runs it hears only of finished ones after it.
 - **`releases/latest` is not used**: it leaves out pre-releases. Drafts and tags that are no version are left out. Versions are compared by the rules of Semantic Versioning, with `semver`.
 - **Skipped** means silent until there is a newer one. By hand it is shown all the same.
 

@@ -1,11 +1,12 @@
 # Releasing a new version
 
-Follow the order. Every package has to come from the same commit. The scripts on this page publish nothing by themselves. The examples use version 0.1.0.
+Follow the order. Every package has to come from the same commit. The scripts on this page publish nothing by themselves. The examples use version 0.2.0.
 
 ## 1. Texts and version number
 
 - The version number is in `Cargo.toml` and `crates/kanisub-ui/nsh.json`. File names with the version in them are in `README.md`, `README.th.md`, `docs/linux-install.md`, `docs/windows-warning.md`, `docs/verify-downloads.md` and `.github/ISSUE_TEMPLATE/problem.yml`.
 - Write `CHANGELOG.md` in both languages, saying for now that it is not published yet, and write `docs/release/<version>.md`.
+- **A test version** says so in the text of the release, in both READMEs, and in `Read me.txt` and `อ่านก่อนใช้.txt` in `tools/win/portable`, and asks people to work on a copy of their subtitles. **A finished version** has nothing of that anywhere: take out what the last test version left. What KaniSub cannot do yet is said either way.
 
 ### The text that KaniSub shows
 
@@ -35,7 +36,7 @@ tools/linux/release.sh
 python tools/lgpl_sources.py
 ```
 
-Put all files together in one `dist\release`, with nothing else in it. There have to be eleven: the installer and the portable zip; the AppImage, the deb, the rpm, the Flatpak and the portable `tar.gz`; `lgpl-sources.tar`; and three `.sha256`, which step 7 makes into one file of sums. Write down the commit for step 8.
+Put all files together in one `dist\release`, with nothing else in it. If the published files of an older version are still there, use another folder: all three take one (`-To <folder>` on Windows, just the folder for the other two), and so does step 7. There have to be eleven: the installer and the portable zip; the AppImage, the deb, the rpm, the Flatpak and the portable `tar.gz`; `lgpl-sources.tar`; and three `.sha256`, which step 7 makes into one file of sums. Write down the commit for step 8.
 
 ## 4. Look at the files
 
@@ -74,13 +75,15 @@ It checks that no file is missing, extra or changed since it was made, puts all 
 
 ## 8. By hand on GitHub
 
-1. Push only `main` and the tag, and do not use `--all` or `--mirror`: `git push origin main`, then put the tag on the commit of the packages, not on the latest commit: `git tag v0.1.0 <commit>` and `git push origin v0.1.0`
+1. Push only `main` and the tag, and do not use `--all` or `--mirror`: `git push origin main`, then put the tag on the commit of the packages, not on the latest commit: `git tag v0.2.0 <commit>` and `git push origin v0.2.0`
 2. Releases > Draft a new release: choose that tag, paste the text from `docs/release/<version>.md`, and attach all 18 files from step 7.
-3. **A test version**: tick **Set as a pre-release**. KaniSub tells only those who run a test version themselves of it. Do not take the mark away or add it later without a reason: it also says what those who run this version hear of.
+3. The mark says who hears of this version, and also [what those who run it hear of](decisions/updates.md#who-hears-of-what) later. Do not take it away or add it afterwards without a reason.
+   - **A test version**: tick **Set as a pre-release**. KaniSub tells only those who run a test version themselves of it.
+   - **A finished version**: leave that empty, and tick **Set as the latest release**. KaniSub tells everybody of it, and those who run it hear only of finished ones from then on.
 4. Check in the draft that all files are there, then press Publish release.
 5. Open every link on that page from a private window that is not signed in. Download one file again with its `.sig` and check it as [verify-downloads.md](verify-downloads.md) says.
 
-**The tag** has to be `v` and the version in `Cargo.toml`, as `v0.2.0` or `v0.3.0-beta.1`: KaniSub finds nothing under another name, and compares the numbers. Every KaniSub that may look hears of a published release within about a day, so publish it only when all files are there. The repository has to keep its name.
+**The tag** has to be `v` and the version in `Cargo.toml`, as `v0.2.0` or, for a test version, `v0.3.0-beta.1`: KaniSub finds nothing under another name, and compares the numbers. Every KaniSub that may look hears of a published release within about a day, so publish it only when all files are there. The repository has to keep its name.
 
 **Links to the download page** use only `https://github.com/Steper158X/KaniSub/releases`. Do not use GitHub's "latest release" address (`/releases/latest`), because it does not lead to a version ticked as a pre-release.
 
