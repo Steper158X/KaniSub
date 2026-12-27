@@ -3,8 +3,8 @@
 mod common;
 
 use common::{english, open_blank_video};
-use nsh_core::{Size, geometry::px};
-use nsh_testing::Headless;
+use nsh_core::{Point, Size, geometry::px};
+use nsh_testing::{Headless, TouchAction, TouchPointer};
 
 /// An app of one line that says `text`, the caret at its end.
 fn with_line(text: &str) -> Headless {
@@ -30,6 +30,27 @@ fn rows(app: &Headless, text: &str) -> Vec<String> {
         }
     }
     panic!("{text} is not shown: {texts:?}");
+}
+
+/// A browser takes the keyboard back between the press and the release. Here a
+/// second finger on the lines does it.
+#[test]
+fn a_press_below_the_text_has_the_keyboard_at_its_end() {
+    const PAUSE: TouchAction = TouchAction::Pause { duration: None };
+    let mut app = with_line("some words");
+    let at = |x, y| Some(Point { x: px(x), y: px(y) });
+    let below = TouchAction::Down { target: "Text of the line".to_owned(), position: at(100.0, 70.0) };
+    let lines = TouchAction::Down { target: "text:some words >> nth=1".to_owned(), position: None };
+    app.press_key("tab").unwrap();
+    app.touch(&[
+        TouchPointer::new(1, vec![below, PAUSE, PAUSE, PAUSE, TouchAction::Up]),
+        TouchPointer::new(2, vec![PAUSE, lines, TouchAction::Up]),
+    ])
+    .unwrap();
+    app.settle();
+    app.press_key("x").unwrap();
+    app.settle();
+    assert!(app.shows("some wordsx"), "{:?}", app.screen().texts());
 }
 
 const LONG: [&str; 5] = [

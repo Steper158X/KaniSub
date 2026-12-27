@@ -20,7 +20,6 @@ use nsh_base::{
     editor::{EditorApi, EditorContextMenuEvent, EditorDecoration, EditorPosition, EditorRange, EditorSelection},
 };
 use nsh_core::{
-    TouchEvent, TouchPhase,
     element::{SignalEquals, StyleRefinement},
     prelude::*,
 };
@@ -29,7 +28,7 @@ use crate::{
     audio::AudioCommand,
     command::Command,
     command::with_keys,
-    edit_box::{bar, bind_text_keys, coloured, row_length, script_text},
+    edit_box::{bar, bind_text_keys, coloured, row_length, script_text, takes_keyboard},
     editor::{Editor, Place, Status, to_bytes, to_units},
     glossary::{self, Term},
     icons::Icon,
@@ -493,11 +492,7 @@ fn translation_box(editor: Editor) -> impl IntoElement {
         .bg(PAPER)
         .border_1()
         .border_color(move || if focused.get() { ACCENT } else { FIELD_LINE })
-        .on_touch(move |touch: &TouchEvent| {
-            if touch.phase == TouchPhase::Start && !focused.get_untracked() {
-                editor.focus(Place::Text);
-            }
-        })
+        .on_touch(takes_keyboard(editor, focused))
         .child(
             script_text(editor.settings)
                 .component_ref(&editor.translation.field)

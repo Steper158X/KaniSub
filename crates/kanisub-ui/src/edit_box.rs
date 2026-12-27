@@ -176,6 +176,16 @@ pub fn bind_text_keys(editor: Editor) {
     bind("escape", |editor| editor.focus(Place::Grid));
 }
 
+/// Below its text a field itself does not take the press. A browser takes the
+/// keyboard away again right after the press, so the release brings it too.
+pub fn takes_keyboard(editor: Editor, focused: Signal<bool>) -> impl Fn(&TouchEvent) + 'static {
+    move |touch| {
+        if matches!(touch.phase, TouchPhase::Start | TouchPhase::End) && !focused.get_untracked() {
+            editor.focus(Place::Text);
+        }
+    }
+}
+
 fn text_box(editor: Editor) -> impl IntoElement {
     let settings = editor.settings;
     let shown = active(editor, |_, line| line.text.to_string());
@@ -195,12 +205,7 @@ fn text_box(editor: Editor) -> impl IntoElement {
         .bg(PAPER)
         .border_1()
         .border_color(move || if focused.get() { ACCENT } else { FIELD_LINE })
-        // Below its text the field itself does not take the press.
-        .on_touch(move |touch: &TouchEvent| {
-            if touch.phase == TouchPhase::Start && !focused.get_untracked() {
-                editor.focus(Place::Text);
-            }
-        })
+        .on_touch(takes_keyboard(editor, focused))
         .child(
             script_text(settings)
                 .component_ref(&editor.text_box)
