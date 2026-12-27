@@ -21,6 +21,7 @@ As on a disc, under Program Files, or on a drive that is locked.
 ## Beside others
 
 - An installed KaniSub and a portable one know nothing of each other. The portable one takes nothing from the folder of an installed one or from the [old id](data-folder.md), and changes nothing there.
+- Files opened in the file manager go to a window from the same folder, never to that of an installed one or of another copy ([tabs](tabs.md)).
 - Two windows from the same folder are as two windows of an installed one: each has recovery copies of its own, and the settings are those of the one closed last.
 
 ## What is still written outside

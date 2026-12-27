@@ -1,7 +1,8 @@
 # Opening and saving files
 
 - **Saving never leaves half a file**: the file `<name>.<process number>.kanisub-part` is written beside the real one, all of it to the disk, and only then renamed over it. If KaniSub is killed on the way, the old file is still whole, and the next start removes what was left over for the file that is opened. If the file is a link, its target is written. A read-only file is not written over.
-- **Always asks before throwing work away**: a new file, open, recent files, drag and drop, reopening with another charset, restoring a copy, closing the window, leaving the program, and shutting down. It does not ask if undo has come back to what was saved.
+- **A file that is opened goes into a [tab](tabs.md) of its own**, unless the script in view is empty and untouched. One that is open already comes into view. Saving under the name of a file in another tab is refused.
+- **Always asks before throwing work away**: closing a tab, reopening with another charset, restoring a copy, closing the window, leaving the program, and shutting down. It does not ask if undo has come back to what was saved.
 - **What the format cannot keep**: a list is shown before writing, with the choice to save as ASS, save anyway, or cancel. It asks once for each file and kind of loss. A new kind added later is asked about again.
 - **Charset**: asks when the guess is not sure, showing sample text for each choice. Another can be chosen later from the File menu. Always saved as UTF-8, because old charsets cannot hold every character.
 - **Plain text**: asks for the sign after an actor's name, the sign before a comment, and whether to skip empty rows, every time one is opened. The last values are remembered.

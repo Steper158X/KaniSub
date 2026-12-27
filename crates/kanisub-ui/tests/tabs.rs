@@ -359,6 +359,20 @@ fn the_window_names_all_unsaved_files_and_saves_those_ticked() {
 }
 
 #[test]
+fn what_is_thrown_away_is_not_written() {
+    let (_folder, _, second, mut app) = two("tabs-discard");
+    let before = std::fs::read_to_string(&second).unwrap();
+    unsaved(&mut app);
+    key(&mut app, "mod+tab");
+    choose(&mut app, &["File", "Close Other Tabs"]);
+    see(&mut app, "Unsaved Changes");
+    app.press("Do Not Save").unwrap();
+    soon(&mut app, "one file", |app| row(app).is_empty());
+    assert_eq!(grid(&app, &ALL), ["one", "two", "three"]);
+    assert_eq!(std::fs::read_to_string(&second).unwrap(), before);
+}
+
+#[test]
 fn what_cannot_be_saved_closes_nothing() {
     let (folder, first, second, mut app) = two("tabs-failed");
     unsaved(&mut app);

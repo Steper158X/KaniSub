@@ -40,6 +40,13 @@ fn listen(meet: Meet) -> io::Result<Closer> {
 /// On Wayland a window comes to the front only with what the desktop gave to
 /// the program the user started; without that it only asks for attention.
 fn come_forward(token: &str) -> bool {
+    // GTK is only for the thread that has the windows.
+    let token = token.to_owned();
+    gtk::glib::MainContext::default().invoke(move || present(&token));
+    true
+}
+
+fn present(token: &str) {
     let windows = gtk::Window::list_toplevels();
     let window = windows.into_iter().filter_map(|window| window.downcast::<gtk::Window>().ok()).find(|window| {
         // Not a dialog or a menu of it.
@@ -53,7 +60,6 @@ fn come_forward(token: &str) -> bool {
         }
         window.present();
     }
-    true
 }
 
 /// A file manager may start a KaniSub for each of the files that are opened

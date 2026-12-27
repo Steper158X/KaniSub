@@ -85,6 +85,7 @@ Why KaniSub is as it is: what was chosen, what was not, and what would change it
 
 | Note | |
 |---|---|
+| [Several files in one window](tabs.md) | What belongs to a tab and what to the window, resting in the background, handing files over |
 | [Layouts](layouts.md) | The five layouts, and the edges that can be dragged |
 | [Menus and dialogs](menus-and-dialogs.md) | Why menus and dialogs are drawn in the window |
 | [Hotkeys](hotkeys.md) | Keys by panel, the number pad, a Thai keyboard, copying the keys of Aegisub |

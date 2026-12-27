@@ -52,7 +52,10 @@ file is only a number. So the next episode finds the glossary by itself.
   remembered for that series, and the status line says so.
 - **In a browser** it lives as long as the page. CSV brings it in and out.
 
-## Two windows, and damage
+## Two files, two windows, and damage
+
+Tabs of one window that have the same glossary share it in memory: a change in
+one is there in the other at once. What follows is about two windows.
 
 Episodes 3 and 4 may be open side by side, with the same glossary. Every change
 is written about a second later, and a window looks every two seconds whether

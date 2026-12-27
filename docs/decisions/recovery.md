@@ -13,5 +13,6 @@
 
 - **Knowing that the last run crashed**: every running KaniSub holds a lock on the file `recovery/<process>-<time>.lock`. The system lets go of it when the process ends, however it ends. A session whose lock nobody holds is one that crashed. So with several open at once, none restores the work of another by mistake.
 - **Recovered work**: opens as unsaved work with the old name but not tied to the old file, so the first save asks for a place, starting in the old folder. If it crashes again before there is a new copy, the old copy comes back.
+- **Several files in one window**: each [tab](tabs.md) keeps copies of its own, all under the one lock. After a crash they are offered together, and each that is ticked opens in a tab.
 - **Several crashed**: after restoring one, the others are offered at the next start. If the answer is "Later", they are not offered again by themselves, but they can still be opened from the File menu.
 - **The original**: copied before each opened file is first saved over, while the text is being made, so it adds almost no time.

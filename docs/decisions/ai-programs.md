@@ -10,7 +10,7 @@ An AI program such as Claude reads the subtitles that are open in KaniSub and ha
 
 | Tool | Takes | Gives |
 |---|---|---|
-| `get_open_subtitles` | nothing | For each open window: `script` (what the other tools need), file name without its folder, number of lines, how many to translate and translated, proposals waiting, styles and actors with their number of lines, limits (reading speed, picture size, rows), how large the [glossary](glossary.md) is |
+| `get_open_subtitles` | nothing | For each open file, in whichever window or [tab](tabs.md): `script` (what the other tools need), file name without its folder, number of lines, how many to translate and translated, proposals waiting, styles and actors with their number of lines, limits (reading speed, picture size, rows), how large the [glossary](glossary.md) is |
 | `read_lines` | `script`, `which` (untranslated, all, proposed), `from`, `to`, `count` | At most 200 lines: `line` (its name), number, times, style, actor, original, `most_characters`, translation, proposal; `next`, where to go on; and `glossary`, the words these lines have and the characters who speak or are named in them |
 | `propose_translations` | `script`, up to 2,000 of `line` and `text` | How many are kept, and only the lines with something wrong, with what it is |
 | `withdraw_proposals` | `script`, `lines` or none for all | How many of its own were taken back |
@@ -89,9 +89,9 @@ A line must be found again when others were added, deleted, sorted or edited in 
 - **Which KaniSub is meant**: the name of the pipe says which folder of data its KaniSub uses. A portable copy finds only the windows of that copy, the installed program only its own. So several can be on one computer.
 - **AppImage**: the path to enter is that of the AppImage, not of where it is unpacked.
 
-## Two windows
+## Several files
 
-Each window has a pipe of its own, with its process number. `get_open_subtitles` tells of all of them, and `script` says which one the other tools mean. If it is not clear which one the person wants, the AI is told to ask. The alternative, the window used last, would let translations go to the wrong file because of a click.
+Each window has a pipe of its own, with its process number, and answers for each of its [tabs](tabs.md). `get_open_subtitles` tells of all of them, and `script` says which one the other tools mean. Proposals go to their tab also while another one is in view, and the tab shows a sign until they were looked at. When a tab closes, its `script` ends. If it is not clear which one the person wants, the AI is told to ask. The alternative, the file in view, would let translations go to the wrong file because of a click.
 
 ## The sign
 

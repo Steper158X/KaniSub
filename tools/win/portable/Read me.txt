@@ -38,6 +38,8 @@ Worth a try
 - Translate: Ctrl+Shift+5 shows the original beside the translation, Ctrl+Shift+4 shows
   everything again.
 - Lines wider than the picture: F4 goes to the next one, Ctrl+Shift+Enter breaks it.
+- Several files: each opens in a tab of the same window. Ctrl+Tab goes to the next, Ctrl+W
+  closes one.
 - Find and replace: Ctrl+H. Shift times: Ctrl+I.
 
 Theme and language are in the View menu, all settings and hotkeys under Alt+O.

@@ -27,6 +27,7 @@ Paths are from `crates/kanisub-ui`.
 | Settings | Values in `src/settings.rs` and in the `Options` of a panel, each a `Kept` that saves itself. The table of the settings dialog is in `src/preferences.rs`. |
 | Dialogs | An entry in `Modal` (`src/editor.rs`), shown by `dialogs` in `src/dialogs.rs`. Large ones have a file of their own, such as `src/properties.rs`. Panels that stay open are in `src/tool.rs`. |
 | Colors and sizes | `src/theme.rs`, light and dark. No color is written elsewhere. |
+| Several files | `src/tabs.rs`: `Window` has what there is once, `Editor` what belongs to a file. Each tab has an `Editor`, and the view is made for the one in view. `signal()` is of the file, `kept()` and `once()` are of the window. `tabs/row.rs` is the row, `open.rs` and `close.rs` are what happens to files, `given.rs` takes those from Explorer. [Why it is so](decisions/tabs.md) |
 | Main window | `src/app.rs`, and `src/layout.rs` for which panels show |
 | Grid | `src/grid.rs`. Only the rows in view exist. |
 | Edit box | `src/edit_box.rs`, `src/fields.rs` |

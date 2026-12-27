@@ -41,6 +41,7 @@ Aegisub's `po/th.po` was used as a source of terms. No sentences were copied. On
 | actor | ตัวละคร | As in `th.po` |
 | comment | คอมเมนต์ | "ความคิดเห็น" in `th.po` suggests an opinion |
 | override tag | แท็ก | |
+| tab (an open file) | แท็บ | Never short for a tag: แท็ก is in a line, แท็บ is in the row of files |
 | keyframe, timecode | คีย์เฟรม, ไทม์โค้ด | |
 | charset | ชุดอักขระ | As in `th.po` |
 | character | อักขระ | When counting. "ตัวอักษร" is for their looks and size |

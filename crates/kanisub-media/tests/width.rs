@@ -194,3 +194,25 @@ fn a_thread_goes_through_the_script() {
     wait(&news);
     assert_eq!(answers(&script), [Some(true), Some(true), Some(false)]);
 }
+
+#[test]
+fn a_script_that_is_only_passed_through_is_not_measured() {
+    let mut script = script();
+    script.insert(0, [(Span { start: 0, end: 1000 }, line("short"))]);
+    let (tell, news) = std::sync::mpsc::channel();
+    let widths = Widths::start(move |one| drop(tell.send(one)));
+    widths.leave(true);
+    widths.set(Sheet { script: script.clone(), fonts: Arc::default(), size: SIZE, is_plain: false });
+    for _ in 0..4 {
+        widths.leave(false);
+        widths.see(&line("short"));
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        widths.leave(true);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    assert_eq!(widths.answer(&line("short")), None);
+    // Who stays gets it.
+    widths.leave(false);
+    wait(&news);
+    assert_eq!(widths.answer(&line("short")), Some(false));
+}

@@ -80,6 +80,9 @@ struct Wanted {
     rests: bool,
     /// Nobody sees the script now: libass is not kept for it.
     away: bool,
+    /// Somebody came back to it. Until then they may only pass through on the
+    /// way to another one.
+    stays: Option<Instant>,
     /// When to look at what changed or is seen, and when to go on.
     soon: Option<Instant>,
     quiet: Option<Instant>,
@@ -175,7 +178,15 @@ impl Widths {
 
     /// Nobody sees the script, or somebody does again. What was found stays.
     pub fn leave(&self, away: bool) {
-        self.want(|wanted| wanted.away = away);
+        self.want(|wanted| {
+            let is_back = wanted.away && !away;
+            wanted.away = away;
+            if away {
+                // Who comes back asks again.
+                wanted.seen.clear();
+            }
+            wanted.stays = is_back.then(|| Instant::now() + QUIET);
+        });
     }
 
     /// Whether a line is wider than the picture. None until that is known.
@@ -259,6 +270,11 @@ impl Worker {
                         }
                         let still = if self.ruler.is_some() { at - now } else { Duration::MAX };
                         wanted = self.shared.wakes.wait_timeout(wanted, still).unwrap_or_else(|e| e.into_inner()).0;
+                        continue;
+                    }
+                    if let Some(stays) = wanted.stays.filter(|at| *at > now && wanted.fits.is_empty()) {
+                        wanted =
+                            self.shared.wakes.wait_timeout(wanted, stays - now).unwrap_or_else(|e| e.into_inner()).0;
                         continue;
                     }
                     goes_at = None;

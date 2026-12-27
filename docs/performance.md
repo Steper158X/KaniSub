@@ -68,6 +68,10 @@ Values are medians. The range is the lowest to the highest value, and n is the n
 
 The goals for sound and video are beside their results below.
 
+### Several files in tabs
+
+Typing, scrolling and starting are as fast as before with one file, and with ten of 20,000 lines each. Going to another tab takes 40.5 ms until its first picture; the goal is 50 ms. The numbers are in [the note on tabs](decisions/tabs.md#what-it-costs). To repeat them: `python tools/measure.py --rows 20000 --bench tabs,type,page,scroll --env KANISUB_BENCH_TABS=10`.
+
 ### Effect of the translation view and the layouts
 
 A file of 100,000 lines, median of each run, measured in turn with the build before this work (`06045f7`), 150 pages or 100 characters in each run.
