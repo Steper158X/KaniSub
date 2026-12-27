@@ -762,8 +762,10 @@ impl Glossaries {
         let shelves: Vec<_> = open.into_iter().flatten().chain(self.left.get_untracked()).collect();
         async move {
             for shelf in shelves {
-                if let Err(error) = shelf.keep().await {
-                    log::warn!("a glossary could not be written: {error}");
+                match shelf.keep().await {
+                    Ok(true) => self.stir(&shelf),
+                    Ok(_) => {}
+                    Err(error) => log::warn!("a glossary could not be written: {error}"),
                 }
             }
             self.left.update(|left| left.retain(|shelf| shelf.is_unwritten()));

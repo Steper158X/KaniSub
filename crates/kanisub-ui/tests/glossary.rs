@@ -758,3 +758,27 @@ fn what_could_not_be_written_is_there_the_next_time() {
     }
     assert!(kept(&folder.0).word("Moon").is_none());
 }
+
+/// The other tab hears of what another program wrote at the last moment too.
+#[test]
+fn a_tab_that_closes_brings_in_what_others_wrote() {
+    let _turn = turn();
+    let (folder, first) = series("glossary-closing", Some(GLOSSARY));
+    let second = folder.file("Show - 02.ass", SCRIPT);
+    let mut app = translating(&first);
+    open(&mut app, &second);
+    translate(&mut app);
+    see(&mut app, "Dragon Gate → ประตูมังกร");
+    key(&mut app, "f6");
+    put(&mut app, "Translation", "ประตูใหญ่");
+    settled(&mut app);
+    fs::write(folder.0.join("Show.glossary.kanisub"), GLOSSARY.replace("ฉัน", "หนู")).unwrap();
+    key(&mut app, "escape");
+    key(&mut app, "mod+w");
+    soon(&mut app, "one file", |app| !app.shows("Show - 02.ass"));
+    soon_kept(&mut app, &folder, "both changes", |now| {
+        now.words[0].translations == ["ประตูใหญ่"] && now.characters[0].own == "หนู"
+    });
+    see(&mut app, "Dragon Gate → ประตูใหญ่");
+    soon(&mut app, "the way of the others", |app| app.screen().texts().iter().any(|text| text.starts_with("Ann: หนู")));
+}
