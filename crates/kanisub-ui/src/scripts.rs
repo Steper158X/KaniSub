@@ -25,7 +25,7 @@ use crate::{
         files::{self, Opened, Picked, Place},
         home, settings, work,
     },
-    recovery::Copy,
+    recovery::{Copy, Keeper},
     tabs::Coming,
     tracks::{self, Purpose},
     video::{Stage, TABLES},
@@ -314,13 +314,15 @@ impl Editor {
     /// Opens a recovery copy as unsaved work.
     ///
     /// The first of several comes into view. The tab it is in now, for the
-    /// next to come after it.
-    async fn restore(self, copy: Copy, is_first: bool) -> Option<Self> {
+    /// next to come after it. `from` reads it: the keeper of a tab that is
+    /// just being made has no folder yet.
+    async fn restore(self, from: Keeper, copy: Copy, is_first: bool) -> Option<Self> {
         let editor = self.window.room(self, is_first).await?;
         let (coming, before) = (editor.expect(copy.name.clone()), editor.state());
-        let bytes = self.keeper.read(copy.file.clone()).await;
+        let bytes = from.read(copy.file.clone()).await;
+        let original = from.read_original(&copy.file).await;
         let opened = bytes.map(|bytes| Opened { name: copy.name.clone(), bytes, place: None });
-        let is_open = editor.take(opened, false, Some(copy), before).await.is_some();
+        let is_open = editor.take(opened, false, Some((copy, original)), before).await.is_some();
         drop(coming);
         self.window.settle(editor, is_open).await;
         if is_open {
@@ -329,22 +331,29 @@ impl Editor {
         is_open.then_some(editor)
     }
 
-    async fn restore_all(self, copies: Vec<Copy>) {
-        let mut last = self;
+    /// The files of those that could be.
+    async fn restore_all(self, copies: Vec<Copy>) -> Vec<String> {
+        let (mut last, mut restored) = (self, Vec::new());
         for (n, copy) in copies.into_iter().enumerate() {
-            last = last.restore(copy, n == 0).await.unwrap_or(last);
+            let file = copy.file.clone();
+            if let Some(editor) = last.restore(self.keeper, copy, n == 0).await {
+                last = editor;
+                restored.push(file);
+            }
         }
+        restored
     }
 
     /// Reads away from the interface, asks what the file does not tell, and
     /// shows it. `before` is the state of what it replaces, from when the file
-    /// began to be read: a drive may be slow. Whether anything was asked;
+    /// began to be read: a drive may be slow. A recovery `copy` comes with the
+    /// original kept with it. Whether anything was asked;
     /// `None` when it is not open now, and the status says why.
     async fn take(
         self,
         opened: Result<Opened, String>,
         ask_charset: bool,
-        copy: Option<Copy>,
+        copy: Option<(Copy, Option<Vec<u8>>)>,
         before: (u32, u64),
     ) -> Option<bool> {
         let Opened { name, bytes, place } = match opened {
@@ -355,10 +364,10 @@ impl Editor {
             }
         };
         self.status.set(Status::Loading(name.clone()));
-        let stored = match (&copy, &place) {
-            (Some(copy), _) => Ok(self.keeper.read_original(&copy.file).await),
-            (None, Some(place)) => files::read_if_there(place.beside(original::EXTENSION)).await,
-            (None, None) => Ok(None),
+        let (copy, stored) = match (copy, &place) {
+            (Some((copy, original)), _) => (Some(copy), Ok(original)),
+            (None, Some(place)) => (None, files::read_if_there(place.beside(original::EXTENSION)).await),
+            (None, None) => (None, Ok(None)),
         };
         // One that is there but cannot be read holds up nothing.
         let stored = stored.unwrap_or_else(|error| {
@@ -831,12 +840,13 @@ impl Editor {
         let copies = self.keeper.crashed().await;
         if !copies.is_empty() {
             let chosen = self.ask(|answer| Modal::Copies { crashed: true, copies, answer }).await;
-            // Its crash is forgotten last: until then it is offered again.
-            let files = chosen.as_ref().map(|copies| copies.iter().map(|copy| copy.file.clone()).collect());
-            if let Some(copies) = chosen {
-                self.restore_all(copies).await;
-            }
-            self.keeper.forget_crashed(files).await;
+            // Its crash is forgotten last: until then it is offered again, and
+            // so is one that could not be opened.
+            let restored = match chosen {
+                Some(copies) => Some(self.restore_all(copies).await),
+                None => None,
+            };
+            self.keeper.forget_crashed(restored).await;
         }
         self.keeper.prune().await;
     }

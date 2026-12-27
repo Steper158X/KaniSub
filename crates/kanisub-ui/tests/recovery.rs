@@ -290,3 +290,63 @@ fn where_no_copy_can_be_kept_the_other_version_is_not_lost_unasked() {
     see(&mut app, "Saved mine.srt");
     assert!(!fs::read_to_string(&file).unwrap().contains("theirs"));
 }
+
+/// Two copies as a crash leaves them, `b.ass` the newer, each of a
+/// translation with its original.
+fn two_translations(data: &Folder) -> Vec<String> {
+    fs::create_dir_all(data.0.join("recovery")).unwrap();
+    let mut copies = Vec::new();
+    for (n, name) in ["a.ass", "b.ass"].into_iter().enumerate() {
+        let copy = copy_name(name, name, Kind::Autosave, 1_790_000_000_000 + n as u64);
+        let script = |text: &str| {
+            let line = format!("[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{text}\n");
+            kanisub_core::Format::Ass.read(&line).unwrap().document
+        };
+        let mut document = script(&format!("before {name}"));
+        document.keep_original(name);
+        let original = kanisub_core::original::write(&document, kanisub_core::Format::Ass).unwrap();
+        let path = data.0.join("recovery").join(&copy);
+        fs::write(&path, kanisub_core::ass::write(&script(&format!("after {name}")))).unwrap();
+        fs::write(format!("{}.{}", path.display(), kanisub_core::original::EXTENSION), original).unwrap();
+        let session =
+            Session { owner: n.to_string(), name: name.to_owned(), copy: Some(copy.clone()), ..Default::default() };
+        fs::write(data.0.join(format!("recovery/{n}.session")), session.to_text()).unwrap();
+        copies.push(copy);
+    }
+    copies
+}
+
+#[test]
+fn every_restored_translation_has_its_original() {
+    let data = Folder::new("two-originals");
+    two_translations(&data);
+    let mut app = start_at(&data.0);
+    see(&mut app, "Restore Unsaved Work?");
+    app.press("Restore").unwrap();
+    soon(&mut app, "two tabs", |app| app.shows("a.ass") && app.shows("b.ass") && !app.shows("Restore"));
+    for _ in 0..2 {
+        app.settle();
+        app.press_key("mod+shift+5").unwrap();
+        app.settle();
+        let has = |app: &Headless, text: &str| app.screen().texts().iter().any(|shown| shown.contains(text));
+        let name = if has(&app, "after a.ass") { "a.ass" } else { "b.ass" };
+        soon(&mut app, &format!("the original of {name}"), |app| has(app, &format!("before {name}")));
+        app.press_key("mod+tab").unwrap();
+    }
+}
+
+#[test]
+fn a_copy_that_could_not_be_restored_is_offered_again() {
+    let data = Folder::new("not-restored");
+    let copies = two_translations(&data);
+    let mut app = start_at(&data.0);
+    see(&mut app, "Restore Unsaved Work?");
+    // It cannot be read just now.
+    let (path, aside) = (data.0.join("recovery").join(&copies[0]), data.0.join("aside"));
+    fs::rename(&path, &aside).unwrap();
+    app.press("Restore").unwrap();
+    soon(&mut app, "the other", |app| app.screen().texts().iter().any(|text| text.contains("after b.ass")));
+    soon(&mut app, "the end of it", |_| !data.0.join("recovery/1.session").exists());
+    app.settle();
+    assert!(data.0.join("recovery/0.session").exists());
+}
