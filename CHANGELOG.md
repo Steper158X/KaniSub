@@ -26,12 +26,13 @@
 - Click one to go there; once put right it leaves the list. F7 and Shift+F7 go through them while you type.
 - Each kind can be switched off and its limit changed in the list. What you mark as fine stays so until that line changes.
 
-**Translations proposed by an AI program**
+**MCP: translations proposed by an AI app**
 
-- A program such as Claude can read the subtitles you have open and propose translations. Each stands beside its line until you take it, change it or throw it away. Nothing changes in the subtitles by itself.
-- It is off to begin with. Preferences > AI Programs has the switch, and what to enter in Claude Code or Claude Desktop. Not in the Flatpak yet.
-- **When you use it, the text of the subtitles goes to the AI service of that program.** Leave it off for work you may not pass on.
-- The program also gets the glossary entries its lines need, can propose new ones, and can ask for the list of what is still wrong.
+- Through MCP, an AI app such as Claude, Codex or Gemini CLI can read the subtitles you have open and propose translations. Each stands beside its line until you take it, change it or throw it away. Nothing changes in the subtitles by itself.
+- It is off to begin with. Preferences > MCP has the switch. Choose your app there, and it shows what to copy and where it goes. Not in the Flatpak yet.
+- **When you use it, the app gets the text of the subtitles and sends it to its AI service**, unless its AI runs on your computer. Leave MCP off for work you may not pass on.
+- The app also gets the glossary entries its lines need, can propose new ones, and can ask for the list of what is still wrong.
+- AI apps in a browser, such as the web pages of ChatGPT, Gemini and Claude, cannot connect.
 
 **Hearing of new versions**
 
@@ -45,7 +46,7 @@
 - A recovery copy that cannot be opened is offered again the next time.
 - The grid no longer colors the reading speed of comments, and underlines a line shown together with the active one only when the two are in each other's way.
 - In a dialog, Enter does what the main button does also when the keyboard is on a list that is closed. Space and the arrow keys open the list.
-- The installer can update and remove KaniSub while an AI program is connected to it.
+- The installer can update and remove KaniSub while an AI app is connected to it.
 
 ## 0.1.0 (2026-12-26, test version)
 
@@ -112,12 +113,13 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 - คลิกแล้วไปที่บรรทัดนั้นทันที แก้แล้วก็หายไปจากรายการเอง ระหว่างพิมพ์กด F7 กับ Shift+F7 เพื่อไปจุดถัดไปหรือก่อนหน้า
 - ปิดการตรวจแต่ละอย่างหรือปรับเกณฑ์ได้ในรายการเลย จุดที่บอกว่าไม่ต้องแก้จะไม่เตือนอีกจนกว่าบรรทัดนั้นจะเปลี่ยน
 
-**คำแปลที่โปรแกรม AI เสนอ**
+**MCP: คำแปลที่แอป AI เสนอ**
 
-- โปรแกรมเช่น Claude อ่านซับที่คุณเปิดอยู่แล้วเสนอคำแปลได้ แต่ละคำแปลอยู่ข้างบรรทัดนั้นจนกว่าคุณจะรับ แก้ หรือทิ้ง ซับจะไม่เปลี่ยนเอง
-- ตอนแรกปิดไว้ เปิดได้ที่ การตั้งค่า > โปรแกรม AI ซึ่งมีข้อความให้คัดลอกไปใส่ใน Claude Code หรือ Claude Desktop ใน Flatpak ยังใช้ไม่ได้
-- **เมื่อใช้ ข้อความในซับจะถูกส่งไปยังบริการ AI ของโปรแกรมนั้น** ถ้าเป็นงานที่ห้ามส่งต่อ อย่าเปิด
-- โปรแกรมได้รายการในคลังศัพท์ที่บรรทัดนั้นต้องใช้ เสนอรายการใหม่ได้ และขอดูรายการจุดที่ควรแก้ได้ด้วย
+- แอป AI เช่น Claude, Codex หรือ Gemini CLI อ่านซับที่คุณเปิดอยู่แล้วเสนอคำแปลผ่าน MCP ได้ แต่ละคำแปลอยู่ข้างบรรทัดนั้นจนกว่าคุณจะรับ แก้ หรือทิ้ง ซับจะไม่เปลี่ยนเอง
+- ตอนแรกปิดไว้ เปิดได้ที่ การตั้งค่า > MCP เลือกแอปที่ใช้ แล้วจะบอกว่าต้องคัดลอกอะไรไปใส่ที่ไหน ใน Flatpak ยังใช้ไม่ได้
+- **เมื่อใช้ แอปจะได้ข้อความในซับและส่งไปยังบริการ AI ของแอปนั้น** ยกเว้น AI ที่ทำงานในเครื่องของคุณ ถ้าเป็นงานที่ห้ามส่งต่อ อย่าเปิด MCP
+- แอปได้รายการในคลังศัพท์ที่บรรทัดนั้นต้องใช้ เสนอรายการใหม่ได้ และขอดูรายการจุดที่ควรแก้ได้ด้วย
+- แอป AI ในเบราว์เซอร์ เช่นหน้าเว็บของ ChatGPT, Gemini และ Claude เชื่อมต่อไม่ได้
 
 **บอกเมื่อมีรุ่นใหม่**
 
@@ -131,7 +133,7 @@ The first version for others to try, on Windows 10 and 11 and on 64-bit Linux (U
 - สำเนากู้คืนที่เปิดไม่ได้จะมีให้เลือกอีกครั้งตอนเปิดโปรแกรมครั้งหน้า
 - ตารางไม่ใส่สีความเร็วในการอ่านให้บรรทัดคอมเมนต์แล้ว และจะขีดเส้นใต้เวลาเฉพาะบรรทัดที่ซ้อนกับบรรทัดที่เลือกอยู่จริง
 - ในหน้าต่างย่อย กด Enter จะได้ผลเหมือนปุ่มหลัก แม้กำลังอยู่ที่ช่องตัวเลือกที่ยังไม่เปิด เปิดรายการได้ด้วย Space หรือปุ่มลูกศร
-- ตัวติดตั้งอัปเดตและถอน KaniSub ได้แม้มีโปรแกรม AI เชื่อมต่ออยู่
+- ตัวติดตั้งอัปเดตและถอน KaniSub ได้แม้มีแอป AI เชื่อมต่ออยู่
 
 ### 0.1.0 (2026-12-26 รุ่นทดลอง)
 

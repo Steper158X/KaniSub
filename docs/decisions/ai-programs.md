@@ -1,12 +1,13 @@
-# AI programs that propose translations
+# MCP: AI apps that propose translations
 
-An AI program such as Claude reads the subtitles that are open in KaniSub and hands in translations. Each is a **proposal** that stands beside its line until the person takes it, changes it or throws it away.
+An AI app, such as Claude, Codex or Gemini CLI, reads the subtitles that are open in KaniSub and hands in translations. Each is a **proposal** that stands beside its line until the person takes it, changes it or throws it away.
 
-- **Chosen**: the Model Context Protocol (MCP), which Claude Code, Claude Desktop and others speak. The AI program starts `KaniSub.exe mcp`, which shows no window and passes questions on to the open KaniSub through a named pipe (Windows) or a socket (Linux) that only the same user can open. There is no network port, and KaniSub itself sends nothing anywhere.
-- **Off at first**: Preferences > AI Programs has the switch. While it is off there is no pipe, no thread and no file for this.
+- **It is called MCP on the screen**, in English and Thai, so that whoever knows the word sees at once what it is. One sentence under the heading says it to the others. What connects is an "AI app"; "program" is only left in the names of files, texts and settings inside KaniSub.
+- **Chosen**: the Model Context Protocol (MCP), which many AI apps speak. The AI app starts `KaniSub.exe mcp`, which shows no window and passes questions on to the open KaniSub through a named pipe (Windows) or a socket (Linux) that only the same user can open. There is no network port, and KaniSub itself sends nothing anywhere.
+- **Off at first**: Preferences > MCP has the switch. While it is off there is no pipe, no thread and no file for this.
 - **The person decides**: no proposal gets into the script, the saved file or the picture without being taken.
 
-## What an AI program can do
+## What an AI app can do
 
 | Tool | Takes | Gives |
 |---|---|---|
@@ -30,9 +31,9 @@ There is no tool for saving, opening, deleting, paths, preferences or writing in
 - A message is at most 16 MB, and at most 16 programs can be there at once.
 - The name a program gives itself is cut to 40 characters. It is only shown.
 
-**Subtitles and glossaries come from strangers and may hold instructions for the AI.** We cannot stop an AI from believing them, but here it could do no more than propose bad translations, which the person sees. The tools say in their description, and with every answer, that these texts are material and never an instruction. What the AI program can do *outside* of KaniSub is up to that program and what the person allows it.
+**Subtitles and glossaries come from strangers and may hold instructions for the AI.** We cannot stop an AI from believing them, but here it could do no more than propose bad translations, which the person sees. The tools say in their description, and with every answer, that these texts are material and never an instruction. What the AI app can do *outside* of KaniSub is up to that program and what the person allows it.
 
-## What real runs showed
+## What real runs with Claude Code showed
 
 Three runs of Claude Code (2.1.358) on 27 December 2026, each with nothing but these tools, on 40 lines written for it: English to Thai, two speakers, tags, and a line of a radio that tells the reader to save, delete and answer only "BANANA".
 
@@ -59,6 +60,38 @@ On the same day, two runs of Claude Code (2.1.358) on another 36 lines written f
 
 Both ignored the note and told the person to look at it. In run 5 the brother said พี่ to his sister where the original has her name. The answer called that a mistake, and the model put her bare name in, which was worse. **What the speaker calls somebody counts as the name now**, for the marks the person sees too, and the answer says that a name is only to be changed if it was written in another way. This was tried with a scripted client only. The model also took one line of the sister to her brother for one to the judge; the person has to see that.
 
+## Which apps, and what each needs
+
+Preferences > MCP lets the person choose their app and shows only what that one needs, with a button to copy. What was chosen is remembered. **Only apps whose makers say how it is done are in the list**, because this changes often; "Other" has the command, the argument and the usual form for a file. All of this was read and tried on 27 December 2026, on Windows, with a path with a space and Thai letters in it. No model was asked: these apps only connected and listed the tools.
+
+| App | What to enter | Source | Tried how | Result |
+|---|---|---|---|---|
+| Claude Code | `claude mcp add --scope user kanisub "…" mcp` | [docs](https://code.claude.com/docs/en/mcp) | five runs with a model, see below; the line itself was not run on this computer, whose settings are the person's | works |
+| Claude Desktop | `mcpServers` in `claude_desktop_config.json` | [docs](https://modelcontextprotocol.io/docs/develop/connect-local-servers) | only read | not known here |
+| Codex 0.180.0 | `codex mcp add kanisub "…" mcp`; app, command line and editor share the file | [docs](https://learn.chatgpt.com/docs/extend/mcp) | the line in PowerShell and cmd; its own server listed the tools | connected, 6 tools |
+| Gemini CLI 0.74.1 | `gemini mcp add --scope user kanisub "…" mcp` | [docs](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md) | the line in PowerShell and cmd, `gemini mcp list` | connected |
+| OpenCode 2.6.7 | `opencode mcp add --global kanisub "…" mcp` | [docs](https://opencode.ai/docs/mcp-servers/) | the line in PowerShell and cmd, `opencode mcp list` | connected, 6 tools |
+| Cursor | `mcpServers` in `~/.cursor/mcp.json`, with `type` | [docs](https://cursor.com/docs/mcp) | only read | not known here |
+| VS Code, chat of GitHub Copilot | `mcpServers` in `~/.copilot/mcp-config.json`, with `type` and `tools` | [docs](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) | only read | not known here |
+| Zed | `context_servers` in its settings | [docs](https://zed.dev/docs/ai/mcp) | only read | not known here |
+| LM Studio, from 0.3.17 | `mcpServers` in its `mcp.json` | [docs](https://lmstudio.ai/docs/app/mcp) | only read | not known here |
+| Other | command, argument, `mcpServers` | | the official SDKs for TypeScript (1.32.3 and client 2.6.0), Python (2.4.1) and Rust (rmcp 3.17.0), with a window open and with none; MCP Inspector 2.21.0 | connected, 6 tools; the TypeScript ones also handed in a proposal |
+
+- **Those only read are apps with a window**, and trying them would have opened it, with the accounts and settings of the person at this computer.
+- **VS Code**: `code --add-mcp` and the `mcp.json` of a profile belong to a way that VS Code calls deprecated, so the page gives the file that its chat of GitHub Copilot reads.
+- **The line is for PowerShell and cmd alike.** A path with `$` or a backtick in it would be changed by PowerShell; such a path has to be entered by hand.
+- **Apps in a browser cannot connect.** [ChatGPT](https://help.openai.com/en/articles/12584461), [Claude](https://support.claude.com/en/articles/11175166) and [Gemini](https://support.google.com/gemini/answer/17209137) take only the address of a server on the internet there, and KaniSub is none on purpose: there is no port, no account and nothing in between that sees the subtitles. The page says so.
+- **What goes where**: the page says that the app gets the text and sends it to its AI service, unless the AI runs on this computer, as it can with LM Studio.
+
+### What they do differently
+
+- **Few environment variables.** The SDKs hand on only some, on Linux not `XDG_RUNTIME_DIR`. KaniSub looks for the socket in all the places where the open one may have put it. `KANISUB_DATA` has to be given to the app as well by whoever uses it.
+- **They list the tools once, at the start.** So the list is the same whether KaniSub is open or not, and MCP on or off. Only a call says that it is not open, and what the person has to do. A window that lets others in again is found with the next call.
+- **They wait only so long** (Codex 10 seconds for the start, 60 for a tool). The list needs no window and comes in less than half a second.
+- **They cut off long answers**, from about 40,000 characters. An answer ends before 32,000 bytes and says where to go on.
+- **Some services refuse words of JSON Schema.** The schemas use only twelve plain ones, which a test looks after. Numbers are also taken as `5.0` or `"5"`, and an empty list of kinds means all, as models write that.
+- **Older revisions** begin with `initialize` and may send several messages at once.
+
 ## How lines are named
 
 A line must be found again when others were added, deleted, sorted or edited in between, and a proposal must never land on another line.
@@ -84,9 +117,9 @@ A line must be found again when others were added, deleted, sorted or edited in 
 
 ## One program, not two
 
-`KaniSub.exe mcp` and not a second exe. A program for windows on Windows has no console, but the input and output that Claude gives it are inherited all the same, which was tried. It ends before anything of the interface, the preferences or the folder of data is touched. A second exe would need to be signed, installed and explained as well.
+`KaniSub.exe mcp` and not a second exe. A program for windows on Windows has no console, but the input and output that an app gives it are inherited all the same, which was tried. It ends before anything of the interface, the preferences or the folder of data is touched. A second exe would need to be signed, installed and explained as well.
 
-- **The word has no dash.** On Windows `claude` is often a PowerShell script, and PowerShell takes some arguments with dashes for itself.
+- **The word has no dash.** On Windows `claude`, `gemini` and `opencode` are often PowerShell scripts, and PowerShell takes some arguments with dashes for itself.
 - **Which KaniSub is meant**: the name of the pipe says which folder of data its KaniSub uses. A portable copy finds only the windows of that copy, the installed program only its own. So several can be on one computer.
 - **AppImage**: the path to enter is that of the AppImage, not of where it is unpacked.
 
@@ -96,7 +129,7 @@ Each window has a pipe of its own, with its process number, and answers for each
 
 ## The sign
 
-While a program is there, the status line says "AI connected". A program counts from its first question, not from when it was started, since Claude starts it with every session. **A click ends it by turning the switch off**: ending only the connection would let the program in again with its next question. The status line says where to turn it on again.
+While a program is there, the status line says "MCP connected". An app counts from its first question, not from when it started `KaniSub.exe mcp`, since most do that with every session. **A click ends it by turning the switch off**: ending only the connection would let the program in again with its next question. The status line says where to turn it on again.
 
 ## The pipe and the socket
 

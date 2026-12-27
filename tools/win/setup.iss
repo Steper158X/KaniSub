@@ -79,13 +79,13 @@ th.AssGroup=ไฟล์ซับ (ไม่เลือกก็ยังมี
 en.AssKept=Windows keeps the program you chose earlier for .ass files.%n%nTo change it: right-click an .ass file, choose Open with > Choose another app, then {#Name} and Always.
 th.AssKept=ไฟล์ .ass ยังเปิดด้วยโปรแกรมที่คุณเคยเลือกไว้ใน Windows%n%nถ้าต้องการเปลี่ยน: คลิกขวาที่ไฟล์ .ass เลือก เปิดด้วย > เลือกแอปอื่น แล้วเลือก {#Name} และ เสมอ
 en.Open={#Name} is open
-en.OpenHow=Save your work, close it, and choose Try again. Nothing was changed yet.%n%nIf you see no window of {#Name}, an AI program such as Claude may be using it. Close that program too.
+en.OpenHow=Save your work, close it, and choose Try again. Nothing was changed yet.%n%nIf you see no window of {#Name}, an AI app such as Claude may be using it. Close that program too.
 en.Again=&Try again
 th.Open={#Name} เปิดอยู่
-th.OpenHow=บันทึกงานแล้วปิดโปรแกรม จากนั้นกดลองอีกครั้ง ยังไม่มีอะไรเปลี่ยน%n%nถ้าไม่เห็นหน้าต่าง {#Name} อาจมีโปรแกรม AI เช่น Claude ใช้อยู่ ให้ปิดโปรแกรมนั้นด้วย
+th.OpenHow=บันทึกงานแล้วปิดโปรแกรม จากนั้นกดลองอีกครั้ง ยังไม่มีอะไรเปลี่ยน%n%nถ้าไม่เห็นหน้าต่าง {#Name} อาจมีแอป AI เช่น Claude ใช้อยู่ ให้ปิดโปรแกรมนั้นด้วย
 th.Again=ลองอีกครั้ง
-en.StillOpen={#Name} is open, or an AI program such as Claude is using it. Close it, then run this setup again.
-th.StillOpen={#Name} เปิดอยู่ หรือมีโปรแกรม AI เช่น Claude ใช้อยู่ ปิดโปรแกรมแล้วเปิดตัวติดตั้งนี้อีกครั้ง
+en.StillOpen={#Name} is open, or an AI app such as Claude is using it. Close it, then run this setup again.
+th.StillOpen={#Name} เปิดอยู่ หรือมีแอป AI เช่น Claude ใช้อยู่ ปิดโปรแกรมแล้วเปิดตัวติดตั้งนี้อีกครั้ง
 en.About=Subtitle editor
 th.About=โปรแกรมแก้ไขซับ
 
@@ -221,7 +221,7 @@ function SetEvent(Event: Longword): Boolean;
 function CloseHandle(Handle: Longword): Boolean;
   external 'CloseHandle@kernel32.dll stdcall';
 
-{ What AI programs start of KaniSub shows no window, has nothing to save and
+{ What AI apps start of KaniSub shows no window, has nothing to save and
   waits for this: see crates/kanisub/src/windows/programs.rs. True if one was
   there. }
 function EndsForAI(Exe: String): Boolean;

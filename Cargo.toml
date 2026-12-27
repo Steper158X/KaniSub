@@ -30,7 +30,7 @@ nsh-base = { version = "=0.11.0", default-features = false, features = ["editor"
 nsh-testing = { version = "=0.11.0", default-features = false }
 nsh-engine = { version = "=0.11.0", default-features = false }
 
-# The version nsh has, for the pipe AI programs come through.
+# The version nsh has, for the pipe AI apps come through.
 windows = { version = "0.62.2", features = [
     "Win32_Foundation",
     "Win32_Networking_WinHttp",

@@ -21,7 +21,7 @@
 ## Handing a file over
 
 - A file opened in Explorer or a file manager starts KaniSub. That one looks for a window of the same data folder, hands the files to it and ends without showing anything, after about 30 ms. Without files on the command line it opens a window of its own.
-- **The way** is a pipe on Windows and a socket on Linux for each window, found and guarded as those for [AI programs](ai-programs.md) are: only the same user can open them. A window whose setting says "in a window of its own" has none, so nobody finds it.
+- **The way** is a pipe on Windows and a socket on Linux for each window, found and guarded as those for [AI apps](ai-programs.md) are: only the same user can open them. A window whose setting says "in a window of its own" has none, so nobody finds it.
 - **Of several windows the one used last gets the files**: each knows when it last had the keyboard. The files are taken only when the interface says so. One that hangs for five seconds gets nothing, also not later, and the KaniSub that was started opens them itself.
 - **Several files opened together** start a KaniSub each. They take turns, with a lock that the system lets go of when its holder ends, so that the first has its window before the next one looks for it. All end in one window.
 - **A window takes files once it was on the screen.** One that is asked to come forward while it is still being made may never show with nsh 0.11.0; that was seen in four of six trials with five files, and in none of nine since.

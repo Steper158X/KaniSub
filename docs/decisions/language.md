@@ -49,7 +49,8 @@ Aegisub's `po/th.po` was used as a source of terms. No sentences were copied. On
 | lead-in, lead-out | เผื่อเวลาต้นบรรทัด, ท้ายบรรทัด | The English word is in brackets for people who know it |
 | preferences | การตั้งค่า | As in `th.po` |
 | script properties | คุณสมบัติสคริปต์ | As in `th.po` |
-| proposal, take, throw away | คำแปลที่เสนอ, รับ, ทิ้ง | From an AI program. Not "ข้อเสนอ", which is an offer |
-| AI program | โปรแกรม AI | |
+| proposal, take, throw away | คำแปลที่เสนอ, รับ, ทิ้ง | From an AI app. Not "ข้อเสนอ", which is an offer |
+| MCP | MCP | The name of the feature everywhere |
+| AI app | แอป AI | What connects through MCP. Not "โปรแกรม AI" |
 | glossary | คลังศัพท์ | Not "อภิธานศัพท์", which nobody says while working |
 | mark (a line that does not follow the glossary) | เตือน | |

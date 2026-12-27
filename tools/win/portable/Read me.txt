@@ -52,9 +52,9 @@ What leaves your computer
 
 Nothing, until you turn on one of these two. Both are off to begin with.
 
-- An AI program such as Claude can propose translations: Alt+O > AI Programs. The text of the
-  subtitles then goes to the AI service of that program. Nothing changes in your subtitles
-  until you take a proposal.
+- An AI app such as Claude, Codex or Gemini CLI can propose translations through MCP:
+  Alt+O > MCP. The app gets the text of the subtitles and sends it to its AI service, unless
+  its AI runs on this computer. Nothing changes in your subtitles until you take a proposal.
 - KaniSub can ask GitHub once a day whether there is a new version: Alt+O > General. It sends
   nothing about you or your files, and downloads nothing by itself.
 
@@ -78,9 +78,9 @@ With the portable zip: close KaniSub, extract the new version beside the old one
 folder data from the old folder into the new one before you open it. When all is well, delete
 the old folder.
 
-If Windows says that KaniSub.exe is still open, although you see no window of it: an AI program
-such as Claude is using it. Close that program, then try again. The installer does that part by
-itself; after it, open the AI program again to have the tools of KaniSub there.
+If Windows says that KaniSub.exe is still open, although you see no window of it: an AI app
+such as Claude is using it. Close that app, then try again. The installer does that part by
+itself; after it, open the AI app again to have the tools of KaniSub there.
 
 
 To remove it

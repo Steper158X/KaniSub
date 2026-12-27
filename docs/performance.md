@@ -140,7 +140,7 @@ A file of 20,000 lines on a desktop that is not shown, measured in turns with th
 
 To repeat it: `python tools/measure.py --rows 20000 --bench check,type,scroll,page,next --env KANISUB_BENCH_LIST=1`.
 
-### Effect of an AI program that is connected
+### Effect of an AI app that is connected
 
 A file of 20,000 lines in the translation view, on a desktop that is not shown, 27 December 2026: `python tools/win/programs.py --repeat 3`. The program that is connected is a script: it reads 200 lines ten times a second and hands in 2,000 proposals at once, over and over. 450 characters or turns of the wheel in each, in ms.
 

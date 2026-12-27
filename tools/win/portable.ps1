@@ -116,8 +116,8 @@ foreach ($folder in $To, $old, $near) {
         throw "$folder was not made by this script, so it is left alone. Move it away or rename it, and run this again."
     }
 }
-$busy = "KaniSub is open from $To, or an AI program such as Claude uses it. Close it and run this again. Nothing in that folder was changed."
-if (-not (Test-Free $To)) { Write-Host "KaniSub is open from $To, or an AI program such as Claude uses it. The new one is built meanwhile; close it before that is done." }
+$busy = "KaniSub is open from $To, or an AI app such as Claude uses it. Close it and run this again. Nothing in that folder was changed."
+if (-not (Test-Free $To)) { Write-Host "KaniSub is open from $To, or an AI app such as Claude uses it. The new one is built meanwhile; close it before that is done." }
 
 Push-Location $root
 $flags = $env:CARGO_ENCODED_RUSTFLAGS

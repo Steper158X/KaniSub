@@ -27,7 +27,7 @@
 - **Piece by piece**: the box has only the text between tags. Braces that are typed are taken out, so tags can be neither lost nor added.
 - **Written at once**: what you type goes into the script at once, without pressing Enter first, so it can be recovered and undone, and is seen on the picture while you type. A box that is emptied gets the old text back, so an empty translation has to be made in the ordinary edit box.
 - **Keys**: Enter, F8, Insert, PageUp, PageDown, Home, End and Shift+Enter do what they do in the Translation Assistant of Aegisub. Ctrl+PageDown goes to the next line that is not translated.
-- **Proposals from an AI program** stand between the original and the box, and in the column of the translation, until they are taken ([ai-programs.md](ai-programs.md)). That box is there only for lines that have one.
+- **Proposals from an AI app** stand between the original and the box, and in the column of the translation, until they are taken ([ai-programs.md](ai-programs.md)). That box is there only for lines that have one.
 - **The glossary** of the series shows the words of the line and how its speaker talks in the two rows of captions, so nothing moves when a line has none ([glossary.md](glossary.md)).
 - **Entering the view**: a button on the toolbar, the View menu or Ctrl+Shift+5.
 - **A translation wider than the picture**: the mark is in the column of the translation and beside the box ([too-wide-lines.md](too-wide-lines.md)).

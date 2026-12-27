@@ -37,7 +37,7 @@ Windows does not know KaniSub yet and warns when you open it for the first time.
 - **Video**: plays with the subtitles on the picture, to the exact frame. Tools on the picture move, rotate, scale and clip a line.
 - **Translation**: the original stands beside your translation, with a count of what is done and a key to the next line that is not.
 - **A glossary for each series**: names, places and terms with their translation, and how each character speaks. It is shown at the line you translate, and marks lines that do not follow it.
-- **Proposals from an AI program** such as Claude, if you turn it on. Each waits beside its line until you take it, change it or throw it away.
+- **Proposals from an AI app** such as Claude, Codex or Gemini CLI, through MCP, if you turn it on. Each waits beside its line until you take it, change it or throw it away.
 - **Check before handing over**: one list of everything still wrong, from times that overlap to lines not translated.
 - **Several files**: each opens in a tab of the same window.
 - **Thai**: rows break between words, and the spell checker knows Thai and English.
@@ -52,7 +52,7 @@ The layout and the hotkeys are familiar if you have made subtitles before. You c
 
 Nothing, until you turn on one of these two. Both are off to begin with.
 
-- **AI programs** (Preferences > AI Programs): the program you connect reads the subtitles you have open and the glossary entries they need, and the text goes to the AI service it belongs to. KaniSub itself talks only to that program on your computer. What the service does with the text is up to its own terms, so leave this off for work you may not pass on.
+- **MCP** (Preferences > MCP): the AI app you connect reads the subtitles you have open and the glossary entries they need, and sends the text to its AI service, unless its AI runs on your computer. KaniSub itself talks only to that app on your computer. What the service does with the text is up to its own terms, so leave this off for work you may not pass on.
 - **Check for new versions** (Preferences > General): KaniSub asks GitHub once a day for the list of its versions. It sends nothing about you or your files; as with every connection, GitHub sees your IP address. Help > Check for Updates… asks once, right then. Nothing is downloaded or installed by itself.
 
 ## What it does not do yet

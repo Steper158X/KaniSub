@@ -8,7 +8,7 @@ the name in the translation, what they call themselves and others, who they
 speak to differently, their endings, a note).
 
 It helps in the translation view, it marks lines that do not follow it, and an
-AI program that translates gets the part of it that its lines need.
+AI app that translates gets the part of it that its lines need.
 
 ## Where it is
 
@@ -114,7 +114,7 @@ can be turned off **for that line** or **for the entry**. A line is remembered
 by a checksum of its original in the glossary's entry: it holds in the copy of
 another translator and tells nobody what the line was.
 
-## What an AI program gets
+## What an AI app gets
 
 - `get_open_subtitles` says that there is a glossary and how large.
 - `read_lines` gives, with the lines, only the entries whose word is in one of
@@ -164,7 +164,7 @@ a glossary only the two buttons and the menu entries are there.
   `Glossaries` holds no checker, no proposals and no file, so whatever goes by
   those has nothing to show or to say. The check before handing over does the
   same.
-- **An AI program** gets answers without a word of a glossary, and
+- **An AI app** gets answers without a word of a glossary, and
   `propose_glossary` is refused with a sentence that says where it is turned on
   again. The tool itself stays in the list: programs ask for that once, often
   before any window is open.

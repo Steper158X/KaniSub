@@ -20,7 +20,7 @@ One list shows what is still wrong in the subtitles, and leads to each line to p
 
 Comment lines are left out of all of them.
 
-**One rule in one place.** They live in `kanisub-core/src/check.rs` and `width.rs`, know nothing of an interface, and the grid, the list and the answer for [AI programs](ai-programs.md) all ask there. Two marks of the grid had rules of their own that differed: it colored the reading speed of comments, and it underlined the times of every line shown together with the active one, signs too. Both now follow the rule here. Where a proposal stands in place of the text of a line, the marks in the grid are about the proposal, and the list is about the text, which is what would be handed over.
+**One rule in one place.** They live in `kanisub-core/src/check.rs` and `width.rs`, know nothing of an interface, and the grid, the list and the answer for [AI apps](ai-programs.md) all ask there. Two marks of the grid had rules of their own that differed: it colored the reading speed of comments, and it underlined the times of every line shown together with the active one, signs too. Both now follow the rule here. Where a proposal stands in place of the text of a line, the marks in the grid are about the proposal, and the list is about the text, which is what would be handed over.
 
 ### When lines overlap
 
@@ -78,4 +78,4 @@ KaniSub gives every script it opens what it was at first as its original, so tha
 
 ## Programs
 
-`check_subtitles` gives an AI program the same findings, a page at a time: the kind, the line, the figure and the limit. What the person marked as fine is left out and only counted. It reads only; to correct something there is `propose_translations` as before.
+`check_subtitles` gives an AI app the same findings, a page at a time: the kind, the line, the figure and the limit. What the person marked as fine is left out and only counted. It reads only; to correct something there is `propose_translations` as before.
