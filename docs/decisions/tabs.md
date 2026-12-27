@@ -30,6 +30,12 @@
 - **A file that is open already is looked for only among the tabs of its window.** Two windows can still have the same file, as before.
 - **Not the single instance of nsh**: with that there could be no second window at all, also for those who want one for each file.
 
+## Names
+
+- **A long name is cut before the number of the episode**, or before its last word when it has none, and the first part gives way sooner. So "[Group] A Long Series Name - 03 (1080p).ass" is `A L… 03 (1080…` in the narrowest tab. Cut at the end, all episodes looked the same. `naming::telling` finds the place, by the same rules as the name of the series for the glossary.
+- **The group in front is left out** in the row, where it takes the place of the series. The tooltip, the list of all tabs and screen readers have the whole name.
+- **It depends on nothing but the name itself.** Leaving out what the open files have in common shows more, but then every name changes when one more file is opened or closed.
+
 ## Unsaved work
 
 - A tab with unsaved work asks before it closes. The window, and "Close Other Tabs", ask once and name every unsaved file, each with a tick. What is ticked is saved one after the other; if one cannot be saved, nothing closes and its tab comes into view.

@@ -79,19 +79,26 @@ impl Editor {
 
 /// A name as long as this is not cut in two.
 const SHORT: usize = 16;
-/// What stays of the beginning of a name, however long the rest is.
+/// What stays of each part, however long the other is.
 const BEGINNING: f32 = 26.0;
+const NUMBER: f32 = 50.0;
 
-/// The name in two parts: the first gives way, so that the number of the
-/// episode, which the second begins with, is seen in the narrowest tab. It
+/// The name in two parts: the first gives way sooner, so that the number of
+/// the episode, which the second begins with, is seen in the narrowest tab.
+/// The group in front is left out, which is the same for all of a series. It
 /// depends on nothing but the name: no tab changes when another one comes.
 fn parts(name: &str) -> (&str, &str) {
-    let is_short = name.chars().count() <= SHORT;
-    name.split_at(if is_short { 0 } else { naming::telling(name) })
+    if name.chars().count() <= SHORT {
+        return ("", name);
+    }
+    let (first, second) = name.split_at(naming::telling(name));
+    let after_group = first.strip_prefix('[').and_then(|rest| rest.split_once(']')).map(|(_, rest)| rest.trim());
+    let is_name = |rest: &&str| rest.chars().any(char::is_alphabetic);
+    (after_group.filter(is_name).unwrap_or(first).trim_end(), second)
 }
 
 fn name_of(editor: Editor) -> impl IntoElement {
-    let first = move || parts(&editor.tab_name()).0.trim_end().to_owned();
+    let first = move || parts(&editor.tab_name()).0.to_owned();
     let second = move || parts(&editor.tab_name()).1.to_owned();
     let color = move || if editor.coming.with(Option::is_some) { FAINT } else { TEXT };
     let is_cut = computed(move || !first().is_empty());
@@ -105,14 +112,14 @@ fn name_of(editor: Editor) -> impl IntoElement {
             move || {
                 text(first)
                     .text_size(SMALL)
-                    .flex_shrink(1000.0)
+                    .flex_shrink(2.0)
                     .min_w(px(BEGINNING))
                     .mr(px(3.0))
                     .truncate()
                     .text_color(color)
             },
         ))
-        .child(text(second).text_size(SMALL).flex_shrink(1.0).min_w(px(0.0)).truncate().text_color(color))
+        .child(text(second).text_size(SMALL).flex_shrink(1.0).min_w(px(NUMBER)).truncate().text_color(color))
 }
 
 /// The signs before a name: unsaved changes, and that something waits.
@@ -326,10 +333,13 @@ mod tests {
     }
 
     #[test]
-    fn only_a_long_name_is_cut_and_nothing_of_it_is_lost() {
+    fn a_long_name_is_cut_before_its_number() {
         assert_eq!(parts("Frieren - 03.ass"), ("", "Frieren - 03.ass"));
         let name = "[Group] A Long Series Name - 03 (1080p).ass";
-        assert_eq!(parts(name), ("[Group] A Long Series Name - ", "03 (1080p).ass"));
+        assert_eq!(parts(name), ("A Long Series Name -", "03 (1080p).ass"));
+        assert_eq!(parts("[Group][A Series][03].ass"), ("[A Series][", "03].ass"));
+        assert_eq!(parts("[A Long Group] 03 (1080p).ass"), ("[A Long Group]", "03 (1080p).ass"));
+        assert_eq!(parts("subtitles_of_something.ass"), ("subtitles_of_", "something.ass"));
     }
 
     #[test]
