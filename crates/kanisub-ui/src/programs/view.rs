@@ -180,7 +180,7 @@ pub fn sign(editor: Editor) -> impl IntoElement {
     )
 }
 
-/// The line for a terminal that tells Claude Code of this KaniSub. Without a
+/// The line for a command window that tells Claude Code of this KaniSub. Without a
 /// word that begins with a dash: PowerShell would keep some for itself.
 fn for_claude_code(program: &str) -> String {
     // No path on Windows has a quote in it.

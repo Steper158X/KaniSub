@@ -14,6 +14,9 @@ words in scripts without spaces, such as Thai. Everything changed is in `nsh-bas
 
 Left out without other changes: `tests`, `fonts` and the modules KaniSub does not build (`rich_editor`, `plot`, `term`, `emoji_picker`).
 
+`nsh package` guesses from the words in KaniSub's sources which of these it needs, comments too. If the web page stops at `file not
+found for module term`, somebody wrote "terminal" there: use another word.
+
 `[patch.crates-io]` in `Cargo.toml` puts it in place of the published crate. `nsh package` refuses such an app, so `tools/web.py` builds the
 web page from a copy of the sources without the patch and gives the patch to Cargo itself.
 
