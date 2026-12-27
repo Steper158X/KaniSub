@@ -231,6 +231,7 @@ pub fn App() -> impl IntoElement {
         });
         bench::start(editor).await;
     });
+    platform::page::title(move || title(window.editor()));
     // Only `quit` closes the window: there may be changes to save.
     let mut attributes = WindowAttributes::default();
     attributes.close_on_press = Some(false);

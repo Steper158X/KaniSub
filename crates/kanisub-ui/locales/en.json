@@ -125,7 +125,7 @@
   "missed.title": "KaniSub Cannot Write to Its Folder",
   "missed.instead": "This KaniSub keeps its settings beside itself, but its folder cannot be written to. Maybe the drive is read-only.\n\nYour settings and the recovery copies of unsaved work are now kept on this computer, in %{instead}",
   "missed.nowhere": "KaniSub found no place for its settings and recovery copies. They are not kept this time, so save your work often. It cannot write to %{folder}",
-  "about.what": "A subtitle editor.", "about.licence": "Licensed under Apache-2.0.", "about.icons": "Icons by Lucide (ISC license).",
+  "about.what": "A subtitle editor.", "about.licence": "Licensed under Apache-2.0.", "about.icons": "Icons by Lucide (ISC license).", "about.licences": "Licenses",
   "discard.title": "Unsaved Changes", "discard.text": "Changes to these subtitles have not been saved. Save them first?", "discard.ok": "Do Not Save",
   "find.find": "Find", "find.with": "Replace with", "find.match_case": "Match case", "find.next": "Find Next", "find.replace_all": "Replace All",
   "find.right": "Dock on the Right", "find.bottom": "Dock at the Bottom",

@@ -5,16 +5,18 @@
 //! | Service | Desktop | Web |
 //! |---|---|---|
 //! | [`files`] | the system's dialogs and paths | the browser's picker and a download |
-//! | [`glossary`] | a file beside the script, shared by windows | nothing: it lives as long as the page |
+//! | [`glossary`] | a file beside the script, shared by windows | the page's memory, for all scripts |
 //! | [`home`] | the folder of the app's data | none |
 //! | [`recovery`] | a folder in the app's data | none: a page may not write files |
 //! | [`others`] | a folder in the app's data that the host watches | none |
+//! | [`page`] | nothing | the title on the tab of the browser |
 //! | [`preview`] | libass, through `kanisub-media` | none |
 //! | [`settings`] | nsh's `storage.json` | the browser's local storage, through nsh |
 //! | [`clipboard`] | nsh | nsh |
 //! | [`fonts`] | installed fonts by name | the same names where the browser finds them |
 //! | [`kept`] | folders in the app's data, a file for each script | none |
 //! | [`keys`] | the number pad told from the digits | no number pad |
+//! | [`licences`] | a folder beside the program | a page beside the page |
 //! | [`media`] | pixels for the host's own component | pixels for an image |
 //! | [`programs`] | a named pipe or a socket, from the host | none: AI programs cannot come here |
 //! | [`sound`] | `kanisub-media` | nothing yet: sounds cannot be opened |
@@ -49,8 +51,10 @@ pub mod glossary;
 pub mod home;
 pub mod kept;
 pub mod keys;
+pub mod licences;
 pub mod media;
 pub mod others;
+pub mod page;
 pub mod preview;
 pub mod programs;
 pub mod recovery;

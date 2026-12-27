@@ -25,6 +25,13 @@ async function atStart() {
   return { name: url.pathname.split("/").pop(), text: await answer.text() };
 }
 
+// What the authors of the parts of the page want said with it: beside the
+// page, in a tab of its own, which cannot reach this one.
+function licences() {
+  window.open(new URL("licences/", document.baseURI), "_blank", "noopener");
+  return null;
+}
+
 // `?bench=<name>`: see src/bench.rs.
 function setting(name) {
   return new URLSearchParams(location.search).get(name);
@@ -33,6 +40,8 @@ function setting(name) {
 const functions = new Map([
   ["file.save", save],
   ["file.at_start", atStart],
+  ["licences.show", licences],
+  ["page.title", ({ title }) => { document.title = title; return null; }],
   ["bench.done", (result) => { globalThis.kanisubBench = result; return null; }],
 ]);
 

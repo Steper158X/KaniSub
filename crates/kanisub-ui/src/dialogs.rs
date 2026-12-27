@@ -26,7 +26,7 @@ use crate::{
     icons::logo,
     kanji::kanji_timer,
     linked::{Linked, Source},
-    platform::files::Place,
+    platform::{files::Place, licences},
     preferences::preferences,
     properties::properties,
     recovery,
@@ -515,7 +515,11 @@ fn about(editor: Editor) -> impl IntoElement {
         .child(label(|| t!("about.icons")).text_color(FAINT));
     let contents = view().flex_row().items_center().gap(px(16.0)).child(logo(72.0)).child(words);
     let ok = move || editor.modal.set(None);
-    frame(editor, || t!("command.about"), 380.0, contents, (|| t!("dialog.close"), ok), Vec::new())
+    let mut others: Vec<Choice> = Vec::new();
+    if licences::HERE {
+        others.push((|| t!("about.licences"), Box::new(licences::show)));
+    }
+    frame(editor, || t!("command.about"), 380.0, contents, (|| t!("dialog.close"), ok), others)
 }
 
 /// The folder for the data cannot be written to.

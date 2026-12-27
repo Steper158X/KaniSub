@@ -6,6 +6,6 @@
   "rust": ".",
   "root": "App",
   "locales": ["th"],
-  "capabilities": { "application": true, "clipboard": true, "picker": true, "windows": true, "host": ["file.*", "bench.*"] },
+  "capabilities": { "application": true, "clipboard": true, "picker": true, "windows": true, "host": ["file.*", "licences.*", "page.*", "bench.*"] },
   "web": { "host": "./web/host.js", "history": false }
 }
