@@ -62,7 +62,7 @@ Both ignored the note and told the person to look at it. In run 5 the brother sa
 
 ## Which apps, and what each needs
 
-Preferences > MCP lets the person choose their app and shows only what that one needs, with a button to copy. What was chosen is remembered. **Only apps whose makers say how it is done are in the list**, because this changes often; "Other" has the command, the argument and the usual form for a file. All of this was read and tried on 27 December 2026, on Windows, with a path with a space and Thai letters in it. No model was asked: these apps only connected and listed the tools.
+Preferences > MCP lets the person choose their app and shows only what that one needs, with an icon in the corner of each box to copy it. What was chosen is remembered. **Only apps whose makers say how it is done are in the list**, because this changes often; "Other" has the command, the argument and the usual form for a file. All of this was read and tried on 27 December 2026, on Windows, with a path with a space and Thai letters in it. No model was asked: these apps only connected and listed the tools.
 
 | App | What to enter | Source | Tried how | Result |
 |---|---|---|---|---|

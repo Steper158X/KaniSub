@@ -7,7 +7,7 @@ use kanisub_core::{
     Line, Proposals,
     proposals::{Fault, faults, original},
 };
-use nsh_base::button;
+use nsh_base::{TooltipEvent, button, tooltip};
 use nsh_core::prelude::*;
 
 use super::{
@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{
     command::{Command, with_keys},
-    dialogs::label,
+    dialogs::{self, label},
     edit_box::{coloured, script_text},
     editor::Editor,
     icons::{Icon, icon},
@@ -24,7 +24,7 @@ use crate::{
     settings::kept,
     theme::*,
     wide,
-    widgets::{choice, hint, named_button, small_button},
+    widgets::{choice, hint, icon_button_with, named_button},
 };
 
 /// The word at a proposal in the grid. One for another original says so.
@@ -215,7 +215,8 @@ pub fn setup(editor: Editor) -> impl IntoElement {
                 dynamic(move || {
                     let app = app.get();
                     let all = view().gap(px(7.0)).child(label(move || app.how()));
-                    let all = app.pieces(&program).into_iter().fold(all, |all, piece| all.child(to_copy(piece)));
+                    let all =
+                        app.pieces(&program).into_iter().fold(all, |all, piece| all.child(to_copy(editor, piece)));
                     if app.has_file() { all.child(note(|| t!("programs.file_has_more"))) } else { all }
                 })
             })
@@ -225,8 +226,8 @@ pub fn setup(editor: Editor) -> impl IntoElement {
     view().child(when(move || editor.connection.may.get(), chosen))
 }
 
-/// Text in letters of one width, with a button that copies it.
-fn to_copy(piece: Piece) -> impl IntoElement {
+/// Text in letters of one width, with a button in its corner that copies it.
+fn to_copy(editor: Editor, piece: Piece) -> impl IntoElement {
     let Piece { name, text: what } = piece;
     let is_copied = signal(false);
     let copied = what.clone();
@@ -239,12 +240,26 @@ fn to_copy(piece: Piece) -> impl IntoElement {
         });
     };
     let word = move || if is_copied.get() { t!("programs.copied") } else { t!("programs.copy") };
-    let paper = view().flex_1().min_w(px(0.0)).p(px(7.0)).border_1().border_color(LINE).rounded(px(2.0)).bg(PAPER);
-    let shown = text(move || what.clone()).text_size(SMALL).text_color(TEXT).font_family("Consolas, monospace");
-    let row = view().flex_row().gap(px(8.0)).child(paper.child(shown)).child(small_button(word, || true, copy));
+    let shown = move || if is_copied.get() { Icon::Check } else { Icon::Copy };
+    // A press hides a tooltip. This one stays to say that it is done.
+    let is_wanted = signal(false);
+    let tip = tooltip()
+        .open(move || Some(is_wanted.get() || is_copied.get()))
+        .on_open_change(move |event: &TooltipEvent| {
+            if let TooltipEvent::OpenChange(open, _) = event {
+                is_wanted.set(*open);
+            }
+        })
+        .child(hint(word));
+    let button = dialogs::button(editor, icon_button_with(tip, shown, word, || true, copy));
+    // In the middle of a single line, and as far from the top beside more.
+    let corner = view().flex_none().max_h(px(30.0)).justify_center().mr(px(3.0)).child(button);
+    let letters = text(move || what.clone()).text_size(SMALL).text_color(TEXT).font_family("Consolas, monospace");
+    let paper = view().flex_row().border_1().border_color(LINE).rounded(px(2.0)).bg(PAPER);
+    let paper = paper.child(view().flex_1().min_w(px(0.0)).p(px(7.0)).child(letters)).child(corner);
     let all = view().gap(px(3.0));
     match name {
-        Some(name) => all.child(label(move || t!(name)).text_size(SMALL).text_color(FAINT)).child(row),
-        None => all.child(row),
+        Some(name) => all.child(label(move || t!(name)).text_size(SMALL).text_color(FAINT)).child(paper),
+        None => all.child(paper),
     }
 }

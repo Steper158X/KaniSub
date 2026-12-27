@@ -8,6 +8,7 @@ use std::{
     io::{self, BufReader, Write},
     path::Path,
     sync::Arc,
+    thread,
     time::Duration,
 };
 
@@ -16,6 +17,7 @@ use kanisub_ui::{
     mcp::Bridge,
     platform::programs::{Meet, Windows},
 };
+use nsh_core::{Size, geometry::px};
 use nsh_testing::Headless;
 use serde_json::{Value, json};
 
@@ -383,6 +385,64 @@ fn the_sign_ends_it_and_the_switch_begins_it() {
     see(&mut app, "MCP is off, and AI apps can no longer connect. The switch is in Preferences > MCP.");
     assert!(!app.shows("MCP connected"));
     assert!(claude.call(&mut app, "read_lines", json!({ "script": script })).is_err());
+}
+
+#[test]
+fn what_to_enter_is_copied_by_the_icon_in_its_box() {
+    let _turn = turn();
+    let kept = [("language", "en"), ("ai_programs", "true"), ("preferences_page", "programs"), ("ai_app", "other")];
+    let storage = nsh_testing::MemoryStorage::new(kept.map(|(key, value)| (key.to_owned(), value.to_owned())));
+    let mut app = start_in(&storage, None);
+    app.wait_for("File").unwrap();
+    key(&mut app, "alt+o");
+    let path = r"C:\Kani Sub\KaniSub.exe";
+    see(&mut app, path);
+    let count = |app: &Headless, word: &str| app.screen().count(&format!("role:button[{word}]")).unwrap();
+    let bounds = |app: &Headless, what: &str| app.screen().layout(what).unwrap().unwrap().bounds;
+    assert_eq!((count(&app, "Copy"), count(&app, "Copied")), (3, 0));
+
+    // The second of three. Only that one says it, and nothing moves.
+    let [second, done] = ["role:button[Copy] >> nth=1", "role:button[Copied]"];
+    let before = (bounds(&app, second), bounds(&app, "text:mcp"));
+    app.press(second).unwrap();
+    soon(&mut app, "the argument", |app| app.screen().clipboard() == Some("mcp"));
+    assert_eq!((count(&app, "Copy"), count(&app, "Copied")), (2, 1));
+    assert_eq!((bounds(&app, done), bounds(&app, "text:mcp")), before);
+    assert!(app.shows("Copied"), "the tooltip stays");
+    app.wait_for_gone(done, Duration::from_secs(5)).unwrap();
+    assert_eq!((count(&app, "Copy"), app.shows("Copied")), (3, false));
+
+    // With the keyboard on it the tooltip shows. Enter and Space press it,
+    // and do not close the dialog.
+    let mut stops = 0;
+    while !app.shows("Copy") {
+        key(&mut app, "tab");
+        stops += 1;
+        assert!(stops < 30, "the keyboard never came to an icon");
+    }
+    for (keys, copied) in [("enter", path), ("space", path), ("tab", ""), ("enter", "mcp")] {
+        app.set_clipboard(None);
+        key(&mut app, keys);
+        if copied.is_empty() {
+            continue;
+        }
+        soon(&mut app, keys, |app| app.screen().clipboard() == Some(copied));
+        // Enter in a dialog does what it does a moment later.
+        thread::sleep(Duration::from_millis(60));
+        app.settle();
+        assert!(app.shows("Copied") && app.shows(path), "{keys} closed the dialog");
+        app.wait_for_gone(done, Duration::from_secs(5)).unwrap();
+    }
+
+    // However narrow the window is, the text ends before the icon.
+    for width in [1586.0, 420.0] {
+        app.set_viewport(Size { width: px(width), height: px(862.0) }).unwrap();
+        app.settle();
+        for (n, text) in ["text:/^C:.*exe$/", "text:mcp", "text:/mcpServers/"].into_iter().enumerate() {
+            let (text, icon) = (bounds(&app, text), bounds(&app, &format!("role:button[Copy] >> nth={n}")));
+            assert!(text.right() <= icon.left(), "{n} at {width}: {text:?} under {icon:?}");
+        }
+    }
 }
 
 #[test]

@@ -21,15 +21,23 @@ pub fn icon_button(
     enabled: impl Fn() -> bool + 'static,
     on_press: impl Fn() + 'static,
 ) -> impl IntoElement {
+    icon_button_with(hint(label.clone()), shown, label, enabled, on_press)
+}
+
+/// The same with a tooltip of its own.
+pub fn icon_button_with(
+    tip: impl IntoTooltip,
+    shown: impl Fn() -> Icon + 'static,
+    label: impl Fn() -> String + 'static,
+    enabled: impl Fn() -> bool + 'static,
+    on_press: impl Fn() + 'static,
+) -> impl IntoElement {
     let enabled = computed(enabled);
     button()
         .on_press(on_press)
         .disabled(move || !enabled.get())
-        .accessibility_label({
-            let label = label.clone();
-            move || Some(SharedString::from(label()))
-        })
-        .tooltip(hint(label))
+        .accessibility_label(move || Some(SharedString::from(label())))
+        .tooltip(tip)
         .size(FIELD)
         .flex_none()
         .items_center()
