@@ -518,3 +518,30 @@ fn many_tabs_have_a_list() {
     assert_eq!(row(&app)[0], "ep 02.srt");
     see(&mut app, "Opened ep 02.srt, lines: 1");
 }
+
+/// A file that is read once something is put into it, as from a slow drive.
+#[cfg(unix)]
+fn slow(file: &std::path::Path) {
+    let _ = std::fs::remove_file(file);
+    assert!(std::process::Command::new("mkfifo").arg(file).status().unwrap().success());
+}
+
+/// A file can take long to come from a slow drive. What was begun in the empty
+/// script meanwhile does not go without a question.
+#[cfg(unix)]
+#[test]
+fn what_is_written_while_a_file_is_read_is_asked_about() {
+    let folder = Folder::new("tabs-slow");
+    let slow = folder.0.join("slow.srt");
+    self::slow(&slow);
+    let mut app = english();
+    open(&mut app, &[&slow]);
+    see(&mut app, "Opening slow.srt");
+    app.type_text(EDIT, "mine").unwrap();
+    app.settle();
+    std::fs::write(&slow, script(&["one"])).unwrap();
+    see(&mut app, "Unsaved Changes");
+    app.press("Cancel").unwrap();
+    app.settle();
+    assert_eq!(grid(&app, &["mine", "one"]), ["mine"]);
+}

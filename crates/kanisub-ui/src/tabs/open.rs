@@ -265,6 +265,7 @@ impl Window {
         // it waits until somebody looks.
         let has_media = file.has_media();
         let is_seen = editor.is_in_view_now();
+        let before = editor.state();
         let Coming { what, video, sound } = file;
         let (mut video, mut sound) = (video, sound);
         if is_seen {
@@ -282,7 +283,8 @@ impl Window {
         if opened.is_err() {
             place.iter().for_each(|place| editor.not_recent(place));
         }
-        let has_asked = if editor.is_there() { editor.load(opened, has_media && is_seen).await } else { None };
+        let is_there = editor.is_there();
+        let has_asked = if is_there { editor.load(opened, has_media && is_seen, before).await } else { None };
         drop(guard);
         self.settle(editor, has_asked.is_some()).await;
         if let Some(has_asked) = has_asked {

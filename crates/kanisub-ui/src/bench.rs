@@ -285,7 +285,8 @@ async fn fill(editor: Editor, count: usize) {
     for n in 1..count {
         let Some(Ok(read)) = script().await else { return };
         let read = files::Opened { name: format!("{n} {}", read.name), place: None, ..read };
-        editor.window.add(editor).load(Ok(read), false).await;
+        let new = editor.window.add(editor);
+        new.load(Ok(read), false, new.state()).await;
     }
 }
 
@@ -297,7 +298,7 @@ async fn open(editor: Editor, times: u32) -> Value {
         nsh_core::element::timer(Duration::from_millis(100)).await;
         let start = nsh_core::time::now();
         let Some(read) = script().await else { break };
-        editor.load(read, false).await;
+        editor.load(read, false, editor.state()).await;
         if let Some(at) = until_shown(mark()).await {
             taken.push(ms(at - start));
         }

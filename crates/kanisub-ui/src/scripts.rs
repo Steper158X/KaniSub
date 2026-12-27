@@ -268,20 +268,25 @@ impl Editor {
             if !self.may_lose().await {
                 return;
             }
-            let file = self.file.with_untracked(Clone::clone);
+            let (before, file) = (self.state(), self.file.with_untracked(Clone::clone));
             let opened = match (file.place, file.bytes) {
                 (Some(place), _) => files::read(place).await,
                 (None, Some(bytes)) => Ok(Opened { name: file.name, bytes: bytes.to_vec(), place: None }),
                 (None, None) => return,
             };
-            self.take(opened, true, None).await;
+            self.take(opened, true, None, before).await;
         });
     }
 
     /// Shows what the user opened. With `has_media` a video or a sound was
-    /// opened with it. The answer is that of [`take`](Self::take).
-    pub(crate) async fn load(self, opened: Result<Opened, String>, has_media: bool) -> Option<bool> {
-        let has_asked = self.take(opened, false, None).await;
+    /// opened with it. The rest is as in [`take`](Self::take).
+    pub(crate) async fn load(
+        self,
+        opened: Result<Opened, String>,
+        has_media: bool,
+        before: (u32, u64),
+    ) -> Option<bool> {
+        let has_asked = self.take(opened, false, None, before).await;
         if has_media {
             self.belongs_together();
         }
@@ -312,10 +317,10 @@ impl Editor {
     /// next to come after it.
     async fn restore(self, copy: Copy, is_first: bool) -> Option<Self> {
         let editor = self.window.room(self, is_first).await?;
-        let coming = editor.expect(copy.name.clone());
+        let (coming, before) = (editor.expect(copy.name.clone()), editor.state());
         let bytes = self.keeper.read(copy.file.clone()).await;
         let opened = bytes.map(|bytes| Opened { name: copy.name.clone(), bytes, place: None });
-        let is_open = editor.take(opened, false, Some(copy)).await.is_some();
+        let is_open = editor.take(opened, false, Some(copy), before).await.is_some();
         drop(coming);
         self.window.settle(editor, is_open).await;
         if is_open {
@@ -332,10 +337,16 @@ impl Editor {
     }
 
     /// Reads away from the interface, asks what the file does not tell, and
-    /// shows it. Whether anything was asked; `None` when it is not open now,
-    /// and the status says why.
-    async fn take(self, opened: Result<Opened, String>, ask_charset: bool, copy: Option<Copy>) -> Option<bool> {
-        let before = self.state();
+    /// shows it. `before` is the state of what it replaces, from when the file
+    /// began to be read: a drive may be slow. Whether anything was asked;
+    /// `None` when it is not open now, and the status says why.
+    async fn take(
+        self,
+        opened: Result<Opened, String>,
+        ask_charset: bool,
+        copy: Option<Copy>,
+        before: (u32, u64),
+    ) -> Option<bool> {
         let Opened { name, bytes, place } = match opened {
             Ok(opened) => opened,
             Err(error) => {
