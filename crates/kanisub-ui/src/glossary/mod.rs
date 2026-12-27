@@ -47,7 +47,8 @@ const CHOICES: &str = "glossary_for";
 const MOST_CHOICES: usize = 200;
 const MOST_STEPS: usize = 200;
 
-/// A glossary and its file. One that was left is still written to its end.
+/// A glossary and its file, the same for all tabs that have it. One that was
+/// left is still written to its end.
 struct Shelf {
     home: Home,
     now: RefCell<Arc<Glossary>>,
@@ -124,6 +125,25 @@ impl Shelf {
         }
     }
 
+    /// Whether it is one with that one: they have the same file.
+    fn is_of(&self, home: &Home) -> bool {
+        self.home == *home && home.key().is_some_and(|key| !key.is_empty())
+    }
+
+    /// The file was read once more for another tab, which may have something
+    /// to put into it.
+    fn join(&self, other: &Shelf) {
+        if !self.is_busy.get() {
+            let base = self.had.borrow().clone();
+            self.take(&base, other.had.borrow().clone(), other.stamp.get());
+        }
+        if other.is_due.get() {
+            let both = merge(&other.had.borrow(), &other.now(), &self.now());
+            *self.now.borrow_mut() = Arc::new(both);
+            self.is_due.set(true);
+        }
+    }
+
     /// Reads the file again if somebody wrote it.
     async fn look(&self) -> bool {
         if self.is_busy.get() || self.is_due.get() {
@@ -184,6 +204,8 @@ pub struct Glossaries {
     steps: Signal<Steps>,
     /// The words of the active line, while it is translated.
     pub here: Signal<Here>,
+    /// Those of all tabs.
+    all: Signal<Vec<Glossaries>>,
 }
 
 /// Tells of the glossary, in the status line.
@@ -237,7 +259,7 @@ fn about(file: &File) -> About {
 impl Glossaries {
     pub fn new() -> Self {
         let never = || SignalEquals::Never;
-        Glossaries {
+        let new = Glossaries {
             is_on: once("glossary_everywhere", || kept("glossary", true).in_all_windows()),
             checker: signal_with(None, never()),
             offered: signal_with(Arc::default(), never()),
@@ -252,7 +274,68 @@ impl Glossaries {
             is_looking: signal(false),
             steps: signal_with(Steps::default(), never()),
             here: signal(Here::default()),
+            all: once("glossaries", || signal_with(Vec::new(), never())),
+        };
+        new.all.update(|all| all.push(new));
+        new
+    }
+
+    /// The tab is closed.
+    pub fn close(self) {
+        self.leave();
+        self.resting.set(None);
+        self.all.update(|all| all.retain(|one| *one != self));
+    }
+
+    /// Those that have this shelf, for their glossary or for its offers.
+    fn users(self, shelf: &Rc<Shelf>) -> Vec<Glossaries> {
+        self.all.with_untracked(|all| {
+            all.iter().copied().filter(|one| one.is_open(shelf) || one.has_offers(shelf)).collect()
+        })
+    }
+
+    /// The shelf another tab has for this file already, with what this one
+    /// brings; or this one.
+    fn shared(self, shelf: Rc<Shelf>) -> Rc<Shelf> {
+        let all = self.all.get_untracked();
+        let shelves = all.iter().flat_map(|one| [one.shelf.get_untracked(), one.offers.get_untracked()]).flatten();
+        let Some(theirs) = shelves.into_iter().find(|theirs| theirs.is_of(&shelf.home)) else { return shelf };
+        if !Rc::ptr_eq(&theirs, &shelf) {
+            theirs.join(&shelf);
+            self.stir(&theirs);
         }
+        theirs
+    }
+
+    /// Shows what became of a shelf, in all tabs that have it.
+    fn stir(self, shelf: &Rc<Shelf>) {
+        batch(|| {
+            for one in self.users(shelf) {
+                if one.is_open(shelf) {
+                    one.show();
+                } else {
+                    one.show_offers();
+                }
+            }
+        });
+    }
+
+    /// Tabs of the same series that have no glossary yet get this one, which
+    /// was only just begun.
+    fn begin(self, shelf: Rc<Shelf>) {
+        let key = self.about.with_untracked(series_key);
+        self.put(shelf.clone());
+        for one in self.all.get_untracked() {
+            let is_same = !key.is_empty() && one.about.with_untracked(series_key) == key;
+            if is_same && one.is_on.get_untracked() && one.shelf.with_untracked(Option::is_none) {
+                one.is_looking.set(false);
+                one.put(shelf.clone());
+            }
+        }
+    }
+
+    fn has_offers(self, shelf: &Rc<Shelf>) -> bool {
+        self.offers.with_untracked(|open| open.as_ref().is_some_and(|open| Rc::ptr_eq(open, shelf)))
     }
 
     fn is_open(self, shelf: &Rc<Shelf>) -> bool {
@@ -265,7 +348,13 @@ impl Glossaries {
             let shelf = self.shelf.get_untracked();
             let now = shelf.as_ref().map(|shelf| shelf.now()).unwrap_or_default();
             self.file.set(shelf.map(|shelf| (shelf.home.name(), shelf.home.shown())));
-            self.checker.set((!now.is_empty()).then(|| Arc::new(Checker::new(now.clone()))));
+            // Making one takes a moment: tabs of a series have the same.
+            let theirs = self.all.with_untracked(|all| {
+                let is_it = |checker: &Arc<Checker>| Arc::ptr_eq(checker.glossary(), &now);
+                all.iter().find_map(|one| one.checker.get_untracked().filter(is_it))
+            });
+            let checker = || theirs.unwrap_or_else(|| Arc::new(Checker::new(now.clone())));
+            self.checker.set((!now.is_empty()).then(checker));
             self.now.set(now);
         });
     }
@@ -326,8 +415,8 @@ impl Glossaries {
                     for shelf in std::iter::once(shelf).chain(offers) {
                         shelf.wait().await;
                         shelf.look().await;
+                        self.stir(&shelf);
                     }
-                    self.show_open();
                 });
             }
             _ => self.find(editor),
@@ -335,14 +424,6 @@ impl Glossaries {
         self.resting.set(None);
         // The script may have been saved at another place meanwhile.
         self.saved(editor);
-    }
-
-    /// What is open now, as it is on its shelves.
-    fn show_open(self) {
-        batch(|| {
-            self.show();
-            self.show_offers();
-        });
     }
 
     fn find(self, editor: Editor) {
@@ -379,6 +460,7 @@ impl Glossaries {
                     *shelf.now.borrow_mut() = Arc::new(both);
                     shelf.is_due.set(true);
                 }
+                let shelf = self.shared(shelf);
                 self.offers.set(Some(shelf.clone()));
                 self.show_offers();
                 self.watch(shelf);
@@ -386,14 +468,17 @@ impl Glossaries {
         });
     }
 
-    fn put(self, shelf: Rc<Shelf>) {
+    /// Has this one, or the one another tab has of the same file. Which it is.
+    fn put(self, shelf: Rc<Shelf>) -> Rc<Shelf> {
+        let shelf = self.shared(shelf);
         self.shelf.set(Some(shelf.clone()));
         self.steps.set(Steps::default());
         self.show();
-        self.watch(shelf);
+        self.watch(shelf.clone());
+        shelf
     }
 
-    /// Looks for what other windows write, as long as this is the glossary.
+    /// Looks for what other windows write, as long as a tab has it.
     fn watch(self, shelf: Rc<Shelf>) {
         if !HAVE_PLACES || shelf.is_watched.replace(true) {
             return;
@@ -401,13 +486,11 @@ impl Glossaries {
         work::start(async move {
             loop {
                 timer(LOOK).await;
-                let is_offers =
-                    self.offers.with_untracked(|open| open.as_ref().is_some_and(|open| Rc::ptr_eq(open, &shelf)));
-                if !is_offers && !self.is_open(&shelf) {
+                if self.users(&shelf).is_empty() {
                     return shelf.is_watched.set(false);
                 }
                 if shelf.look().await {
-                    if is_offers { self.show_offers() } else { self.show() }
+                    self.stir(&shelf);
                 }
             }
         });
@@ -467,11 +550,13 @@ impl Glossaries {
                 _ => return choose(&now, shelf.home.key()),
             };
             next.is_due.set(true);
-            self.put(next.clone());
+            let next = self.put(next);
             match next.keep().await {
                 Ok(_) => {
                     let (inside, home) = (files::inside(), shelf.home.clone());
-                    work::run(move || inside.remove(&home)).await;
+                    if self.users(&shelf).is_empty() {
+                        work::run(move || inside.remove(&home)).await;
+                    }
                     editor.status.set(Status::GlossaryMoved(next.home.shown()));
                 }
                 Err(error) => editor.status.set(Status::GlossaryNotKept(error)),
@@ -492,10 +577,11 @@ impl Glossaries {
         let both = merge(&Glossary::default(), &old.now(), &next.now());
         *next.now.borrow_mut() = Arc::new(both);
         next.is_due.set(true);
+        let next = self.shared(next);
         self.offers.set(Some(next.clone()));
         self.show_offers();
         self.watch(next.clone());
-        if next.keep().await.is_ok() {
+        if next.keep().await.is_ok() && self.users(&old).is_empty() {
             let (inside, home) = (files::inside(), old.home.clone());
             work::run(move || inside.remove(&home)).await;
         }
@@ -573,7 +659,7 @@ impl Glossaries {
                         choose(&about, home.key());
                         editor.status.set(Status::GlossaryMoved(home.shown()));
                     }
-                    self.put(Shelf::new(home, Arc::default(), None));
+                    self.begin(Shelf::new(home, Arc::default(), None));
                 }
             }
             if self.round.get_untracked() == round {
@@ -602,7 +688,7 @@ impl Glossaries {
 
     fn lay(self, editor: Editor, shelf: &Rc<Shelf>, glossary: Arc<Glossary>) {
         *shelf.now.borrow_mut() = glossary;
-        self.show();
+        self.stir(shelf);
         self.keep_soon(editor, shelf.clone());
     }
 
@@ -639,7 +725,7 @@ impl Glossaries {
             timer(LATER).await;
             shelf.is_waiting.set(false);
             match shelf.keep().await {
-                Ok(true) if self.is_open(&shelf) => self.show(),
+                Ok(true) => self.stir(&shelf),
                 Ok(_) => {}
                 // The next change tries again.
                 Err(error) => editor.status.set(Status::GlossaryNotKept(error)),
@@ -685,7 +771,7 @@ impl Glossaries {
         let mut now = Glossary::clone(&shelf.now());
         change(&mut now);
         *shelf.now.borrow_mut() = Arc::new(now);
-        self.show_offers();
+        self.stir(&shelf);
         self.keep_soon(editor, shelf);
     }
 }

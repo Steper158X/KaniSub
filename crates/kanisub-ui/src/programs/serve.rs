@@ -1,5 +1,5 @@
 //! The side of the window: a thread for every AI program that is here. It
-//! gets a copy of the script from the interface, works on that, and sends back
+//! gets a copy of a script from the interface, whichever tab has it, works on that, and sends back
 //! at most proposals.
 
 use std::{
@@ -29,6 +29,7 @@ use crate::{
         programs::{Closer, Talk, host},
         work::{self, Sender},
     },
+    tabs::Window,
 };
 
 /// How long the interface may take for its part. It is asked for next to
@@ -41,7 +42,10 @@ type Reply<T> = mpsc::Sender<T>;
 enum Letter {
     Came(u64, String),
     Left(u64),
-    Look(Reply<Look>),
+    /// Every script that is open, in the order of the tabs.
+    LookAtAll(Reply<Vec<Look>>),
+    /// The one that is called so.
+    Look(String, Reply<Option<Look>>),
     /// Proposals for lines of the script that is called so, from whom.
     Propose(String, Arc<str>, Vec<(LineId, String)>, Reply<bool>),
     /// Takes back those for these lines, or all from there.
@@ -66,7 +70,7 @@ fn name(raw: Option<&str>) -> String {
 }
 
 /// Lets programs in, if the host has a way.
-pub fn listen(editor: Editor) -> Option<io::Result<Closer>> {
+pub fn listen(window: Window) -> Option<io::Result<Closer>> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let host = host()?;
     let (tell, mut told) = work::mail();
@@ -79,7 +83,7 @@ pub fn listen(editor: Editor) -> Option<io::Result<Closer>> {
     if closer.is_ok() {
         work::start(async move {
             while let Some(letter) = told.next().await {
-                editor.receive(letter);
+                window.receive(letter);
             }
         });
     }
@@ -120,12 +124,14 @@ fn answer(question: &Value, by: &str, tell: &Sender<Letter>) -> Option<Value> {
         Ok(wish) => wish,
         Err(sentence) => return refused(sentence),
     };
-    let mut look = have(tell, Letter::Look)?;
-    if !matches!(wish, Wish::Open) && arguments["script"].as_str() != Some(&look.script) {
-        return other();
+    if matches!(wish, Wish::Open) {
+        let all = have(tell, Letter::LookAtAll)?;
+        return Some(json!({ "ok": all.iter().map(tools::describe).collect::<Vec<_>>() }));
     }
+    let script = arguments["script"].as_str().unwrap_or_default().to_owned();
+    let Some(mut look) = have(tell, |reply| Letter::Look(script, reply))? else { return other() };
     let done = match wish {
-        Wish::Open => tools::describe(&look),
+        Wish::Open => return None,
         Wish::Read { which, from, to, count } => tools::read(&look, which, from, to, count),
         Wish::Propose(all) => {
             let (good, report) = tools::sort_out(&look, all);
@@ -163,71 +169,93 @@ fn answer(question: &Value, by: &str, tell: &Sender<Letter>) -> Option<Value> {
     Some(json!({ "ok": done }))
 }
 
-impl Editor {
+impl Window {
+    /// The tab with the script that is called so, in view or not.
+    fn with_script(self, script: &str) -> Option<Editor> {
+        self.editors_now().into_iter().find(|editor| editor.programs.script.with_untracked(|open| open == script))
+    }
+
     fn receive(self, letter: Letter) {
-        let programs = self.programs;
-        let is_open = |script: &str| programs.script.with_untracked(|open| open == script);
+        let here = self.connection.here;
         match letter {
-            Letter::Came(id, name) => programs.here.update(|here| {
+            Letter::Came(id, name) => here.update(|here| {
                 here.retain(|(other, _)| *other != id);
                 here.push((id, name));
             }),
-            Letter::Left(id) => programs.here.update(|here| here.retain(|(other, _)| *other != id)),
-            Letter::Look(reply) => {
-                let _ = reply.send(untracked(|| self.present()));
+            Letter::Left(id) => here.update(|here| here.retain(|(other, _)| *other != id)),
+            Letter::LookAtAll(reply) => {
+                let all = self.editors_now().into_iter().map(|editor| untracked(|| editor.present())).collect();
+                let _ = reply.send(all);
+            }
+            Letter::Look(script, reply) => {
+                let _ = reply.send(self.with_script(&script).map(|editor| untracked(|| editor.present())));
             }
             Letter::Propose(script, by, new, reply) => {
-                let is_open = is_open(&script);
-                let _ = reply.send(is_open);
-                if is_open {
-                    let count = new.len();
-                    batch(|| {
-                        programs.proposals.update(|all| {
-                            for (id, text) in new {
-                                all.put(id, &text, by.clone());
-                            }
-                        });
-                        if !self.is_translating() {
-                            self.status.set(Status::ProposalsCame(by.to_string(), count));
-                        } else if self.status.get_untracked() == Status::NoProposals {
-                            self.status.set(Status::Ready);
-                        }
-                    });
-                    programs.keep_soon(self);
+                let editor = self.with_script(&script);
+                let _ = reply.send(editor.is_some());
+                if let Some(editor) = editor {
+                    editor.take_in(by, new);
                 }
             }
             Letter::Withdraw(script, by, lines, reply) => {
-                let mut count = 0;
-                if is_open(&script) {
-                    let document = self.document();
-                    let rows = match lines {
-                        Some(lines) => {
-                            let places = Places::of(&document);
-                            lines.into_iter().filter_map(|id| places.row(id)).collect()
-                        }
-                        None => programs.proposals.with_untracked(|all| all.rows(&document)),
-                    };
-                    programs.proposals.update(|all| {
-                        count = rows.into_iter().filter(|row| all.withdraw(&document, *row, &by)).count();
-                    });
-                    programs.keep_soon(self);
-                }
-                let _ = reply.send(count);
+                let editor = self.with_script(&script);
+                let _ = reply.send(editor.map_or(0, |editor| editor.give_back(&by, lines)));
             }
             Letter::Offer(script, by, both, count, reply) => {
-                let done = match (is_open(&script), self.glossary.is_on.get_untracked()) {
-                    (false, _) => Offered::OtherScript,
-                    (true, false) => Offered::Off,
-                    (true, true) => {
+                let done = match self.with_script(&script) {
+                    None => Offered::OtherScript,
+                    Some(editor) if !editor.glossary.is_on.get_untracked() => Offered::Off,
+                    Some(editor) => {
                         let [before, after] = *both;
-                        self.glossary.change_offers(self, |now| *now = merge(&before, &after, now));
-                        self.status.set(Status::EntriesCame(by, count));
+                        editor.glossary.change_offers(editor, |now| *now = merge(&before, &after, now));
+                        editor.status.set(Status::EntriesCame(by, count));
                         Offered::Kept
                     }
                 };
                 let _ = reply.send(done);
             }
         }
+    }
+}
+
+impl Editor {
+    /// Puts proposals beside its lines.
+    fn take_in(self, by: Arc<str>, new: Vec<(LineId, String)>) {
+        let programs = self.programs;
+        let count = new.len();
+        batch(|| {
+            programs.proposals.update(|all| {
+                for (id, text) in new {
+                    all.put(id, &text, by.clone());
+                }
+            });
+            if !self.is_translating() {
+                self.status.set(Status::ProposalsCame(by.to_string(), count));
+            } else if self.status.get_untracked() == Status::NoProposals {
+                self.status.set(Status::Ready);
+            }
+        });
+        programs.keep_soon(self);
+    }
+
+    /// Takes back those that `by` made for these lines, or for all. How many
+    /// there were.
+    fn give_back(self, by: &str, lines: Option<Vec<LineId>>) -> usize {
+        let programs = self.programs;
+        let document = self.document();
+        let rows = match lines {
+            Some(lines) => {
+                let places = Places::of(&document);
+                lines.into_iter().filter_map(|id| places.row(id)).collect()
+            }
+            None => programs.proposals.with_untracked(|all| all.rows(&document)),
+        };
+        let mut count = 0;
+        programs.proposals.update(|all| {
+            count = rows.into_iter().filter(|row| all.withdraw(&document, *row, by)).count();
+        });
+        programs.keep_soon(self);
+        count
     }
 
     fn present(&self) -> Look {

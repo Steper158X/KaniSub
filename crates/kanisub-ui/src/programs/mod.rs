@@ -34,6 +34,7 @@ use crate::{
     layout::Layout,
     platform::{self, programs::Closer, work},
     settings::{Kept as Setting, kept},
+    tabs::Window,
 };
 
 /// What the command line has to say for an AI program to reach this one.
@@ -44,19 +45,26 @@ fn mcp_word() -> &'static str {
 /// How long a change waits for others before it is written.
 const LATER: Duration = Duration::from_secs(1);
 
+/// The way in for programs. The window has one, and every tab is a script
+/// there.
 #[derive(Clone, Copy, PartialEq)]
-pub struct Programs {
+pub struct Connection {
     /// The user lets them connect.
     pub may: Setting<bool>,
     /// Those that are here, by what they call themselves.
     pub here: Signal<Vec<(u64, String)>>,
+    /// Ends the listening.
+    closer: Signal<Option<Rc<RefCell<Option<Closer>>>>>,
+}
+
+/// What they do for the script of a tab.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Programs {
     pub proposals: Signal<Proposals>,
     /// How many wait for the user.
     pub waiting: Signal<usize>,
     /// What programs call the open script.
     script: Signal<String>,
-    /// Ends the listening.
-    closer: Signal<Option<Rc<RefCell<Option<Closer>>>>>,
     /// Proposals were changed and not written yet; and whether there is a file
     /// with some of this script.
     is_due: Signal<bool>,
@@ -75,32 +83,73 @@ fn new_name() -> String {
     name
 }
 
-impl Programs {
+impl Connection {
     pub fn load() -> Self {
-        Programs {
+        Connection {
             may: kept("ai_programs", false),
             here: signal(Vec::new()),
-            proposals: signal_with(Proposals::default(), SignalEquals::Never),
-            waiting: signal(0),
-            script: signal(new_name()),
             closer: signal_with(None, SignalEquals::Never),
-            is_due: signal(false),
-            was_written: signal(false),
         }
     }
 
-    /// Listens while the user lets programs connect, and keeps count.
-    pub fn follow(self, editor: Editor) {
+    /// Listens while the user lets programs connect.
+    pub fn follow(self, window: Window) {
         let is_here = platform::programs::are_possible();
         effect(move || {
             let may = self.may.get() && is_here;
             untracked(|| {
                 self.close();
                 if may {
-                    self.listen(editor);
+                    self.listen(window);
                 }
             });
         });
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn listen(self, window: Window) {
+        match serve::listen(window) {
+            Some(Ok(closer)) => self.closer.set(Some(Rc::new(RefCell::new(Some(closer))))),
+            Some(Err(error)) => {
+                log::warn!("AI programs cannot connect: {error}");
+                window.tell(Status::ProgramsFailed(error.to_string()));
+            }
+            None => {}
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn listen(self, _: Window) {}
+
+    fn close(self) {
+        let closer = self.closer.with_untracked(|closer| closer.as_ref().and_then(|closer| closer.borrow_mut().take()));
+        self.closer.set(None);
+        self.here.set(Vec::new());
+        if let Some(close) = closer {
+            close();
+        }
+    }
+
+    /// Ends the connections, and lets nobody in until the user says so again.
+    pub fn end(self, editor: Editor) {
+        self.may.set(false);
+        editor.status.set(Status::ProgramsEnded);
+    }
+}
+
+impl Programs {
+    pub fn new() -> Self {
+        Programs {
+            proposals: signal_with(Proposals::default(), SignalEquals::Never),
+            waiting: signal(0),
+            script: signal(new_name()),
+            is_due: signal(false),
+            was_written: signal(false),
+        }
+    }
+
+    /// Keeps count of those that wait.
+    pub fn follow(self, editor: Editor) {
         let tally = Rc::new(RefCell::new(Tally::default()));
         let is_due = Rc::new(Cell::new(false));
         effect(move || {
@@ -121,36 +170,6 @@ impl Programs {
                 self.waiting.set(count);
             });
         });
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn listen(self, editor: Editor) {
-        match serve::listen(editor) {
-            Some(Ok(closer)) => self.closer.set(Some(Rc::new(RefCell::new(Some(closer))))),
-            Some(Err(error)) => {
-                log::warn!("AI programs cannot connect: {error}");
-                editor.status.set(Status::ProgramsFailed(error.to_string()));
-            }
-            None => {}
-        }
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn listen(self, _: Editor) {}
-
-    fn close(self) {
-        let closer = self.closer.with_untracked(|closer| closer.as_ref().and_then(|closer| closer.borrow_mut().take()));
-        self.closer.set(None);
-        self.here.set(Vec::new());
-        if let Some(close) = closer {
-            close();
-        }
-    }
-
-    /// Ends the connections, and lets nobody in until the user says so again.
-    pub fn end(self, editor: Editor) {
-        self.may.set(false);
-        editor.status.set(Status::ProgramsEnded);
     }
 
     // --- Keeping them ---

@@ -18,6 +18,7 @@ use crate::{
     editor::{Caret, Copied, Editor, Status},
     hotkeys::Keys,
     platform::{self, work},
+    programs::Connection,
     scripts,
     settings::{Settings, begin},
     tool::Tools,
@@ -33,6 +34,8 @@ pub struct Window {
     /// The tool that is open is about the tab in view.
     pub tools: Tools,
     pub keys: Keys,
+    /// The way in for AI programs.
+    pub connection: Connection,
     /// How many menus are open.
     pub menus: Signal<u32>,
     /// Grows whenever the keyboard is to go to the menu bar.
@@ -77,8 +80,8 @@ struct Tab {
 pub struct Aside {
     /// What was selected in the text, in bytes.
     caret: Option<(usize, usize)>,
-    /// How far the lines are scrolled.
-    pub top: Points,
+    /// How far the lines are scrolled, and of which script.
+    pub top: (u32, Points),
 }
 
 impl Window {
@@ -93,6 +96,7 @@ impl Window {
             recent: signal(scripts::recent()),
             tools: Tools::new(),
             keys: Keys::new(settings),
+            connection: Connection::load(),
             menus: signal(0),
             menus_asked: signal(0),
             on_button: signal(false),
@@ -111,6 +115,7 @@ impl Window {
         window.tabs.set(vec![first]);
         window.current.set(first.editor.tab);
         window.updates.follow(is_first_start);
+        window.connection.follow(window);
         window
     }
 
@@ -131,6 +136,11 @@ impl Window {
 
     pub fn editor_now(self) -> Editor {
         untracked(|| self.editor())
+    }
+
+    /// Says something where the user is.
+    pub fn tell(self, status: Status) {
+        self.editor_now().status.set(status);
     }
 
     /// All tabs, in their order.
@@ -270,7 +280,6 @@ impl Editor {
     /// Another tab comes into view.
     fn go_away(self) {
         self.stop_playing();
-        self.seal();
         self.remember_view();
         let selected = self.selected_text();
         self.aside.update(|aside| aside.caret = Some((selected.start, selected.end)));
@@ -298,10 +307,16 @@ impl Editor {
     }
 
     /// Lets go of what only a tab in view needs.
-    fn rest(self) {}
+    fn rest(self) {
+        self.video.rest(self);
+        self.audio.rest();
+    }
 
     /// Takes it up again.
-    fn wake(self) {}
+    fn wake(self) {
+        self.audio.wake();
+        self.video.wake(self);
+    }
 }
 
 /// Something is on its way into this tab, for as long as this is held.
@@ -312,9 +327,4 @@ impl Drop for Expected {
         self.0.expected.set(None);
         self.0.coming.set(None);
     }
-}
-
-/// What to say about it goes to where the user is: its own tab is gone.
-fn tell(window: Window, status: Status) {
-    window.editor_now().status.set(status);
 }

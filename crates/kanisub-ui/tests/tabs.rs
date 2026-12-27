@@ -115,3 +115,299 @@ fn a_tab_with_unsaved_work_asks_before_it_closes() {
     app.settle();
     assert!(grid(&app, &ALL).is_empty());
 }
+
+// --- Nothing of one tab is left in another ---
+
+const EDIT: &str = "label:Text of the line";
+
+fn key(app: &mut Headless, keys: &str) {
+    app.press_key(keys).unwrap();
+    app.settle();
+}
+
+/// The rows of the grid and which line is chosen: all that editing changes.
+fn seen(app: &Headless) -> Vec<String> {
+    let texts = app.screen().texts();
+    let header = texts.iter().rposition(|text| *text == "CPS").expect("the grid has a header");
+    let line = texts.iter().find(|text| text.starts_with("Line ") && text.contains(" of "));
+    let rows = texts[header..].iter().filter(|text| !text.starts_with("Opened ") && !text.starts_with("Saved "));
+    line.into_iter().chain(rows).map(ToString::to_string).collect()
+}
+
+/// Numbers that look random and are the same each time.
+struct Dice(u64);
+
+impl Dice {
+    fn next(&mut self, below: u64) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0 % below
+    }
+}
+
+/// One of the things users do to a script.
+fn edit(app: &mut Headless, what: u64, word: u64) {
+    match what {
+        0 => key(app, "mod+delete"),
+        1 | 2 => key(app, "mod+z"),
+        3 => key(app, "mod+y"),
+        4 | 5 => key(app, "mod+down"),
+        6 => key(app, "mod+up"),
+        7 => {
+            choose(app, &["Duplicate Lines"]);
+            app.settle();
+        }
+        _ => {
+            app.type_text(EDIT, &format!("w{word} ")).unwrap();
+            app.settle();
+        }
+    }
+}
+
+#[test]
+fn random_edits_in_random_tabs_are_as_in_windows_of_their_own() {
+    let folder = Folder::new("tabs-random");
+    let texts = [&["a1", "a2", "a3", "a4"][..], &["b1", "b2"], &["c1", "c2", "c3", "c4", "c5", "c6"]];
+    let names = ["a.srt", "b.srt", "c.srt"];
+    for (name, lines) in names.iter().zip(texts) {
+        folder.file(name, script(lines));
+        folder.file(&format!("alone-{name}"), script(lines));
+    }
+    let mut together = english();
+    let mut alone = Vec::new();
+    for (name, lines) in names.iter().zip(texts) {
+        open(&mut together, &[&folder.0.join(name)]);
+        see(&mut together, &format!("Opened {name}, lines: {}", lines.len()));
+        let mut app = english();
+        open(&mut app, &[&folder.0.join(format!("alone-{name}"))]);
+        see(&mut app, &format!("Opened alone-{name}, lines: {}", lines.len()));
+        alone.push(app);
+    }
+    let mut dice = Dice(0x5eed_cafe);
+    let mut at = 2;
+    for step in 0..70 {
+        let to = dice.next(3) as usize;
+        while at != to {
+            key(&mut together, "mod+tab");
+            at = (at + 1) % 3;
+        }
+        assert_eq!(seen(&together), seen(&alone[at]), "step {step}: {} as it was left", names[at]);
+        for _ in 0..=dice.next(3) {
+            let (what, word) = (dice.next(11), dice.next(100));
+            edit(&mut together, what, word);
+            edit(&mut alone[at], what, word);
+            assert_eq!(seen(&together), seen(&alone[at]), "step {step}: {what} in {}", names[at]);
+        }
+    }
+    choose(&mut together, &["File", "Save All"]);
+    let read = |name: &str| std::fs::read_to_string(folder.0.join(name)).unwrap();
+    for (name, app) in names.iter().zip(&mut alone) {
+        key(app, "mod+s");
+        soon(app, "the file alone", |app| app.screen().texts().iter().any(|text| text.starts_with("Saved")));
+        soon(&mut together, "the same file", |_| read(name) == read(&format!("alone-{name}")));
+    }
+}
+
+/// A file of the tests of `kanisub-media`.
+fn sample(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kanisub-media/tests/data").join(name)
+}
+
+const NO_VIDEO: &str = "No video is open. Open one, or time against a blank video.";
+
+fn field(app: &Headless, label: &str) -> String {
+    app.screen().input_text(&format!("label:{label}")).unwrap().unwrap_or_default().to_owned()
+}
+
+#[test]
+fn a_video_and_its_place_stay_with_their_tab() {
+    const FRAME: &str = "Number of the frame";
+    quiet();
+    let (_folder, _, _, mut app) = two("tabs-video");
+    drop_file(&mut app, &sample("variable.mkv"));
+    soon(&mut app, "the video", |app| !app.shows(NO_VIDEO) && !app.shows("Opening variable.mkv"));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    key(&mut app, "ctrl+space");
+    key(&mut app, "alt+right");
+    key(&mut app, "right");
+    let frame = field(&app, FRAME);
+    assert_eq!(frame, "11");
+    for _ in 0..3 {
+        key(&mut app, "mod+tab");
+        assert!(app.shows(NO_VIDEO), "the video stayed in view");
+        key(&mut app, "mod+tab");
+        assert!(!app.shows(NO_VIDEO));
+        assert_eq!(field(&app, FRAME), frame);
+    }
+    // The keyboard is where it was too, and the video can be moved again.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    app.settle();
+    key(&mut app, "right");
+    assert_eq!(field(&app, FRAME), "12");
+    // Left while it opens, it is there when the user comes back.
+    key(&mut app, "mod+tab");
+    drop_file(&mut app, &sample("h264.mp4"));
+    key(&mut app, "mod+tab");
+    assert_eq!(field(&app, FRAME), "12");
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    app.settle();
+    assert_eq!(field(&app, FRAME), "12");
+    key(&mut app, "mod+tab");
+    soon(&mut app, "the other video", |app| !app.shows(NO_VIDEO));
+    assert_eq!(field(&app, FRAME), "0");
+}
+
+#[test]
+fn a_half_typed_line_and_the_view_are_as_they_were_left() {
+    let (_folder, _, _, mut app) = two("tabs-half");
+    app.type_text(EDIT, "half a li").unwrap();
+    app.settle();
+    let left = field(&app, "Text of the line");
+    choose(&mut app, &["Edit", "Find…"]);
+    app.settle();
+    key(&mut app, "mod+tab");
+    assert_eq!(field(&app, "Text of the line"), "one");
+    // The tool is the window's and is about the tab in view.
+    assert!(app.shows("Find"), "{:?}", app.screen().texts());
+    key(&mut app, "mod+tab");
+    assert_eq!(field(&app, "Text of the line"), left);
+    assert!(left.contains("half a li"));
+}
+
+#[test]
+fn lines_copied_in_one_tab_go_into_another() {
+    let (_folder, _, _, mut app) = two("tabs-copy");
+    // From the text to the lines.
+    app.type_text(EDIT, "").unwrap();
+    key(&mut app, "escape");
+    key(&mut app, "mod+c");
+    key(&mut app, "mod+tab");
+    app.type_text(EDIT, "").unwrap();
+    key(&mut app, "escape");
+    key(&mut app, "mod+v");
+    soon(&mut app, "the line", |app| grid(app, &ALL).contains(&"red".to_owned()));
+    assert_eq!(grid(&app, &ALL).len(), 4);
+}
+
+// --- Opening ---
+
+#[test]
+fn several_files_open_at_once_and_none_twice() {
+    let folder = Folder::new("tabs-several");
+    let files: Vec<_> =
+        (1..=4).map(|n| folder.file(&format!("ep {n}.srt"), script(&["one", "two"][..n % 2 + 1]))).collect();
+    let mut app = english();
+    open(&mut app, &files.iter().collect::<Vec<_>>());
+    see(&mut app, "Opened ep 1.srt, lines: 2");
+    let tabs = |app: &Headless| {
+        app.screen().texts().iter().filter(|text| text.starts_with("ep ") && text.ends_with(".srt")).count()
+    };
+    soon(&mut app, "all four", |app| tabs(app) == 4);
+    // The first is in view. One that is there is shown.
+    open(&mut app, &[&files[2]]);
+    see(&mut app, "ep 3.srt is open already");
+    assert_eq!(tabs(&app), 4);
+    key(&mut app, "mod+shift+tab");
+    see(&mut app, "Opened ep 2.srt, lines: 1");
+    // A file that is no script leaves no tab behind.
+    let broken = folder.file("broken.ass", [0_u8; 40]);
+    open(&mut app, &[&broken]);
+    for _ in 0..20 {
+        app.settle();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(tabs(&app) == 4, "{:?}", app.screen().texts());
+}
+
+// --- Closing ---
+
+fn unsaved(app: &mut Headless) {
+    key(app, "mod+delete");
+}
+
+#[test]
+fn the_window_names_all_unsaved_files_and_saves_those_ticked() {
+    let (_folder, first, second, mut app) = two("tabs-quit");
+    let before = std::fs::read_to_string(&first).unwrap();
+    unsaved(&mut app);
+    key(&mut app, "mod+tab");
+    unsaved(&mut app);
+    choose(&mut app, &["File", "Close Other Tabs"]);
+    see(&mut app, "Unsaved Changes");
+    app.press("Cancel").unwrap();
+    app.settle();
+    assert!(app.shows("first.srt") && app.shows("second.srt"));
+
+    choose(&mut app, &["File", "Exit"]);
+    see(&mut app, "Save All");
+    app.press("Cancel").unwrap();
+    app.settle();
+    choose(&mut app, &["File", "Exit"]);
+    see(&mut app, "Save All");
+    // Without the first.
+    app.press("first.srt").unwrap();
+    app.settle();
+    app.press("Save Ticked").unwrap();
+    soon(&mut app, "the second file", |_| !std::fs::read_to_string(&second).unwrap().contains("red"));
+    assert_eq!(std::fs::read_to_string(&first).unwrap(), before);
+}
+
+#[test]
+fn what_cannot_be_saved_closes_nothing() {
+    let (folder, first, second, mut app) = two("tabs-failed");
+    unsaved(&mut app);
+    key(&mut app, "mod+tab");
+    unsaved(&mut app);
+    // A folder is in the way of the first.
+    std::fs::remove_file(&first).unwrap();
+    std::fs::create_dir(&first).unwrap();
+    folder.file("first.srt/in the way", "x");
+    choose(&mut app, &["File", "Exit"]);
+    see(&mut app, "Save All");
+    app.press("Save All").unwrap();
+    for _ in 0..60 {
+        app.settle();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(app.shows("first.srt") && app.shows("second.srt"), "{:?}", app.screen().texts());
+    // Its lines are still there, and it is the one in view.
+    if app.shows("Cancel") {
+        app.press("Cancel").unwrap();
+        app.settle();
+    }
+    assert_eq!(grid(&app, &ALL), ["two", "three"]);
+    drop(second);
+}
+
+#[test]
+fn a_file_saves_where_it_is_while_another_is_in_view() {
+    let (_folder, first, second, mut app) = two("tabs-saving");
+    let before = std::fs::read_to_string(&first).unwrap();
+    unsaved(&mut app);
+    app.press_key("mod+s").unwrap();
+    app.press_key("mod+tab").unwrap();
+    soon(&mut app, "the file", |_| !std::fs::read_to_string(&second).unwrap().contains("red"));
+    app.settle();
+    assert_eq!(std::fs::read_to_string(&first).unwrap(), before);
+    assert_eq!(grid(&app, &ALL), ["one", "two", "three"]);
+    // Closing one that is being written waits for it.
+    unsaved(&mut app);
+    app.press_key("mod+s").unwrap();
+    app.press_key("mod+w").unwrap();
+    soon(&mut app, "only the second", |app| grid(app, &ALL) == ["green"]);
+    assert!(!std::fs::read_to_string(&first).unwrap().contains("one"));
+}
+
+#[test]
+fn closing_the_others_leaves_one() {
+    let (folder, _, _, mut app) = two("tabs-others");
+    let third = folder.file("third.srt", script(&["blue"]));
+    open(&mut app, &[&third]);
+    see(&mut app, "Opened third.srt, lines: 1");
+    choose(&mut app, &["File", "Close Other Tabs"]);
+    soon(&mut app, "one file", |app| !app.shows("first.srt") && !app.shows("second.srt"));
+    assert_eq!(grid(&app, &["blue"]), ["blue"]);
+    key(&mut app, "mod+tab");
+    assert_eq!(grid(&app, &["blue"]), ["blue"]);
+}

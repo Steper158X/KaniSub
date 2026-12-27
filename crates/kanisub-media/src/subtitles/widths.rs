@@ -29,6 +29,10 @@ const FRAME: Duration = Duration::from_millis(16);
 /// script.
 const QUIET: Duration = Duration::from_millis(200);
 
+/// How long libass stays after nobody sees the script: the user may only have
+/// a look at another one.
+const LINGER: Duration = Duration::from_secs(5);
+
 /// What lines are measured with.
 #[derive(Debug, Clone)]
 pub struct Sheet {
@@ -74,10 +78,19 @@ struct Wanted {
     fits: VecDeque<Fit>,
     /// Something is going on that has to be quick.
     rests: bool,
+    /// Nobody sees the script now: libass is not kept for it.
+    away: bool,
     /// When to look at what changed or is seen, and when to go on.
     soon: Option<Instant>,
     quiet: Option<Instant>,
     ends: bool,
+}
+
+impl Wanted {
+    /// Nobody sees the script or asks about a line of it.
+    fn is_idle(&self) -> bool {
+        self.away && self.fits.is_empty() && self.seen.is_empty()
+    }
 }
 
 #[derive(Default)]
@@ -160,6 +173,11 @@ impl Widths {
         });
     }
 
+    /// Nobody sees the script, or somebody does again. What was found stays.
+    pub fn leave(&self, away: bool) {
+        self.want(|wanted| wanted.away = away);
+    }
+
     /// Whether a line is wider than the picture. None until that is known.
     pub fn answer(&self, line: &Line) -> Option<bool> {
         self.0.answer(line)
@@ -224,15 +242,27 @@ impl Worker {
     fn run(mut self) {
         let mut told = Instant::now();
         let mut has_news = false;
+        // When libass goes, while nobody needs it.
+        let mut goes_at = None;
         loop {
-            let (sheet, seen, fit, goes_on) = {
+            let (sheet, seen, fit, goes_on, away) = {
                 let mut wanted = self.shared.wanted();
                 let goes_on = loop {
                     if wanted.ends {
                         return;
                     }
                     let now = Instant::now();
-                    let may = !self.todo.is_empty() && !wanted.rests;
+                    if wanted.is_idle() {
+                        let at = *goes_at.get_or_insert(now + LINGER);
+                        if self.ruler.is_some() && at <= now {
+                            break false;
+                        }
+                        let still = if self.ruler.is_some() { at - now } else { Duration::MAX };
+                        wanted = self.shared.wakes.wait_timeout(wanted, still).unwrap_or_else(|e| e.into_inner()).0;
+                        continue;
+                    }
+                    goes_at = None;
+                    let may = !self.todo.is_empty() && !wanted.rests && !wanted.away;
                     let on = may.then(|| wanted.quiet.unwrap_or(now));
                     let goes_on = on.is_some_and(|on| on <= now);
                     if goes_on || !wanted.fits.is_empty() || wanted.soon.is_some_and(|soon| soon <= now) {
@@ -242,12 +272,24 @@ impl Worker {
                     let still = next.map_or(Duration::MAX, |next| next - now);
                     wanted = self.shared.wakes.wait_timeout(wanted, still).unwrap_or_else(|e| e.into_inner()).0;
                 };
-                wanted.soon = None;
-                (wanted.sheet.take(), std::mem::take(&mut wanted.seen), wanted.fits.pop_front(), goes_on)
+                if wanted.is_idle() {
+                    (None, Vec::new(), None, false, true)
+                } else {
+                    wanted.soon = None;
+                    let seen = std::mem::take(&mut wanted.seen);
+                    (wanted.sheet.take(), seen, wanted.fits.pop_front(), goes_on, false)
+                }
             };
+            if away {
+                self.ruler = None;
+                continue;
+            }
             if self.ruler.is_none() {
                 match Ruler::new() {
-                    Ok(ruler) => self.ruler = Some(ruler),
+                    Ok(ruler) => {
+                        self.ruler = Some(ruler);
+                        self.take_up();
+                    }
                     Err(missing) => return (self.tell)(News::Missing(missing)),
                 }
             }

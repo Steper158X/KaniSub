@@ -1,7 +1,7 @@
 //! Which tab a file goes into. An untouched empty script gives way to it, as
 //! it always did; anything else stays, and the file gets a tab of its own.
 
-use super::{Expected, Window, tell};
+use super::{Expected, Window};
 use crate::{
     editor::{Editor, Status},
     platform::{
@@ -186,7 +186,7 @@ impl Window {
         }
         if !left_out.is_empty() {
             log::info!("not opened: {left_out:?}");
-            tell(self, Status::LeftOut(left_out.join(", ")));
+            self.tell(Status::LeftOut(left_out.join(", ")));
         }
     }
 
@@ -303,7 +303,7 @@ impl Window {
         let status = editor.status.get_untracked();
         self.remove(editor).await;
         if !matches!(status, Status::Ready | Status::Loading(_)) {
-            tell(self, status);
+            self.tell(status);
         }
     }
 }

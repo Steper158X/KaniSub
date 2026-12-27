@@ -80,6 +80,17 @@ impl Output {
         state.1 = Some(frame);
     }
 
+    /// The picture it had last, unless that takes more than `most` bytes.
+    pub fn last(&self, most: usize) -> Option<Frame> {
+        let state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        state.1.clone().filter(|frame| frame.pixels.len() <= most)
+    }
+
+    /// Has this one to show until there is a newer one.
+    pub fn starts_with(last: Option<Frame>) -> Self {
+        Output(Mutex::new((false, last)))
+    }
+
     pub fn show(&self, shows: bool) {
         let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
         state.0 = shows;

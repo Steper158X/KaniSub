@@ -270,7 +270,7 @@ pub fn table(editor: Editor) -> Vec<Setting> {
     }
     if platform::programs::are_possible() {
         add! { Programs, "preferences.connection":
-            "programs.may", Tick, editor.programs.may, more "programs.may_more";
+            "programs.may", Tick, editor.connection.may, more "programs.may_more";
         }
     }
     table

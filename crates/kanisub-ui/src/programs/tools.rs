@@ -89,8 +89,9 @@ pub fn list() -> Value {
             "description": "Which subtitles are open in KaniSub. Call this first: every other tool needs the `script` \
                 it gives. It also tells the number of lines, how many still wait for a translation, how many \
                 proposals the person has not looked at yet, the styles and actors with their number of lines, how \
-                large the glossary is if there is one, and the limits a translation should keep. If several windows of KaniSub are open there are several \
-                scripts; if it is not clear which one is meant, ask the person.",
+                large the glossary is if there is one, and the limits a translation should keep. Every tab and window of KaniSub \
+                has a script of its own, so there may be several; if it is not clear which one is meant, ask the \
+                person.",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
             "annotations": { "readOnlyHint": true, "destructiveHint": false, "openWorldHint": false },
         },

@@ -37,8 +37,8 @@ pub const LONGEST: u64 = 16 << 20;
 pub(super) const NOT_OPEN: &str = "KaniSub is not open, or it does not let AI programs connect. Ask the person to open the \
     subtitles in KaniSub and to turn on “Let AI programs connect” in its Preferences, on the page “AI Programs” (in \
     Thai: “ให้โปรแกรม AI เชื่อมต่อได้” in การตั้งค่า, on the page “โปรแกรม AI”). Then try again.";
-const NOT_THERE: &str = "No open window of KaniSub has this script any more: another file was opened there, or this \
-    one was opened again. Call get_open_subtitles for the script that is open now, and read its lines again before you \
+const NOT_THERE: &str = "This script is no longer open in KaniSub: its tab was closed, another file was opened there, or \
+    this one was opened again. Call get_open_subtitles for the script that is open now, and read its lines again before you \
     propose anything. What you proposed before is still beside its lines if it is the same file.";
 
 struct Failed(i32, String, Value);
@@ -192,7 +192,8 @@ impl<F: FnMut(&mut Windows)> Bridge<F> {
             let Some(answer) = ask(window, &question) else { return false };
             is_anyone_there = true;
             if tool == tools::OPEN {
-                open.extend(answer.get("ok").cloned());
+                // One for each tab.
+                open.extend(answer["ok"].as_array().into_iter().flatten().cloned());
             } else if answer.get("other_script").is_none() {
                 found = Some(answer);
             }

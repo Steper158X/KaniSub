@@ -161,7 +161,7 @@ fn other_window() {
             let question: Value = serde_json::from_str(&line).unwrap();
             line.clear();
             let answer = match (question["tool"].as_str(), question["arguments"]["script"].as_str()) {
-                (Some("get_open_subtitles"), _) => json!({ "ok": { "script": "other", "file": "other.ass" } }),
+                (Some("get_open_subtitles"), _) => json!({ "ok": [{ "script": "other", "file": "other.ass" }] }),
                 (_, Some("other")) => json!({ "ok": "from the other" }),
                 _ => json!({ "other_script": true }),
             };
@@ -360,4 +360,42 @@ fn proposals_outlive_the_program_and_a_crash() {
     translate(&mut app);
     counted(&mut app, "Proposals: 3");
     counted(&mut app, "Translated 1 of 4 (25%)");
+}
+
+// --- Several tabs ---
+
+#[test]
+fn every_tab_is_a_script_and_gets_its_own_proposals() {
+    let _turn = turn();
+    let folder = Folder::new("programs-tabs");
+    let first = folder.file("first.ass", SCRIPT);
+    let second = folder.file("second.ass", SCRIPT);
+    let mut app = ready(None, &first);
+    open(&mut app, &second);
+    assert_eq!(DOORS.lock().unwrap().len(), 1, "one way in for the window");
+    let claude = Client::new("claude");
+    let open = claude.call(&mut app, "get_open_subtitles", json!({})).unwrap();
+    let all: Vec<_> = open["open"].as_array().unwrap().iter().map(|one| one["file"].as_str().unwrap()).collect();
+    assert_eq!(all, ["first.ass", "second.ass"]);
+    let script = |n: usize| open["open"][n]["script"].as_str().unwrap().to_owned();
+    assert_ne!(script(0), script(1));
+    let lines = claude.lines(&mut app, &script(0), "all");
+    // The first is in the background, and its tab says so.
+    let done = claude.propose(&mut app, &script(0), &[(&lines[0].1, "จะไปไหน")]);
+    assert_eq!(done["kept_without_problems"], 1);
+    soon(&mut app, "the mark", |app| app.screen().matches("label:first.ass, something waits for you").unwrap());
+    assert!(claude.lines(&mut app, &script(1), "proposed").is_empty());
+    assert_eq!(claude.lines(&mut app, &script(0), "proposed").len(), 1);
+    key(&mut app, "mod+tab");
+    translate(&mut app);
+    see(&mut app, "Proposal from claude");
+    assert!(app.shows("จะไปไหน"));
+    key(&mut app, "mod+tab");
+    assert!(!app.shows("จะไปไหน"));
+    // Closed, there is one script less.
+    let gone = script(1);
+    key(&mut app, "mod+w");
+    soon(&mut app, "the first", |app| !app.shows("second.ass"));
+    assert!(claude.call(&mut app, "read_lines", json!({ "script": gone })).unwrap_err().contains("its tab was closed"));
+    assert_eq!(claude.script(&mut app), script(0));
 }

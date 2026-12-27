@@ -113,6 +113,12 @@ impl Wave {
         self.0.whole.load(Ordering::Acquire)
     }
 
+    /// About how much memory it takes.
+    pub fn bytes(&self) -> usize {
+        // Every level has half as many as the one before.
+        self.0.peaks.read().unwrap_or_else(PoisonError::into_inner).len() * 2 * size_of::<Peak>()
+    }
+
     /// Reads on from this sample first.
     pub fn show(&self, sample: i64) {
         self.0.focus.store(sample.max(0), Ordering::Relaxed);

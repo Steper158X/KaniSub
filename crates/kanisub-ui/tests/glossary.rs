@@ -645,3 +645,39 @@ fn one_that_waits_for_a_file_comes_back_too() {
     turn_it(&mut app);
     soon_kept(&mut app, &folder, "it beside the script", |now| now.word("Moon").is_some());
 }
+
+#[test]
+fn two_tabs_have_the_same_glossary_at_once() {
+    let _turn = turn();
+    let (folder, first) = series("glossary-tabs", None);
+    let second = folder.file("Show - 02.ass", SCRIPT);
+    let mut app = translating(&first);
+    open(&mut app, &second);
+    translate(&mut app);
+    // Begun in one, it is there in the other before it is written.
+    write(&mut app, "ประตูมังกร");
+    key(&mut app, "mod+a");
+    key(&mut app, "mod+shift+g");
+    see(&mut app, "Add to Glossary");
+    fill(&mut app, "Word in the original", "Dragon Gate");
+    see(&mut app, "Dragon Gate → ประตูมังกร");
+    key(&mut app, "mod+tab");
+    assert!(app.shows("Dragon Gate → ประตูมังกร"), "{:?}", app.screen().texts());
+    soon_kept(&mut app, &folder, "the file", |now| now.words.len() == 1);
+    // What one changes shows in the other, and each takes back its own.
+    key(&mut app, "f6");
+    put(&mut app, "Translation", "ประตูใหญ่");
+    settled(&mut app);
+    key(&mut app, "escape");
+    app.settle();
+    see(&mut app, "Dragon Gate → ประตูใหญ่");
+    key(&mut app, "mod+tab");
+    assert!(app.shows("Dragon Gate → ประตูใหญ่"));
+    // Saved elsewhere or closed, the other goes on with it.
+    key(&mut app, "mod+s");
+    see(&mut app, "Saved Show - 02.ass");
+    key(&mut app, "mod+w");
+    soon(&mut app, "one file", |app| !app.shows("Show - 02.ass"));
+    assert!(app.shows("Dragon Gate → ประตูใหญ่"));
+    soon_kept(&mut app, &folder, "the change", |now| now.words[0].translations == ["ประตูใหญ่"]);
+}

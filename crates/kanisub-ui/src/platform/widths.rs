@@ -55,6 +55,8 @@ mod here {
 
         pub fn rest(&self, _: bool) {}
 
+        pub fn leave(&self, _: bool) {}
+
         pub fn answer(&self, _: &Line) -> Option<bool> {
             None
         }

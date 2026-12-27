@@ -145,6 +145,7 @@ impl Window {
         editor.audio.close();
         editor.programs.keep(editor).await;
         editor.glossary.keep().await;
+        editor.glossary.close();
         editor.keeper.end().await;
         follows.dispose();
         editor.empty();

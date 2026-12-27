@@ -146,7 +146,7 @@ pub fn proposal_box(editor: Editor) -> impl IntoElement {
 
 /// While an AI program is connected: that it is, and a press that ends it.
 pub fn sign(editor: Editor) -> impl IntoElement {
-    let programs = editor.programs;
+    let programs = editor.connection;
     let names = move || {
         let mut names = programs.here.with(|here| here.iter().map(|(_, name)| name.clone()).collect::<Vec<_>>());
         names.dedup();

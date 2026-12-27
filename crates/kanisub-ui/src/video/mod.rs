@@ -6,7 +6,7 @@ mod tables;
 mod visual;
 mod zoom;
 
-use std::{rc::Rc, sync::Arc};
+use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use kanisub_core::{
     Document, Format, Selection, Span,
@@ -34,7 +34,7 @@ use crate::{
     editor::{Editor, Status, Why},
     platform::{
         files::Place,
-        media::Screen,
+        media::{Frame as Shot, Screen},
         video::{self as platform, Known, News, Output},
         work::{self, Receiver},
     },
@@ -47,13 +47,53 @@ pub struct Loaded {
     pub info: Info,
     /// How it was made up, without a file.
     pub blank: Option<Blank>,
+    /// What makes the pictures. Not in a tab that nobody sees.
+    works: RefCell<Option<Works>>,
+    /// The picture shown last, for the moment until there is one again.
+    last: RefCell<Option<Shot>>,
+}
+
+struct Works {
     video: platform::Video,
     output: Arc<Output>,
 }
 
-impl Drop for Loaded {
+impl Drop for Works {
     fn drop(&mut self) {
         self.output.show(false);
+    }
+}
+
+/// So large may a picture be that waits in a tab in the background, in bytes:
+/// one of 1920 × 1080.
+const MOST: usize = 1920 * 1080 * 4;
+
+impl Loaded {
+    fn new(place: Option<Place>, blank: Option<Blank>, video: platform::Video, output: Arc<Output>) -> Self {
+        let info = video.info().clone();
+        Loaded { place, info, blank, works: RefCell::new(Some(Works { video, output })), last: RefCell::default() }
+    }
+
+    fn with(&self, tell: impl FnOnce(&platform::Video)) {
+        if let Some(works) = &*self.works.borrow() {
+            tell(&works.video);
+        }
+    }
+
+    fn shows(&self, shows: bool) {
+        if let Some(works) = &*self.works.borrow() {
+            works.output.show(shows);
+        }
+    }
+
+    /// Whether these are its pictures.
+    fn is_from(&self, output: &Arc<Output>) -> bool {
+        self.works.borrow().as_ref().is_some_and(|works| Arc::ptr_eq(&works.output, output))
+    }
+
+    /// Whether it has a decoder now.
+    pub fn is_awake(&self) -> bool {
+        self.works.borrow().is_some()
     }
 }
 
@@ -130,6 +170,8 @@ pub struct Video {
     pub visual: Visual,
     /// The picture, where the host has no component of its own for it.
     image: Signal<Option<ImageSrc>>,
+    /// The script and its line that the video went to last.
+    went: Signal<Option<(u32, usize)>>,
 }
 
 impl Video {
@@ -158,6 +200,7 @@ impl Video {
             room: signal((0.0, 0.0)),
             visual: Visual::new(),
             image: signal_with(None, SignalEquals::Never),
+            went: signal(None),
         }
     }
 
@@ -256,9 +299,8 @@ impl Video {
                 if with_sound {
                     editor.audio.open_with_video(editor, place.clone());
                 }
-                let info = video.info().clone();
-                let known = Known::at_first(Some(&info));
-                self.take(editor, Loaded { place: Some(place), info, blank: None, video, output }, known, mail);
+                let known = Known::at_first(Some(video.info()));
+                self.take(editor, Loaded::new(Some(place), None, video, output), known, mail);
                 self.arrive(editor, frame);
                 return true;
             }
@@ -298,20 +340,18 @@ impl Video {
         let (to, mail) = work::mail();
         let output = Arc::new(Output::default());
         let Some(video) = platform::Video::blank(blank, output.clone(), to) else { return };
-        let info = video.info().clone();
-        let known = Known { count: blank.count as i32, ..Known::at_first(Some(&info)) };
-        self.take(editor, Loaded { place: None, info, blank: Some(blank), video, output }, known, mail);
+        let known = Known { count: blank.count as i32, ..Known::at_first(Some(video.info())) };
+        self.take(editor, Loaded::new(None, Some(blank), video, output), known, mail);
     }
 
-    fn take(self, editor: Editor, loaded: Loaded, known: Known, mut mail: Receiver<News>) {
+    fn take(self, editor: Editor, loaded: Loaded, known: Known, mail: Receiver<News>) {
         editor.stop_playing();
         if let Some(old) = self.loaded.with_untracked(Clone::clone) {
-            old.output.show(false);
+            old.shows(false);
         }
-        loaded.output.show(true);
         let place = loaded.place.clone();
         let loaded = Rc::new(loaded);
-        let this = Rc::downgrade(&loaded);
+        self.hear(editor, &loaded, mail);
         batch(|| {
             editor.carried.follow_video(editor, place.as_ref());
             self.loaded.set(Some(loaded));
@@ -324,12 +364,28 @@ impl Video {
             self.is_linked.set(true);
             editor.time.set(0);
         });
+        if !editor.is_in_view_now() {
+            // The user went to another tab before it was open.
+            self.rest(editor);
+        }
+    }
+
+    /// Shows the pictures and learns what is found out about them, until
+    /// others take their place.
+    fn hear(self, editor: Editor, loaded: &Rc<Loaded>, mut mail: Receiver<News>) {
+        let Some(output) = loaded.works.borrow().as_ref().map(|works| works.output.clone()) else { return };
+        if editor.is_in_view_now() {
+            output.show(true);
+        }
+        let this = Rc::downgrade(loaded);
         work::start(async move {
             while let Some(news) = mail.next().await {
-                if this.strong_count() == 0 {
+                if !this.upgrade().is_some_and(|loaded| loaded.is_from(&output)) {
                     break;
                 }
                 match news {
+                    // What is known already is all there is to know.
+                    News::Known(new) if !new.whole && self.known.with_untracked(|known| known.whole) => {}
                     // Until all of it is read, what the file says of itself is
                     // nearer than what was read so far.
                     News::Known(new) if !new.whole => self.known.update(|known| known.keyframes = new.keyframes),
@@ -350,6 +406,67 @@ impl Video {
                     }
                 }
             }
+        });
+    }
+
+    /// Lets go of the decoder and its pictures while nobody sees them. What
+    /// is known of the file stays.
+    pub(crate) fn rest(self, editor: Editor) {
+        let Some(loaded) = self.loaded.get_untracked() else { return };
+        let Some(works) = loaded.works.take() else { return };
+        *loaded.last.borrow_mut() = works.output.last(MOST);
+        drop(works);
+        self.image.set(None);
+        if editor.is_in_view_now()
+            && let Some(screen) = Screen::provided(Screen::VIDEO)
+        {
+            screen.clear();
+        }
+    }
+
+    /// Opens the file again where it was left.
+    pub(crate) fn wake(self, editor: Editor) {
+        let Some(loaded) = self.loaded.get_untracked().filter(|loaded| !loaded.is_awake()) else { return };
+        let turn = self.turn.get_untracked();
+        let last = loaded.last.take();
+        if let (Some(last), Some(screen)) = (&last, Screen::provided(Screen::VIDEO)) {
+            screen.show(last.clone());
+        }
+        let output = Arc::new(Output::starts_with(last));
+        let (to, mail) = work::mail();
+        work::start(async move {
+            let (place, blank, out) = (loaded.place.clone(), loaded.blank, output.clone());
+            let opened = work::run(move || match (place, blank) {
+                (Some(place), _) => platform::Video::open(&place, platform::indexes(), out, to),
+                (None, Some(blank)) => platform::Video::blank(blank, out, to).ok_or(Error::NoPicture),
+                (None, None) => Err(Error::NoPicture),
+            })
+            .await;
+            // Another one was opened, or the user is elsewhere again.
+            if self.turn.get_untracked() != turn || loaded.is_awake() {
+                return;
+            }
+            let video = match opened {
+                Some(Ok(video)) => video,
+                failed => {
+                    let why = match failed {
+                        Some(Err(error)) => error.to_string().into(),
+                        _ => Why::Halfway,
+                    };
+                    let stage = Stage::Failed(loaded.name(), why);
+                    log::warn!("{stage:?}");
+                    editor.status.set(Status::Video(stage));
+                    return;
+                }
+            };
+            if !editor.is_in_view_now() {
+                *loaded.last.borrow_mut() = output.last(MOST);
+                return;
+            }
+            *loaded.works.borrow_mut() = Some(Works { video, output });
+            self.hear(editor, &loaded, mail);
+            // Whoever follows it tells it again what it has to show.
+            self.loaded.set(Some(loaded));
         });
     }
 
@@ -409,14 +526,15 @@ impl Video {
             let want = want.get();
             self.loaded.with(|loaded| {
                 if let Some(loaded) = loaded {
-                    loaded.video.want(want);
+                    loaded.with(|video| video.want(want));
                 }
             });
         });
         effect(move || {
             self.loaded.with(|loaded| {
                 if let Some(loaded) = loaded {
-                    loaded.video.set_script(editor.shown_script());
+                    let script = editor.shown_script();
+                    loaded.with(|video| video.set_script(script));
                 }
             });
         });
@@ -424,10 +542,10 @@ impl Video {
             let fonts = editor.carried.fonts();
             self.loaded.with(|loaded| {
                 if let Some(loaded) = loaded {
-                    match &fonts {
-                        Some(fonts) => loaded.video.set_fonts(fonts.clone()),
-                        None => loaded.video.await_fonts(),
-                    }
+                    loaded.with(|video| match &fonts {
+                        Some(fonts) => video.set_fonts(fonts.clone()),
+                        None => video.await_fonts(),
+                    });
                 }
             });
         });
@@ -435,15 +553,17 @@ impl Video {
             let rate = self.timecodes.with(|file| file.as_ref().map(|file| file.what.clone()));
             self.loaded.with(|loaded| {
                 if let Some(loaded) = loaded {
-                    loaded.video.set_rate(rate);
+                    loaded.with(|video| video.set_rate(rate));
                 }
             });
         });
         let line = computed(move || (editor.opened.get(), editor.selection.with(Selection::active)));
-        let before = std::cell::Cell::new(None);
+        // Not a cell of its own: the panel is made anew when the tab comes into
+        // view, and the video stays where it was.
         effect(move || {
             let now = line.get();
-            let old = before.replace(Some(now));
+            let old = self.went.get_untracked();
+            self.went.set(Some(now));
             // Not for a script that was just opened, and not away from what is
             // played.
             let stays = self.stays.get_untracked();

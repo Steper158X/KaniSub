@@ -7,7 +7,13 @@ mod karaoke;
 mod paint;
 mod panel;
 
-use std::{cell::Cell, ops::Range, rc::Rc, sync::Arc, time::Duration};
+use std::{
+    cell::{Cell, RefCell},
+    ops::Range,
+    rc::Rc,
+    sync::Arc,
+    time::Duration,
+};
 
 use kanisub_core::{
     Karaoke, Sight, Span, Timing,
@@ -111,14 +117,63 @@ pub struct Loaded {
     /// How it was made up, without a file.
     pub made: Option<Made>,
     pub sound: Arc<Sound>,
-    pub wave: Wave,
-    pub spectrum: Spectrum,
-    pub player: sound::Player,
+    /// What is drawn of all of it. A tab in the background keeps it: see
+    /// [`PEAKS`].
+    wave: RefCell<Option<Rc<Wave>>>,
+    /// What draws and plays it. Not in a tab that nobody sees.
+    works: RefCell<Option<Rc<Works>>>,
     /// All of it was read, and what follows from that is done.
     settled: Cell<bool>,
 }
 
+pub struct Works {
+    pub spectrum: Spectrum,
+    pub player: sound::Player,
+}
+
+/// So much of the peaks of sounds waits in tabs in the background, in bytes:
+/// about a day's work of episodes. What was seen longest ago goes first, and
+/// comes back from the disk.
+const PEAKS: usize = 96 << 20;
+
+/// The sounds that wait in the background, the last one last.
+fn resting() -> &'static std::thread::LocalKey<RefCell<Vec<std::rc::Weak<Loaded>>>> {
+    thread_local! {
+        static RESTING: RefCell<Vec<std::rc::Weak<Loaded>>> = const { RefCell::new(Vec::new()) };
+    }
+    &RESTING
+}
+
+/// Lets go of the peaks of those that were not looked at for the longest
+/// time, down to `most` bytes.
+fn keep_peaks(most: usize) {
+    resting().with_borrow_mut(|all| {
+        all.retain(|one| one.upgrade().is_some_and(|loaded| !loaded.is_awake()));
+        let mut sum = 0;
+        for loaded in all.iter().rev().filter_map(std::rc::Weak::upgrade) {
+            // One that is still being read is not on the disk either.
+            let Some(size) = loaded.wave().filter(|wave| wave.whole()).map(|wave| wave.bytes()) else { continue };
+            sum += size;
+            if sum > most {
+                loaded.wave.take();
+            }
+        }
+    });
+}
+
 impl Loaded {
+    pub fn wave(&self) -> Option<Rc<Wave>> {
+        self.wave.borrow().clone()
+    }
+
+    pub fn works(&self) -> Option<Rc<Works>> {
+        self.works.borrow().clone()
+    }
+
+    pub fn is_awake(&self) -> bool {
+        self.works.borrow().is_some()
+    }
+
     fn sample(&self, ms: i32) -> i64 {
         (i64::from(ms) * i64::from(self.sound.rate()) + 999) / 1000
     }
@@ -204,6 +259,11 @@ pub struct Audio {
     pub view: ElementRef,
     /// When lines that begin with a scene start, if those are to show.
     keyframes: Signal<Arc<Vec<i32>>>,
+    /// Which script `timing` is of. The panel is made anew whenever its tab
+    /// comes into view, and what waits there stays.
+    of: Signal<Option<u32>>,
+    /// Where the display was when the tab was left, until it is there again.
+    left: Signal<Option<i64>>,
 }
 
 /// Those of `times` that show.
@@ -263,6 +323,8 @@ impl Audio {
             turned: signal(0.0),
             view: element_ref(),
             keyframes: signal(Arc::default()),
+            of: signal(None),
+            left: signal(None),
         }
     }
 
@@ -272,6 +334,13 @@ impl Audio {
 
     fn sound(&self) -> Option<Rc<Loaded>> {
         self.loaded.get_untracked()
+    }
+
+    /// The sound with what plays it: not in the background.
+    fn working(&self) -> Option<(Rc<Loaded>, Rc<Works>)> {
+        let loaded = self.sound()?;
+        let works = loaded.works()?;
+        Some((loaded, works))
     }
 
     // --- Opening ---
@@ -299,7 +368,7 @@ impl Audio {
                 return;
             }
             let stage = match opened {
-                Some(Ok(sound)) => return self.take(Some(place), None, sound),
+                Some(Ok(sound)) => return self.take(editor, Some(place), None, sound),
                 Some(Err(Error::NeedsFfmpeg(missing))) => Stage::NeedsFfmpeg(name, missing),
                 Some(Err(Error::Silent)) => Stage::Silent(name),
                 Some(Err(error)) => Stage::Failed(name, error.to_string().into()),
@@ -317,7 +386,7 @@ impl Audio {
     pub fn open_made(self, editor: Editor, made: Made) {
         editor.make_room(false);
         self.next_turn();
-        self.take(None, Some(made), Sound::made(made, 150 * 60));
+        self.take(editor, None, Some(made), Sound::made(made, 150 * 60));
     }
 
     fn next_turn(&self) -> u32 {
@@ -329,7 +398,7 @@ impl Audio {
         self.loaded.with_untracked(Option::is_some)
     }
 
-    fn take(self, place: Option<Place>, made: Option<Made>, sound: Sound) {
+    fn take(self, editor: Editor, place: Option<Place>, made: Option<Made>, sound: Sound) {
         let sound = Arc::new(sound);
         let turn = self.turn.get_untracked();
         work::start(async move {
@@ -339,13 +408,19 @@ impl Audio {
             if self.turn.get_untracked() != turn {
                 return;
             }
-            let spectrum = Spectrum::new(sound.clone());
-            let player = sound::player(sound.clone());
-            player.set_volume(Options::strength(self.options.loud.get_untracked()));
-            let loaded = Loaded { place, made, sound, wave, spectrum, player, settled: Cell::new(false) };
+            // The user may have gone to another tab before it was open.
+            let works = editor.is_in_view_now().then(|| self.works(&sound));
+            let loaded = Loaded {
+                place,
+                made,
+                sound,
+                wave: RefCell::new(Some(Rc::new(wave))),
+                works: RefCell::new(works),
+                settled: Cell::new(false),
+            };
             batch(|| {
                 self.played.set(None);
-                self.percent.set(loaded.wave.percent());
+                self.percent.set(loaded.wave().map_or(0, |wave| wave.percent()));
                 self.sight.update(|s| *s = Sight { length: loaded.length().into(), ..*s }.at(0));
                 self.loaded.set(Some(Rc::new(loaded)));
                 self.is_linked.set(true);
@@ -354,6 +429,52 @@ impl Audio {
             });
             self.watch();
         });
+    }
+
+    fn works(self, sound: &Arc<Sound>) -> Rc<Works> {
+        let player = sound::player(sound.clone());
+        player.set_volume(Options::strength(self.volume()));
+        Rc::new(Works { spectrum: Spectrum::new(sound.clone()), player })
+    }
+
+    /// Lets go of the output and of the threads that draw while nobody sees
+    /// them. A sound that is being read is read on, so that it is there when
+    /// the user comes back.
+    pub(crate) fn rest(self) {
+        let Some(loaded) = self.sound().filter(|loaded| loaded.is_awake()) else { return };
+        self.left.set(Some(self.sight.with_untracked(|sight| sight.left)));
+        loaded.works.take();
+        self.lacks.set(false);
+        resting().with_borrow_mut(|all| {
+            all.retain(|one| !std::ptr::eq(one.as_ptr(), Rc::as_ptr(&loaded)));
+            all.push(Rc::downgrade(&loaded));
+        });
+        keep_peaks(PEAKS);
+    }
+
+    /// Takes them up again.
+    pub(crate) fn wake(self) {
+        let Some(loaded) = self.sound().filter(|loaded| !loaded.is_awake()) else { return };
+        *loaded.works.borrow_mut() = Some(self.works(&loaded.sound));
+        if loaded.wave().is_none() {
+            let loaded = loaded.clone();
+            work::start(async move {
+                let (cache, from) = (loaded.place.as_ref().and_then(|_| sound::cache()), loaded.sound.clone());
+                let Some(wave) = work::run(move || Wave::start(from, cache)).await else { return };
+                loaded.wave.borrow_mut().get_or_insert_with(|| Rc::new(wave));
+                if self.sound().is_some_and(|now| Rc::ptr_eq(&now, &loaded)) {
+                    self.loaded.set(Some(loaded));
+                    self.watch();
+                }
+            });
+        }
+        self.loaded.set(Some(loaded));
+        self.watch();
+    }
+
+    fn volume(self) -> u32 {
+        let from = if self.options.link.get() { self.options.tall } else { self.options.loud };
+        from.get()
     }
 
     pub fn close(self) {
@@ -391,10 +512,14 @@ impl Audio {
             // What the last drawing had to go by, and whether that is all.
             let mut seen: Option<Seen> = None;
             while let Some(loaded) = self.sound() {
-                if loaded.wave.whole() && !loaded.settled.replace(true) {
+                let Some(wave) = loaded.wave() else { break };
+                let works = loaded.works();
+                if wave.whole() && !loaded.settled.replace(true) {
                     if !loaded.sound.exact() {
                         // Its places are known only now.
-                        loaded.spectrum.forget();
+                        if let Some(works) = &works {
+                            works.spectrum.forget();
+                        }
                     }
                     self.sight.update(|s| s.length = loaded.length().into());
                 }
@@ -402,14 +527,14 @@ impl Audio {
                 let (from, until) = self.sight.with_untracked(Sight::times);
                 let is_all = match self.options.spectrum.get_untracked() {
                     true => !lacks,
-                    false => loaded.wave.settled(loaded.sample(from)..loaded.sample(until)),
+                    false => wave.settled(loaded.sample(from)..loaded.sample(until)),
                 };
-                let revisions = (loaded.wave.revision(), loaded.spectrum.revision());
+                let revisions = (wave.revision(), works.as_ref().map_or(0, |works| works.spectrum.revision()));
                 let what = (Rc::as_ptr(&loaded), from, until, loaded.settled.get());
                 // Reading on elsewhere changes nothing that shows.
                 let is_same = seen.is_some_and(|was| was.what == what && (was.is_all || was.revisions == revisions));
                 batch(|| {
-                    self.percent.set(loaded.wave.percent());
+                    self.percent.set(wave.percent());
                     if !is_same {
                         self.fresh.update(|n| *n += 1);
                     }
@@ -420,7 +545,7 @@ impl Audio {
                 if loaded.settled.get() && !lacks {
                     break;
                 }
-                drop(loaded);
+                drop((loaded, wave, works));
                 timer(Duration::from_millis(if lacks { 8 } else { 40 })).await;
             }
             self.watching.set(false);
@@ -431,6 +556,10 @@ impl Audio {
 
     /// Scrolls so that the active line shows, as far as the user wants that.
     fn show_line(&self) {
+        if self.left.with_untracked(Option::is_some) {
+            // The display is about to be where it was left.
+            return;
+        }
         let span = untracked(|| self.line());
         if let Some(span) = span.filter(|span| self.options.scroll.get_untracked() && span.end != 0) {
             self.sight.update(|s| *s = s.showing(span.start, span.end));
@@ -444,11 +573,11 @@ impl Audio {
 
     /// Follows what is chosen, and the script.
     fn follow(self, editor: Editor) {
-        let of = Cell::new(None);
         effect(move || {
             // Nothing of another script's lines stays.
             let opened = editor.opened.get();
-            let is_same = of.replace(Some(opened)) == Some(opened);
+            let is_same = self.of.get_untracked() == Some(opened);
+            self.of.set(Some(opened));
             let mut timing = if is_same { self.timing.get_untracked() } else { Timing::default() };
             editor.with_document(|d| editor.selection.with(|s| timing.follow(d, s)));
             let sings = self.sings();
@@ -477,10 +606,10 @@ impl Audio {
             }
         });
         effect(move || {
-            let loud = if self.options.link.get() { self.options.tall.get() } else { self.options.loud.get() };
+            let loud = self.volume();
             self.loaded.with(|loaded| {
-                if let Some(loaded) = loaded {
-                    loaded.player.set_volume(Options::strength(loud));
+                if let Some(works) = loaded.as_ref().and_then(|loaded| loaded.works()) {
+                    works.player.set_volume(Options::strength(loud));
                 }
             });
         });
@@ -506,8 +635,8 @@ impl Audio {
         effect(move || {
             let middle = self.sight.with(|s| s.time(s.width / 2));
             self.loaded.with(|loaded| {
-                if let Some(loaded) = loaded {
-                    loaded.wave.show(loaded.sample(middle));
+                if let Some((loaded, wave)) = loaded.as_ref().and_then(|loaded| Some((loaded, loaded.wave()?))) {
+                    wave.show(loaded.sample(middle));
                 }
             });
         });
@@ -548,8 +677,9 @@ impl Audio {
         if self.follows.get_untracked()
             && self.played.get_untracked().is_some()
             && let Some((loaded, span)) = self.sound().zip(untracked(|| self.part()))
+            && let Some(works) = loaded.works()
         {
-            loaded.player.play_until(loaded.sample(span.end));
+            works.player.play_until(loaded.sample(span.end));
         }
     }
 
@@ -582,9 +712,9 @@ impl Audio {
     /// Whether what shows can be drawn, and whether all there is can be.
     pub(crate) fn has_sound(&self) -> (bool, bool) {
         let (from, until) = self.sight.with_untracked(Sight::times);
-        self.sound().map_or((false, false), |l| {
+        self.sound().and_then(|loaded| Some((loaded.wave()?, loaded))).map_or((false, false), |(wave, loaded)| {
             let lacks = self.lacks.get_untracked();
-            (l.wave.has(l.sample(from)..l.sample(until)) && !lacks, l.wave.whole())
+            (wave.has(loaded.sample(from)..loaded.sample(until)) && !lacks, wave.whole())
         })
     }
 
@@ -650,10 +780,10 @@ impl Audio {
 
     /// Plays these milliseconds of the sound.
     pub fn play(self, editor: Editor, ms: Range<i32>, follows: bool) {
-        let Some(loaded) = self.sound() else { return };
+        let Some((loaded, works)) = self.working() else { return };
         editor.playing.set(false);
         let until = if ms.end == i32::MAX { i64::MAX } else { loaded.sample(ms.end) };
-        loaded.player.play(loaded.sample(ms.start.max(0)), until);
+        works.player.play(loaded.sample(ms.start.max(0)), until);
         self.follows.set(follows);
         let is_new = self.played.get_untracked().is_none();
         self.played.set(Some(ms.start.max(0)));
@@ -664,38 +794,38 @@ impl Audio {
 
     /// Moves the line that shows where it is until it has stopped.
     async fn run(self, editor: Editor) {
-        while let Some(loaded) = self.sound() {
-            let Some(at) = loaded.player.position() else {
-                if let Some(error) = loaded.player.trouble() {
+        while let Some((loaded, works)) = self.working() {
+            let Some(at) = works.player.position() else {
+                if let Some(error) = works.player.trouble() {
                     editor.status.set(Status::Sound(Stage::NoOutput(error)));
                 }
                 break;
             };
             self.played.set(Some(loaded.ms(at)));
-            drop(loaded);
+            drop((loaded, works));
             frame_or(Duration::from_millis(30)).await;
         }
         self.played.set(None);
     }
 
     pub fn stop(&self) {
-        if let Some(loaded) = self.sound() {
-            loaded.player.stop();
+        if let Some((_, works)) = self.working() {
+            works.player.stop();
         }
         self.played.set(None);
     }
 
     /// The time heard now while the video plays with this sound.
     pub fn clock(&self) -> Option<i32> {
-        let loaded = self.sound()?;
-        loaded.player.position().map(|at| loaded.ms(at))
+        let (loaded, works) = self.working()?;
+        works.player.position().map(|at| loaded.ms(at))
     }
 
     /// Plays along with the video from here, if there is a sound.
     pub fn play_with_video(&self, from: i32, until: Option<i32>) {
-        if let Some(loaded) = self.sound() {
+        if let Some((loaded, works)) = self.working() {
             self.played.set(None);
-            loaded.player.play(loaded.sample(from), until.map_or(i64::MAX, |ms| loaded.sample(ms)));
+            works.player.play(loaded.sample(from), until.map_or(i64::MAX, |ms| loaded.sample(ms)));
         }
     }
 }

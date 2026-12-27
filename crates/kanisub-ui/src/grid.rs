@@ -605,8 +605,11 @@ pub fn grid(editor: Editor, settings: Settings, is_translating: bool) -> impl In
     let source = is_translating.then(|| computed(move || Origins(editor.with_document(|d| d.source().cloned()))));
     let list_ref = editor.rows_view;
 
+    // Where the lines were when the user left the tab, if they are the same.
+    let (of, top) = editor.aside.with_untracked(|aside| aside.top);
+    let top = if of == editor.opened.get_untracked() { top } else { px(0.0) };
     // Keeps the active line in view.
-    let seen = Rc::new(Cell::new((px(0.0), px(0.0))));
+    let seen = Rc::new(Cell::new((top, px(0.0))));
     let view_of = seen.clone();
     effect(move || {
         let (row, height) = (editor.active() as f32, height.get());
@@ -679,9 +682,18 @@ pub fn grid(editor: Editor, settings: Settings, is_translating: bool) -> impl In
     })
     .element_ref(&list_ref)
     .estimated_item_size(height.get_untracked())
+    .initial_scroll_index((top / height.get_untracked()) as usize)
     // A browser tells of no scrolling before the first.
-    .on_layout(move |bounds: &Bounds<Points>| laid_out.set((laid_out.get().0, bounds.size.height)))
-    .on_scroll(move |event: &ScrollEvent| seen.set((event.offset.y, event.size.height)))
+    .on_layout(move |bounds: &Bounds<Points>| {
+        let (offset, before) = laid_out.replace((laid_out.get().0, bounds.size.height));
+        if before == px(0.0) && offset > px(0.0) {
+            list_ref.scroll_to_offset(offset, false);
+        }
+    })
+    .on_scroll(move |event: &ScrollEvent| {
+        seen.set((event.offset.y, event.size.height));
+        editor.aside.update(|aside| aside.top = (editor.opened.get_untracked(), event.offset.y));
+    })
     .flex_1();
 
     let active_is_wide = editor.wide.watch(move || Some((editor.active(), editor.active_line()?.1)));

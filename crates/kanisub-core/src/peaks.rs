@@ -42,6 +42,15 @@ impl Peaks {
         peaks
     }
 
+    /// Of the finest level.
+    pub fn len(&self) -> usize {
+        self.levels.first().map_or(0, Vec::len)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
     /// Cuts the sound to another length, or goes on with silence.
     pub fn resize(&mut self, samples: usize) {
         self.samples = samples;

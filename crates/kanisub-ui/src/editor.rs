@@ -481,7 +481,7 @@ impl Editor {
             slider: element_ref(),
             text_box: component_ref::<TextEditor>(),
             translation: Translation::new(),
-            programs: Programs::load(),
+            programs: Programs::new(),
             glossary: Glossaries::new(),
             caret_to: signal(None),
             retiming: signal_with(None, never()),

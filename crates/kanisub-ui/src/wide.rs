@@ -179,6 +179,15 @@ impl Wide {
                 }
             });
         });
+        // In view or not, once the thread is there.
+        effect(move || {
+            let away = !editor.is_in_view();
+            self.widths.with(|widths| {
+                if let Some(widths) = widths {
+                    widths.leave(away);
+                }
+            });
+        });
         spawn(async move {
             // The window comes first.
             timer(Duration::from_millis(300)).await;

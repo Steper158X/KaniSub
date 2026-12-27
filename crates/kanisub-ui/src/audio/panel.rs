@@ -103,18 +103,21 @@ fn strengths(
 ) -> (paint::Strengths, bool) {
     let per_pixel = sight.per_pixel() * f64::from(loaded.sound.rate()) / 1000.0;
     let width = sight.width as usize;
+    let nothing = || (paint::waveform(&vec![(0, 0); width], height, amplitude), false);
     if !is_spectrum {
         let from = sight.left as f64 * per_pixel;
-        let peaks = loaded.wave.peaks().columns(from, per_pixel, width);
+        let Some(wave) = loaded.wave() else { return nothing() };
+        let peaks = wave.peaks().columns(from, per_pixel, width);
         return (paint::waveform(&peaks, height, amplitude), false);
     }
     let tile = TILE as i64;
     let numbers = sight.left.div_euclid(tile)..(sight.left + sight.width + tile - 1).div_euclid(tile);
     // A screen more on both sides, for scrolling.
-    let tiles = loaded.spectrum.tiles(per_pixel, numbers.clone(), numbers.end - numbers.start);
+    let Some(works) = loaded.works() else { return nothing() };
+    let tiles = works.spectrum.tiles(per_pixel, numbers.clone(), numbers.end - numbers.start);
     let skip = (sight.left - numbers.start * tile) as usize;
     let lacks = tiles.iter().any(Option::is_none);
-    (paint::spectrum(&tiles, skip, width, height, loaded.spectrum.bins(), amplitude), lacks)
+    (paint::spectrum(&tiles, skip, width, height, works.spectrum.bins(), amplitude), lacks)
 }
 
 /// Draws the sound again when what shows of it changes; not when a mark of
@@ -628,11 +631,18 @@ pub fn audio(editor: Editor) -> impl IntoElement {
     effect(move || {
         let (density, bounds) = (density.get(), bounds.get());
         let pixels = |points: Points| (f64::from(f32::from(points)) * density).round() as i64;
+        // Where it was when the tab was left, once there is room again.
+        let left = audio.left.get_untracked();
         batch(|| {
             height.set(pixels(bounds.height).max(0) as usize);
-            audio.sight.update(|s| *s = Sight { width: pixels(bounds.width), density, ..*s }.at(s.left));
+            let width = pixels(bounds.width);
+            audio.sight.update(|s| *s = Sight { width, density, ..*s }.at(left.unwrap_or(s.left)));
         });
-        untracked(|| audio.show_line());
+        if left.is_none() {
+            untracked(|| audio.show_line());
+        } else if bounds.width > px(0.0) {
+            audio.left.set(None);
+        }
     });
 
     let points = move |pixels: i64| px((pixels as f64 / audio.sight.with(|s| s.density)) as f32);
