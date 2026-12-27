@@ -331,7 +331,7 @@ impl Glossaries {
         let key = self.about.with_untracked(series_key);
         self.put(shelf.clone());
         for one in self.all.get_untracked() {
-            let is_same = !key.is_empty() && one.about.with_untracked(series_key) == key;
+            let is_same = shelf.home.is_for_all() || !key.is_empty() && one.about.with_untracked(series_key) == key;
             if is_same && one.is_on.get_untracked() && one.shelf.with_untracked(Option::is_none) {
                 one.is_looking.set(false);
                 one.put(shelf.clone());

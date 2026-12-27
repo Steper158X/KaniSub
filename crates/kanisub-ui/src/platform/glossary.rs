@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use kanisub_core::glossary::Glossary;
+use kanisub_core::glossary::{Glossary, table::Sheet};
 
 /// A glossary as its file had it.
 #[derive(Clone)]
@@ -42,6 +42,13 @@ pub struct About {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod here {
+    /// It is in a file already.
+    pub fn is_in_a_file(_: &Glossary, _: super::Sheet) {}
+
+    pub fn is_only_here() -> bool {
+        false
+    }
+
     use std::{
         collections::HashSet,
         ffi::OsStr,
@@ -79,6 +86,11 @@ mod here {
         /// Only in memory, where the app has no folder of its own.
         pub fn nowhere() -> Self {
             Home { path: PathBuf::new(), is_inside: true }
+        }
+
+        /// Each series has its own.
+        pub fn is_for_all(&self) -> bool {
+            false
         }
 
         /// What the series is called.
@@ -665,13 +677,59 @@ mod here {
     }
 }
 
+/// The glossary of a page. There is one for all scripts that are opened in it,
+/// and it is gone with the page unless the user takes it out.
+#[cfg(any(target_arch = "wasm32", test))]
+#[derive(Default)]
+struct Page {
+    now: Arc<Glossary>,
+    /// What the user has in files of their own.
+    taken: Glossary,
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+impl Page {
+    fn write(&mut self, base: &Glossary, mine: &Glossary) -> Arc<Glossary> {
+        self.now = Arc::new(kanisub_core::glossary::merge::merge(base, mine, &self.now));
+        self.now.clone()
+    }
+
+    fn take(&mut self, of: &Glossary, sheet: Sheet) {
+        match sheet {
+            Sheet::Words => self.taken.words = of.words.clone(),
+            Sheet::Characters => self.taken.characters = of.characters.clone(),
+        }
+    }
+
+    /// Entries that were deleted are no loss.
+    fn is_only_here(&self) -> bool {
+        let (now, taken) = (&self.now, &self.taken);
+        now.words.iter().any(|word| !taken.words.contains(word))
+            || now.characters.iter().any(|character| !taken.characters.contains(character))
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 mod here {
-    use std::{io, path::Path, sync::Arc};
+    use std::{cell::RefCell, io, path::Path, sync::Arc};
 
-    use kanisub_core::glossary::{Glossary, merge::merge};
+    use kanisub_core::glossary::Glossary;
 
-    use super::{About, Search, Shelved};
+    use super::{About, Page, Search, Sheet, Shelved};
+
+    thread_local! {
+        static PAGE: RefCell<Page> = RefCell::default();
+    }
+
+    /// The user has this table of `glossary` in a file now.
+    pub fn is_in_a_file(glossary: &Glossary, sheet: Sheet) {
+        PAGE.with_borrow_mut(|page| page.take(glossary, sheet));
+    }
+
+    /// Whether something of it is gone when the program ends.
+    pub fn is_only_here() -> bool {
+        PAGE.with_borrow(Page::is_only_here)
+    }
 
     pub type Stamp = Option<()>;
 
@@ -686,6 +744,11 @@ mod here {
             Home { is_inside: true }
         }
 
+        /// All scripts have the same.
+        pub fn is_for_all(&self) -> bool {
+            true
+        }
+
         pub fn name(&self) -> String {
             String::new()
         }
@@ -695,7 +758,7 @@ mod here {
         }
 
         pub fn key(&self) -> Option<String> {
-            None
+            Some("page".to_owned())
         }
     }
 
@@ -712,7 +775,9 @@ mod here {
 
     impl Inside {
         pub fn find(&self, _: &About) -> Search {
-            Search::default()
+            let glossary = PAGE.with_borrow(|page| page.now.clone());
+            let there = Shelved { home: Home::nowhere(), glossary, stamp: None, lost: 0, mine: None };
+            Search { found: Some(there).filter(|there| !there.glossary.is_empty()), damaged: None }
         }
 
         pub fn found(&self, _: &About) -> Option<Home> {
@@ -732,11 +797,50 @@ mod here {
         }
 
         pub fn write(&self, _: &Home, base: &Glossary, mine: &Glossary) -> io::Result<(Arc<Glossary>, Stamp)> {
-            Ok((Arc::new(merge(base, mine, base)), None))
+            Ok((PAGE.with_borrow_mut(|page| page.write(base, mine)), None))
         }
 
         pub fn remove(&self, _: &Home) {}
     }
 }
 
-pub use here::{Home, Inside, Stamp, inside, stamp};
+pub use here::{Home, Inside, Stamp, inside, is_in_a_file, is_only_here, stamp};
+
+#[cfg(test)]
+mod page_tests {
+    use kanisub_core::glossary::{Character, Glossary, Word};
+
+    use super::{Page, Sheet};
+
+    #[test]
+    fn a_page_keeps_one_glossary_and_knows_what_is_in_no_file() {
+        let word = |term: &str| Word { spellings: vec![term.to_owned()], ..Word::default() };
+        let (empty, mut page) = (Glossary::default(), Page::default());
+        assert!(!page.is_only_here());
+
+        let first = Glossary { words: vec![word("captain")], ..Glossary::default() };
+        let now = page.write(&empty, &first);
+        assert!(page.is_only_here());
+        page.take(&now, Sheet::Words);
+        assert!(!page.is_only_here());
+
+        // Another script brings a character: the word stays.
+        let ann = Character { names: vec!["Ann".to_owned()], ..Character::default() };
+        let second = Glossary { characters: vec![ann], ..Glossary::default() };
+        let now = page.write(&empty, &second);
+        assert_eq!((now.words.len(), now.characters.len()), (1, 1));
+        assert!(page.is_only_here());
+        page.take(&now, Sheet::Words);
+        assert!(page.is_only_here());
+        page.take(&now, Sheet::Characters);
+        assert!(!page.is_only_here());
+
+        // A change is in no file, a word that was deleted needs none.
+        let changed = Glossary { words: vec![word("skipper")], ..Glossary::clone(&now) };
+        let now = page.write(&now, &changed);
+        assert!(page.is_only_here());
+        page.take(&now, Sheet::Words);
+        page.write(&now, &Glossary::default());
+        assert!(!page.is_only_here());
+    }
+}

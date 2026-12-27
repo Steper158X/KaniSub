@@ -26,6 +26,7 @@ use crate::{
     icons::Icon,
     platform::{
         files::{self, HAVE_PLACES},
+        glossary::is_in_a_file,
         work,
     },
     rows::{Rows, chosen_of, rows},
@@ -363,7 +364,8 @@ impl Table {
         let of = if sheet == Sheet::Words { t!("glossary.words") } else { t!("glossary.characters") };
         let name =
             format!("{} – {of}.csv", series.filter(|name| !name.is_empty()).unwrap_or_else(|| t!("glossary.title")));
-        let text = table::write(&glossary.now.get_untracked(), sheet, &labels(|key| t!(key)));
+        let written = glossary.now.get_untracked();
+        let text = table::write(&written, sheet, &labels(|key| t!(key)));
         let near = self.editor.file.with_untracked(|file| file.place.clone());
         work::start(async move {
             let kinds = vec![(t!("glossary.tables"), vec!["csv"])];
@@ -372,6 +374,9 @@ impl Table {
                 Ok(None) => return,
                 Err(error) => Err(error),
             };
+            if done.is_ok() {
+                is_in_a_file(&written, sheet);
+            }
             self.note.set(done.map_or_else(Note::Failed, Note::Written));
         });
     }

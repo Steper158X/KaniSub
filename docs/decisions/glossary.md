@@ -50,7 +50,8 @@ file is only a number. So the next episode finds the glossary by itself.
 - **Subtitles out of a video** look beside the video.
 - **A folder nobody may write to**: the glossary stays in the data folder, is
   remembered for that series, and the status line says so.
-- **In a browser** it lives as long as the page. CSV brings it in and out.
+- **In a browser** it lives as long as the page, and is the same for all scripts opened there. CSV brings it in and out. Closing the page
+  while something of it was not exported makes the browser ask first.
 
 ## Two files, two windows, and damage
 
