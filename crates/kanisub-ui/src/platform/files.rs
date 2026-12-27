@@ -47,6 +47,14 @@ pub enum Unread {
 /// A name for files with one of these extensions.
 pub type Kind = (String, Vec<&'static str>);
 
+/// Tells one content of a file from another, while this program runs.
+pub fn sum(bytes: &[u8]) -> u64 {
+    use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+    let mut hasher = DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    hasher.finish()
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 mod here {
     use std::{
@@ -189,6 +197,11 @@ mod here {
             Err(error) => Err(failed(error)),
         });
         read.await.ok_or("the file could not be read")?
+    }
+
+    /// The [`sum`](super::sum) of what is in a file, if it is there.
+    pub async fn sum_of(place: Place) -> Option<u64> {
+        work::run(move || fs::read(place.0).ok().map(|bytes| super::sum(&bytes))).await.flatten()
     }
 
     pub async fn delete(place: Place) -> Result<(), String> {
@@ -471,6 +484,10 @@ mod here {
         match place.0 {}
     }
 
+    pub async fn sum_of(place: Place) -> Option<u64> {
+        match place.0 {}
+    }
+
     pub async fn delete(place: Place) -> Result<(), String> {
         match place.0 {}
     }
@@ -565,7 +582,7 @@ mod here {
 
 pub use here::{
     HAVE_PLACES, aegisubs_hotkeys, aegisubs_styles, ask_where, at_start, choose, delete, dropped, find, open_or_find,
-    pick, pick_folder, pick_many, read, read_if_there, show, with_file, write,
+    pick, pick_folder, pick_many, read, read_if_there, sum_of, show, with_file, write,
 };
 
 impl Picked {

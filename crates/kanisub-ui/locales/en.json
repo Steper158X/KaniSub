@@ -135,6 +135,8 @@
   "status.opened_in": "Opened %{name} (%{charset}), lines: %{lines}", "status.restored": "Restored %{name}, lines: %{lines}. It is not saved yet.", "status.not_text": "%{name} is not a text file",
   "status.unreadable": "%{name} has no subtitles KaniSub can read", "status.no_copies": "There are no recovery copies", "status.no_copy": "A recovery copy could not be written. Save your work soon.",
   "status.saved": "Saved %{name}", "status.failed": "That did not work: %{error}", "status.replaced": "Lines changed: %{lines}",
+  "status.saved_over": "Saved %{name}. Another program had changed it: that version is with the recovery copies.",
+  "status.changed_outside": "Not saved: another program changed %{name}. Save again to write over it, or save under another name.",
   "status.not_found": "Nothing found", "status.key_taken": "Another program already uses %{key}",
   "status.selection": "Line %{line} of %{lines}, selected: %{selected}",
   "command.revert": "Revert",

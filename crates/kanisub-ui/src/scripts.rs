@@ -58,6 +58,9 @@ pub struct File {
     accepted: Vec<LossKind>,
     /// There is a copy of the file as it was before KaniSub wrote to it.
     backed_up: bool,
+    /// Tells what KaniSub last read from the file or wrote into it from what
+    /// another program does.
+    known: Option<u64>,
     /// It is being translated: what it was before is kept with it.
     pub is_translation: bool,
     /// That is in a file beside it.
@@ -354,6 +357,8 @@ impl Editor {
         let bytes = Arc::new(bytes);
         let (loaded, damaged, charset, original, has_asked) =
             self.understand(&name, bytes.clone(), ask_charset, stored).await?;
+        let read = bytes.clone();
+        let known = work::run(move || files::sum(&read)).await;
         // The user may have gone on while it was read.
         if self.state() != before && !self.may_lose().await || !self.is_there() {
             return None;
@@ -367,6 +372,7 @@ impl Editor {
             name: name.clone(),
             place,
             bytes,
+            known,
             is_translation: has_original,
             has_original: has_original && !is_copy,
             ..File::default()
@@ -573,13 +579,12 @@ impl Editor {
             let (done, until_done) = question();
             let name = name.clone();
             work::start(async move {
-                self.keeper.keep_original(&name, place).await;
-                done.give(());
+                done.give(self.keeper.keep_original(&name, place).await);
             });
             kept = Some(until_done);
         }
         let mut format = Format::of(&name).unwrap_or(Format::Ass);
-        let (state, text, original) = loop {
+        let (state, text, original, known) = loop {
             if !chosen {
                 let near = place.clone().or_else(|| Place::of(&file.origin));
                 match files::ask_where(name.clone(), near.as_ref(), self.kinds(format)).await? {
@@ -612,10 +617,12 @@ impl Editor {
                 if let Some(links) = links {
                     links.write(&mut script);
                 }
-                Ok((format.write(&script), original))
+                let text = format.write(&script);
+                let known = files::sum(text.as_bytes());
+                Ok((text, original, known))
             });
             match text.await.ok_or("the script could not be written")? {
-                Ok((text, original)) => break (state, text, original),
+                Ok((text, original, known)) => break (state, text, original, known),
                 Err(losses) => {
                     accepted.extend(losses.iter().map(|loss| loss.kind));
                     match self.ask(|answer| Modal::Losses { name: name.clone(), losses, answer }).await {
@@ -629,10 +636,23 @@ impl Editor {
             }
         };
         let is_same = file.place.is_some() && file.place == place;
+        // Another program, or another window, may have written it since.
+        let theirs = match place.clone().filter(|_| is_same) {
+            Some(place) => files::sum_of(place).await.filter(|theirs| Some(*theirs) != file.known),
+            None => None,
+        };
+        let mut is_kept = false;
         if let Some(until_done) = kept.filter(|_| is_same) {
-            until_done.await;
-        } else if let Some(place) = place.clone().filter(|_| !(is_same && file.backed_up)) {
-            self.keeper.keep_original(&name, place).await;
+            is_kept = until_done.await == Some(true);
+        } else if let Some(place) = place.clone().filter(|_| !(is_same && file.backed_up) || theirs.is_some()) {
+            is_kept = self.keeper.keep_original(&name, place).await;
+        }
+        if theirs.is_some() && !is_kept {
+            if self.state().0 == state.0 {
+                self.file.update(|file| file.known = theirs);
+            }
+            self.status.set(Status::ChangedOutside(name));
+            return Ok(false);
         }
         files::write(&name, place.clone(), text).await?;
         // The subtitles are safe by now, whatever becomes of the other file.
@@ -652,6 +672,7 @@ impl Editor {
                 place,
                 accepted,
                 backed_up: true,
+                known: Some(known),
                 is_translation,
                 has_original,
                 ..File::default()
@@ -666,6 +687,7 @@ impl Editor {
         }
         self.status.set(match failed {
             Some(error) => Status::OriginalNotKept(error),
+            None if theirs.is_some() => Status::SavedOver(name),
             None => Status::Saved(name),
         });
         Ok(true)

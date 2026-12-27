@@ -76,6 +76,10 @@ pub enum Status {
     /// Opened, but so many places in it are not as they should be.
     Damaged(String, usize),
     Saved(String),
+    /// Another program had changed the file: a copy of that is kept.
+    SavedOver(String),
+    /// The same, but there is no copy, so nothing was written.
+    ChangedOutside(String),
     /// All tabs were, so many of them.
     AllSaved(usize),
     /// This file was open already.

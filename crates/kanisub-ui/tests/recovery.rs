@@ -243,3 +243,50 @@ fn the_work_of_every_tab_is_offered_together() {
     choose(&mut app, &["File", "Open a Recovery Copy…"]);
     see(&mut app, "Autosaved");
 }
+
+/// Another program or another window may have written the file meanwhile:
+/// what it wrote is not lost when KaniSub writes over it.
+#[test]
+fn what_another_program_wrote_into_the_file_is_kept() {
+    let (scripts, data) = (Folder::new("other-files"), Folder::new("other-data"));
+    let file = scripts.file("mine.srt", TWO);
+    let mut app = start_at(&data.0);
+    open(&mut app, &file);
+    app.press_key("mod+delete").unwrap();
+    app.press_key("mod+s").unwrap();
+    see(&mut app, "Saved mine.srt");
+    // Copies are named after the time.
+    app.fast_forward(Duration::from_secs(1)).unwrap();
+    let theirs = TWO.replace("one", "theirs");
+    fs::write(&file, &theirs).unwrap();
+    app.press_key("mod+z").unwrap();
+    app.press_key("mod+s").unwrap();
+    see(&mut app, "Saved mine.srt. Another program had changed it: that version is with the recovery copies.");
+    let kept = files(&data.0, ".ORIGINAL.srt");
+    assert!(kept.iter().any(|file| fs::read_to_string(file).unwrap() == theirs), "{kept:?}");
+    assert!(fs::read_to_string(&file).unwrap().contains("one"));
+
+    // What KaniSub wrote itself is no other version.
+    app.press_key("mod+delete").unwrap();
+    app.press_key("mod+s").unwrap();
+    soon(&mut app, "the last save", |_| !fs::read_to_string(&file).unwrap().contains("one"));
+    app.settle();
+    assert_eq!(files(&data.0, ".ORIGINAL.srt").len(), 2);
+}
+
+#[test]
+fn where_no_copy_can_be_kept_the_other_version_is_not_lost_unasked() {
+    let scripts = Folder::new("other-no-copy");
+    let file = scripts.file("mine.srt", TWO);
+    let mut app = english_without_tabs();
+    open(&mut app, &file);
+    let theirs = TWO.replace("one", "theirs");
+    fs::write(&file, &theirs).unwrap();
+    app.press_key("mod+delete").unwrap();
+    app.press_key("mod+s").unwrap();
+    see(&mut app, "Not saved: another program changed mine.srt. Save again to write over it, or save under another name.");
+    assert_eq!(fs::read_to_string(&file).unwrap(), theirs);
+    app.press_key("mod+s").unwrap();
+    see(&mut app, "Saved mine.srt");
+    assert!(!fs::read_to_string(&file).unwrap().contains("theirs"));
+}

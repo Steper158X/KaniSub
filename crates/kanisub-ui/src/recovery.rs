@@ -209,13 +209,16 @@ impl Keeper {
         }
     }
 
-    /// Copies the file at `place` before KaniSub writes over it.
-    pub async fn keep_original(self, name: &str, place: Place) {
-        let Some(folder) = self.0.with(|state| state.folder.clone()) else { return };
+    /// Copies the file at `place` before KaniSub writes over it. Whether there
+    /// is a copy now.
+    pub async fn keep_original(self, name: &str, place: Place) -> bool {
+        let Some(folder) = self.0.with(|state| state.folder.clone()) else { return false };
         let copy = copy_name(name, &place.key().unwrap_or_default(), Kind::Original, now());
-        if let Some(Err(error)) = work::run(move || folder.copy_in(&place, &copy)).await {
+        let kept = work::run(move || folder.copy_in(&place, &copy)).await;
+        if let Some(Err(error)) = &kept {
             log::warn!("no copy of the file as it was: {error}");
         }
+        matches!(kept, Some(Ok(())))
     }
 
     /// The program ends as it should.

@@ -135,6 +135,8 @@
   "status.opened_in": "เปิด %{name} (%{charset}) แล้ว %{lines} บรรทัด", "status.restored": "กู้คืน %{name} แล้ว %{lines} บรรทัด ยังไม่ได้บันทึก", "status.not_text": "%{name} ไม่ใช่ไฟล์ข้อความ",
   "status.unreadable": "ไม่พบซับที่ KaniSub อ่านได้ใน %{name}", "status.no_copies": "ยังไม่มีสำเนากู้คืน", "status.no_copy": "เขียนสำเนากู้คืนไม่ได้ ควรบันทึกงานโดยเร็ว",
   "status.saved": "บันทึก %{name} แล้ว", "status.failed": "ทำไม่สำเร็จ: %{error}", "status.replaced": "แก้ไขแล้ว %{lines} บรรทัด",
+  "status.saved_over": "บันทึก %{name} แล้ว โปรแกรมอื่นแก้ไฟล์นี้ไว้ก่อน ฉบับนั้นอยู่ในสำเนากู้คืน",
+  "status.changed_outside": "ยังไม่ได้บันทึก เพราะโปรแกรมอื่นแก้ %{name} ไปแล้ว บันทึกอีกครั้งเพื่อเขียนทับ หรือบันทึกเป็นชื่ออื่น",
   "status.not_found": "ไม่พบ", "status.key_taken": "มีโปรแกรมอื่นใช้ %{key} อยู่แล้ว",
   "status.selection": "บรรทัด %{line} จาก %{lines} เลือกอยู่ %{selected}",
   "command.revert": "คืนค่าเดิม",

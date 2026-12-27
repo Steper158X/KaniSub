@@ -34,6 +34,8 @@ fn status_line(editor: Editor) -> impl IntoElement {
         Status::Restored(name, lines) => t!("status.restored", name = name, lines = lines),
         Status::Damaged(name, places) => t!("status.damaged", name = name, places = places),
         Status::Saved(name) => t!("status.saved", name = name),
+        Status::SavedOver(name) => t!("status.saved_over", name = name),
+        Status::ChangedOutside(name) => t!("status.changed_outside", name = name),
         Status::AllSaved(count) => t!("status.all_saved", count = count),
         Status::OpenAlready(name) => t!("status.open_already", name = name),
         Status::OpenInTab(name) => t!("status.open_in_tab", name = name),
