@@ -135,8 +135,12 @@ mod here {
             return Err(Unread::NotOne);
         }
         let bytes = fs::read(path).map_err(Unread::Failed)?;
+        // An editor may have saved it in another charset: what is no UTF-8
+        // cannot be read, though the entry around it can.
+        let is_broken = |row: &&[u8]| std::str::from_utf8(row).is_err();
+        let broken = bytes.split(|byte| *byte == b'\n').filter(is_broken).count();
         let read = file::read(&String::from_utf8_lossy(&bytes)).map_err(|_| Unread::NotOne)?;
-        Ok((read.glossary, read.lost, stamp))
+        Ok((read.glossary, read.lost + broken, stamp))
     }
 
     impl Inside {
@@ -153,7 +157,15 @@ mod here {
         /// all of it stays here.
         fn keep_copy(&self, path: &Path) {
             let Some(folder) = self.0.as_ref().map(|folder| folder.join("damaged")) else { return };
-            let done = fs::create_dir_all(&folder).and_then(|()| fs::copy(path, folder.join(name_of(path))));
+            let done = fs::create_dir_all(&folder).and_then(|()| fs::read(path)).and_then(|bytes| {
+                // Not over another one with this name, and no second time.
+                let name = name_of(path);
+                let series = name.strip_suffix(ENDING).unwrap_or(&name);
+                let more = (2..).map(|number| folder.join(naming::file_name(&format!("{series} {number}"))));
+                let mut places = std::iter::once(folder.join(&name)).chain(more);
+                let place = places.find(|place| fs::read(place).map_or(true, |there| there == bytes));
+                place.map_or(Ok(()), |place| fs::write(place, &bytes))
+            });
             if let Err(error) = done {
                 log::warn!("no copy of a damaged glossary could be kept: {error}");
             }
@@ -244,7 +256,12 @@ mod here {
             }
             let _held = self.hold(home);
             let theirs = match read(&home.path) {
-                Ok((theirs, ..)) => Some(theirs),
+                Ok((theirs, lost, _)) => {
+                    if lost > 0 {
+                        self.keep_copy(&home.path);
+                    }
+                    Some(theirs)
+                }
                 Err(Unread::Failed(error)) if error.kind() == io::ErrorKind::NotFound => None,
                 Err(Unread::Failed(error)) => return Err(error),
                 // Somebody else's by now, or broken: nothing of it is lost.
@@ -499,6 +516,43 @@ mod here {
             fs::write(&path, "a letter").unwrap();
             assert!(folder.inside().write(&found.home, &found.glossary, &one("new")).is_err());
             assert_eq!(fs::read_to_string(&path).unwrap(), "a letter");
+        }
+
+        /// An editor that saves in the charset of Windows makes other bytes of
+        /// every Thai letter.
+        #[test]
+        fn one_in_another_charset_is_damaged() {
+            let folder = Folder::new("charset");
+            let path = folder.0.join("Frieren.glossary.kanisub");
+            let mut bytes = file::write(&one("Moon")).into_bytes();
+            let at = bytes.windows(4).position(|part| part == b"Moon").unwrap();
+            bytes[at] = 0xA1;
+            fs::write(&path, &bytes).unwrap();
+            let found = folder.inside().find(&folder.about("Frieren - 03.ass")).found.unwrap();
+            assert_eq!(found.lost, 1);
+            let copy = folder.0.join("data/damaged/Frieren.glossary.kanisub");
+            assert_eq!(fs::read(&copy).unwrap(), bytes);
+            // The copy stays when another file of the same name is damaged.
+            bytes[at + 1] = 0xA2;
+            fs::write(&path, &bytes).unwrap();
+            folder.inside().find(&folder.about("Frieren - 03.ass"));
+            folder.inside().find(&folder.about("Frieren - 03.ass"));
+            assert_ne!(fs::read(&copy).unwrap(), bytes);
+            assert_eq!(files_in(&folder.0.join("data/damaged")).len(), 2);
+        }
+
+        #[test]
+        fn one_that_was_damaged_meanwhile_is_copied_before_it_is_written_over() {
+            let folder = Folder::new("meanwhile");
+            folder.with(&["Frieren.glossary.kanisub"]);
+            let path = folder.0.join("Frieren.glossary.kanisub");
+            let found = folder.inside().find(&folder.about("Frieren - 03.ass")).found.unwrap();
+            let text = fs::read_to_string(&path).unwrap().replace("\"words\": [", "\"words\": [\n  7,");
+            fs::write(&path, &text).unwrap();
+            let mut mine = Glossary::clone(&found.glossary);
+            mine.words.extend(one("Moon").words);
+            folder.inside().write(&found.home, &found.glossary, &mine).unwrap();
+            assert_eq!(fs::read_to_string(folder.0.join("data/damaged/Frieren.glossary.kanisub")).unwrap(), text);
         }
     }
 }

@@ -49,7 +49,12 @@ fn whole(mut all: Map<String, Value>) -> Read {
     let mut read = Read::default();
     let mut list = |key: &str| match all.remove(key) {
         Some(Value::Array(list)) => list,
-        _ => Vec::new(),
+        None => Vec::new(),
+        // Whatever it is, it would be gone after writing.
+        Some(_) => {
+            read.lost += 1;
+            Vec::new()
+        }
     };
     let (words, characters) = (list("words"), list("characters"));
     for one in words {

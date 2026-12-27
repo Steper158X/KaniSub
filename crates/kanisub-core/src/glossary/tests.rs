@@ -222,6 +222,12 @@ fn what_is_whole_in_a_damaged_file_is_read() {
 }
 
 #[test]
+fn what_stands_where_a_list_should_is_counted_as_lost() {
+    let read = read(r#"{"kanisub_glossary": 1, "words": {"word": "Moon"}, "characters": []}"#).unwrap();
+    assert_eq!((read.glossary.words.len(), read.lost), (0, 1));
+}
+
+#[test]
 fn too_much_is_cut() {
     let words = (0..MOST_WORDS + 3).map(|n| word(&[&format!("w{n}")], &[])).collect();
     let read = read(&write(&Glossary { words, ..Glossary::default() })).unwrap();
