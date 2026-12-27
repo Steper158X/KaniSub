@@ -84,20 +84,17 @@ impl App {
 
     pub fn pieces(self, program: &str) -> Vec<Piece> {
         let one = |text| vec![Piece { name: None, text }];
-        let plain = json!({ "command": program, "args": [mcp_word()] });
+        let (command, args) = (("command", json!(program)), ("args", json!([mcp_word()])));
+        let (kind, tools) = (("type", json!("stdio")), ("tools", json!(["*"])));
+        let plain = [command.clone(), args.clone()];
         match self {
             App::ClaudeCode => one(line("claude mcp add --scope user kanisub", program)),
             App::Codex => one(line("codex mcp add kanisub", program)),
             App::GeminiCli => one(line("gemini mcp add --scope user kanisub", program)),
             App::OpenCode => one(line("opencode mcp add --global kanisub", program)),
             App::ClaudeDesktop | App::LmStudio => one(file("mcpServers", &plain)),
-            App::Cursor => {
-                one(file("mcpServers", &json!({ "type": "stdio", "command": program, "args": [mcp_word()] })))
-            }
-            App::VsCode => one(file(
-                "mcpServers",
-                &json!({ "type": "stdio", "command": program, "args": [mcp_word()], "tools": ["*"] }),
-            )),
+            App::Cursor => one(file("mcpServers", &[kind, command, args])),
+            App::VsCode => one(file("mcpServers", &[kind, command, args, tools])),
             App::Zed => one(file("context_servers", &plain)),
             App::Other => vec![
                 Piece { name: Some("programs.command"), text: program.to_owned() },
@@ -132,8 +129,8 @@ fn line(begin: &str, program: &str) -> String {
 }
 
 /// The part of a file of settings, laid out as people write it.
-fn file(under: &str, server: &Value) -> String {
-    let rows: Vec<_> = server.as_object().into_iter().flatten().map(|(k, v)| format!("      \"{k}\": {v}")).collect();
+fn file(under: &str, server: &[(&str, Value)]) -> String {
+    let rows: Vec<_> = server.iter().map(|(k, v)| format!("      \"{k}\": {v}")).collect();
     format!("{{\n  \"{under}\": {{\n    \"kanisub\": {{\n{}\n    }}\n  }}\n}}", rows.join(",\n"))
 }
 

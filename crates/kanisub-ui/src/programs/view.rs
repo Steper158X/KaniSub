@@ -214,11 +214,9 @@ pub fn setup(editor: Editor) -> impl IntoElement {
                 let program = program.clone();
                 dynamic(move || {
                     let app = app.get();
-                    let mut all = view().gap(px(7.0)).child(label(move || app.how()));
-                    if app.has_file() {
-                        all = all.child(note(|| t!("programs.file_has_more")));
-                    }
-                    app.pieces(&program).into_iter().fold(all, |all, piece| all.child(to_copy(piece)))
+                    let all = view().gap(px(7.0)).child(label(move || app.how()));
+                    let all = app.pieces(&program).into_iter().fold(all, |all, piece| all.child(to_copy(piece)));
+                    if app.has_file() { all.child(note(|| t!("programs.file_has_more"))) } else { all }
                 })
             })
             .child(note(|| t!("programs.where_proposals")).mt(px(6.0)))
