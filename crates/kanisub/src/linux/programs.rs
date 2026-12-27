@@ -45,23 +45,48 @@ fn beginning() -> String {
     format!("{}-", data::address())
 }
 
+fn user() -> io::Result<u32> {
+    Ok(fs::metadata("/proc/self")?.uid())
+}
+
+/// Where the sockets of a user can be, the best first. More than one, because
+/// many AI programs start KaniSub without `XDG_RUNTIME_DIR` (`told`).
+fn places(user: u32, told: Option<PathBuf>) -> Vec<PathBuf> {
+    let own = told.into_iter().chain([PathBuf::from(format!("/run/user/{user}"))]).filter(|path| path.is_dir());
+    let own = own.map(|path| path.join("kanisub"));
+    let mut places: Vec<_> = own.chain([PathBuf::from(format!("/tmp/kanisub-{user}"))]).collect();
+    places.dedup();
+    places
+}
+
+fn told() -> Option<PathBuf> {
+    std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from)
+}
+
+/// In `/tmp` somebody else may have made it, or a link to elsewhere.
+fn is_alone_in(folder: &Path, user: u32) -> io::Result<()> {
+    let made = fs::symlink_metadata(folder)?;
+    if made.is_dir() && made.uid() == user && made.mode() & 0o077 == 0 {
+        return Ok(());
+    }
+    Err(io::Error::new(io::ErrorKind::PermissionDenied, format!("{} is open to others", folder.display())))
+}
+
 /// The folder for the sockets, if it is this user's alone.
 pub(super) fn folder() -> io::Result<PathBuf> {
-    let user = fs::metadata("/proc/self")?.uid();
-    let own = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|path| path.is_dir());
-    let folder = own.map_or_else(|| PathBuf::from(format!("/tmp/kanisub-{user}")), |own| own.join("kanisub"));
-    if let Err(error) = DirBuilder::new().mode(0o700).create(&folder)
-        && error.kind() != io::ErrorKind::AlreadyExists
-    {
-        return Err(error);
+    let user = user()?;
+    let mut last = io::Error::from(io::ErrorKind::NotFound);
+    for folder in places(user, told()) {
+        let made = match DirBuilder::new().mode(0o700).create(&folder) {
+            Err(error) if error.kind() != io::ErrorKind::AlreadyExists => Err(error),
+            _ => is_alone_in(&folder, user),
+        };
+        match made {
+            Ok(()) => return Ok(folder),
+            Err(error) => last = error,
+        }
     }
-    // In `/tmp` somebody else may have made it, or a link to elsewhere.
-    let made = fs::symlink_metadata(&folder)?;
-    if made.is_dir() && made.uid() == user && made.mode() & 0o077 == 0 {
-        Ok(folder)
-    } else {
-        Err(io::Error::new(io::ErrorKind::PermissionDenied, format!("{} is open to others", folder.display())))
-    }
+    Err(last)
 }
 
 fn listen(meet: Meet) -> io::Result<Closer> {
@@ -111,7 +136,8 @@ pub(super) fn listen_at(path: PathBuf, meet: Meet) -> io::Result<Closer> {
 /// Looks which windows of KaniSub let programs in, and goes to those that are
 /// not among the known ones.
 pub fn find(windows: &mut Windows) {
-    if let Ok(folder) = folder() {
+    let Ok(user) = user() else { return };
+    for folder in places(user, told()).into_iter().filter(|folder| is_alone_in(folder, user).is_ok()) {
         find_those(&folder, &beginning(), windows);
     }
 }
@@ -138,6 +164,24 @@ mod tests {
     use std::io::{BufRead, Write};
 
     use super::*;
+
+    /// The SDK of the protocol, and so most AI programs, hand on `HOME` and
+    /// `PATH` but not `XDG_RUNTIME_DIR`.
+    #[test]
+    fn it_looks_where_a_window_listens_that_had_more_of_the_environment() {
+        let own = std::env::temp_dir().join(format!("kanisub-test-run-{}", process::id()));
+        fs::create_dir_all(&own).unwrap();
+        let user = user().unwrap();
+        let (with, without) = (places(user, Some(own.clone())), places(user, None));
+        assert_eq!(with[0], own.join("kanisub"));
+        assert!(without.iter().all(|place| with.contains(place)), "{without:?}");
+        assert_eq!(without.last().unwrap(), Path::new(&format!("/tmp/kanisub-{user}")));
+        let system = PathBuf::from(format!("/run/user/{user}"));
+        assert_eq!(without.contains(&system.join("kanisub")), system.is_dir());
+        assert_eq!(places(user, Some(own.join("not there"))), without);
+        assert_eq!(places(user, Some(system)), without);
+        fs::remove_dir_all(&own).unwrap();
+    }
 
     #[test]
     fn programs_come_through_the_socket_until_it_is_closed() {
